@@ -75,7 +75,9 @@ export function buildAppLinks({
     : '';
   const appStore = `https://apps.apple.com/${storefront}app/garabandal/id${APP_STORE_ID}${campaign}`;
 
-  const hl = (cc && PLAY_LANGUAGE_BY_COUNTRY[cc]) || (locale === 'pt' ? 'pt_PT' : 'en');
+  // The English page always opens the English listing; the country only picks
+  // the language for the Portuguese page (pt_BR in Brazil, es in Spain, ...).
+  const hl = locale === 'en' ? 'en' : (cc && PLAY_LANGUAGE_BY_COUNTRY[cc]) || 'pt_PT';
   const referrer = encodeURIComponent(`utm_source=site&utm_medium=${source}&utm_campaign=app`);
   const googlePlay = `https://play.google.com/store/apps/details?id=${GOOGLE_PLAY_PACKAGE}&hl=${hl}&referrer=${referrer}`;
 
