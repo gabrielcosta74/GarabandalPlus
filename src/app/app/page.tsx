@@ -12,6 +12,19 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Garabandal+: a app do Apostolado de Garabandal',
   description: 'Orações, novenas, liturgia do dia e comunidade de oração. Descarregue a app Garabandal+ na App Store ou no Google Play.',
+  openGraph: {
+    type: 'website',
+    url: `${APP_URL}/app`,
+    title: 'Garabandal+',
+    description: 'Orações, novenas, liturgia do dia e comunidade de oração.',
+    images: [{ url: `${APP_URL}/images/app-share-card.png`, width: 1200, height: 630, alt: 'Ícone da app Garabandal+' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Garabandal+',
+    description: 'Orações, novenas, liturgia do dia e comunidade de oração.',
+    images: [`${APP_URL}/images/app-share-card.png`],
+  },
   alternates: {
     canonical: `${APP_URL}/app`,
     languages: { 'pt-BR': `${APP_URL}/app`, 'pt-PT': `${APP_URL}/app`, en: `${APP_URL}/en/app` },
