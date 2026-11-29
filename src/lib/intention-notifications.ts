@@ -186,7 +186,7 @@ async function deliver(
     recordId: string,
     devices: Device[],
     copy: { title: string; body: string },
-    kind: 'intention-first-prayer' | 'intention-daily',
+    kind: 'intention-first-prayer' | 'intention-daily' | 'intention-mass-pledge',
     type: string,
     sender: PrayerSender | null,
 ) {
@@ -506,4 +506,62 @@ export async function processIntentionNotifications(supabase: SupabaseClient, no
     }
 
     return result;
+}
+
+const MASS_PLEDGE_TYPE = 'intention_mass_pledge';
+
+export type MassPledgeOutcome = 'sent' | 'already_sent' | 'not_found' | 'hidden' | 'no_devices' | 'quiet_hours' | 'not_delivered';
+
+/** "O Pe. João vai rezar pelo seu pedido na Santa Missa." */
+export function massPledgeCopy(locale: string | null, priestName: string) {
+    return isEnglish(locale)
+        ? { title: 'Prayed for at Mass', body: `${priestName} will pray for your request at Holy Mass.` }
+        : { title: 'Na Santa Missa', body: `${priestName} vai rezar pelo seu pedido na Santa Missa.` };
+}
+
+/**
+ * Um padre verificado prometeu rezar por um pedido na Missa (app: docs/PLANO_PADRES.md).
+ * Um aviso por padre e pedido, fora das horas de silêncio. Quem chama já confirmou
+ * que a promessa existe em `mass_prayer_pledges`.
+ */
+export async function notifyMassPledge(
+    supabase: SupabaseClient,
+    intentionId: string,
+    priestId: string,
+    now: Date = new Date(),
+): Promise<MassPledgeOutcome> {
+    const intention = await loadIntention(supabase, intentionId);
+    if (!intention || intention.user_id === priestId) return 'not_found';
+    if (intention.is_hidden) return 'hidden';
+
+    const { data: priest } = await supabase
+        .from('clergy_profiles')
+        .select('title, public_name')
+        .eq('user_id', priestId)
+        .eq('status', 'verified')
+        .maybeSingle();
+    if (!priest) return 'not_found';
+    if ((await blockedWith(supabase, intention.user_id)).has(priestId)) return 'not_found';
+
+    const devices = await devicesFor(supabase, intention.user_id);
+    if (devices.length === 0) return 'no_devices';
+    const device = primaryDevice(devices);
+    if (isQuiet(localHour(device, now))) return 'quiet_hours';
+
+    const recordId = await claim(supabase, MASS_PLEDGE_TYPE, `${intention.id}:${priestId}`, intention.user_id);
+    if (!recordId) return 'already_sent';
+
+    const name = `${(priest as { title: string }).title} ${(priest as { public_name: string }).public_name}`;
+    // A foto do padre, como nos outros avisos; o nome é sempre o do selo.
+    const seen = await visibleSender(supabase, priestId).catch(() => null);
+    const delivered = await deliver(
+        supabase,
+        recordId,
+        devices,
+        massPledgeCopy(device?.locale ?? null, name),
+        'intention-mass-pledge',
+        MASS_PLEDGE_TYPE,
+        { id: priestId, name, avatar: seen?.avatar ?? null },
+    );
+    return delivered > 0 ? 'sent' : 'not_delivered';
 }
