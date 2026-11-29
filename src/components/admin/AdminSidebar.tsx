@@ -141,7 +141,7 @@ export default function AdminSidebar({ onLogout, className, collapsed = false }:
                 { label: 'Email geral', icon: Mail, href: '/admin/email' },
                 { label: 'Emails do Sistema', icon: Mail, href: '/admin/emails' },
                 { label: 'Atividade Email', icon: Mail, href: '/admin/notificacoes-email' },
-                { label: 'Métricas da app', icon: Activity, href: '/admin/app-metrics' },
+                { label: 'Análise da app', icon: Activity, href: '/admin/app-metrics' },
                 { label: 'Push da app', icon: BellRing, href: '/admin/push-notifications' },
             ]
         },
