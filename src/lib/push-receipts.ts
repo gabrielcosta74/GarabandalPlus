@@ -90,6 +90,10 @@ export async function processPushReceipts(supabase: SupabaseClient, now: Date = 
                     await supabase.from('member_devices')
                         .update({ expo_push_token: null })
                         .eq('expo_push_token', row.expo_push_token);
+                    // O mesmo para os telefones sem conta (tabela pode ainda não existir).
+                    await supabase.from('guest_devices')
+                        .update({ expo_push_token: null })
+                        .eq('expo_push_token', row.expo_push_token);
                     result.deadTokens += 1;
                 } else {
                     console.warn(`[push-receipts] recibo com erro: ${code}`);

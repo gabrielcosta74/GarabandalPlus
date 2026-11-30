@@ -32,6 +32,7 @@ import { supabaseServer } from '../../../../lib/supabase';
 import { localHourFor, sendExpoPush, type ExpoPushMessage } from '../../../../lib/expo-push';
 import { processIntentionNotifications } from '../../../../lib/intention-notifications';
 import { processCommunityPush } from '../../../../lib/community-push';
+import { processGuestReactivation } from '../../../../lib/guest-reactivation';
 import { processPushReceipts, storePushTickets } from '../../../../lib/push-receipts';
 import { reactivationCopy, requestsSince, REQUESTS_WINDOW_DAYS, usesRequestsCount, type RequestRow } from '../../../../lib/reactivation-copy';
 import {
@@ -112,6 +113,9 @@ export async function GET(request: Request) {
 
     const dormantBefore = daysAgo(automation.inactivity_days);
 
+    // Quem usa a app sem conta: as mesmas regras, noutra tabela e com outro texto.
+    const guests = await processGuestReactivation(supabaseServer, automation, now, dryRun);
+
     // Candidatos: quem pode mesmo receber. O filtro de ausencia por
     // `last_seen_at` ja corta aqui a maioria; a actividade confirma-se a seguir.
     const { data: devices, error: devicesError } = await supabaseServer
@@ -132,7 +136,7 @@ export async function GET(request: Request) {
     const results: Array<{ userId: string; action: string; success: boolean }> = [];
 
     if (rows.length === 0) {
-        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, community, receipts, dryRun });
+        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, community, guests, receipts, dryRun });
     }
 
     // Um membro pode ter mais do que um telefone. A decisao e por PESSOA — o
@@ -146,6 +150,25 @@ export async function GET(request: Request) {
     }
 
     const userIds = [...byUser.keys()];
+
+    // A ausencia decide-se por PESSOA, nao por aparelho. O filtro acima so
+    // traz os telefones parados; quem tem um telefone antigo parado e usa a
+    // app noutro recebia um "volte" estando ca (26-11-2026: a quem tinha
+    // aberto a app ha 16 dias; 04-11: ha 5).
+    const { data: seenRows, error: seenError } = await supabaseServer
+        .from('member_devices')
+        .select('user_id')
+        .in('user_id', userIds)
+        .gte('last_seen_at', dormantBefore.toISOString());
+
+    if (seenError) {
+        return NextResponse.json(
+            { message: 'Erro ao confirmar a ausencia', error: seenError.message },
+            { status: 500 },
+        );
+    }
+
+    const seenRecently = new Set((seenRows || []).map((row: { user_id: string }) => row.user_id));
 
     // A outra metade do sinal de vida. Uma consulta so, para todos: por membro
     // isto seriam dezenas de idas a base de dados para responder a mesma coisa.
@@ -185,6 +208,8 @@ export async function GET(request: Request) {
     }
 
     for (const [userId, userDevices] of byUser) {
+        // Outro aparelho desta pessoa foi visto ha pouco: nao esta ausente.
+        if (seenRecently.has(userId)) continue;
         if (activeRecently.has(userId)) {
             // Abriu uma oracao ou uma novena; `last_seen_at` e que ficou para tras.
             continue;
@@ -308,6 +333,7 @@ export async function GET(request: Request) {
         scheduled,
         intentions,
         community,
+        guests,
         receipts,
         dryRun,
         details: results,

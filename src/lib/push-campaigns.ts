@@ -90,9 +90,20 @@ export async function sendPushCampaign(
 
     if (error) throw new Error(error.message);
 
+    // Os telefones sem conta também recebem os avisos gerais. Sem a tabela
+    // (migração por aplicar) o envio segue só para as contas.
+    const { data: guestData } = await client
+        .from('guest_devices')
+        .select('install_id, expo_push_token, locale')
+        .eq('push_enabled', true)
+        .not('expo_push_token', 'is', null)
+        .range(0, 4999);
+    const guests: PushDevice[] = ((guestData || []) as { install_id: string; expo_push_token: string | null; locale: string | null }[])
+        .map((row) => ({ user_id: `guest:${row.install_id}`, expo_push_token: row.expo_push_token, locale: row.locale }));
+
     // Um token repetido nunca deve receber duas cópias do mesmo broadcast.
     const byToken = new Map<string, PushDevice>();
-    for (const row of (data || []) as PushDevice[]) {
+    for (const row of [...((data || []) as PushDevice[]), ...guests]) {
         const token = row.expo_push_token?.trim();
         if (token && isExpoPushToken(token) && !byToken.has(token)) {
             byToken.set(token, { ...row, expo_push_token: token });
@@ -138,6 +149,10 @@ export async function sendPushCampaign(
         await client
             .from('member_devices')
             .delete()
+            .in('expo_push_token', [...new Set(outcome.invalidTokens)]);
+        await client
+            .from('guest_devices')
+            .update({ expo_push_token: null })
             .in('expo_push_token', [...new Set(outcome.invalidTokens)]);
     }
 
