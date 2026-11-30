@@ -119,8 +119,13 @@ describe('community push copy', () => {
 
   it('falls back when no safe short name is available', () => {
     expect(communityPushCopy('friend_request', false, '\n', false)).toEqual({
-      title: 'Pedido de amizade', body: 'Alguém enviou um pedido de amizade para você.',
+      title: 'Pedido de amizade', body: 'Alguém enviou um pedido de amizade.',
     });
+  });
+
+  it('keeps long names short so the notification is not cut', () => {
+    expect(communityPushCopy('comment', false, 'Maria Aparecida Silva', false).body).toBe('Maria comentou sua publicação.');
+    expect(communityPushCopy('comment', false, 'Ana Paula Costa', false).body).toBe('Ana Paula comentou sua publicação.');
   });
 });
 

@@ -90,10 +90,12 @@ function shortActorName(value: string | null, english: boolean): string {
         .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ')
         .replace(/\s+/g, ' ').trim();
     if (!cleaned) return english ? 'Someone' : 'Alguém';
-    const points = Array.from(cleaned);
-    if (points.length <= 24) return cleaned;
-    const first = cleaned.split(' ')[0];
-    return Array.from(first).length <= 24 ? first : (english ? 'Someone' : 'Alguém');
+    // O primeiro nome, e o segundo só se os dois couberem em 14 ("Ana Paula"):
+    // "Maria Aparecida Silva rezou por você" cortava o título no Android.
+    const [first, second] = cleaned.split(' ');
+    const pair = second ? `${first} ${second}` : first;
+    if (Array.from(pair).length <= 14) return pair;
+    return Array.from(first).length <= 14 ? first : (english ? 'Someone' : 'Alguém');
 }
 
 export function communityPushCopy(kind: CommunityKind, english: boolean, actorName: string | null, grouped: boolean) {
@@ -103,7 +105,7 @@ export function communityPushCopy(kind: CommunityKind, english: boolean, actorNa
         comment: { title: grouped ? 'Novos comentários' : 'Novo comentário',
             body: grouped ? `${name} e mais pessoas comentaram.` : `${name} comentou sua publicação.` },
         friend_request: { title: grouped ? 'Pedidos de amizade' : 'Pedido de amizade',
-            body: grouped ? `${name} e mais pessoas querem ser seus amigos.` : `${name} enviou um pedido de amizade para você.` },
+            body: grouped ? `${name} e mais pessoas querem ser seus amigos.` : `${name} enviou um pedido de amizade.` },
         gathering_invite: { title: 'Convite para rezar', body: `${name} convidou você para rezar.` },
         gathering_join: { title: 'Vão rezar com você',
             body: grouped ? `${name} e mais pessoas entraram no seu grupo de oração.` : `${name} entrou no seu grupo de oração.` },
