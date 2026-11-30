@@ -9,7 +9,7 @@ import { APP_URL } from '../../lib/config';
 // page. Reading request headers makes this route dynamic, which is intended.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   title: 'Garabandal+: a app do Apostolado de Garabandal',
   description: 'Orações, novenas, liturgia do dia e comunidade de oração. Descarregue a app Garabandal+ na App Store ou no Google Play.',
   openGraph: {
@@ -30,6 +30,23 @@ export const metadata: Metadata = {
     languages: { 'pt-BR': `${APP_URL}/app`, 'pt-PT': `${APP_URL}/app`, en: `${APP_URL}/en/app` },
   },
 };
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ src?: string | string[] }> }): Promise<Metadata> {
+  const { src } = await searchParams;
+  if (src !== 'word_game') return baseMetadata;
+  const description = 'Descubra a palavra católica do dia em seis tentativas. Jogue gratuitamente no Garabandal+.';
+  const image = `${APP_URL}/images/word-game-share-card.png`;
+  return {
+    ...baseMetadata,
+    title: 'Jogo da Palavra · Garabandal+',
+    description,
+    openGraph: {
+      type: 'website', url: `${APP_URL}/app?src=word_game`, title: 'Jogo da Palavra · Garabandal+',
+      description, images: [{ url: image, width: 1200, height: 630, alt: 'Jogo da Palavra no Garabandal+' }],
+    },
+    twitter: { card: 'summary_large_image', title: 'Jogo da Palavra · Garabandal+', description, images: [image] },
+  };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ src?: string | string[] }> }) {
   const { src } = await searchParams;
