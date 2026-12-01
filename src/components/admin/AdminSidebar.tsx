@@ -171,6 +171,7 @@ export default function AdminSidebar({ onLogout, className, collapsed = false }:
                 { label: 'Intenções', icon: Flame, href: '/admin/intentions' },
                 { label: 'Moderação', icon: ShieldAlert, href: '/admin/moderacao' },
                 { label: 'Padres', icon: Church, href: '/admin/padres' },
+                { label: 'Salas de oração', icon: Users, href: '/admin/salas' },
                 { label: 'Orações', icon: BookOpen, href: '/admin/prayers' },
                 { label: 'Cursos & Vídeos', icon: GraduationCap, href: '/admin/academy' },
                 { label: 'Eventos Online', icon: Video, href: '/admin/events' },
