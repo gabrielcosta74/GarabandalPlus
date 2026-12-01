@@ -5357,3 +5357,46 @@ export const renderIntentionReportsAlertEmail = (payload: {
     }),
   };
 };
+
+/**
+ * O código de 6 dígitos para entrar na app ou criar conta (01-12-2026). Só o
+ * código, grande, sem botão: a app tem o ecrã onde se escreve, e o iPhone lê-o
+ * do Mail para o preencher sozinho. O código vai também no assunto, para se
+ * ver logo na notificação.
+ */
+export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLocale }) => {
+  const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
+  const isEn = locale === 'en';
+  const code = escapeHtml(payload.otpCode);
+  return {
+    subject: isEn ? `${payload.otpCode} is your Garabandal code` : `${payload.otpCode} é o seu código Garabandal`,
+    html: Layout({
+      title: isEn ? 'Your code' : 'O seu código',
+      preview: isEn ? `Your code is ${payload.otpCode}.` : `O seu código é ${payload.otpCode}.`,
+      locale,
+      children: `
+        ${Header({
+          title: isEn ? 'Your code' : 'O seu código',
+          subtitle: isEn ? 'Enter it in the app to continue.' : 'Escreva-o na app para continuar.',
+        })}
+        ${Section({
+          children: `
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 0;">
+              <tr>
+                <td style="padding:24px 16px;background:#F4F5F7;border-radius:14px;text-align:center;">
+                  <p style="margin:0;font-size:38px;line-height:1.2;font-weight:800;letter-spacing:12px;color:${COLORS.text};font-family:'Courier New',monospace;">${code}</p>
+                </td>
+              </tr>
+            </table>
+            ${Text(isEn ? 'The code works once and expires for your security. If you did not ask for it, ignore this email.' : 'O código funciona uma vez e expira por segurança. Se não o pediu, ignore este email.', `font-size:13px;color:${COLORS.textLight};margin-top:24px;`)}
+          `,
+        })}
+      `,
+    }),
+    text: [
+      isEn ? `Your Garabandal code: ${payload.otpCode}` : `O seu código Garabandal: ${payload.otpCode}`,
+      '',
+      isEn ? 'It works once and expires for your security. If you did not ask for it, ignore this email.' : 'Funciona uma vez e expira por segurança. Se não o pediu, ignore este email.',
+    ].join('\n'),
+  };
+};

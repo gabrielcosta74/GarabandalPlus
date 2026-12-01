@@ -1,3 +1,4 @@
+import { renderAuthCodeEmail } from './email-renderer';
 import { Resend } from 'resend';
 import {
   renderMembershipEmail,
@@ -835,4 +836,28 @@ export const sendIntentionReportsAlert = async (payload: {
     subject: content.subject,
     html: content.html,
   });
+};
+
+/** O código de 6 dígitos para entrar na app ou criar conta. */
+export const sendAuthCodeEmail = async (payload: { email: string; otpCode: string; locale?: 'pt' | 'en' }) => {
+  if (!resendClient) {
+    console.warn('Resend nao configurado. Ignorar envio de email.');
+    return false;
+  }
+
+  const content = renderAuthCodeEmail({ otpCode: payload.otpCode, locale: payload.locale });
+  const { data, error } = await resendClient.emails.send({
+    from: notifyFrom,
+    to: [payload.email],
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+  });
+
+  if (error || !data?.id) {
+    console.error('[Email] Auth code email failed:', error?.message || 'missing provider id');
+    return false;
+  }
+
+  return true;
 };
