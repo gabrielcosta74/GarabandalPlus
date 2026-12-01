@@ -8,8 +8,9 @@ export const dynamic = 'force-dynamic';
  * Salas do Apostolado (app: docs/PLANO_SALAS_APOSTOLADO.md). A conta automática
  * "Apostolado de Garabandal" cria todos os dias o terço (18:00 Brasília / 21:00 Lisboa)
  * e a novena da época (18:30 / 21:30), pela função `apostolado_rooms_ensure`
- * (pg_cron, 00:05 UTC). Aqui: ver os próximos dias, cancelar ou mudar o nome de uma
- * sala, acrescentar uma sala especial e ligar o bot.
+ * (pg_cron, 00:05 UTC). O nome do terço vem da intenção de cada dia da semana, da
+ * época e das festas (`apostolado_terco_title`). Aqui: ver os próximos dias, mudar as
+ * intenções e as festas, cancelar ou mudar o nome de uma sala, criar eventos e ligar o bot.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
         .filter((item: { start_date: string }) => Date.parse(item.start_date) > now - 9 * 86_400_000)
         .slice(0, 8);
     }
-    const { data: novenas } = await db.from('novenas').select('slug, title');
+    const { data: novenas } = await db.from('novenas').select('id, slug, title').order('title');
     const titles = Object.fromEntries((novenas || []).map((item) => [item.slug, item.title]));
     const { data: subs } = await db.from('apostolado_subscriptions').select('series, audience');
     const subscribers = { terco: { br: 0, pt: 0 }, novena: { br: 0, pt: 0 } } as Record<'terco' | 'novena', Record<Audience, number>>;
@@ -89,8 +90,15 @@ export async function GET(req: Request) {
       const audience = row.audience as Audience;
       if (subscribers[series]) subscribers[series][audience] += 1;
     }
+    const { data: intentions } = await db.from('apostolado_weekday_intentions').select('weekday, intention').order('weekday');
+    const { data: feasts } = await db.from('apostolado_feasts').select('id, month, day, audience, title').order('month').order('day');
+    const { data: prayers } = await db.from('prayers').select('id, title').eq('published', true).order('title');
     return NextResponse.json({
       bot: bot || null,
+      feasts: feasts || [],
+      intentions: intentions || [],
+      novenas: (novenas || []).map((item) => ({ id: item.id, title: item.title })),
+      prayers: prayers || [],
       plan: { br: plan.br.map((item) => ({ ...item, title: titles[item.slug] || item.slug })), pt: plan.pt.map((item) => ({ ...item, title: titles[item.slug] || item.slug })) },
       rooms: visible.map((room) => ({ ...room, going: going[room.id] || 0, prayed: prayed[room.id] || 0 })),
       subscribers,
@@ -106,7 +114,13 @@ type Body =
   | { action: 'ensure' }
   | { action: 'cancel' | 'restore'; id: string }
   | { action: 'rename'; id: string; title: string }
-  | { action: 'add'; date: string; time: string; audience: Audience | 'both'; title: string };
+  | { action: 'add'; date: string; time: string; audience: Audience | 'both'; title: string; practice?: Practice; prayerId?: string; novenaId?: string }
+  | { action: 'save_intention'; weekday: number; intention: string }
+  | { action: 'retitle' }
+  | { action: 'add_feast'; month: number; day: number; audience: Audience | 'both'; title: string }
+  | { action: 'remove_feast'; id: string };
+
+type Practice = 'rosary' | 'custom' | 'gospel' | 'novena';
 
 export async function POST(req: Request) {
   const access = await authorized(req);
@@ -163,11 +177,47 @@ export async function POST(req: Request) {
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }
+      case 'save_intention': {
+        const intention = (body.intention || '').trim();
+        if (!Number.isInteger(body.weekday) || body.weekday < 0 || body.weekday > 6 || intention.length < 3 || intention.length > 60) {
+          return NextResponse.json({ error: 'A intenção tem de ter entre 3 e 60 letras.' }, { status: 400 });
+        }
+        const { error } = await db.from('apostolado_weekday_intentions')
+          .upsert({ intention, updated_at: new Date().toISOString(), weekday: body.weekday }, { onConflict: 'weekday' });
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+      case 'retitle': {
+        const { data, error } = await db.rpc('apostolado_retitle_upcoming');
+        if (error) throw error;
+        return NextResponse.json({ updated: data });
+      }
+      case 'add_feast': {
+        const title = (body.title || '').trim();
+        if (!Number.isInteger(body.month) || body.month < 1 || body.month > 12 || !Number.isInteger(body.day) || body.day < 1 || body.day > 31
+          || title.length < 3 || title.length > 80) {
+          return NextResponse.json({ error: 'Preencha o dia, o mês e um nome (3 a 80 letras).' }, { status: 400 });
+        }
+        const { error } = await db.from('apostolado_feasts').insert({
+          audience: body.audience === 'both' ? null : body.audience, day: body.day, month: body.month, title,
+        });
+        if (error) throw error.code === '23505' ? new Error('Já há uma festa nesse dia.') : error;
+        return NextResponse.json({ ok: true });
+      }
+      case 'remove_feast': {
+        if (!UUID.test(body.id || '')) return NextResponse.json({ error: 'ID inválido.' }, { status: 400 });
+        const { error } = await db.from('apostolado_feasts').delete().eq('id', body.id);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
       case 'add': {
         const title = (body.title || '').trim();
+        const practice: Practice = body.practice && ['rosary', 'custom', 'gospel', 'novena'].includes(body.practice) ? body.practice : 'rosary';
         if (!/^\d{4}-\d{2}-\d{2}$/.test(body.date || '') || !/^\d{2}:\d{2}$/.test(body.time || '') || title.length < 3 || title.length > 80) {
           return NextResponse.json({ error: 'Preencha o dia, a hora e um nome (3 a 80 letras).' }, { status: 400 });
         }
+        if (practice === 'custom' && !body.prayerId) return NextResponse.json({ error: 'Escolha a oração.' }, { status: 400 });
+        if (practice === 'novena' && !body.novenaId) return NextResponse.json({ error: 'Escolha a novena.' }, { status: 400 });
         const bot = await db.from('official_accounts').select('user_id').eq('slug', 'apostolado').maybeSingle();
         if (!bot.data) return NextResponse.json({ error: 'Ligue primeiro o bot.' }, { status: 409 });
         const audiences: Audience[] = body.audience === 'both' ? ['br', 'pt'] : [body.audience];
@@ -178,10 +228,13 @@ export async function POST(req: Request) {
             audience,
             creator_id: bot.data.user_id,
             invite_code: crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase(),
-            kind: 'session',
-            practice: 'rosary',
+            days: practice === 'novena' ? 9 : null,
+            kind: practice === 'novena' ? 'challenge' : 'session',
+            novena_id: practice === 'novena' ? body.novenaId : null,
+            practice,
+            prayer_id: practice === 'custom' ? body.prayerId : null,
             room: true,
-            series: 'terco',
+            series: 'evento',
             starts_at: startsAt.toISOString(),
             title,
             visibility: 'public',

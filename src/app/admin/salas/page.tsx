@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { AlertTriangle, BadgeCheck, CalendarPlus, Pencil, RefreshCw, RotateCcw, Users, XCircle } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CalendarPlus, Pencil, RefreshCw, RotateCcw, Trash2, Users, XCircle } from 'lucide-react';
 
 type Audience = 'br' | 'pt';
 
@@ -14,7 +14,7 @@ type Room = {
     practice: string;
     starts_at: string;
     days: number | null;
-    series: 'terco' | 'novena';
+    series: 'terco' | 'novena' | 'evento';
     audience: Audience;
     cancelled_at: string | null;
     going: number;
@@ -26,7 +26,21 @@ type Data = {
     rooms: Room[];
     plan: Record<Audience, { slug: string; start_date: string; title: string }[]>;
     subscribers: Record<'terco' | 'novena', Record<Audience, number>>;
+    intentions: { weekday: number; intention: string }[];
+    feasts: { id: string; month: number; day: number; audience: Audience | null; title: string }[];
+    prayers: { id: string; title: string }[];
+    novenas: { id: string; title: string }[];
 };
+
+type Practice = 'rosary' | 'custom' | 'gospel' | 'novena';
+const PRACTICES: { value: Practice; label: string; title: string }[] = [
+    { value: 'rosary', label: 'Terço', title: 'Terço pela paz' },
+    { value: 'custom', label: 'Oração da lista', title: '' },
+    { value: 'gospel', label: 'Evangelho do dia', title: 'Evangelho do dia, juntos' },
+    { value: 'novena', label: 'Novena (9 dias)', title: '' },
+];
+const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 const AUDIENCES: { value: Audience; label: string; zone: string }[] = [
     { value: 'br', label: 'Brasil', zone: 'America/Sao_Paulo' },
@@ -59,7 +73,9 @@ export default function AdminSalasPage() {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [linkId, setLinkId] = useState('');
-    const [form, setForm] = useState({ audience: 'both' as Audience | 'both', date: '', time: '21:00', title: 'Terço do Apostolado' });
+    const [form, setForm] = useState({ audience: 'both' as Audience | 'both', date: '', novenaId: '', practice: 'rosary' as Practice, prayerId: '', time: '21:00', title: 'Terço pela paz' });
+    const [intentions, setIntentions] = useState<Record<number, string>>({});
+    const [feast, setFeast] = useState({ audience: 'both' as Audience | 'both', day: '', month: '1', title: '' });
 
     const getToken = async () => {
         if (!supabaseBrowser) return null;
@@ -76,6 +92,7 @@ export default function AdminSalasPage() {
             const json = await res.json();
             if (!res.ok) throw new Error(json?.error || 'Não foi possível carregar as salas.');
             setData(json);
+            setIntentions(Object.fromEntries((json.intentions || []).map((item: { weekday: number; intention: string }) => [item.weekday, item.intention])));
         } catch (error: unknown) {
             setErrorMsg(error instanceof Error ? error.message : 'Erro inesperado.');
         } finally {
@@ -224,7 +241,7 @@ export default function AdminSalasPage() {
                                                         <div className="flex-1 min-w-0">
                                                             <p className="text-sm font-medium text-slate-900 truncate">{room.title}</p>
                                                             <p className="text-xs text-slate-500">
-                                                                {room.series === 'novena' ? `Novena · dia ${day} de ${room.days ?? 9}` : 'Terço'}
+                                                                {room.kind === 'challenge' ? `Novena · dia ${day} de ${room.days ?? 9}` : room.series === 'evento' ? 'Evento' : 'Terço'}
                                                                 {' · '}
                                                                 <Users className="inline w-3 h-3 -mt-0.5" /> {room.going} vão · {room.prayed} rezaram
                                                                 {room.cancelled_at ? ' · cancelada' : ''}
@@ -260,10 +277,47 @@ export default function AdminSalasPage() {
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                             <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
                                 <div>
-                                    <h2 className="text-lg font-bold text-slate-900">Sala especial</h2>
-                                    <p className="text-sm text-slate-500">Um terço extra num dia de festa ou por uma intenção. A hora é a de cada país.</p>
+                                    <h2 className="text-lg font-bold text-slate-900">Novo evento</h2>
+                                    <p className="text-sm text-slate-500">Para toda a gente rezar junto: aparece na app no dia e na semana do Apostolado. A hora é a de cada país.</p>
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
+                                    <select
+                                        value={form.practice}
+                                        onChange={(event) => {
+                                            const practice = event.target.value as Practice;
+                                            const preset = PRACTICES.find((item) => item.value === practice)?.title ?? '';
+                                            setForm((current) => ({ ...current, practice, title: preset || current.title }));
+                                        }}
+                                        className="col-span-2 border border-slate-200 rounded-xl px-4 py-2.5 text-sm bg-white"
+                                    >
+                                        {PRACTICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                                    </select>
+                                    {form.practice === 'custom' ? (
+                                        <select
+                                            value={form.prayerId}
+                                            onChange={(event) => {
+                                                const prayer = data.prayers.find((item) => item.id === event.target.value);
+                                                setForm((current) => ({ ...current, prayerId: event.target.value, title: prayer ? prayer.title.slice(0, 80) : current.title }));
+                                            }}
+                                            className="col-span-2 border border-slate-200 rounded-xl px-4 py-2.5 text-sm bg-white"
+                                        >
+                                            <option value="">Escolha a oração…</option>
+                                            {data.prayers.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                                        </select>
+                                    ) : null}
+                                    {form.practice === 'novena' ? (
+                                        <select
+                                            value={form.novenaId}
+                                            onChange={(event) => {
+                                                const novena = data.novenas.find((item) => item.id === event.target.value);
+                                                setForm((current) => ({ ...current, novenaId: event.target.value, title: novena ? novena.title.slice(0, 80) : current.title }));
+                                            }}
+                                            className="col-span-2 border border-slate-200 rounded-xl px-4 py-2.5 text-sm bg-white"
+                                        >
+                                            <option value="">Escolha a novena…</option>
+                                            {data.novenas.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                                        </select>
+                                    ) : null}
                                     <input
                                         type="date"
                                         value={form.date}
@@ -294,11 +348,12 @@ export default function AdminSalasPage() {
                                     />
                                 </div>
                                 <button
-                                    disabled={busy !== null || !form.date || !form.time || form.title.trim().length < 3}
-                                    onClick={() => act('add', { action: 'add', ...form }, () => 'Sala criada.')}
+                                    disabled={busy !== null || !form.date || !form.time || form.title.trim().length < 3
+                                        || (form.practice === 'custom' && !form.prayerId) || (form.practice === 'novena' && !form.novenaId)}
+                                    onClick={() => act('add', { action: 'add', ...form }, () => 'Evento criado.')}
                                     className="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-xl font-semibold hover:bg-blue-700 disabled:opacity-50"
                                 >
-                                    <CalendarPlus className="w-4 h-4" /> Criar sala
+                                    <CalendarPlus className="w-4 h-4" /> Criar evento
                                 </button>
                             </section>
 
@@ -321,6 +376,107 @@ export default function AdminSalasPage() {
                                             </ul>
                                         </div>
                                     ))}
+                                </div>
+                            </section>
+                        </div>
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                            <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                                <div>
+                                    <h2 className="text-lg font-bold text-slate-900">A intenção de cada dia</h2>
+                                    <p className="text-sm text-slate-500">O terço de cada dia reza-se por esta intenção, com o nome da época (ex.: &quot;Terço do Advento, pelas famílias&quot;).</p>
+                                </div>
+                                <ul className="space-y-2">
+                                    {WEEKDAYS.map((label, weekday) => {
+                                        const saved = data.intentions.find((item) => item.weekday === weekday)?.intention ?? '';
+                                        const value = intentions[weekday] ?? saved;
+                                        return (
+                                            <li key={label} className="flex items-center gap-3">
+                                                <span className="w-20 text-sm font-medium text-slate-700">{label}</span>
+                                                <input
+                                                    value={value}
+                                                    maxLength={60}
+                                                    onChange={(event) => setIntentions((current) => ({ ...current, [weekday]: event.target.value }))}
+                                                    className="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                                                />
+                                                <button
+                                                    disabled={busy !== null || value.trim() === saved || value.trim().length < 3}
+                                                    onClick={() => act(`intention-${weekday}`, { action: 'save_intention', intention: value, weekday }, () => `${label} guardada.`)}
+                                                    className="text-sm font-semibold text-blue-600 disabled:text-slate-300"
+                                                >
+                                                    Guardar
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                                <button
+                                    disabled={busy !== null}
+                                    onClick={() => act('retitle', { action: 'retitle' }, (json) => `${json.updated ?? 0} terços com o nome novo.`)}
+                                    className="inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl font-semibold hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                    <RefreshCw className="w-4 h-4" /> Aplicar aos terços já criados
+                                </button>
+                            </section>
+
+                            <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                                <div>
+                                    <h2 className="text-lg font-bold text-slate-900">Festas</h2>
+                                    <p className="text-sm text-slate-500">Nesses dias o terço tem o nome da festa (o dia 18 já é sempre pela mensagem de Garabandal).</p>
+                                </div>
+                                <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                                    {data.feasts.map((item) => (
+                                        <li key={item.id} className="flex items-center gap-3 py-2">
+                                            <span className="w-16 text-sm text-slate-500 tabular-nums">{item.day} {MONTHS[item.month - 1]}</span>
+                                            <span className="flex-1 text-sm text-slate-900">{item.title}</span>
+                                            {item.audience ? <span className="text-xs text-slate-400">{item.audience === 'br' ? 'Brasil' : 'Portugal'}</span> : null}
+                                            <button
+                                                aria-label="Apagar festa"
+                                                disabled={busy !== null}
+                                                onClick={() => { if (confirm(`Apagar "${item.title}"?`)) void act(`feast-${item.id}`, { action: 'remove_feast', id: item.id }, () => 'Festa apagada.'); }}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <div className="grid grid-cols-4 gap-2">
+                                    <input
+                                        type="number" min={1} max={31} placeholder="Dia" value={feast.day}
+                                        onChange={(event) => setFeast((current) => ({ ...current, day: event.target.value }))}
+                                        className="border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                                    />
+                                    <select
+                                        value={feast.month}
+                                        onChange={(event) => setFeast((current) => ({ ...current, month: event.target.value }))}
+                                        className="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"
+                                    >
+                                        {MONTHS.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}
+                                    </select>
+                                    <select
+                                        value={feast.audience}
+                                        onChange={(event) => setFeast((current) => ({ ...current, audience: event.target.value as Audience | 'both' }))}
+                                        className="col-span-2 border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white"
+                                    >
+                                        <option value="both">Brasil e Portugal</option>
+                                        <option value="br">Só Brasil</option>
+                                        <option value="pt">Só Portugal</option>
+                                    </select>
+                                    <input
+                                        placeholder="Nome (ex.: Terço de Santa Luzia)" maxLength={80} value={feast.title}
+                                        onChange={(event) => setFeast((current) => ({ ...current, title: event.target.value }))}
+                                        className="col-span-3 border border-slate-200 rounded-xl px-3 py-2 text-sm"
+                                    />
+                                    <button
+                                        disabled={busy !== null || !feast.day || feast.title.trim().length < 3}
+                                        onClick={() => act('add_feast', { action: 'add_feast', audience: feast.audience, day: Number(feast.day), month: Number(feast.month), title: feast.title }, () => {
+                                            setFeast({ audience: 'both', day: '', month: '1', title: '' });
+                                            return 'Festa acrescentada. Carregue em "Aplicar aos terços já criados" se for nos próximos dias.';
+                                        })}
+                                        className="bg-slate-900 text-white rounded-xl text-sm font-semibold disabled:opacity-50"
+                                    >
+                                        Acrescentar
+                                    </button>
                                 </div>
                             </section>
                         </div>
