@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isExpoPushToken, sendExpoPush, type ExpoPushMessage } from './expo-push';
 import { storePushTickets } from './push-receipts';
+import { GUEST_ACCOUNT_PUSH_GAP_DAYS, GUEST_ACCOUNT_PUSH_MAX } from './guest-account-push';
 import { supabaseServer } from './supabase';
 
 export const DEFAULT_REACTIVATION_AUTOMATION = {
@@ -28,6 +29,10 @@ export type PushCampaign = {
     title_en: string | null;
     body_en: string | null;
     destination_url: string;
+    /** 'all_push_enabled' (contas e convidados), 'accounts' ou 'guests'. */
+    target?: string | null;
+    /** Abre o painel de conta por este motivo (avisos a convidados). */
+    account_reason?: string | null;
     status: string;
     scheduled_for: string | null;
     sent_at: string | null;
@@ -81,29 +86,45 @@ export async function sendPushCampaign(
 ): Promise<CampaignOutcome> {
     if (!client) throw new Error('Supabase não configurado.');
 
-    const { data, error } = await client
-        .from('member_devices')
-        .select('user_id, expo_push_token, locale')
-        .eq('push_enabled', true)
-        .not('expo_push_token', 'is', null)
-        .range(0, 4999);
+    const target = campaign.target || 'all_push_enabled';
+    const toAccounts = target !== 'guests';
+    const toGuests = target !== 'accounts';
 
-    if (error) throw new Error(error.message);
+    let accounts: PushDevice[] = [];
+    if (toAccounts) {
+        const { data, error } = await client
+            .from('member_devices')
+            .select('user_id, expo_push_token, locale')
+            .eq('push_enabled', true)
+            .not('expo_push_token', 'is', null)
+            .range(0, 4999);
+        if (error) throw new Error(error.message);
+        accounts = (data || []) as PushDevice[];
+    }
 
-    // Os telefones sem conta também recebem os avisos gerais. Sem a tabela
-    // (migração por aplicar) o envio segue só para as contas.
-    const { data: guestData } = await client
-        .from('guest_devices')
-        .select('install_id, expo_push_token, locale')
-        .eq('push_enabled', true)
-        .not('expo_push_token', 'is', null)
-        .range(0, 4999);
-    const guests: PushDevice[] = ((guestData || []) as { install_id: string; expo_push_token: string | null; locale: string | null }[])
-        .map((row) => ({ user_id: `guest:${row.install_id}`, expo_push_token: row.expo_push_token, locale: row.locale }));
+    // Os telefones sem conta também recebem os avisos gerais. Um aviso que pede
+    // conta respeita o limite por convidado (1 por semana, 3 no total).
+    let guests: PushDevice[] = [];
+    if (toGuests) {
+        let query = client
+            .from('guest_devices')
+            .select('install_id, expo_push_token, locale')
+            .eq('push_enabled', true)
+            .not('expo_push_token', 'is', null);
+        if (campaign.account_reason) {
+            const gapBefore = new Date(Date.now() - GUEST_ACCOUNT_PUSH_GAP_DAYS * 86_400_000).toISOString();
+            query = query
+                .lt('account_push_count', GUEST_ACCOUNT_PUSH_MAX)
+                .or(`last_account_push_at.is.null,last_account_push_at.lt.${gapBefore}`);
+        }
+        const { data: guestData } = await query.range(0, 4999);
+        guests = ((guestData || []) as { install_id: string; expo_push_token: string | null; locale: string | null }[])
+            .map((row) => ({ user_id: `guest:${row.install_id}`, expo_push_token: row.expo_push_token, locale: row.locale }));
+    }
 
     // Um token repetido nunca deve receber duas cópias do mesmo broadcast.
     const byToken = new Map<string, PushDevice>();
-    for (const row of [...((data || []) as PushDevice[]), ...guests]) {
+    for (const row of [...accounts, ...guests]) {
         const token = row.expo_push_token?.trim();
         if (token && isExpoPushToken(token) && !byToken.has(token)) {
             byToken.set(token, { ...row, expo_push_token: token });
@@ -138,12 +159,19 @@ export async function sendPushCampaign(
             body: english ? campaign.body_en || campaign.body_pt : campaign.body_pt,
             channelId: 'avisos',
             sound: 'default',
-            data: { kind: 'admin_broadcast', url: campaign.destination_url },
+            data: {
+                kind: 'admin_broadcast',
+                url: campaign.destination_url,
+                // Só os convidados abrem o painel de conta; quem tem conta nunca o vê.
+                ...(campaign.account_reason && device.user_id.startsWith('guest:') ? { account: campaign.account_reason } : {}),
+            },
         };
     });
 
     const outcome = await sendExpoPush(messages);
     await storePushTickets(client, 'campaign', outcome.tickets);
+
+    if (campaign.account_reason) await countGuestAccountPushes(client, devices);
 
     if (outcome.invalidTokens.length > 0) {
         await client
@@ -230,4 +258,18 @@ export async function processScheduledPushCampaigns(client = supabaseServer) {
     }
 
     return { processed, delivered };
+}
+
+/** Conta o aviso de conta em cada convidado que o recebeu (limite semanal e total). */
+export async function countGuestAccountPushes(client: SupabaseClient, devices: { user_id: string }[]) {
+    const installIds = devices.filter((d) => d.user_id.startsWith('guest:')).map((d) => d.user_id.slice('guest:'.length));
+    if (installIds.length === 0) return;
+    const { data } = await client.from('guest_devices').select('install_id, account_push_count').in('install_id', installIds);
+    const now = new Date().toISOString();
+    for (const row of (data || []) as { install_id: string; account_push_count: number | null }[]) {
+        await client
+            .from('guest_devices')
+            .update({ account_push_count: (row.account_push_count || 0) + 1, last_account_push_at: now })
+            .eq('install_id', row.install_id);
+    }
 }

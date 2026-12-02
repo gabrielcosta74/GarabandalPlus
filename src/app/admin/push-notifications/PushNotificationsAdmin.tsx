@@ -22,7 +22,7 @@ import {
 import { Toaster, toast } from 'sonner';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { getBrowserAccessToken } from '../../../lib/supabase-browser';
-import { PUSH_DESTINATIONS } from '../../../lib/push-destinations';
+import { PUSH_ACCOUNT_REASONS, PUSH_DESTINATIONS, PUSH_TARGETS } from '../../../lib/push-destinations';
 
 type Stats = {
     reachablePeople: number;
@@ -83,6 +83,8 @@ type Composer = {
     titleEn: string;
     bodyEn: string;
     destinationUrl: string;
+    target: 'all_push_enabled' | 'accounts' | 'guests';
+    accountReason: '' | 'novena' | 'community' | 'streak';
     mode: 'send_now' | 'schedule';
     scheduledFor: string;
 };
@@ -94,6 +96,8 @@ const EMPTY_COMPOSER: Composer = {
     titleEn: '',
     bodyEn: '',
     destinationUrl: '/',
+    target: 'all_push_enabled',
+    accountReason: '',
     mode: 'send_now',
     scheduledFor: '',
 };
@@ -232,6 +236,8 @@ export default function PushNotificationsAdmin() {
                     titleEn: composer.titleEn,
                     bodyEn: composer.bodyEn,
                     destinationUrl: composer.destinationUrl,
+                    target: composer.target,
+                    accountReason: composer.target === 'accounts' ? null : composer.accountReason || null,
                     scheduledFor: composer.mode === 'schedule'
                         ? new Date(composer.scheduledFor).toISOString()
                         : null,
@@ -400,6 +406,28 @@ export default function PushNotificationsAdmin() {
                                         {PUSH_DESTINATIONS.map((destination) => <option key={destination.value} value={destination.value}>{destination.label}</option>)}
                                     </select>
                                 </label>
+                                <label className="block">
+                                    <span className="text-xs font-semibold text-slate-700">Para quem</span>
+                                    <select
+                                        value={composer.target}
+                                        onChange={(event) => setComposer((current) => ({ ...current, target: event.target.value as Composer['target'] }))}
+                                        className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-slate-400"
+                                    >
+                                        {PUSH_TARGETS.map((target) => <option key={target.value} value={target.value}>{target.label}</option>)}
+                                    </select>
+                                </label>
+                                {composer.target !== 'accounts' ? (
+                                    <label className="block">
+                                        <span className="text-xs font-semibold text-slate-700">Quem não tem conta</span>
+                                        <select
+                                            value={composer.accountReason}
+                                            onChange={(event) => setComposer((current) => ({ ...current, accountReason: event.target.value as Composer['accountReason'] }))}
+                                            className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-slate-400"
+                                        >
+                                            {PUSH_ACCOUNT_REASONS.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+                                        </select>
+                                    </label>
+                                ) : null}
                             </div>
 
                             <div className="rounded-lg border border-slate-200 bg-slate-50/70">

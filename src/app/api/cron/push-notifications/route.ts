@@ -33,6 +33,7 @@ import { localHourFor, sendExpoPush, type ExpoPushMessage } from '../../../../li
 import { processIntentionNotifications } from '../../../../lib/intention-notifications';
 import { processCommunityPush } from '../../../../lib/community-push';
 import { processGuestReactivation } from '../../../../lib/guest-reactivation';
+import { processGuestCommunityInvite } from '../../../../lib/guest-community-invite';
 import { processPushReceipts, storePushTickets } from '../../../../lib/push-receipts';
 import { reactivationCopy, requestsSince, REQUESTS_WINDOW_DAYS, usesRequestsCount, type RequestRow } from '../../../../lib/reactivation-copy';
 import {
@@ -106,9 +107,12 @@ export async function GET(request: Request) {
     const now = new Date();
     const community = await processCommunityPush(supabaseServer, now, dryRun);
 
+    // Convite semanal a quem usa a app sem conta: os pedidos de oração da semana.
+    const guestInvites = await processGuestCommunityInvite(supabaseServer, now, dryRun);
+
     const automation = await getReactivationAutomation(supabaseServer);
     if (!automation.enabled) {
-        return NextResponse.json({ ok: true, automation: 'paused', scheduled, intentions, community, receipts, dryRun });
+        return NextResponse.json({ ok: true, automation: 'paused', scheduled, intentions, community, guestInvites, receipts, dryRun });
     }
 
     const dormantBefore = daysAgo(automation.inactivity_days);
@@ -136,7 +140,7 @@ export async function GET(request: Request) {
     const results: Array<{ userId: string; action: string; success: boolean }> = [];
 
     if (rows.length === 0) {
-        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, community, guests, receipts, dryRun });
+        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, community, guestInvites, guests, receipts, dryRun });
     }
 
     // Um membro pode ter mais do que um telefone. A decisao e por PESSOA — o
@@ -333,6 +337,7 @@ export async function GET(request: Request) {
         scheduled,
         intentions,
         community,
+        guestInvites,
         guests,
         receipts,
         dryRun,

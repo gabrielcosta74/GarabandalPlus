@@ -26,6 +26,8 @@ const campaignSchema = z.object({
     titleEn: z.string().trim().min(2).max(60),
     bodyEn: z.string().trim().min(2).max(180),
     destinationUrl: destinationSchema,
+    target: z.enum(['all_push_enabled', 'accounts', 'guests']).default('all_push_enabled'),
+    accountReason: z.enum(['novena', 'community', 'streak']).nullable().optional(),
     scheduledFor: z.string().datetime().nullable().optional(),
 });
 
@@ -213,7 +215,9 @@ export async function POST(request: Request) {
         .from('push_campaigns')
         .insert({
             name: payload.name,
-            target: 'all_push_enabled',
+            target: payload.target,
+            // Pedir conta só faz sentido a quem não a tem.
+            account_reason: payload.target === 'accounts' ? null : payload.accountReason ?? null,
             title_pt: payload.titlePt,
             body_pt: payload.bodyPt,
             title_en: payload.titleEn,
