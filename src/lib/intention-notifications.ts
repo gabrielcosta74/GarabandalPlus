@@ -18,6 +18,14 @@
  *  Quem bloqueou ou foi bloqueado pelo autor nunca conta; quem escolheu nao ser
  *  encontrado conta, mas sem nome nem foto, tal como no mural.
  *
+ *  2b. RESUMO DA SEMANA (02-12-2026). Ao domingo de manha, no fuso do autor, se
+ *     pelo menos 3 pessoas rezaram pelos seus pedidos nos ultimos 7 dias:
+ *     "Seu pedido, esta semana". Gratidao, nao contabilidade.
+ *
+ *  2c. "DEUS RESPONDEU?" Uma vez por pedido, quando tem 10 dias ou mais, pelo
+ *     menos 5 pessoas rezaram e ainda nao foi marcado como graca. Ao meio-dia,
+ *     fora do domingo. Traz as gracas para a comunidade.
+ *
  *  3. ALERTA DE DENUNCIAS. A App Store (Guideline 1.2) espera que as denuncias
  *     sejam vistas depressa. Cada denuncia nova gera um email para a equipa,
  *     agrupado por corrida do cron.
@@ -35,6 +43,17 @@ import { sendIntentionReportsAlert } from './email';
 const CHANNEL = 'avisos';
 const FIRST_TYPE = 'intention_first_prayer';
 const DAILY_TYPE = 'intention_daily';
+const WEEKLY_TYPE = 'intention_weekly';
+const GRACE_TYPE = 'intention_grace_prompt';
+/** Resumo da semana: domingo, entre as 11h e as 12h locais, com pelo menos 3 pessoas. */
+const WEEKLY_FROM = 11;
+const WEEKLY_UNTIL = 12;
+export const WEEKLY_MIN_PEOPLE = 3;
+/** "Deus respondeu?": pedidos com 10 dias ou mais e 5 pessoas ou mais, entre as 12h e as 13h. */
+export const GRACE_MIN_DAYS = 10;
+export const GRACE_MIN_PEOPLE = 5;
+const GRACE_FROM = 12;
+const GRACE_UNTIL = 13;
 const REPORT_EMAIL_TYPE = 'intention_report_alert';
 
 /** As intencoes saem do mural publico ao fim de 30 dias; os avisos tambem. */
@@ -62,6 +81,7 @@ type IntentionRow = {
     user_id: string;
     is_hidden: boolean;
     created_at: string;
+    answered_at?: string | null;
 };
 
 type Prayer = { intention_id: string; user_id: string; created_at: string };
@@ -119,6 +139,30 @@ export function dailyCopy(locale: string | null, count: number, prayerName: stri
         title: name ? `${name} rezou por você` : count === 1 ? '1 pessoa rezou por você' : `${count} pessoas rezaram por você`,
         body: name ? 'Pela sua intenção.' : 'Pela sua intenção. Veja quem foi.',
     };
+}
+
+/** Domingo: quantas pessoas rezaram pelos pedidos da pessoa nesta semana. */
+export function weeklyCopy(locale: string | null, count: number) {
+    return isEnglish(locale)
+        ? { title: 'Your request this week', body: `${count} people prayed for you. Give thanks with a prayer.` }
+        : { title: 'Seu pedido, esta semana', body: `${count} pessoas rezaram por você. Agradeça com uma oração.` };
+}
+
+/** Um pedido com muitas orações e ainda sem graça marcada. */
+export function graceCopy(locale: string | null, count: number) {
+    return isEnglish(locale)
+        ? { title: 'Did God answer?', body: `${count} people prayed for your request. If it was answered, share the grace.` }
+        : { title: 'Deus respondeu?', body: `${count} pessoas rezaram pelo seu pedido. Se foi atendido, conte a graça.` };
+}
+
+/** O dia da semana local (0 = domingo). */
+export function localWeekday(device: Pick<Device, 'timezone'> | undefined, now: Date) {
+    try {
+        const name = new Intl.DateTimeFormat('en-US', { timeZone: device?.timezone || FALLBACK_TIMEZONE, weekday: 'short' }).format(now);
+        return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(name);
+    } catch {
+        return now.getUTCDay();
+    }
 }
 
 /** No iOS o titulo passa a ser o nome de quem rezou; o corpo diz o resto. */
@@ -186,7 +230,7 @@ async function deliver(
     recordId: string,
     devices: Device[],
     copy: { title: string; body: string },
-    kind: 'intention-first-prayer' | 'intention-daily' | 'intention-mass-pledge',
+    kind: 'intention-first-prayer' | 'intention-daily' | 'intention-mass-pledge' | 'intention-weekly' | 'intention-grace',
     type: string,
     sender: PrayerSender | null,
 ) {
@@ -399,6 +443,67 @@ async function notifyDailySummary(
     return delivered > 0;
 }
 
+/** Pessoas distintas (sem o autor nem bloqueados) que rezaram desde `since`. */
+export function peopleSince(prayers: Prayer[], since: number, intentionId?: string) {
+    return new Set(prayers
+        .filter((prayer) => (!intentionId || prayer.intention_id === intentionId) && new Date(prayer.created_at).getTime() >= since)
+        .map((prayer) => prayer.user_id)).size;
+}
+
+async function notifyWeeklySummary(
+    supabase: SupabaseClient, authorId: string, intentionIds: string[], now: Date,
+): Promise<boolean> {
+    const devices = await devicesFor(supabase, authorId);
+    if (devices.length === 0) return false;
+    const device = primaryDevice(devices);
+    const hour = localHour(device, now);
+    if (localWeekday(device, now) !== 0 || hour < WEEKLY_FROM || hour > WEEKLY_UNTIL) return false;
+
+    const prayers = await prayersByOthers(supabase, authorId, intentionIds, await blockedWith(supabase, authorId));
+    const people = peopleSince(prayers, now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    if (people < WEEKLY_MIN_PEOPLE) return false;
+
+    const recordId = await claim(supabase, WEEKLY_TYPE, `${authorId}:${localDate(device, now)}`, authorId);
+    if (!recordId) return false;
+    const delivered = await deliver(supabase, recordId, devices, weeklyCopy(device?.locale ?? null, people),
+        'intention-weekly', WEEKLY_TYPE, null);
+    return delivered > 0;
+}
+
+/** Um só por corrida e por autor: o pedido mais antigo que se qualifica. */
+async function notifyGracePrompt(
+    supabase: SupabaseClient, authorId: string, intentions: IntentionRow[], now: Date,
+): Promise<boolean> {
+    const old = intentions.filter((intention) => !intention.answered_at &&
+        now.getTime() - new Date(intention.created_at).getTime() >= GRACE_MIN_DAYS * 24 * 60 * 60 * 1000);
+    if (old.length === 0) return false;
+    const devices = await devicesFor(supabase, authorId);
+    if (devices.length === 0) return false;
+    const device = primaryDevice(devices);
+    const hour = localHour(device, now);
+    if (localWeekday(device, now) === 0 || hour < GRACE_FROM || hour > GRACE_UNTIL) return false;
+
+    const { data: asked, error } = await supabase
+        .from('push_notifications')
+        .select('reference')
+        .eq('type', GRACE_TYPE)
+        .in('reference', old.map((intention) => intention.id));
+    if (error) throw new Error(`Intention history: ${error.message}`);
+    const done = new Set(((asked || []) as { reference: string }[]).map((row) => row.reference));
+    const prayers = await prayersByOthers(supabase, authorId, old.map((intention) => intention.id), await blockedWith(supabase, authorId));
+    const pick = [...old]
+        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .map((intention) => ({ intention, people: peopleSince(prayers, 0, intention.id) }))
+        .find(({ intention, people }) => !done.has(intention.id) && people >= GRACE_MIN_PEOPLE);
+    if (!pick) return false;
+
+    const recordId = await claim(supabase, GRACE_TYPE, pick.intention.id, authorId);
+    if (!recordId) return false;
+    const delivered = await deliver(supabase, recordId, devices, graceCopy(device?.locale ?? null, pick.people),
+        'intention-grace', GRACE_TYPE, null);
+    return delivered > 0;
+}
+
 async function processReportAlerts(supabase: SupabaseClient) {
     const { data: reports } = await supabase
         .from('novena_intention_reports')
@@ -452,13 +557,13 @@ async function processReportAlerts(supabase: SupabaseClient) {
 
 /** O passo das intencoes no cron horario. Nunca lanca: devolve contagens. */
 export async function processIntentionNotifications(supabase: SupabaseClient, now: Date = new Date()) {
-    const result = { firstPrayers: 0, dailySummaries: 0, reportAlerts: 0, errors: 0 };
+    const result = { firstPrayers: 0, dailySummaries: 0, weeklySummaries: 0, gracePrompts: 0, reportAlerts: 0, errors: 0 };
 
     try {
         const since = new Date(now.getTime() - WALL_DAYS * 24 * 60 * 60 * 1000).toISOString();
         const { data } = await supabase
             .from('novena_intentions')
-            .select('id, user_id, is_hidden, created_at')
+            .select('id, user_id, is_hidden, created_at, answered_at')
             .eq('is_hidden', false)
             .gt('prayer_count', 0)
             .gte('created_at', since);
@@ -492,7 +597,16 @@ export async function processIntentionNotifications(supabase: SupabaseClient, no
                 }
                 // Nunca os dois avisos na mesma corrida: o resumo fica para a seguinte.
                 if (sentNow) continue;
-                if (await notifyDailySummary(supabase, authorId, ids, now)) result.dailySummaries += 1;
+                if (await notifyDailySummary(supabase, authorId, ids, now)) {
+                    result.dailySummaries += 1;
+                    continue;
+                }
+                // As janelas não se cruzam (domingo 11–12h, meio-dia fora do domingo, fim da tarde).
+                if (await notifyWeeklySummary(supabase, authorId, ids, now)) {
+                    result.weeklySummaries += 1;
+                    continue;
+                }
+                if (await notifyGracePrompt(supabase, authorId, intentions, now)) result.gracePrompts += 1;
             } catch (error) {
                 result.errors += 1;
                 console.warn('[intentions] falhou um autor:', error);

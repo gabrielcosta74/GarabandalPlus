@@ -146,3 +146,56 @@ describe('one first push and one summary per author and day', () => {
     expect(sent).toHaveLength(0);
   });
 });
+
+describe('weekly summary and grace prompt (02-12-2026)', () => {
+  const runAt = (now: Date, supabase: Parameters<typeof processIntentionNotifications>[0]) => {
+    vi.setSystemTime(now);
+    return processIntentionNotifications(supabase, now);
+  };
+  const announced = [
+    { id: 'f1', user_id: author, type: 'intention_first_prayer', reference: 'i1', sent_at: '2026-11-21T10:00:00Z' },
+    { id: 'f2', user_id: author, type: 'intention_first_prayer', reference: 'i2', sent_at: '2026-11-21T10:00:00Z' },
+  ];
+
+  it('on Sunday morning, counts the people who prayed this week', async () => {
+    const sunday = new Date('2026-11-29T11:30:00Z');
+    const prayers = ['Ana', 'Rui', 'Eva'].map((name) => prayer('i1', name, '2026-11-27T10:00:00Z'));
+    const { supabase } = setup([...prayers, prayer('i1', 'Old', '2026-11-20T11:00:00Z')], { push: announced });
+    const result = await runAt(sunday, supabase);
+    expect(result.weeklySummaries).toBe(1);
+    expect(sent[0]).toMatchObject({ title: 'Seu pedido, esta semana', body: '3 pessoas rezaram por você. Agradeça com uma oração.',
+      data: { kind: 'intention-weekly', url: '/pray/intentions/mine' } });
+    // Uma vez por domingo.
+    await runAt(sunday, supabase);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('no weekly summary with fewer than 3 people, or on another day', async () => {
+    const two = ['Ana', 'Rui'].map((name) => prayer('i1', name, '2026-11-27T10:00:00Z'));
+    const sunday = new Date('2026-11-29T11:30:00Z');
+    expect((await runAt(sunday, setup(two, { push: announced }).supabase)).weeklySummaries).toBe(0);
+    const three = ['Ana', 'Rui', 'Eva'].map((name) => prayer('i1', name, '2026-11-27T10:00:00Z'));
+    const saturday = new Date('2026-11-28T11:30:00Z');
+    expect((await runAt(saturday, setup(three, { push: announced }).supabase)).weeklySummaries).toBe(0);
+  });
+
+  it('asks once whether God answered a request with 5 people after 10 days', async () => {
+    const tuesday = new Date('2026-12-01T12:30:00Z');
+    const prayers = ['Ana', 'Rui', 'Eva', 'Leo', 'Bia'].map((name) => prayer('i1', name, '2026-11-22T10:00:00Z'));
+    const { supabase } = setup(prayers, { push: announced, ids: ['i1'] });
+    const result = await runAt(tuesday, supabase);
+    expect(result.gracePrompts).toBe(1);
+    expect(sent[0]).toMatchObject({ title: 'Deus respondeu?', body: '5 pessoas rezaram pelo seu pedido. Se foi atendido, conte a graça.',
+      data: { kind: 'intention-grace' } });
+    await runAt(tuesday, supabase);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not ask when the request is already a grace', async () => {
+    const tuesday = new Date('2026-12-01T12:30:00Z');
+    const prayers = ['Ana', 'Rui', 'Eva', 'Leo', 'Bia'].map((name) => prayer('i1', name, '2026-11-22T10:00:00Z'));
+    const { supabase, tables } = setup(prayers, { push: announced, ids: ['i1'] });
+    (tables.novena_intentions[0] as Record<string, unknown>).answered_at = '2026-11-30T10:00:00Z';
+    expect((await runAt(tuesday, supabase)).gracePrompts).toBe(0);
+  });
+});
