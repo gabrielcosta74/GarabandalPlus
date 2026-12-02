@@ -28,6 +28,7 @@ import MemberTutorial from '../../components/onboarding/MemberTutorial';
 import ReferralWidget from '../../components/member/ReferralWidget';
 import ContributionsCard from '../../components/member/ContributionsCard';
 import MemberPaymentsOverview from '../../components/member/MemberPaymentsOverview';
+import MemberWhatsAppCard from '../../components/member/MemberWhatsAppCard';
 import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -192,6 +193,8 @@ export default function MemberDashboardPage() {
             </Link>
           </div>
         </section>
+
+        <MemberWhatsAppCard locale={isEn ? 'en' : 'pt'} />
 
         <MemberPaymentsOverview member={displayedMember} quotaPath={quotaPath} />
 

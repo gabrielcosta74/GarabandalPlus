@@ -41,7 +41,7 @@ export default function InstallmentTracker({
             case 'paid':
                 return <Check className="w-5 h-5 text-green-600" />;
             case 'partial':
-                return <AlertCircle className="w-5 h-5 text-amber-600" />;
+                return <AlertCircle className="w-5 h-5 text-blue-600" />;
             case 'pending':
                 return <Clock className="w-5 h-5 text-slate-400" />;
         }
@@ -52,7 +52,7 @@ export default function InstallmentTracker({
             case 'paid':
                 return 'bg-green-100 border-green-200 text-green-900';
             case 'partial':
-                return 'bg-amber-100 border-amber-200 text-amber-900';
+                return 'bg-blue-100 border-blue-200 text-blue-900';
             case 'pending':
                 return 'bg-slate-100 border-slate-200 text-slate-600';
         }
@@ -63,7 +63,7 @@ export default function InstallmentTracker({
             case 'paid':
                 return 'bg-green-500';
             case 'partial':
-                return 'bg-amber-500';
+                return 'bg-blue-500';
             case 'pending':
                 return 'bg-slate-300';
         }

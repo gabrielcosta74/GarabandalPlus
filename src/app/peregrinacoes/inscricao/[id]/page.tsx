@@ -735,15 +735,15 @@ export default function BookingDashboardPage() {
             return (
                 <VIPLayout allowPublic={true}>
                     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                        <div className="w-full max-w-lg rounded-3xl bg-[#0d1117] p-7 ring-1 ring-white/10 md:p-8">
+                        <div className="w-full max-w-lg rounded-3xl bg-[#0c1426] p-7 ring-1 ring-white/10 md:p-8">
                             <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
                                 <CheckCircle2 className="h-7 w-7" />
                             </div>
                             <h2 className="text-2xl font-bold text-white">{isEn ? 'ALMOST THERE!' : 'QUASE LÁ!'}</h2>
 
-                            <div className="my-6 rounded-2xl bg-amber-400/10 p-5 text-left ring-1 ring-amber-400/20">
+                            <div className="my-6 rounded-2xl bg-[#4ea4f6]/10 p-5 text-left ring-1 ring-[#4ea4f6]/25">
                                 <div className="flex items-start gap-3.5">
-                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-400"><Clock className="h-5 w-5" /></div>
+                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]"><Clock className="h-5 w-5" /></div>
                                     <div>
                                         <h3 className="text-base font-bold text-white">{isEn ? '1 Step Left: Validation & Payment' : 'Falta 1 Passo: Validação & Pagamento'}</h3>
                                         <p className="mt-1.5 text-sm leading-relaxed text-white/55">{isEn ? <>We have just sent you an email. <strong className="text-white/85">You must open that email</strong> and click the link to access your account and pay, otherwise the booking will not become valid.</> : <>Enviámos agora mesmo um email para ti. <strong className="text-white/85">Tens de abrir esse email</strong> e clicar no link para acederes à tua conta e pagares, senão a reserva não fica válida.</>}</p>
@@ -775,8 +775,8 @@ export default function BookingDashboardPage() {
         return (
             <VIPLayout allowPublic={true}>
                 <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-full max-w-md rounded-3xl bg-[#0d1117] p-7 ring-1 ring-white/10 md:p-8">
-                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
+                    <div className="w-full max-w-md rounded-3xl bg-[#0c1426] p-7 ring-1 ring-white/10 md:p-8">
+                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
                             <Users className="h-7 w-7" />
                         </div>
                         <h2 className="text-2xl font-bold text-white">{isEn ? 'Confirm Your Identity' : 'Confirma a tua Identidade'}</h2>
@@ -784,7 +784,7 @@ export default function BookingDashboardPage() {
 
                         <button
                             onClick={() => window.location.href = `${loginPath}?next=${encodeURIComponent(window.location.pathname)}`}
-                            className="min-h-[52px] w-full rounded-2xl bg-amber-400 px-6 text-base font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                            className="min-h-[52px] w-full rounded-full bg-white px-6 text-base font-semibold text-[#0b1220] transition-colors hover:bg-[#eef3ff]"
                         >
                             {isEn ? 'Sign In to My Account' : 'Entrar na Minha Conta'}
                         </button>
@@ -794,7 +794,7 @@ export default function BookingDashboardPage() {
         );
     }
 
-    if (loading) return <VIPLayout allowPublic={true}><div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" /></div></VIPLayout>;
+    if (loading) return <VIPLayout allowPublic={true}><div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[#4ea4f6] border-t-transparent" /></div></VIPLayout>;
 
     if (!booking) return (
         <VIPLayout allowPublic={true}>
@@ -1056,7 +1056,7 @@ export default function BookingDashboardPage() {
 
     // Reusable payment panel (used both in desktop sticky aside and in the mobile inline view).
     const paymentPanel = (
-        <div className="relative overflow-hidden rounded-3xl bg-[#0d1117] ring-1 ring-white/10">
+        <div className="relative overflow-hidden rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
             {uploadSuccess && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-green-600 p-6 text-white animate-in fade-in zoom-in duration-300">
                     <CheckCircle2 className="mb-4 h-16 w-16 animate-bounce" />
@@ -1121,14 +1121,14 @@ export default function BookingDashboardPage() {
                         onClick={() => setPayMethod('card')}
                         aria-pressed={payMethod === 'card'}
                         className={`w-full rounded-2xl border p-4 text-left transition-all ${payMethod === 'card'
-                            ? 'border-amber-400/60 bg-amber-400/[0.08]'
+                            ? 'border-[#4ea4f6]/70 bg-[#4ea4f6]/[0.1]'
                             : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
                             }`}
                     >
                         <div className="flex items-center gap-3">
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'card' ? 'border-amber-400' : 'border-white/25'
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'card' ? 'border-[#4ea4f6]' : 'border-white/25'
                                 }`}>
-                                {payMethod === 'card' && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />}
+                                {payMethod === 'card' && <span className="h-2.5 w-2.5 rounded-full bg-[#4ea4f6]" />}
                             </span>
                             <span className="min-w-0 flex-1 text-base font-semibold text-white">
                                 {isEn ? 'Pay Online' : 'Pagar Online'}
@@ -1167,14 +1167,14 @@ export default function BookingDashboardPage() {
                         aria-pressed={payMethod === 'transfer'}
                         disabled={isVerifying}
                         className={`w-full rounded-2xl border p-4 text-left transition-all disabled:opacity-40 ${payMethod === 'transfer'
-                            ? 'border-amber-400/60 bg-amber-400/[0.08]'
+                            ? 'border-[#4ea4f6]/70 bg-[#4ea4f6]/[0.1]'
                             : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
                             }`}
                     >
                         <div className="flex items-center gap-3">
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'transfer' ? 'border-amber-400' : 'border-white/25'
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'transfer' ? 'border-[#4ea4f6]' : 'border-white/25'
                                 }`}>
-                                {payMethod === 'transfer' && <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />}
+                                {payMethod === 'transfer' && <span className="h-2.5 w-2.5 rounded-full bg-[#4ea4f6]" />}
                             </span>
                             <span className="min-w-0 flex-1 text-base font-semibold text-white">
                                 {isEn ? 'Bank Transfer' : 'Transferência Bancária'}
@@ -1258,7 +1258,7 @@ export default function BookingDashboardPage() {
             {/* ---------- 4. PAY ---------- */}
             <div className="px-5 pb-6 md:px-7">
                 {isVerifying && payMethod === 'transfer' ? (
-                    <div className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-amber-400/10 px-4 text-sm font-semibold text-amber-300">
+                    <div className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-[#4ea4f6]/10 px-4 text-sm font-semibold text-[#b9dcff]">
                         <Clock className="h-5 w-5 animate-pulse" />
                         <span>{isEn ? 'Receipt under review' : 'Comprovativo em análise'}</span>
                     </div>
@@ -1266,7 +1266,7 @@ export default function BookingDashboardPage() {
                     <button
                         onClick={() => handleOnlinePayment(paymentOptions[0].id)}
                         disabled={processing}
-                        className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl bg-amber-400 text-lg font-bold text-slate-950 transition-all hover:bg-amber-300 active:scale-[0.99] disabled:opacity-50"
+                        className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-full bg-white text-lg font-semibold text-[#0b1220] transition-all hover:bg-[#eef3ff] active:scale-[0.99] disabled:opacity-50"
                     >
                         {processing ? (
                             <>
@@ -1323,7 +1323,7 @@ export default function BookingDashboardPage() {
                         : reduniqFeedback?.kind === 'success'
                             ? 'bg-green-500/10 text-green-200'
                             : reduniqFeedback?.kind === 'info'
-                                ? 'bg-amber-500/10 text-amber-200'
+                                ? 'bg-[#4ea4f6]/10 text-[#b9dcff]'
                                 : 'bg-red-500/10 text-red-200'
                         }`}>
                         <p className="flex items-center gap-2 font-semibold">
@@ -1370,15 +1370,15 @@ export default function BookingDashboardPage() {
 
                 {/* --- 0. ERROR/EMPTY STATE --- */}
                 {totalAmount === 0 && !loading && (
-                    <div className="rounded-3xl bg-[#0d1117] p-8 text-center ring-1 ring-amber-400/20 md:p-10">
-                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
+                    <div className="rounded-3xl bg-[#0c1426] p-8 text-center ring-1 ring-[#4ea4f6]/25 md:p-10">
+                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
                             <AlertCircle className="h-7 w-7" />
                         </div>
                         <h2 className="text-2xl font-bold text-white">{isEn ? 'Waiting for Validation' : 'Aguarde pela Validação'}</h2>
                         <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/50">
                             {isEn ? <>Your registration was recorded, but the total amounts are still being calculated by our system.<strong className="text-white/80"> You will receive an email shortly with the payment details.</strong></> : <>A sua inscrição foi registada, mas os valores totais ainda estão a ser calculados pelo nosso sistema.<strong className="text-white/80"> Receberá um email em breve com os dados de pagamento.</strong></>}
                         </p>
-                        <button onClick={() => window.location.reload()} className="mt-6 min-h-[52px] rounded-2xl bg-amber-400 px-7 text-base font-bold text-slate-950 transition-colors hover:bg-amber-300">{isEn ? 'Refresh Page' : 'Atualizar Página'}</button>
+                        <button onClick={() => window.location.reload()} className="mt-6 min-h-[52px] rounded-full bg-white px-7 text-base font-semibold text-[#0b1220] transition-colors hover:bg-[#eef3ff]">{isEn ? 'Refresh Page' : 'Atualizar Página'}</button>
                     </div>
                 )}
 
@@ -1388,14 +1388,14 @@ export default function BookingDashboardPage() {
                         <div className="text-center space-y-4 mb-8">
                             {/* Persistent Quick Access Guide (Desktop) */}
                             <div className="hidden md:flex justify-center mb-6 animate-in fade-in slide-in-from-top duration-700 delay-300">
-                                <div className="bg-white/10 border border-white/20 backdrop-blur-md rounded-full px-5 py-2 flex items-center gap-2 text-sm text-amber-100">
-                                    <span className="bg-amber-500/20 p-1 rounded-full"><Package className="w-3 h-3 text-amber-500" /></span>
+                                <div className="bg-white/10 border border-white/20 backdrop-blur-md rounded-full px-5 py-2 flex items-center gap-2 text-sm text-[#b9dcff]">
+                                    <span className="bg-blue-500/20 p-1 rounded-full"><Package className="w-3 h-3 text-blue-500" /></span>
                                     <span>{isEn ? <>To come back here: Menu &gt; <strong>My Registrations</strong></> : <>Para voltares aqui: Menu &gt; <strong>Minhas Inscrições</strong></>}</span>
                                 </div>
                             </div>
 
                             <div className="space-y-1">
-                                <p className="text-amber-500 font-bold uppercase tracking-[0.2em] text-xs md:text-sm">{isEn ? 'Booking Successfully Registered' : 'Reserva Registada com Sucesso'}</p>
+                                <p className="text-blue-500 font-bold uppercase tracking-[0.2em] text-xs md:text-sm">{isEn ? 'Booking Successfully Registered' : 'Reserva Registada com Sucesso'}</p>
                                 <h1 className="text-4xl md:text-6xl font-serif font-bold text-white tracking-tight leading-tight drop-shadow-xl max-w-4xl mx-auto">
                                     {booking.pilgrimage.title}
                                 </h1>
@@ -1440,7 +1440,7 @@ export default function BookingDashboardPage() {
                                         setTutorialIsNewAccount(false);
                                         setShowOnboarding(true);
                                     }}
-                                    className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 text-sm font-bold text-white/65 transition-colors hover:border-amber-400/30 hover:bg-amber-400/10 hover:text-amber-200"
+                                    className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 text-sm font-bold text-white/65 transition-colors hover:border-[#4ea4f6]/30 hover:bg-[#4ea4f6]/10 hover:text-[#b9dcff]"
                                 >
                                     <CircleHelp className="h-4 w-4" aria-hidden="true" />
                                     {isEn ? 'How do payments work?' : 'Como funcionam os pagamentos?'}
@@ -1461,7 +1461,7 @@ export default function BookingDashboardPage() {
                             <section className="lg:col-span-7 order-2 lg:order-1 space-y-6">
 
                 {/* Progress */}
-                                <div className="rounded-3xl bg-[#0d1117] ring-1 ring-white/10">
+                                <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
                                     <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
                                         <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/35">
                                             {isFullyPaid
@@ -1513,7 +1513,7 @@ export default function BookingDashboardPage() {
 
                                         <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                                             <div
-                                                className={`h-full rounded-full transition-all duration-500 ${isFullyPaid ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                                                className={`h-full rounded-full transition-all duration-500 ${isFullyPaid ? 'bg-emerald-400' : 'bg-[#4ea4f6]'}`}
                                                 style={{ width: `${Math.min(100, percentPaid)}%` }}
                                             />
                                         </div>
@@ -1544,7 +1544,7 @@ export default function BookingDashboardPage() {
 
                                 {/* Schedule list (single source of truth) */}
                 {!isFullPaymentFlow && (
-                                    <div className="rounded-3xl bg-[#0d1117] ring-1 ring-white/10">
+                                    <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
                                         <p className="px-5 pt-5 text-xs font-bold uppercase tracking-[0.16em] text-white/35 md:px-6">
                                             {isEn ? 'Payment Schedule' : 'Calendário de Pagamentos'}
                                         </p>
@@ -1607,7 +1607,7 @@ export default function BookingDashboardPage() {
 
                                 {/* Full payment summary (when not on installments) */}
                                 {isFullPaymentFlow && (
-                                    <div className="rounded-3xl bg-[#0d1117] ring-1 ring-white/10">
+                                    <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
                                         <p className="px-5 pt-5 text-xs font-bold uppercase tracking-[0.16em] text-white/35 md:px-6">
                                             {isEn ? 'Full Payment' : 'Pagamento Total'}
                                         </p>
@@ -1648,7 +1648,7 @@ export default function BookingDashboardPage() {
                                 {!isFullyPaid && paymentPanel}
 
                                 {isFullyPaid && (
-                                    <div className="rounded-3xl bg-[#0d1117] p-7 text-center ring-1 ring-emerald-400/20">
+                                    <div className="rounded-3xl bg-[#0c1426] p-7 text-center ring-1 ring-emerald-400/20">
                                         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
                                             <CheckCircle2 className="h-7 w-7" />
                                         </div>
@@ -1667,7 +1667,7 @@ export default function BookingDashboardPage() {
                             )}
 
                             {isFullyPaid && (
-                                <div className="col-span-1 order-1 rounded-3xl bg-[#0d1117] p-6 text-center ring-1 ring-emerald-400/20 lg:hidden">
+                                <div className="col-span-1 order-1 rounded-3xl bg-[#0c1426] p-6 text-center ring-1 ring-emerald-400/20 lg:hidden">
                                     <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
                                         <CheckCircle2 className="h-7 w-7" />
                                     </div>
@@ -1701,6 +1701,7 @@ export default function BookingDashboardPage() {
             {/* Onboarding Modal */}
             <BookingOnboardingModal
                 isOpen={showOnboarding}
+                bookingId={booking.id}
                 onClose={closePaymentTutorial}
                 onShowPayment={showPaymentFromTutorial}
                 bookingCreatedAt={booking?.created_at}
@@ -1764,7 +1765,7 @@ function ScheduleMarker({ state }: { state: 'paid' | 'verifying' | 'pending' }) 
     }
     if (state === 'verifying') {
         return (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
                 <Clock className="h-4 w-4" />
             </span>
         );
@@ -1795,7 +1796,7 @@ function PilgrimPassPanel({
 
     if (!isFullyPaid) {
         return (
-            <div className="rounded-3xl bg-[#0d1117] p-5 ring-1 ring-white/10 md:p-6">
+            <div className="rounded-3xl bg-[#0c1426] p-5 ring-1 ring-white/10 md:p-6">
                 <div className="flex items-start gap-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.06] text-white/35">
                         <QrCode className="h-5 w-5" />
@@ -1814,7 +1815,7 @@ function PilgrimPassPanel({
     }
 
     return (
-        <div className="overflow-hidden rounded-3xl bg-[#0d1117] p-5 ring-1 ring-emerald-400/20 md:p-6">
+        <div className="overflow-hidden rounded-3xl bg-[#0c1426] p-5 ring-1 ring-emerald-400/20 md:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
                 <div className="flex items-start gap-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/15 text-emerald-400">
@@ -1899,7 +1900,7 @@ function PilgrimPassPanel({
                     </div>
                 </div>
             ) : (
-                <div className="flex gap-3 rounded-2xl bg-amber-400/10 p-5 text-amber-200">
+                <div className="flex gap-3 rounded-2xl bg-[#4ea4f6]/10 p-5 text-[#b9dcff]">
                     <UserRound className="mt-0.5 h-5 w-5 shrink-0" />
                     <div>
                         <p className="font-bold">{isEn ? 'Pass unavailable' : 'Passe indisponível'}</p>

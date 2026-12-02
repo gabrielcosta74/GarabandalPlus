@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { EMAIL_BUTTON, EMAIL_FONTS, EMAIL_THEME } from './email/theme';
+import { renderShowroomBookingConfirmation, renderShowroomMemberReceipt } from "./email-showroom";
 import { APP_URL, ASSETS_URL } from "./config";
 import { applyStoreBookPromo, getStoreBookPromoRemainingMs, STORE_BOOK_PROMO } from "./store-promo";
 import { renderMarian2027EditorialEmail } from "./marian-2027-email-design";
@@ -1737,57 +1738,8 @@ export const renderMembershipEmail = (payload: MembershipNotificationInput) => {
   };
 };
 
-export const renderMemberReceiptEmail = (payload: MemberReceiptInput) => {
-  const locale = payload.locale === "en" ? "en" : "pt";
-  const isEn = locale === "en";
-  const memberLabel = payload.memberName || (isEn ? "Dear Member" : "membro(a) do Apostolado");
-  const amountText = formatCurrency(payload.amount, payload.currency || "EUR", locale);
-
-  return {
-    subject: isEn ? `Your membership is confirmed — receipt` : `A sua anuidade está confirmada — recibo`,
-    html: Layout({
-      title: isEn ? "Payment Receipt" : "Recibo de Pagamento",
-      preview: isEn ? `Confirmation of your annual membership payment.` : `Confirmação do pagamento da sua anuidade.`,
-      locale,
-      children: `
-                ${Header({
-        title: isEn ? "Payment Confirmed" : "Pagamento Confirmado",
-        subtitle: isEn ? "Thank you for walking with us." : "Obrigado por caminhar com a gente.",
-      })}
-                ${Section({
-        children: `
-                        ${Text(isEn ? `Hello <strong>${memberLabel}</strong>,` : `Olá <strong>${memberLabel}</strong>,`)}
-                        ${Text(isEn ? "We confirm your annual membership. You are a member of the Apostolate of Garabandal — and your contribution directly sustains the spread of Our Lady's message: every pilgrimage, every book, every soul that reaches Garabandal." : "Confirmamos a sua anuidade. É membro do Apostolado de Garabandal — e a sua contribuição sustenta diretamente a difusão da mensagem de Nossa Senhora: cada peregrinação, cada livro, cada alma que chega a Garabandal.")}
-                        
-                        ${payload.hasDiploma
-            ? `
-                            <div style="background:${COLORS.primaryLight};border:1px solid ${COLORS.primary};border-radius:12px;padding:16px;margin-bottom:24px;text-align:center;">
-                                <strong style="color:${COLORS.primary};display:block;margin-bottom:4px;">${isEn ? "Member Certificate" : "Diploma de Membro"}</strong>
-                                <span style="font-size:14px;">${isEn ? "Your digital member certificate is attached to this email." : "O seu diploma digital segue em anexo a este email."}</span>
-                            </div>
-                        `
-            : ""
-          }
-
-                        ${HeadingSmall(isEn ? "Transaction Details" : "Detalhes da Transação")}
-                        ${Card({
-            children: `
-                                ${InfoRow({ label: isEn ? "Member No." : "Nº de Membro", value: payload.memberNumber || "-" })}
-                                ${InfoRow({ label: isEn ? "Amount" : "Valor", value: amountText })}
-                                ${InfoRow({ label: isEn ? "Method" : "Método", value: payload.paymentMethod })}
-                                ${InfoRow({ label: isEn ? "Reference" : "Referência", value: payload.paymentReference || "-" })}
-                                ${InfoRow({ label: isEn ? "Date" : "Data", value: formatDate(payload.paidAt, locale), isLast: true })}
-                            `,
-          })}
-                        
-                        ${Button({ label: isEn ? "Go to Member Area" : "Aceder à Área de Membro", url: isEn ? `${APP_URL}/en/member` : `${APP_URL}/member` })}
-                        ${Text(isEn ? "May Our Lady of Garabandal bless you." : "Que Nossa Senhora de Garabandal o abençoe.", "text-align:center;font-style:italic;margin-top:24px;color:" + COLORS.textLight)}
-                    `,
-      })}
-            `,
-    }),
-  };
-};
+export const renderMemberReceiptEmail = (payload: MemberReceiptInput) =>
+  renderShowroomMemberReceipt({ ...payload, locale: payload.locale === "en" ? "en" : "pt" });
 
 const localizeFactPtEmailSourceLabel = (
   sourceLabel: string,
@@ -1939,79 +1891,7 @@ export const renderBookingConfirmationEmail = (payload: {
   magicLink: string;
   directBookingUrl?: string | null;
   locale?: 'pt' | 'en';
-}) => {
-  const registrationFee = Number(payload.amount) || 0;
-  const totalAmount = Number(payload.totalAmount) || 0;
-  const remainingAmount = Math.max(0, totalAmount - registrationFee);
-  const isEn = payload.locale === 'en';
-  const hasAutoLogin = Boolean(
-    payload.directBookingUrl && payload.directBookingUrl !== payload.magicLink,
-  );
-
-  const t = {
-    subject: isEn ? `Registration received: ${payload.pilgrimageName}` : `Inscrição recebida: ${payload.pilgrimageName}`,
-    title: isEn ? 'Registration Received' : 'Inscrição Recebida',
-    intro: isEn ? 'Your registration has been successfully recorded.' : 'A sua inscrição foi registada com sucesso.',
-    summary: isEn ? 'Here is a direct summary of the amounts:' : 'Para facilitar, deixamos o resumo de valores de forma direta:',
-    pilgrimage: isEn ? 'Pilgrimage' : 'Peregrinação',
-    regFee: isEn ? 'Registration Fee' : 'Taxa de Inscrição',
-    remaining: isEn ? 'Remaining Amount' : 'Valor Restante',
-    total: isEn ? 'Total (Registration Fee + Remaining Amount)' : 'Total (Taxa de Inscrição + Valor Restante)',
-    warning: isEn ? 'Attention: if the Registration Fee is not paid, the place is not confirmed and you may lose the spot.' : 'Atenção: se o sinal de inscrição não for pago, o lugar não fica confirmado e pode perder a vaga.',
-    cta: hasAutoLogin
-      ? isEn
-        ? 'Use the secure button below. It signs you in automatically and opens the payment area:'
-        : 'Use o botão seguro abaixo. Ele inicia a sessão automaticamente e abre a área de pagamentos:'
-      : isEn
-        ? 'Use the secure button below to open your registration and complete the payment:'
-        : 'Use o botão seguro abaixo para abrir a sua inscrição e concluir o pagamento:',
-    ctaButton: registrationFee > 0
-      ? (isEn ? 'Pay Registration Fee Now' : 'Pagar Sinal Agora')
-      : (isEn ? 'Open My Registration' : 'Abrir a Minha Inscrição'),
-  };
-
-  return {
-    subject: t.subject,
-    html: Layout({
-      title: t.title,
-      locale: isEn ? 'en' : 'pt',
-      children: `
-                ${Header({
-        title: t.title,
-        subtitle: payload.pilgrimageName,
-      })}
-                ${Section({
-        children: `
-                        ${Text(t.intro)}
-                        ${Text(t.summary)}
-                        ${Card({
-          children: `
-                                ${InfoRow({ label: t.pilgrimage, value: payload.pilgrimageName })}
-                                ${InfoRow({ label: t.regFee, value: formatCurrency(registrationFee) })}
-                                ${InfoRow({ label: t.remaining, value: formatCurrency(remainingAmount) })}
-                                ${InfoRow({ label: t.total, value: formatCurrency(totalAmount), isLast: true })}
-                            `,
-        })}
-                        ${Card({
-          children: `
-                                <p style="margin:0;color:${COLORS.error};font-weight:700;">
-                                    ${t.warning}
-                                </p>
-                            `,
-        })}
-                        ${Text(t.cta)}
-                        ${Button({ label: t.ctaButton, url: payload.magicLink })}
-                        ${DirectBookingFallback({
-                          primaryUrl: payload.magicLink,
-                          directUrl: payload.directBookingUrl,
-                          locale: isEn ? 'en' : 'pt',
-                        })}
-                    `,
-      })}
-            `,
-    }),
-  };
-};
+}) => renderShowroomBookingConfirmation(payload);
 
 export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
   const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';

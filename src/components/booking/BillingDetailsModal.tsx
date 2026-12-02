@@ -114,7 +114,7 @@ export default function BillingDetailsModal({
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
                   <ReceiptText className="h-5 w-5" />
                 </span>
                 <div>
@@ -148,7 +148,7 @@ export default function BillingDetailsModal({
                     value={form.name}
                     onChange={(event) => update('name', event.target.value)}
                     autoComplete="name"
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
                 </label>
 
@@ -159,7 +159,7 @@ export default function BillingDetailsModal({
                     value={form.email}
                     onChange={(event) => update('email', event.target.value)}
                     autoComplete="email"
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
                 </label>
 
@@ -171,7 +171,7 @@ export default function BillingDetailsModal({
                     value={form.address}
                     onChange={(event) => update('address', event.target.value)}
                     autoComplete="street-address"
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
                 </label>
 
@@ -188,7 +188,7 @@ export default function BillingDetailsModal({
                     inputMode={getPostalInputMode(form.country)}
                     autoComplete="postal-code"
                     placeholder={countryMeta?.postalPlaceholder}
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
                 </label>
 
@@ -200,7 +200,7 @@ export default function BillingDetailsModal({
                     value={form.city}
                     onChange={(event) => update('city', event.target.value)}
                     autoComplete="address-level2"
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
                 </label>
 
@@ -215,7 +215,7 @@ export default function BillingDetailsModal({
                       update('postalCode', '');
                     }}
                     autoComplete="country"
-                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:bg-white focus:ring-4 focus:ring-amber-100"
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   >
                     <option value="">
                       {isEnglish ? 'Select country' : 'Seleciona o país'}
@@ -245,7 +245,7 @@ export default function BillingDetailsModal({
                     type="checkbox"
                     checked={form.taxIdRequested}
                     onChange={(event) => update('taxIdRequested', event.target.checked)}
-                    className="mt-1 h-5 w-5 rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+                    className="mt-1 h-5 w-5 rounded border-slate-300 text-blue-500 focus:ring-[#4ea4f6]"
                   />
                 </label>
 
@@ -257,7 +257,7 @@ export default function BillingDetailsModal({
                       onChange={(event) => update('nif', event.target.value)}
                       inputMode="numeric"
                       autoComplete="off"
-                      className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none transition focus:border-amber-400 focus:ring-4 focus:ring-amber-100"
+                      className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none transition focus:border-[#4ea4f6] focus:ring-4 focus:ring-blue-100"
                     />
                   </label>
                 )}

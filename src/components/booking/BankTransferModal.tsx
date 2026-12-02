@@ -153,17 +153,17 @@ export default function BankTransferModal({
                                 )}
 
                                 {/* Instructions */}
-                                <div className="bg-amber-50 rounded-2xl p-5 border border-amber-100 space-y-3">
+                                <div className="bg-blue-50 rounded-2xl p-5 border border-blue-100 space-y-3">
                                     <div className="flex items-start gap-3">
-                                        <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                                        <AlertCircle className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                                         <div className="space-y-1">
-                                            <h4 className="font-bold text-amber-900 text-sm">{isEn ? 'Important Steps' : 'Passos Importantes'}</h4>
-                                            <ul className="text-sm text-amber-800 space-y-1 list-disc list-inside">
+                                            <h4 className="font-bold text-blue-900 text-sm">{isEn ? 'Important Steps' : 'Passos Importantes'}</h4>
+                                            <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                                                 <li>{isEn ? 'Transfer the exact amount.' : 'Realize a transferência do valor exato.'}</li>
                                                 <li>{isEn ? 'Keep the receipt (PDF or photo).' : 'Guarde o comprovativo (PDF ou Foto).'}</li>
                                                 <li>{isEn ? 'Send the receipt using the button below so the payment can enter validation.' : 'Envie o comprovativo no botão abaixo para o pagamento entrar em validação.'}</li>
                                             </ul>
-                                            <p className="text-xs text-amber-900 font-semibold pt-1">
+                                            <p className="text-xs text-blue-900 font-semibold pt-1">
                                                 {isEn ? 'Without an uploaded receipt, the administrative team does not receive any validation request.' : 'Sem comprovativo enviado, a equipa administrativa não recebe nenhum pedido de validação.'}
                                             </p>
                                         </div>

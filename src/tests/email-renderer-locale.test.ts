@@ -3,6 +3,7 @@ import {
   renderDonationReceiptEmail,
   renderMemberReceiptEmail,
 } from '../lib/email-renderer';
+import { MEMBER_WHATSAPP_INVITE_URL } from '../lib/member-whatsapp-invite';
 
 describe('email renderer locale', () => {
   it('renders donation receipts in English when locale is en', () => {
@@ -23,7 +24,7 @@ describe('email renderer locale', () => {
     expect(email.html).not.toContain('Doação registada com sucesso');
   });
 
-  it('renders member receipts in English when locale is en', () => {
+  it.each(['new', 'renewal'] as const)('renders %s member receipts in English', (kind) => {
     const email = renderMemberReceiptEmail({
       toEmail: 'member@example.com',
       memberName: 'John',
@@ -34,16 +35,25 @@ describe('email renderer locale', () => {
       paymentReference: 'reduniq_test',
       nextQuotaDate: '2027-04-19',
       paidAt: '2026-04-19T12:00:00Z',
-      kind: 'new',
+      kind,
       hasDiploma: true,
       locale: 'en',
     });
 
-    expect(email.subject).toContain('Apostolate Receipt');
+    expect(email.subject).toBe('Your membership is confirmed — receipt');
     expect(email.html).toContain('Payment Confirmed');
     expect(email.html).toContain('Member Certificate');
     expect(email.html).toContain('/en/member');
     expect(email.html).not.toContain('Pagamento Confirmado');
+    if (kind === 'new') {
+      expect(email.html).toContain('href="https://apostoladodegarabandal.com/en/app?src=membership_email"');
+      expect(email.html).toContain('Sign in with the same email address you used to become a member.');
+      expect(email.html).toContain(`href="${MEMBER_WHATSAPP_INVITE_URL}"`);
+      expect(email.html).toContain('Join the WhatsApp group');
+    } else {
+      expect(email.html).not.toContain('src=membership_email');
+      expect(email.html).not.toContain(MEMBER_WHATSAPP_INVITE_URL);
+    }
   });
 
   it('keeps Portuguese as the default locale', () => {

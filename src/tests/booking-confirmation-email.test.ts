@@ -26,6 +26,9 @@ describe('booking confirmation email', () => {
     expect(email.html).toContain(`href="${bookingUrl.replace(/&/g, '&amp;')}"`);
     expect(email.html).toContain('inicia a sessão automaticamente');
     expect(email.html).toContain('abra diretamente a sua inscrição aqui');
+    expect(email.html).toContain('Entre com o mesmo email usado nesta inscrição');
+    expect(email.html).toContain('href="https://apostoladodegarabandal.com/app?src=booking_email"');
+    expect(email.html.indexOf('Pagar Sinal Agora')).toBeLessThan(email.html.indexOf('Instalar Garabandal+'));
   });
 
   it('does not promise automatic login when only the booking-scoped fallback is available', () => {
@@ -60,5 +63,7 @@ describe('booking confirmation email', () => {
     expect(email.html).not.toContain('Precisa de ajuda?');
     expect(email.html).not.toContain('Fale com a gente');
     expect(email.html).not.toContain('Gerir Inscrição');
+    expect(email.html).toContain('Sign in with the same email address used for this registration');
+    expect(email.html).toContain('href="https://apostoladodegarabandal.com/en/app?src=booking_email"');
   });
 });

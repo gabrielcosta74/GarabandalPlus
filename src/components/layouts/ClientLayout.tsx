@@ -36,7 +36,9 @@ export default function ClientLayout({
     const isEarlyAccessLanding = pathname === '/acesso-antecipado' || pathname?.startsWith('/acesso-antecipado/');
     const isCheckinForm = pathname?.startsWith('/dados-check-in/');
     const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register)(?:\/|$)/.test(pathname || '');
-    const suppressSenderPopup = isAdmin || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
+    const isBookingAppPreview = process.env.NODE_ENV === 'development' && pathname === '/dev/booking-app-preview';
+    const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
+    const suppressSenderPopup = isAdmin || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
     const hideHeader = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
     const hideFooter = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
 
@@ -46,7 +48,7 @@ export default function ClientLayout({
         const hiddenElements = new Set<HTMLElement>();
         const hideSenderPopup = () => {
             document
-                .querySelectorAll<HTMLElement>('.sender-form-modal, .sender-modal-background, [class*="sender-subs-popup-form-"]')
+                .querySelectorAll<HTMLElement>('.sender-form-modal, .sender-modal-background, [class*="sender-subs-popup-form-"], #sender-universal ~ iframe')
                 .forEach((element) => {
                     hiddenElements.add(element);
                     element.style.setProperty('display', 'none', 'important');

@@ -8,6 +8,7 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
 import { captureStoreEvent } from '../../lib/analytics';
+import MemberWelcome from '../../components/membership/MemberWelcome';
 
 export default function ThankYouPage() {
   const { refreshMemberData } = useAuth();
@@ -265,6 +266,10 @@ export default function ThankYouPage() {
     );
   }
 
+  if (type === 'membership' && !headerFailed && (!isReduniq || isReduniqSuccess)) {
+    return <MemberWelcome locale={locale} memberPath={memberPath} rightsPath={rightsPath} memberNumber={memberNumber} />;
+  }
+
   return (
     <main className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-4 relative overflow-hidden text-slate-200">
 
@@ -331,7 +336,7 @@ export default function ThankYouPage() {
         </div>
 
         {/* Details / Next Steps */}
-        <div className="p-8 md:p-10 bg-[#111]">
+        <div className={`bg-[#111] ${type === 'membership' ? 'p-4 sm:p-8' : 'p-8'} md:p-10`}>
           {type === 'store' && !headerFailed && !accountExists && (
             <div className="mb-8 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6">
               <div className="font-bold text-amber-200 mb-2">{isEn ? 'Next step to attach your order' : 'Próximo passo para associar a encomenda'}</div>

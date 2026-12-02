@@ -58,7 +58,7 @@ export default function BookingTabs({
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => onChange(tab.id)}
                         className={`flex min-h-11 items-center justify-center gap-2 rounded-full px-2 sm:px-4 text-xs sm:text-sm font-semibold transition-colors ${isActive
-                            ? 'bg-amber-400 text-slate-950'
+                            ? 'bg-white text-[#0b1220]'
                             : 'text-white/55 hover:bg-white/[0.06] hover:text-white'
                             }`}
                     >

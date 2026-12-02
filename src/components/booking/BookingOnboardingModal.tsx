@@ -1,23 +1,17 @@
 "use client";
 
-import { Dialog } from '@headlessui/react';
 import Image from 'next/image';
-import {
-    AlertTriangle,
-    CalendarClock,
-    CheckCircle2,
-    CreditCard,
-    Download,
-    Landmark,
-    Mail,
-    Menu,
-    PlayCircle,
-    Share2,
-    Smartphone,
-    X,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Dialog } from '@headlessui/react';
+import { motion } from 'framer-motion';
+import { AlertTriangle, ArrowUpRight, Check, Clock, Hourglass, Mail, Monitor, Play, Smartphone } from 'lucide-react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { useLocale } from '../../contexts/LocaleContext';
+import { useAppInstallQr } from '../promo/AppInstallInvite';
+import { GLASS, Glow, Showroom, SPRING, useShowroomMotion, type ShowroomStep } from '../showroom/Showroom';
+import { APP_INSTALL_ICON } from '../../lib/app-install-copy';
+import { appShortLink } from '../../lib/app-links';
+import { PILGRIMAGE_COLLAGE_PHOTOS } from '../../lib/pilgrimage-collage-photos';
 import {
     daysBetweenUtc,
     getRegistrationFeeDueDate,
@@ -31,49 +25,171 @@ interface BookingOnboardingModalProps {
     isRegistrationFeePaid?: boolean;
     isReceiptUnderReview?: boolean;
     isNewAccount?: boolean;
+    bookingId: string;
+    showAppIntro?: boolean;
+    forceAppIntro?: boolean;
 }
 
-interface BeforeInstallPromptEvent extends Event {
-    prompt: () => Promise<void>;
-    userChoice: Promise<{
-        outcome: 'accepted' | 'dismissed';
-        platform: string;
-    }>;
-}
+export const bookingAppIntroKey = (bookingId: string) => `garabandal-booking-app-intro:v1:${bookingId}`;
 
-type NavigatorWithStandalone = Navigator & { standalone?: boolean };
-
-const INSTALL_STEP_SKIPPED_KEY = 'garabandal-payment-install-step-skipped';
-
-const DATE_FORMATTERS = {
-    pt: new Intl.DateTimeFormat('pt-BR', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }),
-    en: new Intl.DateTimeFormat('en-GB', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }),
+const LONG_DATE = {
+    pt: new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' }),
+    en: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }),
+};
+const SHORT_DATE = {
+    pt: new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }),
+    en: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }),
 };
 
-const SHORT_DATE_FORMATTERS = {
-    pt: new Intl.DateTimeFormat('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }),
-    en: new Intl.DateTimeFormat('en-GB', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }),
-};
+const COPY = {
+    pt: {
+        dialogTitle: 'Sua inscrição foi recebida',
+        next: 'Continuar',
+        back: 'Voltar',
+        close: 'Fechar',
+        payNowTop: 'Pagar agora',
+        progress: (n: number, total: number) => `Passo ${n} de ${total}`,
+        newAccount: 'Criamos sua conta com o email da inscrição.',
+        pass: {
+            label: 'Peregrinação',
+            received: 'Inscrição recebida',
+            payBy: 'Pague a taxa até',
+            paid: 'Taxa paga',
+            review: 'Comprovante em análise',
+            daysLeft: (d: number) => d === 0 ? 'Último dia' : d === 1 ? 'Falta 1 dia' : `Faltam ${d} dias`,
+            overdue: 'Prazo terminado',
+        },
+        received: {
+            kicker: 'Inscrição recebida',
+            title: 'Falta só garantir sua vaga',
+            overdueTitle: 'O prazo de 5 dias terminou',
+            text: 'Pague a taxa de inscrição até 5 dias depois da inscrição. Até lá, a vaga ainda não está garantida.',
+        },
+        paid: {
+            kicker: 'Taxa de inscrição paga',
+            title: 'Sua vaga está garantida',
+            text: 'As próximas parcelas são pagas por você, uma de cada vez. Veja como.',
+        },
+        review: {
+            kicker: 'Comprovante recebido',
+            title: 'Estamos validando seu pagamento',
+            text: 'Não faça nem envie o mesmo pagamento de novo enquanto ele estiver em análise.',
+        },
+        how: {
+            kicker: 'Como pagar',
+            title: 'Três passos simples',
+            steps: [
+                ['Confira o valor', 'O valor em destaque é o que você paga agora.'],
+                ['Escolha como pagar', 'Online, ou por transferência bancária.'],
+                ['Transferência? Envie o comprovante', 'Sem comprovante não conseguimos validar.'],
+            ],
+            video: 'Ver em vídeo',
+            videoLength: '25 s',
+            videoFallback: 'Seu navegador não consegue reproduzir este vídeo.',
+        },
+        app: {
+            kicker: 'Garabandal+',
+            title: 'Sua peregrinação no celular',
+            text: 'Inscrição, pagamentos e prazos sempre à mão. Entre com o email da inscrição.',
+            cta: 'Instalar para continuar',
+            qr: 'Aponte a câmera do celular',
+            qrAlt: 'Código QR para instalar Garabandal+',
+        },
+        ways: {
+            kicker: 'Próximas parcelas',
+            title: 'Como voltar para pagar',
+            text: 'Não há cobrança automática. Escolha um destes caminhos:',
+            fastest: 'Mais fácil',
+            items: [
+                ['Pelo email', 'Abra o email da inscrição e toque no botão de pagamento. Não achou? Veja em Spam ou Promoções.'],
+                ['Pelo app Garabandal+', 'Entre com o email da inscrição → Peregrinações → sua reserva → Pagar agora.'],
+                ['Pelo site', 'Entre com o mesmo email → Menu → Minhas inscrições → Pagar agora.'],
+            ],
+            installApp: 'Instalar o app',
+            openSite: 'Abrir Minhas inscrições',
+            sitePath: '/peregrinacoes/minhas-inscricoes',
+            payNow: 'Pagar a taxa agora',
+            payLater: (date: string | null) => date ? `Pagar depois · até ${date}` : 'Pagar depois',
+            viewPayments: 'Ver meus pagamentos',
+            understood: 'Entendi',
+        },
+    },
+    en: {
+        dialogTitle: 'Your registration was received',
+        next: 'Continue',
+        back: 'Back',
+        close: 'Close',
+        payNowTop: 'Pay now',
+        progress: (n: number, total: number) => `Step ${n} of ${total}`,
+        newAccount: 'We created your account with your registration email.',
+        pass: {
+            label: 'Pilgrimage',
+            received: 'Registration received',
+            payBy: 'Pay the fee by',
+            paid: 'Fee paid',
+            review: 'Receipt under review',
+            daysLeft: (d: number) => d === 0 ? 'Last day' : d === 1 ? '1 day left' : `${d} days left`,
+            overdue: 'Deadline passed',
+        },
+        received: {
+            kicker: 'Registration received',
+            title: 'Now secure your place',
+            overdueTitle: 'The 5-day deadline has passed',
+            text: 'Pay the registration fee within 5 days of registering. Until then, your place is not yet secured.',
+        },
+        paid: {
+            kicker: 'Registration fee paid',
+            title: 'Your place is secured',
+            text: 'You pay each remaining installment yourself, one at a time. Here is how.',
+        },
+        review: {
+            kicker: 'Receipt received',
+            title: 'We are checking your payment',
+            text: 'Do not make or send the same payment again while it is under review.',
+        },
+        how: {
+            kicker: 'How to pay',
+            title: 'Three simple steps',
+            steps: [
+                ['Check the amount', 'The highlighted amount is what you pay now.'],
+                ['Choose how to pay', 'Online, or by bank transfer.'],
+                ['Bank transfer? Send the receipt', 'Without it we cannot confirm your payment.'],
+            ],
+            video: 'Watch the video',
+            videoLength: '25 s',
+            videoFallback: 'Your browser cannot play this video.',
+        },
+        app: {
+            kicker: 'Garabandal+',
+            title: 'Your pilgrimage on your phone',
+            text: 'Your booking, payments and deadlines always at hand. Sign in with your registration email.',
+            cta: 'Install to continue',
+            qr: 'Point your phone camera',
+            qrAlt: 'QR code to install Garabandal+',
+        },
+        ways: {
+            kicker: 'Next installments',
+            title: 'How to come back and pay',
+            text: 'There are no automatic charges. Pick one of these ways:',
+            fastest: 'Easiest',
+            items: [
+                ['By email', 'Open your registration email and tap the payment button. Can’t find it? Check Spam or Promotions.'],
+                ['In the Garabandal+ app', 'Sign in with your registration email → Pilgrimages → your booking → Pay now.'],
+                ['On the website', 'Sign in with the same email → Menu → My Registrations → Pay now.'],
+            ],
+            installApp: 'Install the app',
+            openSite: 'Open My Registrations',
+            sitePath: '/en/my-registrations',
+            payNow: 'Pay the fee now',
+            payLater: (date: string | null) => date ? `Pay later · by ${date}` : 'Pay later',
+            viewPayments: 'View my payments',
+            understood: 'Understood',
+        },
+    },
+} as const;
+
+type Copy = (typeof COPY)['pt' | 'en'];
+type PassState = 'due' | 'overdue' | 'paid' | 'review';
 
 export default function BookingOnboardingModal({
     isOpen,
@@ -83,471 +199,312 @@ export default function BookingOnboardingModal({
     isRegistrationFeePaid = false,
     isReceiptUnderReview = false,
     isNewAccount = false,
+    bookingId,
+    showAppIntro = false,
+    forceAppIntro = false,
 }: BookingOnboardingModalProps) {
     const { locale } = useLocale();
-    const isEn = locale === 'en';
-    const [mounted, setMounted] = useState(false);
+    const lang = locale === 'en' ? 'en' : 'pt';
+    const c = COPY[lang];
+    const reduceMotion = useShowroomMotion();
+    const qr = useAppInstallQr(lang, 'booking_modal');
     const [showInstallStep, setShowInstallStep] = useState(false);
-    const [showManualInstallSteps, setShowManualInstallSteps] = useState(false);
-    const [isIOS, setIsIOS] = useState(false);
-    const [isIOSSafari, setIsIOSSafari] = useState(false);
-    const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
-    useEffect(() => {
-        const navigatorWithStandalone = navigator as NavigatorWithStandalone;
-        const userAgent = navigator.userAgent;
-        const iPadDesktopMode = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-        const ios = /iPad|iPhone|iPod/.test(userAgent) || iPadDesktopMode;
-        const android = /Android/i.test(userAgent);
-        const standalone = window.matchMedia('(display-mode: standalone)').matches
-            || navigatorWithStandalone.standalone === true;
-        const iosSafari = ios
-            && /Safari/i.test(userAgent)
-            && !/CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV/i.test(userAgent);
-        const skippedThisSession = sessionStorage.getItem(INSTALL_STEP_SKIPPED_KEY) === 'true';
-
-        setIsIOS(ios);
-        setIsIOSSafari(iosSafari);
-        setShowInstallStep((ios || android) && !standalone && !skippedThisSession);
-        setMounted(true);
-
-        const handleBeforeInstallPrompt = (event: Event) => {
-            event.preventDefault();
-            setInstallPrompt(event as BeforeInstallPromptEvent);
-        };
-        const handleInstalled = () => {
-            setInstallPrompt(null);
-            setShowInstallStep(false);
-        };
-
-        window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-        window.addEventListener('appinstalled', handleInstalled);
-
-        return () => {
-            window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-            window.removeEventListener('appinstalled', handleInstalled);
-        };
-    }, []);
-
-    const continueToPaymentTutorial = () => {
-        sessionStorage.setItem(INSTALL_STEP_SKIPPED_KEY, 'true');
-        setShowInstallStep(false);
-        setShowManualInstallSteps(false);
-    };
-
-    const handleInstallClick = async () => {
-        if (installPrompt) {
-            try {
-                await installPrompt.prompt();
-                await installPrompt.userChoice;
-                setInstallPrompt(null);
-                continueToPaymentTutorial();
-            } catch {
-                setInstallPrompt(null);
-                setShowManualInstallSteps(true);
-            }
-            return;
+    useLayoutEffect(() => {
+        if (!isOpen) return;
+        try {
+            setShowInstallStep(showAppIntro && (forceAppIntro || localStorage.getItem(bookingAppIntroKey(bookingId)) !== 'seen'));
+        } catch {
+            setShowInstallStep(showAppIntro);
         }
+    }, [bookingId, forceAppIntro, isOpen, showAppIntro]);
 
-        setShowManualInstallSteps(true);
+    const markAppIntroSeen = () => {
+        try { localStorage.setItem(bookingAppIntroKey(bookingId), 'seen'); } catch { /* private mode */ }
+        setShowInstallStep(false);
     };
 
-    if (!mounted) return null;
+    const continueToPayment = () => {
+        if (showInstallStep) markAppIntroSeen();
+        onShowPayment();
+    };
 
-    const formatterKey = isEn ? 'en' : 'pt';
+    const closeModal = () => {
+        if (showInstallStep) markAppIntroSeen();
+        onClose();
+    };
+
     const dueDateValue = getRegistrationFeeDueDate(bookingCreatedAt);
     const dueDate = dueDateValue ? new Date(dueDateValue) : null;
     const daysLeft = dueDate ? daysBetweenUtc(new Date(), dueDate) : 5;
-    const formattedDueDate = dueDate
-        ? DATE_FORMATTERS[formatterKey].format(dueDate)
-        : null;
-    const shortDueDate = dueDate
-        ? SHORT_DATE_FORMATTERS[formatterKey].format(dueDate)
-        : null;
+    const longDue = dueDate ? LONG_DATE[lang].format(dueDate) : null;
+    const shortDue = dueDate ? SHORT_DATE[lang].format(dueDate) : null;
 
-    const deadlineTitle = daysLeft < 0
-        ? (isEn ? 'The 5-day deadline has passed' : 'O prazo de 5 dias terminou')
-        : daysLeft === 0
-            ? (isEn ? 'Today is the last day to secure your place' : 'Hoje é o último dia para garantir sua vaga')
-            : daysLeft === 1
-                ? (isEn ? '1 day left to secure your place' : 'Falta 1 dia para garantir sua vaga')
-                : (isEn
-                    ? `${daysLeft} days left to secure your place`
-                    : `Faltam ${daysLeft} dias para garantir sua vaga`);
+    const state: PassState = isReceiptUnderReview ? 'review' : isRegistrationFeePaid ? 'paid' : daysLeft < 0 ? 'overdue' : 'due';
+    const canPay = state === 'due' || state === 'overdue';
 
-    const videoSrc = isEn
-        ? '/videos/tutorial-payments-en.mp4'
-        : '/videos/tutorial-pagamentos-pt.mp4';
-    const videoPoster = isEn
-        ? '/videos/tutorial-payments-en.jpg'
-        : '/videos/tutorial-pagamentos-pt.jpg';
+    const first = state === 'review' ? c.review : state === 'paid' ? c.paid : {
+        kicker: c.received.kicker,
+        title: state === 'overdue' ? c.received.overdueTitle : c.received.title,
+        text: c.received.text,
+    };
+
+    const steps: ShowroomStep[] = [
+        {
+            id: 'received',
+            ...first,
+            hero: <PassCard copy={c} state={state} longDue={longDue} daysLeft={daysLeft} reduceMotion={reduceMotion} />,
+            ...(isNewAccount ? {
+                secondary: null,
+                footer: <p className="flex min-h-11 items-center justify-center text-center text-xs text-white/45">{c.newAccount}</p>,
+            } : {}),
+        },
+        {
+            id: 'how',
+            kicker: c.how.kicker,
+            title: c.how.title,
+            hero: <HowToPay copy={c} lang={lang} reduceMotion={reduceMotion} />,
+        },
+    ];
+
+    if (showInstallStep) {
+        steps.push({
+            id: 'app',
+            ...c.app,
+            hero: <AppBadge qr={qr} copy={c} reduceMotion={reduceMotion} />,
+            primary: { label: c.app.cta, externalHref: appShortLink(lang, 'booking_modal'), advance: true },
+        });
+    }
+
+    steps.push({
+        id: 'ways',
+        titleFirst: true,
+        kicker: c.ways.kicker,
+        title: c.ways.title,
+        text: c.ways.text,
+        hero: <ReturnWays copy={c} appHref={appShortLink(lang, 'booking_modal_ways')} reduceMotion={reduceMotion} />,
+        primary: canPay
+            ? { label: c.ways.payNow, onClick: continueToPayment }
+            : { label: state === 'review' ? c.ways.understood : c.ways.viewPayments, onClick: continueToPayment },
+        secondary: canPay ? { label: c.ways.payLater(shortDue), onClick: closeModal } : null,
+    });
 
     return (
-        <Dialog open={isOpen} onClose={onClose} className="relative z-[210]">
-            <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm" aria-hidden="true" />
-            <div className="fixed inset-0 flex items-end justify-center md:items-center md:p-6">
-                <Dialog.Panel className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl md:rounded-[30px]">
-                    <header className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 md:px-7 md:py-5">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                            {showInstallStep
-                                ? <Smartphone className="h-5 w-5" aria-hidden="true" />
-                                : <CreditCard className="h-5 w-5" aria-hidden="true" />}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                            {showInstallStep && (
-                                <p className="mb-1 text-[11px] font-black uppercase tracking-[0.16em] text-amber-700">
-                                    {isEn ? 'Step 1 of 2' : 'Passo 1 de 2'}
-                                </p>
-                            )}
-                            <Dialog.Title className="text-xl font-black leading-tight text-slate-950 md:text-2xl">
-                                {showInstallStep
-                                    ? (isEn ? 'Payments in one tap' : 'Pagamentos com 1 toque')
-                                    : isRegistrationFeePaid
-                                        ? (isEn ? 'How to manage your payments' : 'Como gerenciar seus pagamentos')
-                                        : (isEn ? 'Your registration was received' : 'Sua inscrição foi recebida')}
-                            </Dialog.Title>
-                            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-                                {showInstallStep
-                                    ? (isEn ? 'Keep Garabandal on your Home Screen.' : 'Guarde Garabandal na tela inicial.')
-                                    : isRegistrationFeePaid
-                                        ? (isEn ? 'See how to return here and pay future installments.' : 'Veja como voltar aqui e pagar as próximas parcelas.')
-                                        : (isEn ? 'Pay the registration fee to secure your place.' : 'Pague a taxa de inscrição para garantir sua vaga.')}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            aria-label={showInstallStep
-                                ? (isEn ? 'Close setup' : 'Fechar configuração')
-                                : (isEn ? 'Close payment tutorial' : 'Fechar tutorial de pagamentos')}
-                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900"
-                        >
-                            <X className="h-5 w-5" aria-hidden="true" />
-                        </button>
-                    </header>
-
-                    {showInstallStep ? (
-                        <div className="overflow-y-auto overscroll-contain px-5 py-5 md:px-7 md:py-9">
-                            <div className="mx-auto flex max-w-md flex-col items-center text-center">
-                                <div className="relative mb-4">
-                                    <div className="absolute inset-0 scale-125 rounded-[28px] bg-amber-200/50 blur-xl" aria-hidden="true" />
-                                    <Image
-                                        src="/icon-192.png"
-                                        alt="Garabandal"
-                                        width={72}
-                                        height={72}
-                                        className="relative rounded-[22px] shadow-lg ring-1 ring-slate-900/10"
-                                    />
-                                </div>
-
-                                {!showManualInstallSteps ? (
-                                    <>
-                                        <p className="max-w-sm text-base font-semibold leading-relaxed text-slate-700">
-                                            {isEn
-                                                ? 'No need to search for the email when it is time to pay the next installment.'
-                                                : 'Assim você não precisa procurar o e-mail para pagar as próximas parcelas.'}
-                                        </p>
-                                        <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                            {isEn ? 'Free and does not make any payment' : 'É gratuito e não realiza nenhum pagamento'}
-                                        </p>
-                                    </>
-                                ) : (
-                                    <div className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
-                                        {isIOS && !isIOSSafari ? (
-                                            <>
-                                                <p className="font-black text-slate-950">
-                                                    {isEn ? 'Open this page in Safari' : 'Abra esta página no Safari'}
-                                                </p>
-                                                <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-600">
-                                                    {isEn
-                                                        ? 'Copy this page link, open it in Safari, then use Share → Add to Home Screen.'
-                                                        : 'Copie o link desta página, abra no Safari e use Partilhar → Adicionar ao ecrã principal.'}
-                                                </p>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <p className="mb-2.5 font-black text-slate-950">
-                                                    {isIOS
-                                                        ? (isEn ? 'Follow these 4 steps' : 'Siga estes 4 passos')
-                                                        : (isEn ? 'Follow these 3 steps' : 'Siga estes 3 passos')}
-                                                </p>
-                                                <ol className="space-y-2.5">
-                                                    {[
-                                                        isIOS
-                                                            ? (isEn ? 'Tap Share in Safari.' : 'Toque em Partilhar no Safari.')
-                                                            : (isEn ? 'Open the browser menu (⋮).' : 'Abra o menu do navegador (⋮).'),
-                                                        isEn ? 'Choose “Add to Home Screen”.' : 'Escolha “Adicionar ao ecrã principal”.',
-                                                        ...(isIOS
-                                                            ? [isEn ? 'Turn on “Open as Web App”.' : 'Ative “Abrir como app web”.']
-                                                            : []),
-                                                        isEn ? 'Tap “Add”.' : 'Toque em “Adicionar”.',
-                                                    ].map((instruction, index) => (
-                                                        <li key={instruction} className="flex items-center gap-3 text-sm font-semibold text-slate-700">
-                                                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-slate-950">
-                                                                {index + 1}
-                                                            </span>
-                                                            <span>{instruction}</span>
-                                                        </li>
-                                                    ))}
-                                                </ol>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                    <div className="overflow-y-auto overscroll-contain px-5 py-5 md:px-7 md:py-6">
-                        {isNewAccount && (
-                            <div className="mb-5 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-                                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
-                                <p className="text-sm leading-relaxed">
-                                    {isEn
-                                        ? 'Your account was created automatically. Use the same email address whenever you return to the website.'
-                                        : 'Sua conta foi criada automaticamente. Sempre use o mesmo e-mail da inscrição para entrar no site.'}
-                                </p>
-                            </div>
-                        )}
-
-                        <div className="grid items-start gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:gap-7">
-                            <section aria-labelledby="payment-video-title">
-                                <div className="mb-3 flex items-center gap-2">
-                                    <PlayCircle className="h-5 w-5 text-amber-700" aria-hidden="true" />
-                                    <h3 id="payment-video-title" className="font-extrabold text-slate-950">
-                                        {isEn ? 'Watch the 25-second video' : 'Veja o vídeo de 25 segundos'}
-                                    </h3>
-                                </div>
-                                <video
-                                    key={videoSrc}
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    poster={videoPoster}
-                                    className="mx-auto max-h-[330px] w-auto max-w-full rounded-2xl bg-slate-950 shadow-lg ring-1 ring-slate-900/10 md:max-h-[440px]"
-                                >
-                                    <source src={videoSrc} type="video/mp4" />
-                                    {isEn
-                                        ? 'Your browser cannot play this tutorial video.'
-                                        : 'Seu navegador não consegue reproduzir este vídeo.'}
-                                </video>
-                            </section>
-
-                            <div className="space-y-4">
-                                {isReceiptUnderReview ? (
-                                    <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-950">
-                                        <p className="flex items-center gap-2 font-black">
-                                            <CheckCircle2 className="h-5 w-5 text-blue-700" aria-hidden="true" />
-                                            {isEn ? 'Receipt under review' : 'Comprovante em análise'}
-                                        </p>
-                                        <p className="mt-2 text-sm leading-relaxed text-blue-900/80">
-                                            {isEn
-                                                ? 'We received your receipt. Do not make or submit the same payment again while it is being reviewed.'
-                                                : 'Recebemos seu comprovante. Não faça nem envie o mesmo pagamento novamente enquanto ele estiver em análise.'}
-                                        </p>
-                                    </div>
-                                ) : isRegistrationFeePaid ? (
-                                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
-                                        <p className="flex items-center gap-2 font-black">
-                                            <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-                                            {isEn ? 'Registration fee paid' : 'Taxa de inscrição paga'}
-                                        </p>
-                                        <p className="mt-2 text-sm leading-relaxed text-emerald-900/80">
-                                            {isEn
-                                                ? 'Your registration fee is settled. Remember that future installments are still paid manually.'
-                                                : 'Sua taxa de inscrição está paga. Lembre-se de que as próximas parcelas continuam sendo pagas manualmente.'}
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <div className={`rounded-2xl border p-4 ${
-                                        daysLeft < 0
-                                            ? 'border-red-200 bg-red-50 text-red-950'
-                                            : 'border-amber-300 bg-amber-50 text-amber-950'
-                                    }`}>
-                                        <p className="flex items-start gap-2 font-black leading-snug">
-                                            {daysLeft < 0
-                                                ? <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" aria-hidden="true" />
-                                                : <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />}
-                                            {deadlineTitle}
-                                        </p>
-                                        <p className="mt-2 text-sm font-semibold leading-relaxed opacity-80">
-                                            {isEn
-                                                ? <>The fee must be paid within 5 days of registration. Until then, your place is <strong>not yet secured</strong>.</>
-                                                : <>A taxa deve ser paga até 5 dias após a inscrição. Até lá, sua vaga <strong>ainda não está garantida</strong>.</>}
-                                        </p>
-                                        {formattedDueDate && (
-                                            <p className="mt-2 text-sm font-black">
-                                                {isEn ? `Pay by ${formattedDueDate}.` : `Pague até ${formattedDueDate}.`}
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-
-                                <section aria-labelledby="payment-steps-title">
-                                    <h3 id="payment-steps-title" className="text-base font-black text-slate-950">
-                                        {isEn ? 'It works in 3 simple steps' : 'Funciona em 3 passos simples'}
-                                    </h3>
-                                    <ol className="mt-3 space-y-3">
-                                        <li className="flex gap-3">
-                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-black text-white">1</span>
-                                            <p className="text-sm leading-relaxed text-slate-600">
-                                                {isEn
-                                                    ? <><strong className="text-slate-950">Check the amount.</strong> The large amount on the payment page is what you need to pay now.</>
-                                                    : <><strong className="text-slate-950">Confira o valor.</strong> O valor grande na área de pagamento é o que você precisa pagar agora.</>}
-                                            </p>
-                                        </li>
-                                        <li className="flex gap-3">
-                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-black text-white">2</span>
-                                            <p className="text-sm leading-relaxed text-slate-600">
-                                                {isEn
-                                                    ? <><strong className="text-slate-950">Choose how to pay.</strong> Pay online, or use bank transfer and upload the receipt.</>
-                                                    : <><strong className="text-slate-950">Escolha como pagar.</strong> Pague online ou faça uma transferência e envie o comprovante.</>}
-                                            </p>
-                                        </li>
-                                        <li className="flex gap-3">
-                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-black text-white">3</span>
-                                            <p className="text-sm leading-relaxed text-slate-600">
-                                                {isEn
-                                                    ? <><strong className="text-slate-950">Return for each installment.</strong> There are no automatic charges. Every future payment must be made manually.</>
-                                                    : <><strong className="text-slate-950">Volte para cada parcela.</strong> Não existe débito automático. Todos os pagamentos futuros devem ser feitos manualmente.</>}
-                                            </p>
-                                        </li>
-                                    </ol>
-                                </section>
-
-                                <section aria-labelledby="return-title">
-                                    <h3 id="return-title" className="font-black text-slate-950">
-                                        {isEn ? '2 easy ways to return and pay' : '2 formas fáceis de voltar e pagar'}
-                                    </h3>
-                                    <div className="mt-3 space-y-3">
-                                        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
-                                            <div className="flex items-start gap-3">
-                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950">
-                                                    <Mail className="h-5 w-5" aria-hidden="true" />
-                                                </span>
-                                                <div>
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <p className="font-black text-slate-950">
-                                                            {isEn ? '1. Use the email link' : '1. Use o link do e-mail'}
-                                                        </p>
-                                                        <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-amber-950">
-                                                            {isEn ? 'Fastest' : 'Mais rápido'}
-                                                        </span>
-                                                    </div>
-                                                    <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-600">
-                                                        {isEn
-                                                            ? <>We sent you an email from the Garabandal Apostolate with a secure direct link. Tap the yellow button in that email to open your registration directly in the payment area.</>
-                                                            : <>Enviamos um e-mail do Apostolado de Garabandal com um link direto e seguro. Toque no botão amarelo desse e-mail para abrir sua inscrição diretamente na área de pagamento.</>}
-                                                    </p>
-                                                    <p className="mt-2 text-sm font-black leading-relaxed text-amber-900">
-                                                        {isEn
-                                                            ? 'Cannot find it? Check Spam, Junk or Promotions.'
-                                                            : 'Não encontrou? Confira Spam, Lixo eletrônico ou Promoções.'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                            <div className="flex items-start gap-3">
-                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                                                    <Menu className="h-5 w-5" aria-hidden="true" />
-                                                </span>
-                                                <div>
-                                                    <p className="font-black text-slate-950">
-                                                        {isEn ? '2. Return through the website' : '2. Volte pelo site'}
-                                                    </p>
-                                                    <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-600">
-                                                        {isEn
-                                                            ? <>Sign in with the same email → tap <strong>Menu</strong> in the bottom-right corner → <strong>My Registrations</strong> → choose the pilgrimage → <strong>Pay Now</strong>.</>
-                                                            : <>Entre com o mesmo e-mail → toque em <strong>Menu</strong>, no canto inferior direito → <strong>Minhas Inscrições</strong> → escolha a peregrinação → <strong>Pagar Agora</strong>.</>}
-                                                    </p>
-                                                    <p className="mt-2 text-xs font-semibold leading-relaxed text-slate-500">
-                                                        {isEn
-                                                            ? 'On a computer, open your account menu and choose “My Registrations”.'
-                                                            : 'No computador, abra o menu da sua conta e escolha “Minhas Inscrições”.'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </section>
-
-                                <div className="flex items-start gap-3 rounded-2xl bg-slate-950 p-4 text-white">
-                                    <Landmark className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
-                                    <p className="text-sm leading-relaxed text-white/75">
-                                        {isEn
-                                            ? <><strong className="text-white">Bank transfer:</strong> making the transfer is not enough. You must return and upload the receipt so the team can review it.</>
-                                            : <><strong className="text-white">Transferência:</strong> fazer a transferência não é suficiente. Você precisa voltar e enviar o comprovante para a equipe validar.</>}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    )}
-
-                    {showInstallStep ? (
-                        <footer className="flex shrink-0 flex-col gap-2 border-t border-slate-100 bg-white px-5 py-4 md:px-7">
-                            {!showManualInstallSteps ? (
-                                <button
-                                    type="button"
-                                    onClick={handleInstallClick}
-                                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-black text-slate-950 shadow-md transition-colors hover:bg-amber-300"
-                                >
-                                    {isIOS
-                                        ? <Share2 className="h-5 w-5" aria-hidden="true" />
-                                        : <Download className="h-5 w-5" aria-hidden="true" />}
-                                    {isIOS
-                                        ? (isEn ? 'Show me how' : 'Mostrar como adicionar')
-                                        : (isEn ? 'Add to Home Screen' : 'Adicionar à tela inicial')}
-                                </button>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={continueToPaymentTutorial}
-                                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-black text-slate-950 shadow-md transition-colors hover:bg-amber-300"
-                                >
-                                    <CreditCard className="h-5 w-5" aria-hidden="true" />
-                                    {isEn ? 'Continue to payment' : 'Continuar para o pagamento'}
-                                </button>
-                            )}
-                            {!showManualInstallSteps && (
-                                <button
-                                    type="button"
-                                    onClick={continueToPaymentTutorial}
-                                    className="min-h-10 px-4 text-sm font-bold text-slate-500 transition-colors hover:text-slate-950"
-                                >
-                                    {isEn ? 'Continue without adding' : 'Continuar sem adicionar'}
-                                </button>
-                            )}
-                        </footer>
-                    ) : (
-                    <footer className="grid shrink-0 gap-2 border-t border-slate-100 bg-white px-5 py-4 sm:grid-cols-2 md:px-7">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="min-h-12 rounded-xl border border-slate-200 px-4 text-sm font-extrabold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-950"
-                        >
-                            {!isRegistrationFeePaid && shortDueDate
-                                ? (isEn ? `Pay later · by ${shortDueDate}` : `Pagar depois · até ${shortDueDate}`)
-                                : (isEn ? 'Close tutorial' : 'Fechar tutorial')}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onShowPayment}
-                            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-black text-slate-950 shadow-md transition-colors hover:bg-amber-300"
-                        >
-                            <CreditCard className="h-5 w-5" aria-hidden="true" />
-                            {isReceiptUnderReview
-                                ? (isEn ? 'Understood' : 'Entendi')
-                                : isRegistrationFeePaid
-                                    ? (isEn ? 'View my payments' : 'Ver meus pagamentos')
-                                    : (isEn ? 'Pay the registration fee now' : 'Pagar a taxa agora')}
-                        </button>
-                    </footer>
-                    )}
+        <Dialog open={isOpen} onClose={closeModal} className="relative z-[210]">
+            <div className="fixed inset-0 bg-[#02050c]/80 backdrop-blur-sm" aria-hidden="true" />
+            <div className="fixed inset-0 flex items-stretch justify-center md:items-center md:p-6">
+                <Dialog.Panel className="h-[100dvh] w-full overflow-hidden bg-[#060a14] md:h-[min(820px,92dvh)] md:max-w-[440px] md:rounded-[32px] md:shadow-[0_40px_120px_-30px_rgba(53,99,233,0.45)] md:ring-1 md:ring-white/10">
+                    <Dialog.Title className="sr-only">{c.dialogTitle}</Dialog.Title>
+                    <Showroom
+                        steps={steps}
+                        ariaLabel={c.dialogTitle}
+                        labels={{ next: c.next, back: c.back, progress: c.progress }}
+                        layout="fill"
+                        lockScroll={false}
+                        collage={PILGRIMAGE_COLLAGE_PHOTOS}
+                        topAction={(_, isLast) => isLast
+                            ? { label: c.close, onClick: closeModal, icon: 'close' }
+                            : canPay
+                                ? { label: c.payNowTop, onClick: continueToPayment }
+                                : { label: c.close, onClick: closeModal }}
+                    />
                 </Dialog.Panel>
             </div>
         </Dialog>
+    );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                Step visuals                                */
+/* -------------------------------------------------------------------------- */
+
+function PassCard({ copy, state, longDue, daysLeft, reduceMotion }: {
+    copy: Copy; state: PassState; longDue: string | null; daysLeft: number; reduceMotion: boolean;
+}) {
+    const p = copy.pass;
+    const status = state === 'paid' ? p.paid : state === 'review' ? p.review : p.received;
+    const StatusIcon = state === 'review' ? Hourglass : Check;
+    const pill = state === 'overdue'
+        ? { icon: AlertTriangle, label: p.overdue, tone: 'bg-[#ff6b6b]/20 text-[#ffb4b4]' }
+        : state === 'due'
+            ? { icon: Clock, label: p.daysLeft(Math.max(0, daysLeft)), tone: 'bg-white/15 text-white' }
+            : null;
+
+    return (
+        <div className="w-full max-w-[340px] px-1 [perspective:1200px]">
+            <motion.div
+                initial={reduceMotion ? false : { rotateX: 24, rotateZ: -4, y: 24, opacity: 0 }}
+                animate={{ rotateX: 6, rotateZ: -2, y: 0, opacity: 1 }}
+                transition={{ ...SPRING, delay: 0.08 }}
+                className="relative isolate flex min-h-[188px] w-full flex-col justify-between gap-7 overflow-hidden rounded-[22px] border border-white/20 bg-[linear-gradient(135deg,#2f6fe8_0%,#1b3f9e_48%,#0d1c4d_100%)] p-[clamp(16px,5vw,20px)] shadow-[0_40px_80px_-30px_rgba(53,99,233,0.8)] [backface-visibility:hidden] sm:min-h-[212px]"
+            >
+                <div aria-hidden="true" className="absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-white/15 blur-2xl" />
+                <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,transparent_35%,rgba(255,255,255,0.18)_50%,transparent_65%)]" />
+                {/* Ticket notches */}
+                <span aria-hidden="true" className="absolute -left-3 top-[54%] h-6 w-6 rounded-full bg-[#060a14]" />
+                <span aria-hidden="true" className="absolute -right-3 top-[54%] h-6 w-6 rounded-full bg-[#060a14]" />
+
+                <div className="flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/60">{p.label}</span>
+                    <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+                        <StatusIcon className="h-3 w-3" aria-hidden="true" strokeWidth={3} />
+                        {status}
+                    </span>
+                </div>
+
+                <div className="border-t border-dashed border-white/25 pt-4">
+                    {state === 'paid' || state === 'review' ? (
+                        <p className="flex items-center gap-2.5 text-[clamp(22px,7vw,28px)] font-semibold leading-tight tracking-[-0.02em]">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#1b3f9e]">
+                                <StatusIcon className="h-5 w-5" aria-hidden="true" strokeWidth={3} />
+                            </span>
+                            {status}
+                        </p>
+                    ) : (
+                        <div className="flex items-end justify-between gap-3">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-white/60">{p.payBy}</p>
+                                <p className="mt-1 text-[clamp(22px,7vw,28px)] font-semibold leading-none tracking-[-0.02em]">
+                                    {longDue ?? '—'}
+                                </p>
+                            </div>
+                            {pill && (
+                                <span className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${pill.tone}`}>
+                                    <pill.icon className="h-3 w-3" aria-hidden="true" strokeWidth={2.5} />
+                                    {pill.label}
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </motion.div>
+        </div>
+    );
+}
+
+function Rows({ children }: { children: ReactNode }) {
+    return <ol className={`w-full divide-y divide-white/10 text-left ${GLASS}`}>{children}</ol>;
+}
+
+function Row({ index, lead, title, text, badge, action, reduceMotion }: {
+    index: number; lead: ReactNode; title: string; text: string; badge?: string; action?: ReactNode; reduceMotion: boolean;
+}) {
+    return (
+        <motion.li
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...SPRING, delay: 0.05 + index * 0.06 }}
+            className="flex items-start gap-3.5 px-4 py-3.5"
+        >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[14px] font-semibold text-[#80c0fc]">
+                {lead}
+            </span>
+            <span className="min-w-0 pt-0.5">
+                <span className="flex flex-wrap items-center gap-2 text-[15px] font-semibold leading-snug tracking-[-0.01em]">
+                    {title}
+                    {badge && <span className="rounded-full bg-[#3563e9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">{badge}</span>}
+                </span>
+                <span className="mt-0.5 block text-[14px] leading-snug text-white/60">{text}</span>
+                {action}
+            </span>
+        </motion.li>
+    );
+}
+
+function HowToPay({ copy, lang, reduceMotion }: { copy: Copy; lang: 'pt' | 'en'; reduceMotion: boolean }) {
+    const [video, setVideo] = useState(false);
+    const src = lang === 'en' ? '/videos/tutorial-payments-en.mp4' : '/videos/tutorial-pagamentos-pt.mp4';
+    const poster = lang === 'en' ? '/videos/tutorial-payments-en.jpg' : '/videos/tutorial-pagamentos-pt.jpg';
+
+    if (video) {
+        return (
+            <video
+                key={src}
+                controls
+                autoPlay
+                playsInline
+                poster={poster}
+                className="max-h-[min(52svh,460px)] w-auto max-w-full rounded-[22px] bg-black ring-1 ring-white/15"
+            >
+                <source src={src} type="video/mp4" />
+                {copy.how.videoFallback}
+            </video>
+        );
+    }
+
+    return (
+        <div className="flex w-full flex-col items-center gap-4">
+            <Rows>
+                {copy.how.steps.map(([title, text], i) => (
+                    <Row key={title} index={i} lead={i + 1} title={title} text={text} reduceMotion={reduceMotion} />
+                ))}
+            </Rows>
+            <button
+                type="button"
+                onClick={() => setVideo(true)}
+                className="flex min-h-11 items-center gap-2.5 rounded-full border border-white/12 bg-white/[0.07] py-1.5 pl-1.5 pr-4 text-[14px] font-medium backdrop-blur transition-colors hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80c0fc]"
+            >
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#0b1220]">
+                    <Play className="ml-0.5 h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                </span>
+                {copy.how.video}
+                <span className="text-white/45">· {copy.how.videoLength}</span>
+            </button>
+        </div>
+    );
+}
+
+const ROW_LINK = 'mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80c0fc]';
+
+function ReturnWays({ copy, appHref, reduceMotion }: { copy: Copy; appHref: string; reduceMotion: boolean }) {
+    const icons = [Mail, Smartphone, Monitor];
+    const actions = [
+        null,
+        <a key="app" href={appHref} target="_blank" rel="noopener noreferrer" className={ROW_LINK}>
+            {copy.ways.installApp}
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>,
+        <Link key="site" href={copy.ways.sitePath} className={ROW_LINK}>{copy.ways.openSite}</Link>,
+    ];
+    return (
+        <Rows>
+            {copy.ways.items.map(([title, text], i) => {
+                const Icon = icons[i];
+                return (
+                    <Row
+                        key={title}
+                        index={i}
+                        lead={<Icon className="h-[18px] w-[18px]" aria-hidden="true" strokeWidth={1.8} />}
+                        title={title}
+                        text={text}
+                        badge={i === 0 ? copy.ways.fastest : undefined}
+                        action={actions[i]}
+                        reduceMotion={reduceMotion}
+                    />
+                );
+            })}
+        </Rows>
+    );
+}
+
+function AppBadge({ qr, copy, reduceMotion }: { qr: string | null; copy: Copy; reduceMotion: boolean }) {
+    return (
+        <div className="flex flex-col items-center gap-6">
+            <motion.div
+                initial={reduceMotion ? false : { scale: 0.85, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ ...SPRING, delay: 0.05 }}
+            >
+                <Glow color="rgba(53,99,233,0.55)">
+                    <Image src={APP_INSTALL_ICON} alt="" width={112} height={112} className="h-28 w-28 rounded-[30px] shadow-2xl ring-1 ring-white/20" />
+                </Glow>
+            </motion.div>
+            {qr && (
+                <figure className={`flex items-center gap-3 p-2.5 pr-4 ${GLASS}`}>
+                    <Image src={qr} width={72} height={72} unoptimized alt={copy.app.qrAlt} className="rounded-lg" />
+                    <figcaption className="max-w-[16ch] text-[13px] leading-snug text-white/70">{copy.app.qr}</figcaption>
+                </figure>
+            )}
+        </div>
     );
 }

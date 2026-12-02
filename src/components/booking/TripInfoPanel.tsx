@@ -321,7 +321,7 @@ function DatesCard({
                     )}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-amber-400/15 px-3 py-1.5 text-sm font-bold text-amber-200">
+                    <span className="rounded-full bg-[#4ea4f6]/15 px-3 py-1.5 text-sm font-bold text-[#b9dcff]">
                         {daysUntil > 0
                             ? (isEn ? `In ${daysUntil} days` : `Faltam ${daysUntil} dias`)
                             : daysUntil === 0
@@ -379,7 +379,7 @@ function FlightCard({
         <div className={CARD}>
             <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
                 <p className={LABEL}>{isEn ? 'Flights' : 'Voos'}</p>
-                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
+                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#4ea4f6]">
                     <Plane className="h-4 w-4" />
                 </span>
             </div>
@@ -449,13 +449,13 @@ function FlightCard({
                 {!isAgency && meetingPoint && (() => {
                     const { place, time } = splitPlaceAndTime(meetingPoint);
                     return (
-                        <div className="mt-5 overflow-hidden rounded-3xl bg-amber-400/[0.09] ring-1 ring-inset ring-amber-400/30">
+                        <div className="mt-5 overflow-hidden rounded-3xl bg-[#4ea4f6]/[0.09] ring-1 ring-inset ring-[#4ea4f6]/30">
                             <div className="flex items-start gap-3 px-4 pb-4 pt-4 sm:px-5">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0b1220]">
                                     <Clock3 className="h-5 w-5" />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-black uppercase tracking-[0.14em] text-amber-300">
+                                    <p className="text-xs font-black uppercase tracking-[0.14em] text-[#b9dcff]">
                                         {isEn ? 'Mandatory arrival' : 'Chegada obrigatória'}
                                     </p>
                                     {tripStartDate && (
@@ -465,12 +465,12 @@ function FlightCard({
                                     )}
                                 </div>
                                 {time && (
-                                    <span className="shrink-0 text-3xl font-black tabular-nums tracking-tight text-amber-300 sm:text-4xl">
+                                    <span className="shrink-0 text-3xl font-black tabular-nums tracking-tight text-[#b9dcff] sm:text-4xl">
                                         {time}
                                     </span>
                                 )}
                             </div>
-                            <div className="border-t border-amber-400/20 bg-black/10 px-4 py-3 sm:px-5">
+                            <div className="border-t border-[#4ea4f6]/20 bg-black/10 px-4 py-3 sm:px-5">
                                 <p className="text-base font-bold leading-snug text-white">{place}</p>
                                 <p className="mt-1 text-sm leading-relaxed text-white/60">
                                     {isEn
@@ -499,7 +499,7 @@ function FlightLeg({
 }) {
     return (
         <div className="flex items-center gap-3.5 rounded-2xl bg-white/[0.04] p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#b9dcff]">
                 <Icon className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
@@ -537,7 +537,7 @@ function MeetingCard({
         <div className={CARD}>
             <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
                 <p className={LABEL}>{isEn ? 'Meeting points' : 'Pontos de encontro'}</p>
-                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-400">
+                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#4ea4f6]">
                     <MapPin className="h-4 w-4" />
                 </span>
             </div>
@@ -560,7 +560,7 @@ function MeetingCard({
                                 </p>
                             </div>
                             {point.time && (
-                                <span className="shrink-0 rounded-full bg-amber-400/15 px-3 py-1.5 text-sm font-bold tabular-nums text-amber-200">
+                                <span className="shrink-0 rounded-full bg-[#4ea4f6]/15 px-3 py-1.5 text-sm font-bold tabular-nums text-[#b9dcff]">
                                     {point.time}
                                 </span>
                             )}
@@ -588,7 +588,7 @@ function MapEmbed({ place, isEn }: { place: string; isEn: boolean }) {
                 href={mapsLink(place)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-12 items-center justify-center gap-2 bg-amber-400 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                className="flex min-h-12 items-center justify-center gap-2 bg-white text-sm font-bold text-[#0b1220] transition-colors hover:bg-[#eef3ff]"
             >
                 <MapPin className="h-4 w-4" />
                 {isEn ? 'Open in Google Maps' : 'Abrir no Google Maps'}
@@ -619,7 +619,7 @@ function ItineraryCard({ itinerary, isEn }: { itinerary: TripItineraryItem[]; is
                         <li key={day}>
                             <details className="group py-1">
                                 <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3.5">
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-sm font-bold text-amber-200">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-sm font-bold text-[#b9dcff]">
                                         {day || '·'}
                                     </span>
                                     <span className="min-w-0 flex-1">
@@ -722,7 +722,7 @@ function PilgrimDetailsCard({ pilgrim, isEn }: { pilgrim: TripPilgrim; isEn: boo
             </div>
             <div className="px-5 pb-5 pt-3 md:px-6">
                 <div className="flex items-center gap-3.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#b9dcff]">
                         <UserRound className="h-4 w-4" />
                     </span>
                     <p className="min-w-0 flex-1 truncate text-base font-semibold text-white">

@@ -116,7 +116,7 @@ export default function PaymentConfirmationModal({
                                             : 'Ficou tudo registado corretamente na tua reserva.'}
                                     </p>
                                     {amountLabel ? (
-                                        <p className="mt-3 font-mono text-xl font-bold text-amber-300">
+                                        <p className="mt-3 font-mono text-xl font-bold text-[#b9dcff]">
                                             {amountLabel}
                                         </p>
                                     ) : null}
@@ -156,7 +156,7 @@ export default function PaymentConfirmationModal({
                                     <button
                                         type="button"
                                         onClick={onClose}
-                                        className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-amber-400 px-5 text-base font-bold text-slate-950 transition-colors hover:bg-amber-300 active:bg-amber-500"
+                                        className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-white px-5 text-base font-bold text-[#0b1220] transition-colors hover:bg-[#eef3ff] active:bg-blue-500"
                                     >
                                         {isEn ? 'Continue to booking' : 'Continuar na reserva'}
                                     </button>
@@ -195,7 +195,7 @@ function ConfirmationStep({
     const tone = complete
         ? 'bg-emerald-400/15 text-emerald-300'
         : pending
-            ? 'bg-amber-400/15 text-amber-300'
+            ? 'bg-[#4ea4f6]/15 text-[#b9dcff]'
             : 'bg-white/10 text-white/50';
 
     return (

@@ -216,7 +216,7 @@ export default function CustomPaymentAmount({
                         fontSize: `${amountFontSize}px`,
                         lineHeight: 1.1,
                     }}
-                    className={`min-w-[2ch] bg-transparent p-0 text-right font-black tabular-nums tracking-tight caret-amber-400 outline-none transition-colors ${
+                    className={`min-w-[2ch] bg-transparent p-0 text-right font-black tabular-nums tracking-tight caret-[#4ea4f6] outline-none transition-colors ${
                         error ? 'text-red-400' : 'text-white'
                     }`}
                 />
@@ -250,12 +250,12 @@ export default function CustomPaymentAmount({
                                 selected
                                     ? 'border-white bg-white'
                                     : chip.tone === 'gold'
-                                        ? 'border-amber-400/25 bg-amber-400/[0.07] hover:border-amber-400/50 hover:bg-amber-400/[0.12]'
+                                        ? 'border-[#4ea4f6]/25 bg-[#4ea4f6]/[0.07] hover:border-[#4ea4f6]/50 hover:bg-[#4ea4f6]/[0.12]'
                                         : 'border-white/10 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.1]'
                             }`}
                         >
                             <span className={`block text-sm font-semibold leading-tight ${
-                                selected ? 'text-slate-500' : chip.tone === 'gold' ? 'text-amber-300' : 'text-white/50'
+                                selected ? 'text-slate-500' : chip.tone === 'gold' ? 'text-[#b9dcff]' : 'text-white/50'
                             }`}>
                                 {chip.label}
                             </span>
