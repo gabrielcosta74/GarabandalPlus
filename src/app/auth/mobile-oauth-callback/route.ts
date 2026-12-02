@@ -1,5 +1,3 @@
-const MOBILE_APP_LOGIN_REDIRECT = 'garabandalmembros://login';
-
 function isPrivateIpv4(hostname: string) {
   const octets = hostname.split('.').map(Number);
   if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
@@ -15,10 +13,24 @@ function isPrivateIpv4(hostname: string) {
 }
 
 function isAllowedReturnUrl(value: string) {
-  if (value === MOBILE_APP_LOGIN_REDIRECT) return true;
-
   try {
     const url = new URL(value);
+    if (url.protocol === 'garabandalmembros:') {
+      const isLogin =
+        (url.hostname === 'login' && (url.pathname === '' || url.pathname === '/')) ||
+        (!url.hostname && url.pathname === '/login');
+      if (!isLogin || url.username || url.password || url.port || url.hash) return false;
+
+      const params = [...url.searchParams.keys()];
+      if (params.length === 0) return true;
+      if (params.length !== 1 || params[0] !== 'returnTo') return false;
+
+      const returnTo = url.searchParams.get('returnTo');
+      if (!returnTo?.startsWith('/')) return false;
+      const path = decodeURIComponent(returnTo.split(/[?#]/, 1)[0]);
+      return !path.startsWith('//') && !/[\\\s]/.test(path);
+    }
+
     return (
       url.protocol === 'exp:' &&
       (url.hostname === 'localhost' || isPrivateIpv4(url.hostname)) &&
