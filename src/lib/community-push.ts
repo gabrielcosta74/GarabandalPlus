@@ -81,6 +81,8 @@ export type CommunityPushResult = {
 
 const TYPE = 'community_social';
 const CHANNEL = 'avisos';
+// A sala a começar só serve nos próximos minutos: canal com banner, como o lembrete local.
+const ROOM_CHANNEL = 'eventos';
 const LOOKBACK_MS = 36 * 60 * 60 * 1000;
 const MIN_GAP_MS = 2 * 60 * 60 * 1000;
 // Invitations are chosen separately (see chooseInvite).
@@ -139,12 +141,35 @@ function shortActorName(value: string | null, english: boolean): string {
 }
 
 /** A sala não tem autor: o nome da sala e os minutos que faltam. */
+/**
+ * Aviso de sala a começar: título curto com o tempo que falta; o corpo diz pelo
+ * que se reza hoje (o sentido) e faz um convite pessoal. "Terço do Advento, pelas
+ * famílias" -> "Hoje rezamos pelas famílias.". Sem emojis nem números inventados.
+ */
 export function roomStartCopy(english: boolean, title: string | null, startsAt: string, now: Date) {
     const minutes = Math.max(1, Math.round((Date.parse(startsAt) - now.getTime()) / 60_000));
-    const name = (title || '').replace(/\s+/g, ' ').trim() || (english ? 'The prayer room' : 'A sala de oração');
-    return english
-        ? { title: 'Prayer room starting', body: `${name} starts in ${minutes} minutes. Pray with the community.` }
-        : { title: 'A sala vai começar', body: `${name} começa em ${minutes} minutos. Reze com a comunidade.` };
+    const name = (title || '').replace(/\s+/g, ' ').trim();
+    const kind = /^ter[çc]o\b/i.test(name) ? 'rosary' : /^novena\b/i.test(name) ? 'novena' : 'room';
+    if (english) {
+        const heading = kind === 'rosary' ? 'The rosary' : kind === 'novena' ? 'The novena' : 'Praying together';
+        const body = kind === 'novena'
+            ? 'Every day counts. Pray today’s day with the community.'
+            : 'Bring someone in your heart and pray with the community.';
+        return { title: `${heading} ${kind === 'room' ? 'in' : 'starts in'} ${minutes} min`, body };
+    }
+    if (kind === 'rosary') {
+        const comma = name.indexOf(', ');
+        const intention = comma > 0 ? name.slice(comma + 2) : '';
+        const lead = intention ? `Hoje rezamos ${intention}.` : `Hoje é o ${name.charAt(0).toLowerCase()}${name.slice(1)}.`;
+        return { title: `O terço começa em ${minutes} min`, body: `${lead} Traga alguém no coração e reze com a comunidade.` };
+    }
+    if (kind === 'novena') {
+        return { title: `A novena começa em ${minutes} min`, body: `${name}. Cada dia conta: reze o de hoje com a comunidade.` };
+    }
+    return {
+        title: `Rezar juntos em ${minutes} min`,
+        body: `${name ? `${name}. ` : ''}Traga alguém no coração e reze com a comunidade.`,
+    };
 }
 
 export function communityPushCopy(kind: Exclude<CommunityKind, 'room_start'>, english: boolean, actorName: string | null, grouped: boolean) {
@@ -352,7 +377,7 @@ export async function processCommunityPush(
             const room = roomStartCopy(english, choice.activity.title ?? null, choice.activity.created_at, now);
             const data = communityPushData(choice, '');
             await deliver(supabase, targets.map(([token]) => ({
-                to: token, title: room.title, body: room.body, channelId: CHANNEL, sound: 'default', data,
+                to: token, title: room.title, body: room.body, channelId: ROOM_CHANNEL, sound: 'default', data,
             })), recordId, config.test_user_id === userId, result);
             continue;
         }

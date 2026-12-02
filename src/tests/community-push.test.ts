@@ -190,10 +190,22 @@ describe('friend, room and fatigue pushes (02-12-2026)', () => {
     expect(communityPushData(choice!, '')).toMatchObject({ kind: 'gathering-reminder', room: true, url: '/room/44444444-4444-4444-8444-444444444444' });
   });
 
-  it('room copy says how many minutes are left, in pt-BR and English', () => {
-    expect(roomStartCopy(false, 'Terço do Advento', '2026-10-22T12:10:00Z', time))
-      .toEqual({ title: 'A sala vai começar', body: 'Terço do Advento começa em 10 minutos. Reze com a comunidade.' });
-    expect(roomStartCopy(true, 'Advent Rosary', '2026-10-22T12:10:00Z', time).body).toBe('Advent Rosary starts in 10 minutes. Pray with the community.');
+  it('room copy: short title with the minutes, body with today\'s intention', () => {
+    expect(roomStartCopy(false, 'Terço do Advento, com São José, pelos pais e trabalhadores', '2026-10-22T12:10:00Z', time)).toEqual({
+      title: 'O terço começa em 10 min',
+      body: 'Hoje rezamos com São José, pelos pais e trabalhadores. Traga alguém no coração e reze com a comunidade.',
+    });
+    expect(roomStartCopy(false, 'Terço de São José', '2026-10-22T12:10:00Z', time).body)
+      .toBe('Hoje é o terço de São José. Traga alguém no coração e reze com a comunidade.');
+    expect(roomStartCopy(false, 'Novena à Imaculada Conceição', '2026-10-22T12:15:00Z', time)).toEqual({
+      title: 'A novena começa em 15 min',
+      body: 'Novena à Imaculada Conceição. Cada dia conta: reze o de hoje com a comunidade.',
+    });
+    expect(roomStartCopy(true, 'Terço do Advento, pelas famílias', '2026-10-22T12:10:00Z', time)).toEqual({
+      title: 'The rosary starts in 10 min',
+      body: 'Bring someone in your heart and pray with the community.',
+    });
+    expect(roomStartCopy(false, 'Vigília', '2026-10-22T12:10:00Z', time).title).toBe('Rezar juntos em 10 min');
   });
 
   it('friend copy in pt-BR and English', () => {
