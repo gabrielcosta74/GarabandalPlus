@@ -12,9 +12,14 @@ import {
   fiscalBillingMissingFields,
   normalizeFiscalBilling,
 } from '../../../lib/fiscal-billing';
-import { getAppUrl } from '../../../lib/config';
+import {
+  isValidMembershipCity,
+  isValidMembershipPostalCode,
+  isValidMembershipTaxId,
+} from '../../../lib/membership-registration';
 import { getMembershipAmountServer } from '../../../lib/membership-pricing';
 import { inferRequestLocale } from '../../../lib/locale-routing';
+import { supabaseServer } from '../../../lib/supabase';
 
 const bodySchema = z.object({
   amount: z.number().positive(), // Validated but overridden for membership
@@ -29,7 +34,7 @@ const bodySchema = z.object({
   donorName: z.string().trim().min(1).optional(),
   donorEmail: z.string().trim().min(3).optional(),
   donorAddress: z.string().trim().min(3).optional().nullable(),
-  donorCity: z.string().trim().min(2).optional().nullable(),
+  donorCity: z.string().trim().min(1).optional().nullable(),
   donorZip: z.string().trim().min(3).optional().nullable(),
   donorCountry: z.string().trim().min(2).optional(),
   donorNif: z.string().trim().optional().nullable(),
@@ -52,6 +57,60 @@ export async function POST(request: Request) {
     if (type === 'membership') {
       if (!userId) {
         return NextResponse.json({ message: 'userId é obrigatório para pagar quota.' }, { status: 400 });
+      }
+      // Registration sends the billing address. The existing quota renewal can still use the saved profile.
+      const hasBillingDetails = request.headers.has('authorization')
+        || data.donorAddress != null || data.donorCity != null || data.donorZip != null || data.receiptRequired;
+      if (hasBillingDetails) {
+        const authorization = request.headers.get('authorization') || '';
+        const accessToken = authorization.match(/^Bearer +(.+)$/i)?.[1]?.trim();
+        if (!accessToken) {
+          return NextResponse.json({ message: 'Sessão inválida. Faz login novamente.' }, { status: 401 });
+        }
+        if (!supabaseServer) {
+          return NextResponse.json({ message: 'Serviço indisponível.' }, { status: 503 });
+        }
+        const { data: authenticated, error: authError } = await supabaseServer.auth.getUser(accessToken);
+        if (authError || authenticated.user?.id !== userId) {
+          return NextResponse.json({ message: 'Sessão inválida. Faz login novamente.' }, { status: 401 });
+        }
+
+        if (!isValidMembershipTaxId(data.donorNif ?? '', data.donorCountry ?? '')) {
+          return NextResponse.json({
+            message: fiscalBillingErrorMessage(['nif'], locale === 'en', data.donorCountry),
+          }, { status: 400 });
+        }
+
+        const billing = normalizeFiscalBilling({
+          name: data.donorName,
+          email: data.donorEmail || authenticated.user.email,
+          address: data.donorAddress,
+          city: data.donorCity,
+          postalCode: data.donorZip,
+          country: data.donorCountry,
+          taxIdRequested: data.receiptRequired,
+          nif: data.donorNif,
+        });
+        const missingBillingFields = fiscalBillingMissingFields(billing);
+        if (!missingBillingFields.includes('city') && !isValidMembershipCity(billing.city)) {
+          missingBillingFields.push('city');
+        }
+        if (!missingBillingFields.includes('postalCode') && !isValidMembershipPostalCode(billing.country, billing.postalCode)) {
+          missingBillingFields.push('postalCode');
+        }
+        if (missingBillingFields.length > 0) {
+          return NextResponse.json({
+            message: fiscalBillingErrorMessage(missingBillingFields, locale === 'en', billing.country),
+          }, { status: 400 });
+        }
+        data.donorName = billing.name;
+        data.donorEmail = billing.email;
+        data.donorAddress = billing.address;
+        data.donorCity = billing.city;
+        data.donorZip = billing.postalCode;
+        data.donorCountry = billing.country;
+        data.donorNif = billing.nif;
+        data.receiptRequired = billing.taxIdRequested;
       }
       data.amount = getMembershipAmountServer();
     }

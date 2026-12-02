@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Check, Lock, ChevronLeft, ChevronDown, CreditCard, Eye, EyeOff, QrCode } from "lucide-react";
@@ -12,18 +12,24 @@ import {
     getPhoneInvalidMessage,
     getPostalInputMode,
     getPostalInvalidMessage,
-    listCountryLabels,
-    normalizePhone,
+    listCountryOptions,
+    resolveCountryCode,
     resolveCountryMeta,
-    validatePhone,
-    validatePostalCode,
-    withCountryPrefix,
 } from "../../lib/country-utils";
 import { useCurrency } from "../providers/CurrencyProvider";
 import { GoogleButton } from "../auth/AuthLayout";
 import { UNIFIED_ONLINE_PAYMENT_OPTIONS } from "../../lib/payment-options";
 import { getMembershipAmountClient } from "../../lib/membership-pricing";
 import { normalizeQuotaStatus } from "../../lib/membership-status";
+import { fiscalBillingErrorMessage, isValidFiscalEmail, normalizeFiscalTaxId } from "../../lib/fiscal-billing";
+import {
+    isValidMembershipCity,
+    isValidMembershipPhone,
+    isValidMembershipPostalCode,
+    isValidMembershipTaxId,
+    membershipTaxIdInputPattern,
+    normalizeMembershipPhone,
+} from "../../lib/membership-registration";
 import { useLocale } from "../../contexts/LocaleContext";
 
 interface MembershipModalProps {
@@ -33,7 +39,22 @@ interface MembershipModalProps {
     referralCode?: string;
 }
 
-const countryOptions = listCountryLabels();
+const countryOptions = listCountryOptions();
+
+type MembershipProfile = Partial<Record<"nome" | "email" | "telefone" | "address" | "city" | "postal_code" | "country" | "nif", unknown>>;
+
+const hasValidMembershipProfile = (profile: MembershipProfile | null) => {
+    if (!profile) return false;
+    const country = String(profile.country ?? "");
+    return String(profile.nome ?? "").trim().length >= 3
+        && isValidFiscalEmail(profile.email)
+        && String(profile.address ?? "").trim().length >= 3
+        && Boolean(resolveCountryCode(country))
+        && isValidMembershipCity(String(profile.city ?? ""))
+        && isValidMembershipPostalCode(country, String(profile.postal_code ?? ""))
+        && isValidMembershipPhone(String(profile.telefone ?? ""), country)
+        && isValidMembershipTaxId(String(profile.nif ?? ""), country);
+};
 
 // Shared form styling (homepage tokens: ink text, line borders, brand focus).
 const FIELD_LABEL = "mb-1.5 block text-sm font-medium text-ink";
@@ -46,24 +67,28 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 // Helper Components (Defined outside to prevent re-renders)
 type FieldExtras = { label: string; hint?: string; error?: string | null };
 
-const FieldMessage = ({ hint, error }: { hint?: string; error?: string | null }) =>
+const FieldMessage = ({ id, hint, error }: { id?: string; hint?: string; error?: string | null }) =>
     error ? (
-        <span role="alert" className="mt-1.5 block text-xs font-medium text-red-600">{error}</span>
+        <span id={id} role="alert" className="mt-1.5 block text-xs font-medium text-red-600">{error}</span>
     ) : hint ? (
-        <span className="mt-1.5 block text-xs text-muted">{hint}</span>
+        <span id={id} className="mt-1.5 block text-xs text-muted">{hint}</span>
     ) : null;
 
-const InputField = ({ label, hint, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & FieldExtras) => (
-    <label className="block">
-        <span className={FIELD_LABEL}>{label}</span>
-        <input
-            {...props}
-            aria-invalid={error ? true : undefined}
-            className={`${FIELD_CONTROL} ${error ? "border-red-400 focus:border-red-500 focus:ring-red-500/10" : ""}`}
-        />
-        <FieldMessage hint={hint} error={error} />
-    </label>
-);
+const InputField = ({ label, hint, error, ...props }: React.InputHTMLAttributes<HTMLInputElement> & FieldExtras) => {
+    const messageId = useId();
+    return (
+        <label className="block">
+            <span className={FIELD_LABEL}>{label}</span>
+            <input
+                {...props}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={hint || error ? messageId : undefined}
+                className={`${FIELD_CONTROL} ${error ? "border-red-400 focus:border-red-500 focus:ring-red-500/10" : ""}`}
+            />
+            <FieldMessage id={messageId} hint={hint} error={error} />
+        </label>
+    );
+};
 
 /**
  * Phone input with the country dialling code shown as a fixed prefix, so people
@@ -74,6 +99,7 @@ const InputField = ({ label, hint, error, ...props }: React.InputHTMLAttributes<
 const PhoneField = ({
     label, hint, error, country, value, onValueChange, onBlur,
 }: FieldExtras & { country: string; value: string; onValueChange: (next: string) => void; onBlur?: () => void }) => {
+    const messageId = useId();
     const meta = resolveCountryMeta(country);
     const prefix = meta?.phonePrefix;
     const usePrefix = Boolean(prefix) && (!value || value.startsWith(prefix as string));
@@ -92,6 +118,9 @@ const PhoneField = ({
                     </span>
                 )}
                 <input
+                    name="telefone"
+                    aria-required
+                    aria-describedby={hint || error ? messageId : undefined}
                     type="tel"
                     inputMode="tel"
                     autoComplete={usePrefix ? "tel-national" : "tel"}
@@ -99,8 +128,8 @@ const PhoneField = ({
                     value={national}
                     placeholder={usePrefix ? nationalExample : "+55 11 91234 5678"}
                     onChange={(e) => {
-                        const raw = e.target.value;
-                        if (!usePrefix || raw.trim().startsWith("+")) {
+                        const raw = e.target.value.replace(/[^\d+ ().-]/g, "").replace(/(?!^)\+/g, "");
+                        if (!usePrefix || /^(?:\+|00)/.test(raw.trim())) {
                             onValueChange(raw);
                             return;
                         }
@@ -111,7 +140,7 @@ const PhoneField = ({
                     className="min-w-0 flex-1 bg-transparent px-4 text-[16px] tabular-nums text-ink outline-none placeholder:text-muted/70"
                 />
             </span>
-            <FieldMessage hint={hint} error={error} />
+            <FieldMessage id={messageId} hint={hint} error={error} />
         </label>
     );
 };
@@ -198,6 +227,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
         telefone: "",
         morada: "",
         codigoPostal: "",
+        localidade: "",
         pais: "",
         nif: "",
     });
@@ -271,7 +301,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
         if (!supabaseBrowser) return null;
         const { data } = await supabaseBrowser
             .from('membros')
-            .select('id, nome, email, telefone, nif, address, postal_code, country, numero_socio, is_membro, estado_quota, proxima_quota')
+            .select('id, nome, email, telefone, nif, address, postal_code, city, country, numero_socio, is_membro, estado_quota, proxima_quota')
             .eq('id', userId)
             .maybeSingle();
         setModalMemberData(data || null);
@@ -294,7 +324,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                 setIsNewAccount(!liveData);
 
                 // Check if profile is complete
-                const isComplete = liveData?.nome && liveData?.email && liveData?.telefone && liveData?.address && liveData?.postal_code && liveData?.country;
+                const isComplete = hasValidMembershipProfile(liveData);
                 if (isComplete) {
                     setStep(3);
                 } else {
@@ -311,7 +341,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                 const liveData = await loadLiveMemberData(data.session.user.id);
                 setIsNewAccount(!liveData);
 
-                if (liveData?.nome && liveData?.email && liveData?.telefone && liveData?.address && liveData?.postal_code && liveData?.country) {
+                if (hasValidMembershipProfile(liveData)) {
                     setStep(3);
                 } else {
                     setStep(2);
@@ -342,22 +372,12 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
             telefone: String(prev.telefone || profile.telefone || ""),
             morada: String(prev.morada || profile.address || ""),
             codigoPostal: String(prev.codigoPostal || profile.postal_code || ""),
-            pais: String(prev.pais || (profile.country ? (resolveCountryMeta(String(profile.country))?.name || profile.country) : "")),
+            localidade: String(prev.localidade || ('city' in profile ? profile.city : null) || ""),
+            pais: prev.pais || countryOptions.find(({ code }) => code === resolveCountryCode(String(profile.country ?? "")))?.label || "",
             nif: String(prev.nif || profile.nif || ""),
         }));
 
-        // Skip to payment if data is already robust (check mandatory fields)
-        if (step === 2 &&
-            profile.nome &&
-            profile.email &&
-            profile.telefone &&
-            profile.address &&
-            profile.postal_code &&
-            profile.country) {
-            setStep(3);
-        }
-
-    }, [isOpen, modalMemberData, authMemberData, authUser, step]);
+    }, [isOpen, modalMemberData, authMemberData, authUser]);
 
     // Logic: Auto-redirect for payment
     useEffect(() => {
@@ -369,16 +389,31 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
     }, [step, paymentUrl]);
 
 
-    const validateStepTwo = () => {
-        if (!formData.nome || formData.nome.trim().length < 3) return m.step2.errorName;
-        if (!formData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) return m.step2.errorEmail;
-        if (!formData.morada || formData.morada.trim().length < 3) return m.step2.errorAddress;
-        if (!formData.pais) return m.step2.errorCountry;
-        if (!formData.codigoPostal || formData.codigoPostal.trim().length < 3) return m.step2.errorPostal;
+    const getFieldError = (field: keyof typeof formData) => {
+        const { nome, email, morada, pais, codigoPostal, localidade, telefone, nif } = formData;
+        switch (field) {
+            case "nome": return nome.trim().length < 3 ? m.step2.errorName : null;
+            case "email": return isValidFiscalEmail(email) ? null : m.step2.errorEmail;
+            case "morada": return morada.trim().length < 3 ? m.step2.errorAddress : null;
+            case "pais": return resolveCountryCode(pais) ? null : m.step2.errorCountry;
+            case "localidade": return isValidMembershipCity(localidade) ? null : m.step2.errorCity;
+            case "telefone": return isValidMembershipPhone(telefone, pais) ? null : getPhoneInvalidMessage(pais, locale);
+            case "codigoPostal":
+                if (!codigoPostal.trim()) return m.step2.errorPostal;
+                return isValidMembershipPostalCode(pais, codigoPostal) ? null : getPostalInvalidMessage(pais, locale);
+            case "nif": return isValidMembershipTaxId(nif, pais) ? null : fiscalBillingErrorMessage(["nif"], locale === "en", pais);
+        }
+    };
 
-        if (!validatePostalCode(formData.pais, formData.codigoPostal)) return getPostalInvalidMessage(formData.pais);
-        if (!validatePhone(formData.telefone, formData.pais)) return getPhoneInvalidMessage(formData.pais);
-        return null;
+    const validateDetails = () => {
+        const fields = ["nome", "email", "pais", "telefone", "morada", "codigoPostal", "localidade", "nif"] as const;
+        const errors = Object.fromEntries(fields.map((field) => [field, getFieldError(field)]));
+        setFieldErrors(errors);
+        const firstInvalid = fields.find((field) => errors[field]);
+        setError(errors.email || errors.pais || null);
+        if (!firstInvalid) return true;
+        if (step === 2) detailsRef.current?.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
+        return false;
     };
 
     // Traduz erros técnicos do Supabase para mensagens PT/EN claras.
@@ -486,14 +521,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                 setIsNewAccount(!liveData);
                 setFormData((prev) => ({ ...prev, email: data.user?.email || email }));
 
-                const isComplete = !!(
-                    liveData?.nome &&
-                    liveData?.email &&
-                    liveData?.telefone &&
-                    liveData?.address &&
-                    liveData?.postal_code &&
-                    liveData?.country
-                );
+                const isComplete = hasValidMembershipProfile(liveData);
                 trackMembershipEvent('membership_auth_completed', { selected_auth_mode: 'login' });
                 setStep(isComplete ? 3 : 2);
             }
@@ -542,16 +570,17 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
         }
     };
 
-    const saveProfile = async (userId: string) => {
+    const saveProfile = async (userId: string, nif: string | null) => {
         const payload: Record<string, unknown> = {
             id: userId,
             nome: formData.nome.trim(),
             email: formData.email.trim().toLowerCase(),
-            telefone: normalizePhone(withCountryPrefix(formData.telefone, formData.pais)),
+            telefone: normalizeMembershipPhone(formData.telefone, formData.pais),
             address: formData.morada.trim(),
             postal_code: formData.codigoPostal.trim(),
+            city: formData.localidade.trim(),
             country: formData.pais.trim(),
-            nif: formData.nif.trim() || null,
+            nif,
             updated_at: new Date().toISOString(),
         };
         if (isNewAccount) {
@@ -587,14 +616,19 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
             }
             throw new Error(`${m.step2.errorSave}: ${error.message || '—'} `);
         }
+        setIsNewAccount(false);
         trackMembershipEvent('membership_profile_saved', {
             country: countryMeta?.code || null,
-            has_nif: Boolean(formData.nif.trim()),
+            has_nif: Boolean(nif),
         });
     };
 
     const handlePayment = async () => {
         setPaymentError(null);
+        if (!validateDetails()) {
+            setStep(2);
+            return;
+        }
         setAuthLoading(true);
         trackMembershipEvent('membership_payment_submitted', {
             payment_provider: selectedPayment.provider,
@@ -603,12 +637,19 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
             country: countryMeta?.code || null,
         });
         try {
-            if (!sessionUserId) throw new Error(m.step3.errorSession);
-            await saveProfile(sessionUserId);
+            if (!supabaseBrowser) throw new Error(m.step1.errorUnavailable);
+            const { data: sessionData } = await supabaseBrowser.auth.getSession();
+            const session = sessionData.session;
+            if (!session?.access_token || session.user.id !== sessionUserId) throw new Error(m.step3.errorSession);
+            const nif = normalizeFiscalTaxId(formData.nif);
+            await saveProfile(session.user.id, nif);
 
             const res = await fetch("/api/checkout", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${session.access_token}`,
+                },
                 body: JSON.stringify({
                     amount: membershipAmount,
                     type: "membership",
@@ -618,8 +659,12 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                     paymentOptionId: selectedPaymentId,
                     donorName: formData.nome?.trim() || undefined,
                     donorEmail: formData.email?.trim().toLowerCase() || undefined,
-                    donorCountry: countryMeta?.code || undefined,
-                    donorNif: formData.nif?.trim() || undefined,
+                    donorAddress: formData.morada.trim(),
+                    donorZip: formData.codigoPostal.trim(),
+                    donorCity: formData.localidade.trim(),
+                    donorCountry: resolveCountryCode(formData.pais),
+                    donorNif: nif,
+                    receiptRequired: Boolean(nif),
                     referralCode: manualReferralCode.trim() || undefined,
                 })
             });
@@ -676,32 +721,26 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
         };
     }, [isOpen, onClose]);
 
-    // Inline (on blur) validation for the fields people get wrong most often.
-    // Uses the same validators as validateStepTwo, so it only surfaces earlier.
-    const [fieldErrors, setFieldErrors] = useState<{ telefone?: string | null; codigoPostal?: string | null }>({});
-    const messageLocale = locale === 'en' ? 'en' : 'pt-PT';
-    const checkPhone = () => {
-        if (!formData.telefone.trim()) return;
-        setFieldErrors((f) => ({ ...f, telefone: validatePhone(formData.telefone, formData.pais) ? null : getPhoneInvalidMessage(formData.pais, messageLocale) }));
+    const detailsRef = useRef<HTMLDivElement>(null);
+    const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof typeof formData, string | null>>>({});
+    const updateDetail = (field: keyof typeof formData, value: string) => {
+        setFormData((previous) => ({ ...previous, [field]: value }));
+        setFieldErrors((previous) => ({ ...previous, [field]: null }));
+        setError(null);
     };
-    const checkPostal = () => {
-        if (!formData.codigoPostal.trim()) return;
-        setFieldErrors((f) => ({ ...f, codigoPostal: validatePostalCode(formData.pais, formData.codigoPostal) ? null : getPostalInvalidMessage(formData.pais, messageLocale) }));
+    const checkDetail = (field: keyof typeof formData) => {
+        if (formData[field].trim()) {
+            setFieldErrors((previous) => ({ ...previous, [field]: getFieldError(field) }));
+        }
     };
-    const changeCountry = (nextCountry: string) => {
-        setFormData((p) => {
-            // Move an already-typed national number onto the new dialling code.
-            const oldPrefix = resolveCountryMeta(p.pais)?.phonePrefix;
-            const newPrefix = resolveCountryMeta(nextCountry)?.phonePrefix;
-            let telefone = p.telefone;
-            if (oldPrefix && telefone.startsWith(oldPrefix)) {
-                const national = telefone.slice(oldPrefix.length).trim();
-                telefone = newPrefix ? (national ? `${newPrefix} ${national}` : "") : national;
-            }
-            return { ...p, pais: nextCountry, telefone, codigoPostal: formatPostalCode(p.codigoPostal, nextCountry) };
-        });
+    const changeCountry = (country: string) => {
+        setFormData((previous) => ({ ...previous, pais: country }));
         setFieldErrors({});
+        setError(null);
     };
+    const postalInputMode = getPostalInputMode(formData.pais);
+    const taxIdPlaceholder = countryMeta?.code === "PT" ? "123456789" : countryMeta?.code === "BR" ? "000.000.000-00" : undefined;
+
     const phoneHint = !formData.pais
         ? (locale === 'en' ? 'Choose your country first to fill in the dialling code.' : 'Escolha primeiro o país para preencher o indicativo.')
         : !resolveCountryMeta(formData.pais)
@@ -719,9 +758,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
         step === 1 ? { onClick: handleAuth, disabled: authLoading, label: authLoading ? m.step1.processing : m.step1.continue }
         : step === 2 ? {
             onClick: () => {
-                const err = validateStepTwo();
-                if (err) setError(err);
-                else { setError(null); setStep(3); }
+                if (validateDetails()) setStep(3);
             },
             disabled: false,
             label: m.step2.confirm,
@@ -982,20 +1019,20 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
 
                                     {/* STEP 2: DETAILS */}
                                     {step === 2 && (
-                                        <motion.div key="step2" {...stepMotion} className="mx-auto max-w-xl pt-2">
+                                        <motion.div key="step2" ref={detailsRef} {...stepMotion} className="mx-auto max-w-xl pt-2">
                                             <p className="mb-6 text-[15px] leading-relaxed text-muted">{m.step2.subheading}</p>
 
                                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                                 <div className="sm:col-span-2">
-                                                    <InputField label={m.step2.fullName} autoComplete="name" value={formData.nome} onChange={e => setFormData(p => ({ ...p, nome: e.target.value }))} />
+                                                    <InputField name="nome" label={m.step2.fullName} autoComplete="name" aria-required value={formData.nome} error={fieldErrors.nome} onChange={e => updateDetail("nome", e.target.value)} />
                                                 </div>
                                                 <div className="sm:col-span-2">
-                                                    <InputField label={m.step2.email} value={formData.email} readOnly />
+                                                    <InputField name="email" label={m.step2.email} value={formData.email} readOnly />
                                                     <p className="mt-1.5 text-xs text-muted">{m.step2.emailLocked}</p>
                                                 </div>
-                                                <SelectField label={m.step2.country} autoComplete="country-name" value={formData.pais} onChange={e => changeCountry(e.target.value)}>
+                                                <SelectField name="pais" aria-required aria-invalid={Boolean(fieldErrors.pais)} label={m.step2.country} autoComplete="country-name" value={formData.pais} onChange={e => changeCountry(e.target.value)}>
                                                     <option value="">{m.step2.selectCountry}</option>
-                                                    {countryOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                                                    {countryOptions.map(({ code, label }) => <option key={code} value={label}>{label}</option>)}
                                                 </SelectField>
                                                 <PhoneField
                                                     label={m.step2.phone}
@@ -1003,34 +1040,71 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                                                     value={formData.telefone}
                                                     hint={phoneHint}
                                                     error={fieldErrors.telefone}
-                                                    onValueChange={(next) => {
-                                                        setFormData(p => ({ ...p, telefone: next }));
-                                                        if (fieldErrors.telefone) setFieldErrors(f => ({ ...f, telefone: null }));
-                                                    }}
-                                                    onBlur={checkPhone}
+                                                    onValueChange={next => updateDetail("telefone", next)}
+                                                    onBlur={() => checkDetail("telefone")}
                                                 />
                                                 <div className="sm:col-span-2">
                                                     <InputField
+                                                        name="morada"
                                                         label={m.step2.address}
                                                         value={formData.morada}
                                                         autoComplete="street-address"
-                                                        onChange={e => setFormData(p => ({ ...p, morada: e.target.value }))}
+                                                        aria-required
+                                                        maxLength={200}
+                                                        error={fieldErrors.morada}
+                                                        onChange={e => updateDetail("morada", e.target.value)}
                                                     />
                                                 </div>
                                                 <InputField
+                                                    name="codigoPostal"
                                                     label={m.step2.postal}
                                                     value={formData.codigoPostal}
-                                                    inputMode={getPostalInputMode(formData.pais)}
+                                                    inputMode={postalInputMode}
                                                     autoComplete="postal-code"
+                                                    aria-required
                                                     placeholder={countryMeta?.postalPlaceholder}
                                                     error={fieldErrors.codigoPostal}
                                                     onChange={e => {
-                                                        setFormData(p => ({ ...p, codigoPostal: formatPostalCode(e.target.value, formData.pais) }));
-                                                        if (fieldErrors.codigoPostal) setFieldErrors(f => ({ ...f, codigoPostal: null }));
+                                                        const raw = e.target.value;
+                                                        const value = postalInputMode === "numeric" ? raw.replace(/[^\d -]/g, "") : raw;
+                                                        const formatted = formatPostalCode(value, formData.pais);
+                                                        // Keep excess digits visible so the user can correct them.
+                                                        updateDetail("codigoPostal", formatted.replace(/\W/g, "").length < value.replace(/\W/g, "").length ? value : formatted);
                                                     }}
-                                                    onBlur={checkPostal}
+                                                    onBlur={() => checkDetail("codigoPostal")}
                                                 />
-                                                <InputField label={m.step2.nif} value={formData.nif} onChange={e => setFormData(p => ({ ...p, nif: e.target.value }))} />
+                                                <InputField
+                                                    name="localidade"
+                                                    label={m.step2.city}
+                                                    value={formData.localidade}
+                                                    autoComplete="address-level2"
+                                                    aria-required
+                                                    maxLength={100}
+                                                    error={fieldErrors.localidade}
+                                                    onChange={e => updateDetail("localidade", e.target.value)}
+                                                    onBlur={() => checkDetail("localidade")}
+                                                />
+                                                <div className="sm:col-span-2">
+                                                    <InputField
+                                                        name="nif"
+                                                        label={m.step2.nif}
+                                                        value={formData.nif}
+                                                        inputMode="numeric"
+                                                        autoComplete="off"
+                                                        placeholder={taxIdPlaceholder}
+                                                        hint={m.step2.taxIdHint}
+                                                        error={fieldErrors.nif}
+                                                        onChange={e => {
+                                                            const raw = e.target.value;
+                                                            if (membershipTaxIdInputPattern.test(raw)) {
+                                                                updateDetail("nif", raw.replace(/\D/g, ""));
+                                                            } else {
+                                                                setFieldErrors(previous => ({ ...previous, nif: m.step2.taxIdDigits }));
+                                                            }
+                                                        }}
+                                                        onBlur={() => checkDetail("nif")}
+                                                    />
+                                                </div>
                                             </div>
 
                                             {error && <Notice tone="error">{error}</Notice>}
