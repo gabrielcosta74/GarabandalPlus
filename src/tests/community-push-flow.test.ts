@@ -58,3 +58,34 @@ describe('community push sending', () => {
     expect((await run([activity('a1', 'noname')], [['a', 'android']])).sent[0].body).toBe('Alguém curtiu sua publicação.');
   });
 });
+
+describe('friend push sending', () => {
+  it('sends a friend post with the friend photo and checks it is still visible', async () => {
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
+      const batch = JSON.parse(init.body) as Record<string, unknown>[];
+      sent.push(...batch);
+      return { ok: true, json: async () => ({ data: batch.map((_m, i) => ({ status: 'ok', id: `t${i}` })) }) };
+    }));
+    const visible = vi.fn(() => true);
+    const post = { id: 'p1', recipient_id: 'me', actor_id: 'ana', kind: 'friend_post', post_id: 'p1', intention_id: null, gathering_id: null, created_at: '2026-11-23T11:00:00Z' };
+    const result = await processCommunityPush(fakeSupabase({
+      community_push_config: [{ id: true, enabled: true, daily_cap: 3, test_user_id: null }],
+      member_devices: [{ user_id: 'me', expo_push_token: 'ExponentPushToken[a]', timezone: 'America/Sao_Paulo', locale: 'pt-BR', platform: 'android',
+        push_enabled: true, community_push_enabled: true, last_seen_at: '2026-11-23T10:00:00Z' }],
+      push_notifications: [{ id: 'r1', user_id: 'me', type: 'community_social', reference: 'x', sent_at: null }],
+      push_tickets: [],
+    }, {
+      list_community_push_candidates: () => [],
+      list_friend_push_candidates: () => [post],
+      claim_community_push: () => 'r1',
+      friend_push_visible: visible,
+      person_short_name: () => 'Ana Gomes',
+      full_person_name: () => 'Ana Gomes',
+      person_avatar: () => null,
+    }), now);
+    expect(result.sent).toBe(1);
+    expect(visible).toHaveBeenCalledWith({ p_kind: 'friend_post', p_source: 'p1', p_actor: 'ana', p_user: 'me' });
+    expect(sent[0]).toMatchObject({ title: 'Nova publicação', body: 'Ana Gomes publicou na comunidade.', data: { activityType: 'friend_post', postId: 'p1' } });
+  });
+});

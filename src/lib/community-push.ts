@@ -3,7 +3,21 @@ import { isExpoPushToken, localHourFor, sendExpoPush, type ExpoPushMessage } fro
 import { storePushTickets } from './push-receipts';
 import { loadPushSender, senderPhotoFields } from './push-sender';
 
-type CommunityKind = 'comment' | 'friend_request' | 'gathering_invite' | 'gathering_join' | 'friend_accept' | 'like';
+type CommunityKind = 'comment' | 'friend_request' | 'gathering_invite' | 'gathering_join' | 'friend_accept' | 'like'
+    | 'friend_post' | 'friend_intention' | 'room_start';
+
+/** Avisos que não vêm de `community_activity`: o autor e o resto vêm na própria linha. */
+const SYNTHETIC: CommunityKind[] = ['friend_post', 'friend_intention', 'room_start'];
+
+/**
+ * Quem ignorou os últimos avisos só recebe estes: alguém falou consigo ou
+ * convidou-o. As novidades dos amigos, as salas e os gostos ficam para quando
+ * voltar a abrir.
+ */
+export const ESSENTIAL_KINDS: CommunityKind[] = ['comment', 'friend_request', 'friend_accept', 'gathering_invite'];
+/** Avisos seguidos sem abrir nenhum que levam a só receber os essenciais. */
+export const FATIGUE_UNOPENED = 3;
+const FATIGUE_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 
 type Activity = {
     id: string;
@@ -13,6 +27,10 @@ type Activity = {
     intention_id: string | null;
     gathering_id: string | null;
     created_at: string;
+    /** Só nos avisos sem linha em `community_activity`. */
+    actor_id?: string | null;
+    /** Só na sala: o nome, para o corpo do aviso. */
+    title?: string | null;
 };
 
 type Device = {
@@ -29,12 +47,20 @@ type SentPush = { user_id: string; reference: string | null; sent_at: string };
 type PushChoice = { kind: CommunityKind; activity: Activity; reference: string };
 
 export function communityPushData(choice: PushChoice, actorId: string) {
+    // O aviso da sala abre a própria sala, como o lembrete local de 10 minutos.
+    if (choice.kind === 'room_start') {
+        return {
+            kind: 'gathering-reminder', room: true, url: `/room/${choice.activity.id}`,
+            gatheringId: choice.activity.id, scheduledFor: choice.activity.created_at,
+        };
+    }
     return {
         kind: 'community-activity',
         // Older app releases understand this safe fallback; newer ones use the IDs below.
         url: '/community',
         activityType: choice.kind,
-        activityId: choice.activity.id,
+        // Os avisos dos amigos não têm linha na Atividade para marcar como lida.
+        ...(SYNTHETIC.includes(choice.kind) ? {} : { activityId: choice.activity.id }),
         actorId,
         ...(choice.activity.post_id ? { postId: choice.activity.post_id } : {}),
         ...(choice.activity.intention_id ? { intentionId: choice.activity.intention_id } : {}),
@@ -59,7 +85,7 @@ const LOOKBACK_MS = 36 * 60 * 60 * 1000;
 const MIN_GAP_MS = 2 * 60 * 60 * 1000;
 // Invitations are chosen separately (see chooseInvite).
 const PRIORITY: CommunityKind[] = [
-    'comment', 'friend_request', 'friend_accept', 'gathering_join', 'like',
+    'comment', 'friend_request', 'friend_accept', 'gathering_join', 'friend_intention', 'friend_post', 'like',
 ];
 const DELAY_MS: Record<CommunityKind, number> = {
     comment: 5 * 60 * 1000, // Leave time for moderation or deletion.
@@ -68,7 +94,21 @@ const DELAY_MS: Record<CommunityKind, number> = {
     gathering_join: 10 * 60 * 1000, // Several people often join together after an invite.
     friend_accept: 0,
     like: 20 * 60 * 1000, // Collect likes rather than interrupting on each one.
+    friend_post: 10 * 60 * 1000, // Moderation, and several posts become one push.
+    friend_intention: 10 * 60 * 1000,
+    room_start: 0,
 };
+
+/**
+ * Os últimos FATIGUE_UNOPENED avisos enviados, todos sem nenhuma abertura
+ * depois do mais antigo deles. Com menos avisos do que isso, nunca.
+ */
+export function isPushFatigued(sentAt: readonly string[], openedAt: readonly string[]): boolean {
+    const recent = [...sentAt].sort((a, b) => Date.parse(b) - Date.parse(a)).slice(0, FATIGUE_UNOPENED);
+    if (recent.length < FATIGUE_UNOPENED) return false;
+    const oldest = Date.parse(recent[recent.length - 1]);
+    return !openedAt.some((opened) => Date.parse(opened) >= oldest);
+}
 
 function localDay(timezone: string, now: Date): string | null {
     try {
@@ -98,7 +138,16 @@ function shortActorName(value: string | null, english: boolean): string {
     return Array.from(first).length <= 14 ? first : (english ? 'Someone' : 'Alguém');
 }
 
-export function communityPushCopy(kind: CommunityKind, english: boolean, actorName: string | null, grouped: boolean) {
+/** A sala não tem autor: o nome da sala e os minutos que faltam. */
+export function roomStartCopy(english: boolean, title: string | null, startsAt: string, now: Date) {
+    const minutes = Math.max(1, Math.round((Date.parse(startsAt) - now.getTime()) / 60_000));
+    const name = (title || '').replace(/\s+/g, ' ').trim() || (english ? 'The prayer room' : 'A sala de oração');
+    return english
+        ? { title: 'Prayer room starting', body: `${name} starts in ${minutes} minutes. Pray with the community.` }
+        : { title: 'A sala vai começar', body: `${name} começa em ${minutes} minutos. Reze com a comunidade.` };
+}
+
+export function communityPushCopy(kind: Exclude<CommunityKind, 'room_start'>, english: boolean, actorName: string | null, grouped: boolean) {
     const name = shortActorName(actorName, english);
     // The members app speaks Brazilian Portuguese ("você").
     const pt = {
@@ -113,6 +162,10 @@ export function communityPushCopy(kind: CommunityKind, english: boolean, actorNa
             body: grouped ? `${name} e mais pessoas aceitaram seu pedido de amizade.` : `${name} aceitou seu pedido de amizade.` },
         like: { title: grouped ? 'Novas curtidas' : 'Nova curtida',
             body: grouped ? `${name} e mais pessoas curtiram.` : `${name} curtiu sua publicação.` },
+        friend_post: { title: grouped ? 'Novas publicações' : 'Nova publicação',
+            body: grouped ? `${name} e mais amigos publicaram na comunidade.` : `${name} publicou na comunidade.` },
+        friend_intention: { title: grouped ? 'Pedidos de oração' : 'Pedido de oração',
+            body: grouped ? `${name} e mais amigos pediram oração.` : `${name} pediu oração. Reze por esse pedido.` },
     };
     const en = {
         comment: { title: grouped ? 'New comments' : 'New comment',
@@ -126,6 +179,10 @@ export function communityPushCopy(kind: CommunityKind, english: boolean, actorNa
             body: grouped ? `${name} and others accepted your friend request.` : `${name} accepted your friend request.` },
         like: { title: grouped ? 'New likes' : 'New like',
             body: grouped ? `${name} and others liked your posts.` : `${name} liked your post.` },
+        friend_post: { title: grouped ? 'New posts' : 'New post',
+            body: grouped ? `${name} and other friends posted.` : `${name} shared a post.` },
+        friend_intention: { title: grouped ? 'Prayer requests' : 'Prayer request',
+            body: grouped ? `${name} and other friends asked for prayer.` : `${name} asked for prayer. Pray for this request.` },
     };
     return (english ? en : pt)[kind];
 }
@@ -157,6 +214,17 @@ function chooseInvite(activities: Activity[], sent: SentPush[], userId: string):
     return null;
 }
 
+/** Uma vez por sala e por dia de sala (a novena de 9 dias avisa em cada um). */
+function chooseRoomStart(activities: Activity[], sent: SentPush[], userId: string): PushChoice | null {
+    for (const activity of activities) {
+        if (activity.kind !== 'room_start') continue;
+        const reference = `${userId}:room_start:${activity.id}:${activity.created_at.slice(0, 10)}`;
+        if (sent.some((item) => item.user_id === userId && item.reference === reference)) continue;
+        return { kind: 'room_start', activity, reference };
+    }
+    return null;
+}
+
 /**
  * Invitations first (one push each), without the two-hour gap: an invitation
  * often points to a session later the same day. Everything else: one push per
@@ -164,7 +232,7 @@ function chooseInvite(activities: Activity[], sent: SentPush[], userId: string):
  */
 export function chooseCommunityPush(
     activities: Activity[], sent: SentPush[], userId: string, timezone: string,
-    now: Date, dailyCap: number,
+    now: Date, dailyCap: number, fatigued = false,
 ): PushChoice | null {
     const hour = localHourFor(timezone, now);
     const day = localDay(timezone, now);
@@ -176,9 +244,13 @@ export function chooseCommunityPush(
 
     const invite = chooseInvite(activities, sent, userId);
     if (invite) return invite;
+    // A sala tem hora marcada: como o convite, não espera pelo intervalo de duas horas.
+    const room = fatigued ? null : chooseRoomStart(activities, sent, userId);
+    if (room) return room;
     if (recent.some((item) => now.getTime() - new Date(item.sent_at).getTime() < MIN_GAP_MS)) return null;
 
     for (const kind of PRIORITY) {
+        if (fatigued && !ESSENTIAL_KINDS.includes(kind)) continue;
         const reference = `${userId}:${kind}:${day}`;
         if (sent.some((item) => item.user_id === userId && item.reference === reference)) continue;
         const lastKindPush = sent
@@ -215,7 +287,18 @@ export async function processCommunityPush(
     const { data: candidates, error: candidatesError } = await supabase
         .rpc('list_community_push_candidates', { p_since: since, p_limit: 500 });
     if (candidatesError) throw new Error(`Community push candidates: ${candidatesError.message}`);
-    const activities = (candidates || []) as Activity[];
+    // As listas novas (02-12-2026) dependem de uma migração: sem ela, seguem só as de sempre.
+    const [{ data: friendRows, error: friendError }, { data: roomRows, error: roomError }] = await Promise.all([
+        supabase.rpc('list_friend_push_candidates', { p_since: since, p_limit: 1000 }),
+        supabase.rpc('list_room_start_candidates', { p_now: now.toISOString() }),
+    ]);
+    if (friendError) console.warn('Friend push candidates:', friendError.message);
+    if (roomError) console.warn('Room push candidates:', roomError.message);
+    const activities = [
+        ...((candidates || []) as Activity[]),
+        ...(friendError ? [] : (friendRows || []) as Activity[]),
+        ...(roomError ? [] : (roomRows || []) as Activity[]),
+    ];
     result.candidates = activities.length;
     if (activities.length === 0) return result;
 
@@ -239,6 +322,7 @@ export async function processCommunityPush(
 
     const devices = (deviceData || []) as Device[];
     const history = (sentData || []) as SentPush[];
+    const fatigue = await loadFatigue(supabase, userIds, now);
     for (const userId of userIds) {
         const userDevices = devices.filter((item) => item.user_id === userId)
             .sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
@@ -252,7 +336,7 @@ export async function processCommunityPush(
 
         const choice = chooseCommunityPush(
             activities.filter((item) => item.recipient_id === userId),
-            history, userId, timezone, now, Number(config.daily_cap) || 3,
+            history, userId, timezone, now, Number(config.daily_cap) || 3, fatigue.has(userId),
         );
         if (!choice) continue;
         result.eligible++;
@@ -263,20 +347,39 @@ export async function processCommunityPush(
         if (claimError) throw new Error(`Community push claim: ${claimError.message}`);
         if (!recordId) continue; // Already sent or leased by another run.
 
+        const english = (userDevices[0].locale || '').toLowerCase().startsWith('en');
+        if (choice.kind === 'room_start') {
+            const room = roomStartCopy(english, choice.activity.title ?? null, choice.activity.created_at, now);
+            const data = communityPushData(choice, '');
+            await deliver(supabase, targets.map(([token]) => ({
+                to: token, title: room.title, body: room.body, channelId: CHANNEL, sound: 'default', data,
+            })), recordId, config.test_user_id === userId, result);
+            continue;
+        }
+
         // A comment may be hidden, a friendship cancelled, or a person blocked
         // between the initial scan and the actual send.
-        const { data: stillVisible, error: visibleError } = await supabase
-            .rpc('community_push_event_visible', { p_event: choice.activity.id, p_user: userId });
+        const synthetic = SYNTHETIC.includes(choice.kind);
+        const { data: stillVisible, error: visibleError } = synthetic
+            ? await supabase.rpc('friend_push_visible', {
+                p_kind: choice.kind, p_source: choice.activity.id, p_actor: choice.activity.actor_id, p_user: userId,
+            })
+            : await supabase.rpc('community_push_event_visible', { p_event: choice.activity.id, p_user: userId });
         if (visibleError) throw new Error(`Community push visibility: ${visibleError.message}`);
         if (!stillVisible) continue;
 
-        const { data: actor, error: actorError } = await supabase
-            .from('community_activity')
-            .select('actor_id')
-            .eq('id', choice.activity.id)
-            .eq('recipient_id', userId)
-            .maybeSingle();
-        if (actorError) throw new Error(`Community push actor: ${actorError.message}`);
+        let actor: { actor_id: string } | null = synthetic && choice.activity.actor_id
+            ? { actor_id: choice.activity.actor_id } : null;
+        if (!synthetic) {
+            const { data: row, error: actorError } = await supabase
+                .from('community_activity')
+                .select('actor_id')
+                .eq('id', choice.activity.id)
+                .eq('recipient_id', userId)
+                .maybeSingle();
+            if (actorError) throw new Error(`Community push actor: ${actorError.message}`);
+            actor = row;
+        }
         if (!actor) continue;
         const sender = await loadPushSender(supabase, actor.actor_id);
 
@@ -286,7 +389,9 @@ export async function processCommunityPush(
             now.getTime() - new Date(item.created_at).getTime() >= DELAY_MS[choice.kind]);
         // "Ana e mais pessoas" only when someone else is there, not two likes from Ana.
         let grouped = false;
-        if (others.length > 0) {
+        if (synthetic) {
+            grouped = others.some((item) => item.actor_id && item.actor_id !== actor!.actor_id);
+        } else if (others.length > 0) {
             const { data: otherActors, error: othersError } = await supabase
                 .from('community_activity')
                 .select('actor_id')
@@ -295,7 +400,6 @@ export async function processCommunityPush(
             grouped = !othersError && ((otherActors || []) as { actor_id: string }[])
                 .some((item) => item.actor_id !== actor.actor_id);
         }
-        const english = (userDevices[0].locale || '').toLowerCase().startsWith('en');
         const message = communityPushCopy(choice.kind, english, sender.name, grouped);
         const senderName = shortActorName(sender.name, english);
         const photoOf = {
@@ -312,25 +416,58 @@ export async function processCommunityPush(
                 data: { ...data, ...photo.data },
             };
         });
-        const outcome = await sendExpoPush(messages);
-        await storePushTickets(supabase, TYPE, outcome.tickets);
-        if (config.test_user_id === userId) {
-            result.testTicketIds.push(...outcome.ticketIds);
-        }
-        if (outcome.invalidTokens.length > 0) {
-            await supabase.from('member_devices').delete()
-                .in('expo_push_token', outcome.invalidTokens);
-        }
-        if (outcome.delivered === 0) {
-            result.failed++;
-            continue;
-        }
-        const { error: updateError } = await supabase.from('push_notifications')
-            .update({ sent_at: new Date().toISOString(), delivered_count: outcome.delivered })
-            .eq('id', recordId);
-        if (updateError) throw new Error(`Community push record: ${updateError.message}`);
-        result.sent++;
-        result.acceptedDevices += outcome.delivered;
+        await deliver(supabase, messages, recordId, config.test_user_id === userId, result);
     }
     return result;
+}
+
+/** Envia, guarda os recibos, apaga tokens mortos e marca o envio. Devolve se chegou a algum aparelho. */
+async function deliver(
+    supabase: SupabaseClient, messages: ExpoPushMessage[], recordId: string, isTestUser: boolean,
+    result: CommunityPushResult,
+): Promise<boolean> {
+    const outcome = await sendExpoPush(messages);
+    await storePushTickets(supabase, TYPE, outcome.tickets);
+    if (isTestUser) {
+        result.testTicketIds.push(...outcome.ticketIds);
+    }
+    if (outcome.invalidTokens.length > 0) {
+        await supabase.from('member_devices').delete()
+            .in('expo_push_token', outcome.invalidTokens);
+    }
+    if (outcome.delivered === 0) {
+        result.failed++;
+        return false;
+    }
+    const { error: updateError } = await supabase.from('push_notifications')
+        .update({ sent_at: new Date().toISOString(), delivered_count: outcome.delivered })
+        .eq('id', recordId);
+    if (updateError) throw new Error(`Community push record: ${updateError.message}`);
+    result.sent++;
+    result.acceptedDevices += outcome.delivered;
+    return true;
+}
+
+/**
+ * Quem recebeu os últimos avisos da Comunidade e não abriu nenhum. Sem a
+ * migração (ou com erro), ninguém fica de fora: é um travão, não um filtro.
+ */
+async function loadFatigue(supabase: SupabaseClient, userIds: string[], now: Date): Promise<Set<string>> {
+    const since = new Date(now.getTime() - FATIGUE_LOOKBACK_MS).toISOString();
+    const [{ data: sentRows, error: sentError }, { data: openRows, error: openError }] = await Promise.all([
+        supabase.from('push_notifications')
+            .select('user_id, sent_at')
+            .eq('type', TYPE)
+            .in('user_id', userIds)
+            .not('sent_at', 'is', null)
+            .gte('sent_at', since),
+        supabase.rpc('community_push_opens', { p_users: userIds, p_since: since }),
+    ]);
+    if (sentError || openError) return new Set();
+    const sent = (sentRows || []) as { user_id: string; sent_at: string }[];
+    const opens = (openRows || []) as { user_id: string; opened_at: string }[];
+    return new Set(userIds.filter((userId) => isPushFatigued(
+        sent.filter((row) => row.user_id === userId).map((row) => row.sent_at),
+        opens.filter((row) => row.user_id === userId).map((row) => row.opened_at),
+    )));
 }

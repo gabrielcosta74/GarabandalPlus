@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseCommunityPush, communityPushCopy, communityPushData, communitySenderBody } from '../lib/community-push';
+import { chooseCommunityPush, communityPushCopy, communityPushData, communitySenderBody, isPushFatigued, roomStartCopy } from '../lib/community-push';
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const time = new Date('2026-10-22T12:00:00Z');
@@ -158,5 +158,67 @@ describe('iOS sender body', () => {
     expect(communitySenderBody('Ana G. curtiu sua publicação.', 'Ana G.', false)).toBe('Curtiu sua publicação.');
     expect(communitySenderBody('Ana G. e mais pessoas curtiram.', 'Ana G.', true)).toBe('Ana G. e mais pessoas curtiram.');
     expect(communitySenderBody('Alguém curtiu.', 'Ana G.', false)).toBe('Alguém curtiu.');
+  });
+});
+
+describe('friend, room and fatigue pushes (02-12-2026)', () => {
+  const synthetic = (kind: 'friend_post' | 'friend_intention' | 'room_start', createdAt: string, extra: Record<string, unknown> = {}) => ({
+    ...activity('like', createdAt), kind, actor_id: '33333333-3333-4333-8333-333333333333', ...extra,
+  });
+
+  it('a friend post waits ten minutes and comes after comments', () => {
+    expect(chooseCommunityPush([synthetic('friend_post', '2026-10-22T11:55:00Z')], [], userId, 'Europe/Lisbon', time, 3)).toBeNull();
+    expect(chooseCommunityPush([synthetic('friend_post', '2026-10-22T11:45:00Z')], [], userId, 'Europe/Lisbon', time, 3)?.kind).toBe('friend_post');
+    const rows = [synthetic('friend_post', '2026-10-22T11:00:00Z'), activity('comment', '2026-10-22T11:00:00Z')];
+    expect(chooseCommunityPush(rows, [], userId, 'Europe/Lisbon', time, 3)?.kind).toBe('comment');
+  });
+
+  it('a prayer request from a friend comes before a friend post', () => {
+    const rows = [synthetic('friend_post', '2026-10-22T11:00:00Z'), synthetic('friend_intention', '2026-10-22T11:00:00Z')];
+    expect(chooseCommunityPush(rows, [], userId, 'Europe/Lisbon', time, 3)?.kind).toBe('friend_intention');
+  });
+
+  it('a room starting skips the two-hour gap but not the daily cap, once per room day', () => {
+    const room = synthetic('room_start', '2026-10-22T12:10:00Z', { id: '44444444-4444-4444-8444-444444444444', title: 'Terço do Advento' });
+    const justSent = [{ user_id: userId, reference: 'x', sent_at: '2026-10-22T11:30:00Z' }];
+    const choice = chooseCommunityPush([room], justSent, userId, 'Europe/Lisbon', time, 3);
+    expect(choice?.reference).toBe(`${userId}:room_start:44444444-4444-4444-8444-444444444444:2026-10-22`);
+    expect(chooseCommunityPush([room], [...justSent, { user_id: userId, reference: choice!.reference, sent_at: '2026-10-22T11:40:00Z' }],
+      userId, 'Europe/Lisbon', time, 3)).toBeNull();
+    const full = [1, 2, 3].map((n) => ({ user_id: userId, reference: `r${n}`, sent_at: '2026-10-22T09:00:00Z' }));
+    expect(chooseCommunityPush([room], full, userId, 'Europe/Lisbon', time, 3)).toBeNull();
+    expect(communityPushData(choice!, '')).toMatchObject({ kind: 'gathering-reminder', room: true, url: '/room/44444444-4444-4444-8444-444444444444' });
+  });
+
+  it('room copy says how many minutes are left, in pt-BR and English', () => {
+    expect(roomStartCopy(false, 'Terço do Advento', '2026-10-22T12:10:00Z', time))
+      .toEqual({ title: 'A sala vai começar', body: 'Terço do Advento começa em 10 minutos. Reze com a comunidade.' });
+    expect(roomStartCopy(true, 'Advent Rosary', '2026-10-22T12:10:00Z', time).body).toBe('Advent Rosary starts in 10 minutes. Pray with the community.');
+  });
+
+  it('friend copy in pt-BR and English', () => {
+    expect(communityPushCopy('friend_post', false, 'Ana', false)).toEqual({ title: 'Nova publicação', body: 'Ana publicou na comunidade.' });
+    expect(communityPushCopy('friend_intention', false, 'Ana', true).body).toBe('Ana e mais amigos pediram oração.');
+    expect(communityPushCopy('friend_intention', true, 'Ana', false)).toEqual({ title: 'Prayer request', body: 'Ana asked for prayer. Pray for this request.' });
+  });
+
+  it('after three unopened pushes only the essentials go out', () => {
+    expect(isPushFatigued(['2026-10-20T10:00:00Z', '2026-10-21T10:00:00Z'], [])).toBe(false);
+    const sent = ['2026-10-19T10:00:00Z', '2026-10-20T10:00:00Z', '2026-10-21T10:00:00Z', '2026-10-22T10:00:00Z'];
+    expect(isPushFatigued(sent, [])).toBe(true);
+    expect(isPushFatigued(sent, ['2026-10-20T11:00:00Z'])).toBe(false);
+    expect(isPushFatigued(sent, ['2026-10-19T11:00:00Z'])).toBe(true);
+    const rows = [synthetic('friend_post', '2026-10-22T11:00:00Z'), activity('like', '2026-10-22T11:00:00Z')];
+    expect(chooseCommunityPush(rows, [], userId, 'Europe/Lisbon', time, 3, true)).toBeNull();
+    expect(chooseCommunityPush([...rows, activity('friend_request', '2026-10-22T11:00:00Z')], [], userId, 'Europe/Lisbon', time, 3, true)?.kind)
+      .toBe('friend_request');
+  });
+
+  it('friend pushes carry no activity id', () => {
+    const choice = chooseCommunityPush([synthetic('friend_post', '2026-10-22T11:00:00Z', { post_id: '55555555-5555-4555-8555-555555555555' })],
+      [], userId, 'Europe/Lisbon', time, 3)!;
+    const data = communityPushData(choice, 'actor');
+    expect(data).toMatchObject({ kind: 'community-activity', activityType: 'friend_post', postId: '55555555-5555-4555-8555-555555555555' });
+    expect(data).not.toHaveProperty('activityId');
   });
 });
