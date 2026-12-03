@@ -38,9 +38,11 @@ export default function ClientLayout({
     const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register)(?:\/|$)/.test(pathname || '');
     const isBookingAppPreview = process.env.NODE_ENV === 'development' && pathname === '/dev/booking-app-preview';
     const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
+    // O convite da app para rezar juntos é uma página de ecrã inteiro, como a app.
+    const isAppInvite = pathname?.startsWith('/rezar/');
     const suppressSenderPopup = isAdmin || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
-    const hideHeader = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
-    const hideFooter = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
+    const hideHeader = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
+    const hideFooter = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
 
     useEffect(() => {
         if (!suppressSenderPopup) return;
@@ -91,8 +93,8 @@ export default function ClientLayout({
                         {children}
                         {!hideFooter && <SiteFooter />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isCheckinForm && <CookieConsentBanner />}
-                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && <AppPromoPopup />}
-                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && <WhatsAppFloatingButton />}
+                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && <AppPromoPopup />}
+                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && <WhatsAppFloatingButton />}
                     </CurrencyProvider>
                 </PilgrimagePaymentAlertsProvider>
             </AuthProvider>

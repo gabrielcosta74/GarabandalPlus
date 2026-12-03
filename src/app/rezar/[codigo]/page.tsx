@@ -1,57 +1,44 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { supabaseServer } from '../../../lib/supabase';
-import RezarInvite, { type InvitePreview } from './RezarInvite';
+import RezarInvite from './RezarInvite';
+import { loadInvite, parseCode } from './invite';
 
-// Convite para "Rezar juntos" da app Garabandal+. O link vai por WhatsApp ou
-// mensagem: quem tem a app abre-a já no grupo; quem não tem vê onde a instalar
-// e o código. Privado: não entra nos motores de busca.
+// Convite para "Rezar juntos" da app Garabandal+. Quem tem a app instalada abre-a
+// logo pelo link (links universais / App Links) e nem chega aqui; esta página é
+// para quem ainda não a tem, ou quando o link abre dentro de outra app.
+// Privado: não entra nos motores de busca.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Convite para rezar juntos · Garabandal+',
-  description: 'Abra o convite na app Garabandal+ para rezar em grupo.',
-  robots: { index: false, follow: false },
-};
+type Props = { params: Promise<{ codigo: string }> };
 
-const CODE = /^[A-Z0-9]{6,12}$/;
+async function isEnglish() {
+  return ((await headers()).get('accept-language') ?? '').toLowerCase().startsWith('en');
+}
 
-function parsePreview(data: unknown): InvitePreview | null {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const row = data as Record<string, unknown>;
-  const title = typeof row.title === 'string' ? row.title : null;
-  const startsAt = typeof row.starts_at === 'string' ? row.starts_at : null;
-  const kind = row.kind === 'challenge' || row.kind === 'session' ? row.kind : null;
-  if (!title || !startsAt || !kind) return null;
-  const creator = (row.creator && typeof row.creator === 'object' ? row.creator : {}) as Record<string, unknown>;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const code = parseCode((await params).codigo);
+  const english = await isEnglish();
+  const preview = code ? await loadInvite(code) : null;
+  const details = preview && preview !== 'unknown' ? preview : null;
+  // No WhatsApp: a imagem diz "Vamos rezar juntos", o título do cartão é a oração
+  // e a descrição diz quem convida. A mensagem de quem partilha fica curta.
+  const title = details?.title ?? (english ? 'Invitation to pray together' : 'Convite para rezar juntos');
+  const join = english ? 'Tap to join on the Garabandal+ app.' : 'Toque para entrar no app Garabandal+.';
+  const description = details?.creatorName
+    ? `${english ? `Invitation from ${details.creatorName}` : `Convite de ${details.creatorName}`} · ${join}`
+    : join;
   return {
-    creatorName: typeof creator.name === 'string' && creator.name.trim() ? creator.name.trim() : null,
-    days: typeof row.days === 'number' ? row.days : null,
-    goingCount: typeof row.going_count === 'number' ? row.going_count : Number(row.going_count) || 0,
-    kind,
-    startsAt,
-    title,
+    title: `${title} · Garabandal+`,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: { title, description, type: 'website', siteName: 'Garabandal+' },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
-export default async function Page({ params }: { params: Promise<{ codigo: string }> }) {
-  const { codigo } = await params;
-  let code: string | null = null;
-  try {
-    const value = decodeURIComponent(codigo).trim().toUpperCase();
-    code = CODE.test(value) ? value : null;
-  } catch {
-    code = null;
-  }
-  const english = ((await headers()).get('accept-language') ?? '').toLowerCase().startsWith('en');
-
-  // 'unknown' = não foi possível confirmar (sem servidor ou erro): mostra-se o
-  // convite sem detalhes em vez de o dar como terminado.
-  let preview: InvitePreview | null | 'unknown' = 'unknown';
-  if (code && supabaseServer) {
-    const { data, error } = await supabaseServer.rpc('gathering_preview', { p_code: code });
-    preview = error ? 'unknown' : parsePreview(data);
-  }
-
+export default async function Page({ params }: Props) {
+  const code = parseCode((await params).codigo);
+  const english = await isEnglish();
+  const preview = code ? await loadInvite(code) : null;
   return <RezarInvite code={code} english={english} preview={code ? preview : null} />;
 }
