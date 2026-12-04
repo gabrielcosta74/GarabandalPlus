@@ -12,6 +12,7 @@ import { appShortLink } from '../../lib/app-links';
 import { MEMBER_WHATSAPP_ICON } from '../../lib/member-whatsapp-copy';
 import { useMemberWhatsAppInvite } from './useMemberWhatsAppInvite';
 import { trackSiteEvent } from '../../lib/site-tracker';
+import { saveMemberWhatsAppChoice } from '../../lib/member-whatsapp-state';
 
 /**
  * Showroom shown after the first membership payment: one idea per screen,
@@ -72,9 +73,10 @@ const COPY = {
       qrAlt: 'Código QR para instalar Garabandal+',
     },
     whatsapp: {
-      kicker: 'Comunidade',
-      title: 'Junte-se ao grupo de membros',
-      text: 'Avisos do Apostolado e a companhia dos outros membros.',
+      kicker: 'Dever de membro',
+      title: 'Entre no grupo dos membros',
+      text: 'Estar no grupo é um dos deveres de membro. É por lá que chegam os avisos do Apostolado e que se mantém unido aos outros membros.',
+      decline: 'Não quero entrar por razões pessoais',
       cta: 'Abrir WhatsApp',
       hint: 'Depois toque em «Entrar no grupo».',
     },
@@ -121,9 +123,10 @@ const COPY = {
       qrAlt: 'QR code to install Garabandal+',
     },
     whatsapp: {
-      kicker: 'Community',
+      kicker: 'A member’s duty',
       title: 'Join the members’ group',
-      text: 'Updates from the Apostolate and the company of other members.',
+      text: 'Being in the group is one of a member’s duties. It is where the Apostolate’s updates arrive and how you stay united with other members.',
+      decline: 'I’d rather not join for personal reasons',
       cta: 'Open WhatsApp',
       hint: 'Then tap “Join group”.',
     },
@@ -133,7 +136,7 @@ const COPY = {
 const BENEFIT_ICONS = [ScrollText, PlayCircle, MapPin, BookOpen, Flame, Church];
 
 export default function MemberWelcome(props: WelcomeProps) {
-  const inviteUrl = useMemberWhatsAppInvite();
+  const inviteUrl = useMemberWhatsAppInvite(props.locale);
   return <MemberWelcomeSteps {...props} inviteUrl={inviteUrl} source="membership_confirmation" />;
 }
 
@@ -166,7 +169,18 @@ export function MemberWelcomeSteps({
       primary: {
         label: c.whatsapp.cta, externalHref: inviteUrl, advance: true,
         icon: <WhatsAppIcon className="h-5 w-5 text-[#25d366]" />,
-        onClick: () => trackSiteEvent('member_whatsapp_click', { source }, { immediate: true }),
+        onClick: () => {
+          saveMemberWhatsAppChoice('joined');
+          trackSiteEvent('member_whatsapp_click', { source }, { immediate: true });
+        },
+      },
+      secondary: {
+        label: c.whatsapp.decline,
+        advance: true,
+        onClick: () => {
+          saveMemberWhatsAppChoice('declined');
+          trackSiteEvent('member_whatsapp_declined', { source }, { immediate: true });
+        },
       },
       note: c.whatsapp.hint,
     });

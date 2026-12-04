@@ -3,7 +3,7 @@ import {
   renderDonationReceiptEmail,
   renderMemberReceiptEmail,
 } from '../lib/email-renderer';
-import { MEMBER_WHATSAPP_INVITE_URL } from '../lib/member-whatsapp-invite';
+import { MEMBER_WHATSAPP_INVITE_URLS } from '../lib/member-whatsapp-invite';
 
 describe('email renderer locale', () => {
   it('renders donation receipts in English when locale is en', () => {
@@ -48,11 +48,12 @@ describe('email renderer locale', () => {
     if (kind === 'new') {
       expect(email.html).toContain('href="https://apostoladodegarabandal.com/en/app?src=membership_email"');
       expect(email.html).toContain('Sign in with the same email address you used to become a member.');
-      expect(email.html).toContain(`href="${MEMBER_WHATSAPP_INVITE_URL}"`);
+      expect(email.html).toContain(`href="${MEMBER_WHATSAPP_INVITE_URLS.en}"`);
+      expect(email.html).not.toContain(MEMBER_WHATSAPP_INVITE_URLS.pt);
       expect(email.html).toContain('Join the WhatsApp group');
     } else {
       expect(email.html).not.toContain('src=membership_email');
-      expect(email.html).not.toContain(MEMBER_WHATSAPP_INVITE_URL);
+      expect(email.html).not.toContain(MEMBER_WHATSAPP_INVITE_URLS.en);
     }
   });
 

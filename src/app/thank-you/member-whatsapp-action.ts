@@ -1,10 +1,10 @@
 'use server';
 
-import { MEMBER_WHATSAPP_INVITE_URL } from '../../lib/member-whatsapp-invite';
+import { memberWhatsAppInviteUrl } from '../../lib/member-whatsapp-invite';
 import { isActiveMember } from '../../lib/store-discounts';
 import { createSupabaseServer } from '../../lib/supabase-server';
 
-export async function getMemberWhatsAppInvite(): Promise<string | null> {
+export async function getMemberWhatsAppInvite(locale: 'pt' | 'en' = 'pt'): Promise<string | null> {
   const supabase = await createSupabaseServer();
   if (!supabase) return null;
 
@@ -17,5 +17,5 @@ export async function getMemberWhatsAppInvite(): Promise<string | null> {
   ]);
   if (member.error || fees.error || !isActiveMember(member.data) || fees.data?.length !== 1) return null;
 
-  return MEMBER_WHATSAPP_INVITE_URL;
+  return memberWhatsAppInviteUrl(locale);
 }

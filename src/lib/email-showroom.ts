@@ -11,7 +11,7 @@ import { APP_URL, ASSETS_URL } from './config';
 import { APP_INSTALL_ICON, getAppInstallCopy } from './app-install-copy';
 import { appShortLink } from './app-links';
 import { MEMBER_WHATSAPP_COPY, MEMBER_WHATSAPP_ICON } from './member-whatsapp-copy';
-import { MEMBER_WHATSAPP_INVITE_URL } from './member-whatsapp-invite';
+import { memberWhatsAppInviteUrl } from './member-whatsapp-invite';
 
 type Locale = 'pt' | 'en';
 
@@ -253,7 +253,7 @@ export function renderShowroomMemberReceipt(p: ShowroomMemberReceiptInput) {
     stepCard(1, t.appTitle, t.appBody,
       `<img src="${ASSETS_URL}/images/email/app-garabandal.jpg" width="476" alt="${t.appAlt}" style="display:block;width:100%;max-width:476px;height:auto;border:0;border-radius:14px;margin:0 0 16px;">`
       + pill(app.button, appShortLink(locale, 'membership_email')) + miniSteps(app.steps) + smallNote(t.qr, 'left')),
-    stepCard(2, t.waTitle, wa.description, pill(wa.button, MEMBER_WHATSAPP_INVITE_URL, 'whatsapp', waIcon) + smallNote(wa.hint)),
+    stepCard(2, t.waTitle, wa.description, pill(wa.button, memberWhatsAppInviteUrl(locale), 'whatsapp', waIcon) + smallNote(wa.hint) + smallNote(wa.emailDecline)),
     stepCard(3, t.areaTitle, t.areaBody, pill(t.areaCta, memberUrl, 'ghost')),
   ].join('') : row(pill(t.areaCta, memberUrl), '8px 28px 0');
 

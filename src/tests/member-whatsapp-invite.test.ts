@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getMemberWhatsAppInvite } from '../app/thank-you/member-whatsapp-action';
-import { MEMBER_WHATSAPP_INVITE_URL } from '../lib/member-whatsapp-invite';
+import { MEMBER_WHATSAPP_INVITE_URLS } from '../lib/member-whatsapp-invite';
 import { createSupabaseServer } from '../lib/supabase-server';
 
 vi.mock('../lib/supabase-server', () => ({ createSupabaseServer: vi.fn() }));
@@ -32,7 +32,8 @@ describe('new member WhatsApp group invite', () => {
   it('returns the invite for a signed-in member with exactly one paid fee', async () => {
     const { memberQuery, feesQuery } = mockMembership({ signedIn: true, active: true, paidFees: 1 });
 
-    await expect(getMemberWhatsAppInvite()).resolves.toBe(MEMBER_WHATSAPP_INVITE_URL);
+    await expect(getMemberWhatsAppInvite()).resolves.toBe(MEMBER_WHATSAPP_INVITE_URLS.pt);
+    await expect(getMemberWhatsAppInvite('en')).resolves.toBe(MEMBER_WHATSAPP_INVITE_URLS.en);
     expect(memberQuery.eq).toHaveBeenCalledWith('id', 'membro-1');
     expect(feesQuery.eq).toHaveBeenCalledWith('user_id', 'membro-1');
     expect(feesQuery.eq).toHaveBeenCalledWith('estado', 'pago');

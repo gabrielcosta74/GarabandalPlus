@@ -48,13 +48,26 @@ export default function ClientLayout({
         if (!suppressSenderPopup) return;
 
         const hiddenElements = new Set<HTMLElement>();
+        const hide = (element: HTMLElement) => {
+            if (element.style.getPropertyValue('display') !== 'none' || element.style.getPropertyPriority('display') !== 'important') {
+                element.style.setProperty('display', 'none', 'important');
+            }
+            element.setAttribute('aria-hidden', 'true');
+        };
+        // Sender rewrites the popup's inline style after inserting it, so each
+        // hidden element is also watched for style changes.
+        const styleObserver = new MutationObserver((records) => {
+            records.forEach((record) => hide(record.target as HTMLElement));
+        });
         const hideSenderPopup = () => {
             document
                 .querySelectorAll<HTMLElement>('.sender-form-modal, .sender-modal-background, [class*="sender-subs-popup-form-"], #sender-universal ~ iframe')
                 .forEach((element) => {
-                    hiddenElements.add(element);
-                    element.style.setProperty('display', 'none', 'important');
-                    element.setAttribute('aria-hidden', 'true');
+                    if (!hiddenElements.has(element)) {
+                        hiddenElements.add(element);
+                        styleObserver.observe(element, { attributes: true, attributeFilter: ['style'] });
+                    }
+                    hide(element);
                 });
         };
 
@@ -63,6 +76,7 @@ export default function ClientLayout({
         observer.observe(document.body, { childList: true, subtree: true });
         return () => {
             observer.disconnect();
+            styleObserver.disconnect();
             hiddenElements.forEach((element) => {
                 element.style.removeProperty('display');
                 element.removeAttribute('aria-hidden');

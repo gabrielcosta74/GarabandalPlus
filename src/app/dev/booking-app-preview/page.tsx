@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { MemberWelcomeSteps } from '../../../components/membership/MemberWelcome';
 import { APP_URL, ASSETS_URL } from '../../../lib/config';
 import { renderBookingConfirmationEmail, renderMemberReceiptEmail } from '../../../lib/email-renderer';
-import { MEMBER_WHATSAPP_INVITE_URL } from '../../../lib/member-whatsapp-invite';
+import { memberWhatsAppInviteUrl } from '../../../lib/member-whatsapp-invite';
 import BookingAppPreview from './preview';
 
 export const metadata: Metadata = {
@@ -51,7 +51,7 @@ export default async function BookingAppPreviewPage({ searchParams }: { searchPa
       {flow === 'booking' && <BookingAppPreview initialModalOpen />}
       {flow === 'member' && (
         <MemberWelcomeSteps locale="pt" memberPath="/member" rightsPath="/member/direitos-deveres"
-          memberNumber={1234} inviteUrl={MEMBER_WHATSAPP_INVITE_URL} source="membership_preview" contained />
+          memberNumber={1234} inviteUrl={memberWhatsAppInviteUrl("pt")} source="membership_preview" contained />
       )}
       {email && emailPreview && (
         <main className="mx-auto max-w-3xl px-3 py-5 sm:px-6">

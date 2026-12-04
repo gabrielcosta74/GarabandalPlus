@@ -5,38 +5,42 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { useMemberWhatsAppInvite } from '../membership/useMemberWhatsAppInvite';
 import { MEMBER_WHATSAPP_COPY, MEMBER_WHATSAPP_ICON } from '../../lib/member-whatsapp-copy';
+import { readMemberWhatsAppChoice, saveMemberWhatsAppChoice, type MemberWhatsAppChoice } from '../../lib/member-whatsapp-state';
 import { trackSiteEvent } from '../../lib/site-tracker';
-
-const CLICKED_KEY = 'gp_member_whatsapp_clicked';
 
 /**
  * Safety net for members who skipped the WhatsApp step after paying: the same
- * server-checked invite, highlighted until they tap it, then kept quietly.
+ * server-checked invite, highlighted until they open it or decline it for
+ * personal reasons, then kept as a quiet link.
  */
 export default function MemberWhatsAppCard({ locale }: { locale: 'pt' | 'en' }) {
-  const inviteUrl = useMemberWhatsAppInvite();
-  const [clicked, setClicked] = useState(false);
+  const inviteUrl = useMemberWhatsAppInvite(locale);
+  const [choice, setChoice] = useState<MemberWhatsAppChoice | null>(null);
   const copy = MEMBER_WHATSAPP_COPY[locale];
 
-  useEffect(() => {
-    try { setClicked(window.localStorage.getItem(CLICKED_KEY) === '1'); } catch { /* private mode */ }
-  }, []);
+  useEffect(() => { setChoice(readMemberWhatsAppChoice()); }, []);
 
   if (!inviteUrl) return null;
 
-  const onClick = () => {
-    trackSiteEvent('member_whatsapp_click', { source: 'member_area', repeat: clicked ? 'yes' : 'no' }, { immediate: true });
-    try { window.localStorage.setItem(CLICKED_KEY, '1'); } catch { /* private mode */ }
-    setClicked(true);
+  const onJoin = () => {
+    trackSiteEvent('member_whatsapp_click', { source: 'member_area', previous: choice ?? 'none' }, { immediate: true });
+    saveMemberWhatsAppChoice('joined');
+    setChoice('joined');
   };
 
-  if (clicked) {
+  const onDecline = () => {
+    trackSiteEvent('member_whatsapp_declined', { source: 'member_area' }, { immediate: true });
+    saveMemberWhatsAppChoice('declined');
+    setChoice('declined');
+  };
+
+  if (choice) {
     return (
       <a
         href={inviteUrl}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={onClick}
+        onClick={onJoin}
         className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-300 transition hover:bg-white/[0.06]"
       >
         <Image src={MEMBER_WHATSAPP_ICON} alt="" width={22} height={22} className="h-[22px] w-[22px] shrink-0" />
@@ -57,16 +61,25 @@ export default function MemberWhatsAppCard({ locale }: { locale: 'pt' | 'en' }) 
           <p className="mt-1 text-sm leading-relaxed text-slate-300">{copy.description}</p>
         </div>
       </div>
-      <a
-        href={inviteUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={onClick}
-        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-semibold text-[#0b1220] transition hover:bg-[#3be27b] sm:w-auto sm:inline-flex"
-      >
-        {copy.button}
-        <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
-      </a>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <a
+          href={inviteUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onJoin}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#25d366] px-5 text-[15px] font-semibold text-[#0b1220] transition hover:bg-[#3be27b]"
+        >
+          {copy.button}
+          <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
+        </a>
+        <button
+          type="button"
+          onClick={onDecline}
+          className="min-h-11 rounded-full px-3 text-sm text-slate-400 underline-offset-4 transition hover:text-white hover:underline"
+        >
+          {copy.decline}
+        </button>
+      </div>
       <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
         <Check className="h-3.5 w-3.5 text-[#25d366]" aria-hidden="true" />
         {copy.hint}
