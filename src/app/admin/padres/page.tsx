@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { AlertTriangle, BadgeCheck, Ban, Church, Clock, ExternalLink, XCircle } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, Church, Clock, ExternalLink, Send, XCircle } from 'lucide-react';
 
 type Status = 'pending' | 'verified' | 'rejected' | 'revoked';
 type Decision = 'verified' | 'rejected' | 'revoked';
@@ -30,11 +30,35 @@ type ClergyItem = {
 
 type Tab = Status | 'all' | 'declared';
 
-type Declared = { user_id: string; vocation: 'priest' | 'deacon'; email: string | null; name: string | null; created_at: string };
+type Declared = {
+    user_id: string;
+    source: 'vocation' | 'name';
+    vocation: 'priest' | 'deacon';
+    email: string | null;
+    name: string | null;
+    created_at: string;
+    has_push: boolean;
+    invited_at: string | null;
+};
+
+type SendOutcome = 'sent' | 'already_sent' | 'quiet_hours' | 'no_devices' | 'no_email' | 'failed' | null;
+
+/** O que saiu depois de decidir ou convidar, numa frase para a equipa. */
+const describeSend = (email: SendOutcome, push: SendOutcome) => {
+    const parts: string[] = [];
+    if (email === 'sent' || email === 'already_sent') parts.push('email enviado');
+    else if (email === 'no_email') parts.push('sem email na conta');
+    else if (email === 'failed') parts.push('o email falhou');
+    if (push === 'sent' || push === 'already_sent') parts.push('push enviado');
+    else if (push === 'quiet_hours') parts.push('push sai de manhã (é de noite no fuso dele)');
+    else if (push === 'no_devices') parts.push('sem push ligado');
+    else if (push === 'failed') parts.push('o push falhou (o cron tenta de novo)');
+    return parts.length ? `Aviso: ${parts.join(', ')}.` : null;
+};
 
 const TABS: { value: Tab; label: string }[] = [
     { value: 'pending', label: 'Por verificar' },
-    { value: 'declared', label: 'Disseram que são padres' },
+    { value: 'declared', label: 'Ainda sem pedido' },
     { value: 'verified', label: 'Verificados' },
     { value: 'rejected', label: 'Recusados' },
     { value: 'revoked', label: 'Retirados' },
@@ -66,6 +90,7 @@ export default function AdminPadresPage() {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [notes, setNotes] = useState<Record<string, string>>({});
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
     const getToken = async () => {
         if (!supabaseBrowser) return null;
@@ -113,6 +138,7 @@ export default function AdminPadresPage() {
 
         setBusyId(item.user_id);
         setErrorMsg(null);
+        setInfoMsg(null);
         try {
             const token = await getToken();
             const res = await fetch('/api/admin/clergy', {
@@ -122,7 +148,33 @@ export default function AdminPadresPage() {
             });
             const json = await res.json();
             if (!res.ok) throw new Error(json?.error || 'Não foi possível registar a decisão.');
+            setInfoMsg(describeSend(json.email ?? null, json.push ?? null));
             setNotes((current) => ({ ...current, [item.user_id]: '' }));
+            await load();
+        } catch (error: unknown) {
+            setErrorMsg(error instanceof Error ? error.message : 'Erro inesperado.');
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const invite = async (person: Declared) => {
+        const who = person.name || person.email || 'esta conta';
+        const how = person.has_push ? 'push e email' : 'email (não tem push ligado)';
+        if (!confirm(`Convidar ${who} a verificar a conta de ${person.vocation === 'priest' ? 'padre' : 'diácono'}? Sai por ${how}, uma só vez.`)) return;
+        setBusyId(person.user_id);
+        setErrorMsg(null);
+        setInfoMsg(null);
+        try {
+            const token = await getToken();
+            const res = await fetch('/api/admin/clergy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                body: JSON.stringify({ action: 'invite', userId: person.user_id }),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json?.error || 'Não foi possível enviar o convite.');
+            setInfoMsg(describeSend(json.email ?? null, json.push ?? null));
             await load();
         } catch (error: unknown) {
             setErrorMsg(error instanceof Error ? error.message : 'Erro inesperado.');
@@ -168,6 +220,13 @@ export default function AdminPadresPage() {
                     </div>
                 ) : null}
 
+                {infoMsg ? (
+                    <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-4 py-3">
+                        <Send className="w-5 h-5 shrink-0 mt-0.5" />
+                        <p className="text-sm">{infoMsg}</p>
+                    </div>
+                ) : null}
+
                 <div className="space-y-4">
                     {loading ? (
                         <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 flex flex-col items-center shadow-sm">
@@ -175,7 +234,7 @@ export default function AdminPadresPage() {
                             <p>A carregar pedidos...</p>
                         </div>
                     ) : tab === 'declared' ? (
-                        <DeclaredList people={declared} />
+                        <DeclaredList people={declared} busyId={busyId} onInvite={invite} />
                     ) : items.length === 0 ? (
                         <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center text-slate-500 flex flex-col items-center gap-4 shadow-sm">
                             <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center">
@@ -286,40 +345,46 @@ export default function AdminPadresPage() {
 }
 
 /**
- * Responderam "padre" ou "diácono" ao criar conta mas ainda não pediram o selo.
- * O pedido (com diocese e documento) continua a ser feito na app: aqui só se lembra.
+ * Ainda sem pedido: disseram ser padres ao criar conta, ou o nome começa por
+ * "Pe.", "Frei", "Diác."… O convite só sai quando a equipa carrega em Convidar,
+ * e sai uma vez por conta. O pedido (diocese e documento) é feito na app.
  */
-function DeclaredList({ people }: { people: Declared[] }) {
+function DeclaredList({ people, busyId, onInvite }: { people: Declared[]; busyId: string | null; onInvite: (person: Declared) => void }) {
     if (people.length === 0) {
         return (
             <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center text-slate-500 shadow-sm">
-                <p className="text-sm">Ninguém à espera: todos os que disseram ser padres já enviaram o pedido.</p>
+                <p className="text-sm">Ninguém à espera: todos os que parecem padres já enviaram o pedido.</p>
             </div>
         );
     }
-    const mail = (person: Declared) => {
-        const subject = encodeURIComponent('Conta de padre na app Garabandal');
-        const body = encodeURIComponent(
-            `Olá${person.name ? `, ${person.name}` : ''}!\n\nVimos que se identificou como ${person.vocation === 'priest' ? 'padre' : 'diácono'} na app. `
-            + 'Para receber o selo verificado e o Rezar+ incluído, abra a app em Conta → "Sou padre ou diácono" e envie o pedido com a foto do celebret.\n\nObrigado!',
-        );
-        return `mailto:${person.email}?subject=${subject}&body=${body}`;
-    };
     return (
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm divide-y divide-slate-100">
             {people.map((person) => (
                 <div key={person.user_id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4">
                     <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-slate-900 truncate">{person.name || 'Sem nome'}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-slate-900 truncate">{person.name || 'Sem nome'}</p>
+                            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${person.source === 'vocation' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                                {person.source === 'vocation'
+                                    ? `Disse ser ${person.vocation === 'priest' ? 'padre' : 'diácono'}`
+                                    : 'Pelo nome: confirmar'}
+                            </span>
+                        </div>
                         <p className="text-sm text-slate-500 truncate">
-                            {person.vocation === 'priest' ? 'Padre' : 'Diácono'} · {person.email || 'sem email'} · conta criada {formatDate(person.created_at)}
+                            {person.email || 'sem email'} · conta criada {formatDate(person.created_at)} · {person.has_push ? 'push ligado' : 'sem push'}
                         </p>
                     </div>
-                    {person.email ? (
-                        <a href={mail(person)} className="inline-flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2 rounded-xl text-sm font-semibold hover:bg-slate-50">
-                            Lembrar por email
-                        </a>
-                    ) : null}
+                    {person.invited_at ? (
+                        <span className="text-sm text-slate-500">Convidado {formatDate(person.invited_at)}</span>
+                    ) : (
+                        <button
+                            disabled={busyId === person.user_id || (!person.email && !person.has_push)}
+                            onClick={() => onInvite(person)}
+                            className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-slate-800 disabled:opacity-50"
+                        >
+                            <Send className="w-4 h-4" /> Convidar
+                        </button>
+                    )}
                 </div>
             ))}
         </div>

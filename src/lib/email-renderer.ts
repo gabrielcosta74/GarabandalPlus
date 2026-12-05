@@ -5280,3 +5280,201 @@ export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLo
     ].join('\n'),
   };
 };
+
+/* -------------------------------------------------------------------------- */
+/*                         PADRES E DIÁCONOS (app)                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Os avisos do caminho de um padre na app (05-12-2026): convite enviado pela
+ * equipa, pedido recebido, verificado, recusado e selo retirado. Só português:
+ * a área dos padres na app é portuguesa. A app trata por "você" (português do
+ * Brasil); estes textos evitam construções só de Portugal para servirem aos dois.
+ */
+export type ClergyEmailKind = "invite" | "received" | "verified" | "rejected" | "revoked";
+
+export type ClergyEmailInput = {
+  kind: ClergyEmailKind;
+  clergyKind: "priest" | "deacon";
+  /** "Pe. Pedro Paulo Alexandre", ou o nome da conta; null cumprimenta por "Padre". */
+  name: string | null;
+  /** O motivo escrito no admin (recusar e retirar). */
+  note?: string | null;
+};
+
+const CLERGY_PATH = "<strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>";
+
+const clergyList = (items: { title: string; body: string }[]) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:8px 0 27px;">
+  ${items.map((item) => `
+  <tr><td style="padding:14px 0;border-top:1px solid ${COLORS.border};">
+    <div style="color:${COLORS.heading};font-family:${FONTS.sans};font-size:16px;line-height:23px;font-weight:700;">${item.title}</div>
+    <div style="margin-top:3px;color:${COLORS.textLight};font-family:${FONTS.sans};font-size:15px;line-height:23px;">${item.body}</div>
+  </td></tr>`).join("")}
+</table>`;
+
+export const renderClergyEmail = (payload: ClergyEmailInput) => {
+  const priest = payload.clergyKind === "priest";
+  const role = priest ? "padre" : "diácono";
+  const greeting = `Olá, ${escapeHtml(payload.name?.trim() || (priest ? "Padre" : "Diácono"))},`;
+  const note = payload.note?.trim() ? escapeHtml(payload.note.trim()) : null;
+  const reason = note ? Card({ children: InfoRow({ label: "Motivo", value: note, isLast: true }) }) : "";
+  const ministry = clergyList([
+    { title: "Missa de hoje", body: "As leituras do dia e a Liturgia das Horas, num só lugar." },
+    priest
+      ? { title: "Para levar à Missa", body: "Os pedidos de oração dos fiéis, para lembrar no altar." }
+      : { title: "Pedidos dos fiéis", body: "Os pedidos de oração da comunidade, para rezar por eles." },
+    { title: "Ritual de Bênçãos", body: "As bênçãos do livro, organizadas e prontas a usar." },
+  ]);
+
+  switch (payload.kind) {
+    case "invite":
+      return {
+        subject: `A sua conta de ${role} está à espera`,
+        html: Layout({
+          title: "Falta um passo",
+          preview: `Verifique a sua conta de ${role} e receba o Ministério na app.`,
+          children: `
+            ${Header({ title: "Falta um passo", subtitle: `Verifique a sua conta de ${role} na app Garabandal.` })}
+            ${Section({
+              children: `
+                ${Text(greeting)}
+                ${Text("Com a conta verificada, o Rezar ganha uma parte só para o seu ministério:")}
+                ${ministry}
+                ${Text(`O selo de ${role} aparece ao lado do seu nome na Comunidade e o Rezar+ fica incluído.`)}
+                ${Card({
+                  children: `
+                    ${InfoRow({ label: "1", value: `Abra a app e toque em ${CLERGY_PATH}.` })}
+                    ${InfoRow({ label: "2", value: "Indique a diocese e um contacto." })}
+                    ${InfoRow({ label: "3", value: "Envie uma foto do celebret ou do cartão de clérigo.", isLast: true })}
+                  `,
+                })}
+                ${Text("Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo depois da decisão.", `font-size:14px;color:${COLORS.textLight};`)}
+              `,
+            })}
+          `,
+        }),
+      };
+    case "received":
+      return {
+        subject: "Recebemos o seu pedido",
+        html: Layout({
+          title: "Pedido recebido",
+          preview: "Vamos confirmar os seus dados, normalmente em até 48 horas.",
+          children: `
+            ${Header({ title: "Pedido recebido", subtitle: `Verificação da conta de ${role}` })}
+            ${Section({
+              children: `
+                ${Text(greeting)}
+                ${Text("Obrigado. Vamos confirmar os seus dados com a diocese ou a paróquia, normalmente em até 48 horas. Assim que decidirmos, avisamos por aqui e na app.")}
+                ${Text("A foto do documento serve só para esta verificação e é apagada logo depois da decisão.", `font-size:14px;color:${COLORS.textLight};`)}
+              `,
+            })}
+          `,
+        }),
+      };
+    case "verified":
+      return {
+        subject: `A sua conta de ${role} está verificada`,
+        html: Layout({
+          title: "Bem-vindo ao Ministério",
+          preview: "O Ministério já está no Rezar.",
+          children: `
+            ${Header({ title: "Bem-vindo ao Ministério", subtitle: "A sua conta está verificada." })}
+            ${Section({
+              children: `
+                ${Text(greeting)}
+                ${Text("Obrigado pela confiança. No topo do <strong>Rezar</strong>, ao lado de Rezar, há agora o <strong>Ministério</strong>:")}
+                ${ministry}
+                ${Text(`O selo de ${role} já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído na sua conta.`)}
+                ${Text("Se precisar de alguma coisa, ou tiver uma ideia para o Ministério, responda a este email.")}
+                ${Text("Que Nossa Senhora acompanhe o seu ministério.", `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`)}
+              `,
+            })}
+          `,
+        }),
+      };
+    case "rejected":
+      return {
+        subject: "O seu pedido de verificação",
+        html: Layout({
+          title: "Falta acertar um detalhe",
+          preview: "Ainda não conseguimos verificar a sua conta.",
+          children: `
+            ${Header({ title: "Falta acertar um detalhe", subtitle: `Verificação da conta de ${role}` })}
+            ${Section({
+              children: `
+                ${Text(greeting)}
+                ${Text("Revimos o seu pedido e ainda não conseguimos verificar a conta.")}
+                ${reason}
+                ${Text(`Pode corrigir e enviar de novo na app, em ${CLERGY_PATH}. Se tiver dúvidas, responda a este email.`)}
+              `,
+            })}
+          `,
+        }),
+      };
+    case "revoked":
+      return {
+        subject: `A sua conta de ${role}`,
+        html: Layout({
+          title: "O selo foi retirado",
+          preview: `O selo de ${role} foi retirado da sua conta.`,
+          children: `
+            ${Header({ title: "O selo foi retirado", subtitle: `Conta de ${role}` })}
+            ${Section({
+              children: `
+                ${Text(greeting)}
+                ${Text(`O selo de ${role} foi retirado da sua conta, e o Ministério deixa de aparecer na app.`)}
+                ${reason}
+                ${Text("Se acha que foi um engano, responda a este email para falarmos.")}
+              `,
+            })}
+          `,
+        }),
+      };
+  }
+};
+
+/** Para a equipa: pedido novo, ou pedido à espera há mais de 48 horas. */
+export const renderClergyTeamEmail = (payload: {
+  stage: "new" | "stale";
+  name: string;
+  clergyKind: "priest" | "deacon";
+  diocese: string;
+  contact: string;
+  submittedAt: string;
+  adminUrl: string;
+}) => {
+  const role = payload.clergyKind === "priest" ? "padre" : "diácono";
+  const name = escapeHtml(payload.name);
+  const stale = payload.stage === "stale";
+  const submitted = new Intl.DateTimeFormat("pt-PT", {
+    day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon",
+  }).format(new Date(payload.submittedAt));
+  return {
+    subject: stale ? `Pedido de ${role} à espera há 2 dias: ${payload.name}` : `Novo pedido de ${role}: ${payload.name}`,
+    html: Layout({
+      title: stale ? "Pedido à espera" : "Pedido para verificar",
+      preview: stale ? `${payload.name} está à espera de resposta.` : `${payload.name} pediu o selo de ${role}.`,
+      children: `
+        ${Header({ title: stale ? "Pedido à espera" : "Pedido para verificar", subtitle: `Conta de ${role} na app` })}
+        ${Section({
+          children: `
+            ${Text(stale
+              ? "Este pedido está à espera há mais de 48 horas. O email de confirmação disse que respondíamos neste prazo."
+              : "Confirme com a diocese ou a paróquia antes de verificar. A decisão envia o aviso ao padre na app e por email.")}
+            ${Card({
+              children: `
+                ${InfoRow({ label: "Nome", value: name })}
+                ${InfoRow({ label: "Diocese", value: escapeHtml(payload.diocese) })}
+                ${InfoRow({ label: "Contacto para confirmar", value: escapeHtml(payload.contact) })}
+                ${InfoRow({ label: "Pedido enviado", value: submitted, isLast: true })}
+              `,
+            })}
+            ${Button({ label: "Abrir Padres e diáconos", url: payload.adminUrl })}
+          `,
+        })}
+      `,
+    }),
+  };
+};

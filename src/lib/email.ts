@@ -33,6 +33,9 @@ import {
   renderAdminBankTransferAlertEmail,
   renderVolunteerApplicationEmail,
   renderIntentionReportsAlertEmail,
+  renderClergyEmail,
+  renderClergyTeamEmail,
+  type ClergyEmailInput,
   // Types
   MembershipNotificationInput,
   MemberReceiptInput,
@@ -859,5 +862,49 @@ export const sendAuthCodeEmail = async (payload: { email: string; otpCode: strin
     return false;
   }
 
+  return true;
+};
+
+/**
+ * Avisos dos padres e diáconos da app (src/lib/clergy-notifications.ts).
+ * A resposta vai para a equipa: os emails convidam a "responder a este email".
+ */
+export const sendClergyEmail = async (payload: ClergyEmailInput & { email: string }) => {
+  if (!resendClient) {
+    console.warn('Resend nao configurado. Ignorar envio de email.');
+    return false;
+  }
+  const content = renderClergyEmail(payload);
+  const { data, error } = await resendClient.emails.send({
+    from: notifyFrom,
+    to: [payload.email],
+    replyTo: notifyTo,
+    subject: content.subject,
+    html: content.html,
+  });
+  if (error || !data?.id) {
+    console.error('[Email] Clergy email failed:', error?.message || 'missing provider id');
+    return false;
+  }
+  return true;
+};
+
+export const sendClergyTeamEmail = async (payload: Omit<Parameters<typeof renderClergyTeamEmail>[0], 'adminUrl'>) => {
+  if (!resendClient) {
+    console.warn('Resend nao configurado. Ignorar envio de email.');
+    return false;
+  }
+  const adminUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://apostoladodegarabandal.com'}/admin/padres`;
+  const content = renderClergyTeamEmail({ ...payload, adminUrl });
+  const { data, error } = await resendClient.emails.send({
+    from: notifyFrom,
+    to: [notifyTo],
+    subject: content.subject,
+    html: content.html,
+  });
+  if (error || !data?.id) {
+    console.error('[Email] Clergy team email failed:', error?.message || 'missing provider id');
+    return false;
+  }
   return true;
 };

@@ -32,6 +32,7 @@ import { supabaseServer } from '../../../../lib/supabase';
 import { localHourFor, sendExpoPush, type ExpoPushMessage } from '../../../../lib/expo-push';
 import { processIntentionNotifications } from '../../../../lib/intention-notifications';
 import { processCommunityPush } from '../../../../lib/community-push';
+import { processClergyNotifications } from '../../../../lib/clergy-notifications';
 import { processGuestReactivation } from '../../../../lib/guest-reactivation';
 import { processGuestCommunityInvite } from '../../../../lib/guest-community-invite';
 import { processPushReceipts, storePushTickets } from '../../../../lib/push-receipts';
@@ -102,6 +103,13 @@ export async function GET(request: Request) {
     // Correm sempre, mesmo com a reactivacao em pausa: sao outra conversa.
     const intentions = dryRun ? null : await processIntentionNotifications(supabaseServer);
 
+    // Padres e diáconos: pedido recebido, pedido parado e o que ficou por enviar
+    // das decisões e convites recentes (src/lib/clergy-notifications.ts).
+    const clergy = dryRun ? null : await processClergyNotifications(supabaseServer).catch((error) => {
+        console.error('[cron] clergy notifications failed', error);
+        return null;
+    });
+
     // Social activity is a separate, privacy-checked stream. A paused
     // reactivation campaign must not silence comments or invitations.
     const now = new Date();
@@ -112,7 +120,7 @@ export async function GET(request: Request) {
 
     const automation = await getReactivationAutomation(supabaseServer);
     if (!automation.enabled) {
-        return NextResponse.json({ ok: true, automation: 'paused', scheduled, intentions, community, guestInvites, receipts, dryRun });
+        return NextResponse.json({ ok: true, automation: 'paused', scheduled, intentions, clergy, community, guestInvites, receipts, dryRun });
     }
 
     const dormantBefore = daysAgo(automation.inactivity_days);
@@ -140,7 +148,7 @@ export async function GET(request: Request) {
     const results: Array<{ userId: string; action: string; success: boolean }> = [];
 
     if (rows.length === 0) {
-        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, community, guestInvites, guests, receipts, dryRun });
+        return NextResponse.json({ ok: true, processed: 0, sent: 0, details: [], scheduled, intentions, clergy, community, guestInvites, guests, receipts, dryRun });
     }
 
     // Um membro pode ter mais do que um telefone. A decisao e por PESSOA — o
@@ -336,6 +344,7 @@ export async function GET(request: Request) {
         sent: results.filter((item) => item.success).length,
         scheduled,
         intentions,
+        clergy,
         community,
         guestInvites,
         guests,

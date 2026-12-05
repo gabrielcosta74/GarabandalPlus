@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { verifyAdmin } from '../../../../lib/admin-auth';
+import {
+  accountName,
+  guessClergyKindFromName,
+  invitedAt,
+  inviteClergy,
+  notifyClergyDecision,
+} from '../../../../lib/clergy-notifications';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Pedidos de conta de padre ou diácono (app: docs/PLANO_PADRES.md).
  * GET lista por estado, com a foto do documento num link assinado de 5 minutos.
- * POST decide (verified / rejected / revoked) pela RPC `review_clergy_application`
- * e apaga a foto do bucket: depois de decidir já não faz falta.
+ * POST decide (verified / rejected / revoked) pela RPC `review_clergy_application`,
+ * apaga a foto do bucket (depois de decidir já não faz falta) e avisa o padre por
+ * push e email. POST { action: 'invite' } convida quem ainda não fez o pedido:
+ * a regra do dono é que ninguém recebe convite sem a equipa o confirmar aqui.
  */
 
 const STATUSES = ['pending', 'verified', 'rejected', 'revoked'] as const;
@@ -44,32 +53,59 @@ async function authorized(req: Request) {
   return { user: result.user };
 }
 
+type Candidate = {
+  user_id: string;
+  /** Respondeu no "Você é…" (vocation) ou só o nome sugere (name). */
+  source: 'vocation' | 'name';
+  vocation: 'priest' | 'deacon';
+  email: string | null;
+  name: string | null;
+  created_at: string;
+  has_push: boolean;
+  invited_at: string | null;
+};
+
 /**
- * Quem respondeu "padre" ou "diácono" ao criar conta (`user_metadata.vocation`)
- * e ainda não enviou o pedido de verificação.
+ * Ainda sem pedido: quem respondeu "padre" ou "diácono" ao criar conta
+ * (`user_metadata.vocation`) e quem tem "Pe.", "Frei", "Diác."… no início do nome.
+ * O nome é só uma pista: a equipa confirma antes de convidar.
  */
-async function declaredClergy() {
+async function candidates(): Promise<Candidate[]> {
   const applied = new Set(((await supabaseServer!.from('clergy_profiles').select('user_id')).data || [])
     .map((row) => row.user_id as string));
-  const people: { user_id: string; vocation: string; email: string | null; name: string | null; created_at: string }[] = [];
+  const people: Omit<Candidate, 'has_push' | 'invited_at'>[] = [];
   for (let page = 1; page <= 50; page += 1) {
     const { data, error } = await supabaseServer!.auth.admin.listUsers({ page, perPage: 1000 });
     if (error) throw error;
     for (const user of data.users) {
+      if (applied.has(user.id)) continue;
       const meta = user.user_metadata || {};
-      if ((meta.vocation === 'priest' || meta.vocation === 'deacon') && !applied.has(user.id)) {
-        people.push({
-          user_id: user.id,
-          vocation: meta.vocation,
-          email: user.email || null,
-          name: typeof meta.full_name === 'string' ? meta.full_name : typeof meta.name === 'string' ? meta.name : null,
-          created_at: user.created_at,
-        });
-      }
+      const name = accountName(user);
+      const declared = meta.vocation === 'priest' || meta.vocation === 'deacon' ? meta.vocation as 'priest' | 'deacon' : null;
+      const guessed = declared ? null : guessClergyKindFromName(name);
+      if (!declared && !guessed) continue;
+      people.push({
+        user_id: user.id,
+        source: declared ? 'vocation' : 'name',
+        vocation: (declared || guessed)!,
+        email: user.email || null,
+        name,
+        created_at: user.created_at,
+      });
     }
     if (data.users.length < 1000) break;
   }
-  return people.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const ids = people.map((person) => person.user_id);
+  const [invites, devices] = await Promise.all([
+    invitedAt(supabaseServer!, ids),
+    ids.length
+      ? supabaseServer!.from('member_devices').select('user_id').in('user_id', ids).eq('push_enabled', true).not('expo_push_token', 'is', null)
+      : Promise.resolve({ data: [] as { user_id: string }[] }),
+  ]);
+  const withPush = new Set(((devices.data || []) as { user_id: string }[]).map((row) => row.user_id));
+  return people
+    .map((person) => ({ ...person, has_push: withPush.has(person.user_id), invited_at: invites.get(person.user_id) ?? null }))
+    .sort((a, b) => (a.source === b.source ? b.created_at.localeCompare(a.created_at) : a.source === 'vocation' ? -1 : 1));
 }
 
 export async function GET(req: Request) {
@@ -80,7 +116,7 @@ export async function GET(req: Request) {
     if (status === 'declared') {
       const [{ count: pending }, declared] = await Promise.all([
         supabaseServer!.from('clergy_profiles').select('user_id', { count: 'exact', head: true }).eq('status', 'pending'),
-        declaredClergy(),
+        candidates(),
       ]);
       return NextResponse.json({ items: [], declared, pending: pending ?? 0 }, { headers: { 'Cache-Control': 'no-store' } });
     }
@@ -127,8 +163,15 @@ export async function POST(req: Request) {
   const access = await authorized(req);
   if (access.error) return access.error;
   try {
-    const body = await req.json().catch(() => null) as { userId?: unknown; decision?: unknown; note?: unknown } | null;
+    const body = await req.json().catch(() => null) as { action?: unknown; userId?: unknown; decision?: unknown; note?: unknown } | null;
     const userId = typeof body?.userId === 'string' ? body.userId : '';
+    if (body?.action === 'invite') {
+      if (!UUID.test(userId)) return NextResponse.json({ error: 'Conta inválida.' }, { status: 400 });
+      const result = await inviteClergy(supabaseServer!, userId);
+      if (result.status === 'already_applied') return NextResponse.json({ error: 'Esta conta já fez o pedido.' }, { status: 409 });
+      if (result.status === 'not_found') return NextResponse.json({ error: 'Conta não encontrada.' }, { status: 404 });
+      return NextResponse.json({ ok: true, email: result.email, push: result.push });
+    }
     const decision = typeof body?.decision === 'string' ? body.decision : '';
     const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 500) : '';
     if (!UUID.test(userId) || !DECISIONS.includes(decision as (typeof DECISIONS)[number])) {
@@ -152,7 +195,16 @@ export async function POST(req: Request) {
       const { error: removeError } = await supabaseServer!.storage.from(BUCKET).remove([documentPath]);
       if (removeError) console.error('[clergy] document removal failed', removeError);
     }
-    return NextResponse.json({ ok: true });
+    // A decisão já está gravada: um aviso que falhe não a desfaz, e o cron tenta de novo.
+    const notice = await notifyClergyDecision(supabaseServer!, userId).catch((noticeError) => {
+      console.error('[clergy] decision notice failed', noticeError);
+      return null;
+    });
+    return NextResponse.json({
+      ok: true,
+      email: notice && 'email' in notice ? notice.email : null,
+      push: notice && 'push' in notice ? notice.push : null,
+    });
   } catch (error) {
     console.error('[clergy] POST failed', error);
     return NextResponse.json({ error: 'Não foi possível registar a decisão.' }, { status: 500 });

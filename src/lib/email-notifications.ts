@@ -1,4 +1,4 @@
-type NotificationType =
+export type NotificationType =
   | 'membership_paid'
   | 'membership_renewal'
   | 'donation_paid'
@@ -22,7 +22,14 @@ type NotificationType =
   | 'pilgrimage_payment_reminder_2d'
   | 'pilgrimage_payment_due_today'
   | 'pilgrimage_payment_overdue_3d'
-  | 'pilgrimage_payment_overdue_10d';
+  | 'pilgrimage_payment_overdue_10d'
+  | 'clergy_invite'
+  | 'clergy_received'
+  | 'clergy_verified'
+  | 'clergy_rejected'
+  | 'clergy_revoked'
+  | 'clergy_team_new'
+  | 'clergy_team_stale';
 
 type NotificationRecord = {
   id: string;
