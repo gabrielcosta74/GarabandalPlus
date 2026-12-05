@@ -117,7 +117,7 @@ export function clergyPushCopy(
         const name = who.title && first ? `${who.title} ${first}` : null;
         return en
             ? { title: 'Your account is verified', body: 'The Ministry is now at the top of Pray.' }
-            : { title: name ? `Conta verificada, ${name}` : 'Conta verificada', body: 'O Ministério já está no topo do Rezar.' };
+            : { title: name ? `Conta verificada, ${name}` : 'Conta verificada', body: 'Toque em Rezar → Ministério e crie a página da sua paróquia.' };
     }
     return en
         ? { title: 'Verification request', body: 'One detail needs fixing. See why in your profile.' }
@@ -269,6 +269,7 @@ export async function notifyClergyDecision(supabase: SupabaseClient, userId: str
             clergyKind: profile.kind,
             name: displayName(profile),
             note: profile.review_note,
+            shortName: firstName(profile.public_name) ? `${profile.title} ${firstName(profile.public_name)}` : null,
             email: user?.email as string,
         }));
     // Retirar o selo é conversa para email, não para o ecrã bloqueado.

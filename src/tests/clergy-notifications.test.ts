@@ -25,7 +25,7 @@ describe('who might be clergy', () => {
 describe('clergy push copy', () => {
   it('greets the verified priest by title and first name', () => {
     expect(clergyPushCopy('verified', 'pt-BR', { kind: 'priest', title: 'Pe.', publicName: 'Pedro Paulo Alexandre' }))
-      .toEqual({ title: 'Conta verificada, Pe. Pedro', body: 'O Ministério já está no topo do Rezar.' });
+      .toEqual({ title: 'Conta verificada, Pe. Pedro', body: 'Toque em Rezar → Ministério e crie a página da sua paróquia.' });
   });
 
   it('never puts the rejection reason on the lock screen', () => {
@@ -44,6 +44,15 @@ describe('clergy emails', () => {
     const email = renderClergyEmail({ kind: 'rejected', clergyKind: 'priest', name: 'Pe. Rui', note: 'Foto <ilegível>' });
     expect(email.subject).toBe('O seu pedido de verificação');
     expect(email.html).toContain('Foto &lt;ilegível&gt;');
+  });
+
+  it('welcomes the verified priest with the three taps', () => {
+    const email = renderClergyEmail({ kind: 'verified', clergyKind: 'priest', name: 'Pe. Pedro Paulo Alexandre', shortName: 'Pe. Pedro' });
+    expect(email.subject).toBe('Pe. Pedro, sua conta está verificada');
+    expect(email.html).toContain('Olá, Pe. Pedro,');
+    expect(email.html).toContain('Página da paróquia');
+    expect(email.html).toContain('https://wa.me/351915206815');
+    expect(email.html).not.toContain('responder a este email');
   });
 
   it('greets without a name', () => {

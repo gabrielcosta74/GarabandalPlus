@@ -5300,6 +5300,8 @@ export type ClergyEmailInput = {
   name: string | null;
   /** O motivo escrito no admin (recusar e retirar). */
   note?: string | null;
+  /** "Pe. Pedro": tratamento e primeiro nome, para o assunto e o cumprimento. */
+  shortName?: string | null;
 };
 
 const CLERGY_PATH = "<strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>";
@@ -5373,27 +5375,42 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
           `,
         }),
       };
-    case "verified":
+    case "verified": {
+      // Textos aprovados pelo dono a 05-12-2026 (docs/PLANO_AVISOS_PADRE.md, secção 1, na app).
+      const short = payload.shortName?.trim() || null;
+      const hello = `Olá, ${escapeHtml(short || payload.name?.trim() || (priest ? "Padre" : "Diácono"))},`;
+      const step = (n: number, text: string) => Text(`<strong>${n}.</strong> ${text}`, "margin:0 0 12px;");
       return {
-        subject: `A sua conta de ${role} está verificada`,
+        subject: short ? `${short}, sua conta está verificada` : `Sua conta de ${role} está verificada`,
         html: Layout({
-          title: "Bem-vindo ao Ministério",
-          preview: "O Ministério já está no Rezar.",
+          title: "Sua conta está verificada",
+          preview: "Três toques e sua paróquia está na app.",
           children: `
-            ${Header({ title: "Bem-vindo ao Ministério", subtitle: "A sua conta está verificada." })}
+            ${Header({ title: "Sua conta está verificada", subtitle: "Três toques e sua paróquia está na app." })}
             ${Section({
               children: `
-                ${Text(greeting)}
-                ${Text("Obrigado pela confiança. No topo do <strong>Rezar</strong>, ao lado de Rezar, há agora o <strong>Ministério</strong>:")}
-                ${ministry}
-                ${Text(`O selo de ${role} já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído na sua conta.`)}
-                ${Text("Se precisar de alguma coisa, ou tiver uma ideia para o Ministério, responda a este email.")}
+                ${Text(hello)}
+                ${Text(`Sua conta de ${role} foi verificada. Obrigado pela confiança. O selo já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído.`)}
+                ${Text("<strong>Comece por aqui. Leva 2 minutos:</strong>", "margin:27px 0 14px;")}
+                ${step(1, "Abra a app e toque em <strong>Rezar</strong>, na barra de baixo.")}
+                ${step(2, "No topo, toque em <strong>Ministério</strong>.")}
+                ${step(3, "Em <strong>Sua paróquia</strong>, toque em <strong>Página da paróquia</strong> e escreva o nome e a cidade.")}
+                ${Text("Pronto: a paróquia fica na app, com uma página e um QR para os fiéis entrarem.", "margin-top:19px;")}
+                ${Text("<strong>No Ministério você também tem:</strong>", "margin:27px 0 0;")}
+                ${clergyList([
+                  { title: "Missa de hoje", body: "As leituras e a Liturgia das Horas." },
+                  { title: "Para levar à Missa", body: "Os pedidos dos paroquianos." },
+                  { title: "Ritual de Bênçãos", body: "Em letra grande." },
+                ])}
+                ${Text("Se algo não estiver claro, mande uma mensagem pelo WhatsApp do Apostolado.")}
+                ${WhatsAppButton("pt")}
                 ${Text("Que Nossa Senhora acompanhe o seu ministério.", `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`)}
               `,
             })}
           `,
         }),
       };
+    }
     case "rejected":
       return {
         subject: "O seu pedido de verificação",
@@ -5407,7 +5424,8 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
                 ${Text(greeting)}
                 ${Text("Revimos o seu pedido e ainda não conseguimos verificar a conta.")}
                 ${reason}
-                ${Text(`Pode corrigir e enviar de novo na app, em ${CLERGY_PATH}. Se tiver dúvidas, responda a este email.`)}
+                ${Text(`Pode corrigir e enviar de novo na app, em ${CLERGY_PATH}. Se tiver dúvidas, mande uma mensagem pelo WhatsApp do Apostolado.`)}
+                ${WhatsAppButton("pt")}
               `,
             })}
           `,
@@ -5426,7 +5444,8 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
                 ${Text(greeting)}
                 ${Text(`O selo de ${role} foi retirado da sua conta, e o Ministério deixa de aparecer na app.`)}
                 ${reason}
-                ${Text("Se acha que foi um engano, responda a este email para falarmos.")}
+                ${Text("Se acha que foi um engano, mande uma mensagem pelo WhatsApp do Apostolado para falarmos.")}
+                ${WhatsAppButton("pt")}
               `,
             })}
           `,

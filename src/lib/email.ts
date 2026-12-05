@@ -867,7 +867,7 @@ export const sendAuthCodeEmail = async (payload: { email: string; otpCode: strin
 
 /**
  * Avisos dos padres e diáconos da app (src/lib/clergy-notifications.ts).
- * A resposta vai para a equipa: os emails convidam a "responder a este email".
+ * As dúvidas vão pelo WhatsApp do Apostolado (botão no email); a resposta ao email também chega à equipa.
  */
 export const sendClergyEmail = async (payload: ClergyEmailInput & { email: string }) => {
   if (!resendClient) {
