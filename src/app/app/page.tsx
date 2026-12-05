@@ -48,8 +48,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   };
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ src?: string | string[] }> }) {
-  const { src } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ src?: string | string[]; p?: string | string[] }> }) {
+  const { src, p } = await searchParams;
+  // QR das paróquias gerados pela app 1.1.7/1.1.8: passam à página do convite.
+  const parishCode = (Array.isArray(p) ? p[0] : p)?.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (parishCode && /^[A-Z2-9]{6}$/.test(parishCode)) redirect(`/p/${parishCode}`);
   const { links, platform } = await resolveAppEntry('pt', src);
   if (platform === 'ios') redirect(links.appStore);
   if (platform === 'android') redirect(links.googlePlay);

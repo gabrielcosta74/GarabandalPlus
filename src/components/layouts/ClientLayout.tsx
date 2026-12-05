@@ -39,7 +39,7 @@ export default function ClientLayout({
     const isBookingAppPreview = process.env.NODE_ENV === 'development' && pathname === '/dev/booking-app-preview';
     const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
     // O convite da app para rezar juntos é uma página de ecrã inteiro, como a app.
-    const isAppInvite = pathname?.startsWith('/rezar/');
+    const isAppInvite = pathname?.startsWith('/rezar/') || pathname?.startsWith('/p/');
     const suppressSenderPopup = isAdmin || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
     const hideHeader = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
     const hideFooter = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;

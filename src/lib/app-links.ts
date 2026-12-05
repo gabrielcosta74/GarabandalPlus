@@ -53,6 +53,7 @@ export function buildAppLinks({
   country,
   locale,
   source,
+  content,
   providerToken = process.env.APP_STORE_PROVIDER_TOKEN,
 }: {
   /** ISO 3166-1 alpha-2, any case; `null` when unknown. */
@@ -60,6 +61,11 @@ export function buildAppLinks({
   locale: 'pt' | 'en';
   /** Goes into the Play install referrer as utm_medium, and into the App Store campaign. */
   source: string;
+  /**
+   * Goes into the Play install referrer as utm_content. The parish invite puts
+   * its code here (`parish_ABC123`) so the freshly installed app opens it.
+   */
+  content?: string | null;
   /**
    * App Store Connect provider id (App Analytics → Campaigns). Without it Apple
    * ignores `ct`, so the link stays plain until APP_STORE_PROVIDER_TOKEN is set.
@@ -78,7 +84,8 @@ export function buildAppLinks({
   // The English page always opens the English listing; the country only picks
   // the language for the Portuguese page (pt_BR in Brazil, es in Spain, ...).
   const hl = locale === 'en' ? 'en' : (cc && PLAY_LANGUAGE_BY_COUNTRY[cc]) || 'pt_PT';
-  const referrer = encodeURIComponent(`utm_source=site&utm_medium=${source}&utm_campaign=app`);
+  const tag = content ? `&utm_content=${content.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)}` : '';
+  const referrer = encodeURIComponent(`utm_source=site&utm_medium=${source}&utm_campaign=app${tag}`);
   const googlePlay = `https://play.google.com/store/apps/details?id=${GOOGLE_PLAY_PACKAGE}&hl=${hl}&referrer=${referrer}`;
 
   return { appStore, googlePlay };

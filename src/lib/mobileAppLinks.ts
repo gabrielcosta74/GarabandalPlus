@@ -19,4 +19,4 @@ export const ANDROID_CERT_SHA256: string[] = [
 ];
 
 /** Os caminhos que a app abre. */
-export const APP_LINK_PATHS = ['/rezar/*'];
+export const APP_LINK_PATHS = ['/rezar/*', '/p/*'];
