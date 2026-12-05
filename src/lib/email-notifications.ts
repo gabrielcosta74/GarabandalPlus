@@ -29,7 +29,9 @@ export type NotificationType =
   | 'clergy_rejected'
   | 'clergy_revoked'
   | 'clergy_team_new'
-  | 'clergy_team_stale';
+  | 'clergy_team_stale'
+  | 'clergy_guide_parish'
+  | 'clergy_guide_members';
 
 type NotificationRecord = {
   id: string;

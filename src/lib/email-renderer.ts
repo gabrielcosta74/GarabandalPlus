@@ -5286,12 +5286,19 @@ export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLo
 /* -------------------------------------------------------------------------- */
 
 /**
- * Os avisos do caminho de um padre na app (05-12-2026): convite enviado pela
- * equipa, pedido recebido, verificado, recusado e selo retirado. Só português:
- * a área dos padres na app é portuguesa. A app trata por "você" (português do
- * Brasil); estes textos evitam construções só de Portugal para servirem aos dois.
+ * Os avisos do caminho de um padre na app: convite, pedido recebido, verificado,
+ * recusado, retirado e o guia da primeira semana (paróquia e fiéis). Textos
+ * aprovados pelo dono a 05-12-2026 (app: docs/PLANO_AVISOS_PADRE.md).
+ *
+ * Português do Brasil por omissão ("sua conta"); português de Portugal ("a sua
+ * conta") só para quem tem o aparelho em pt-PT. As dúvidas vão pelo WhatsApp do
+ * Apostolado, nunca "responda a este email".
  */
-export type ClergyEmailKind = "invite" | "received" | "verified" | "rejected" | "revoked";
+export type ClergyEmailKind =
+  | "invite" | "received" | "verified" | "rejected" | "revoked"
+  | "guide_parish" | "guide_members";
+
+export type ClergyVariant = "br" | "pt";
 
 export type ClergyEmailInput = {
   kind: ClergyEmailKind;
@@ -5302,9 +5309,11 @@ export type ClergyEmailInput = {
   note?: string | null;
   /** "Pe. Pedro": tratamento e primeiro nome, para o assunto e o cumprimento. */
   shortName?: string | null;
+  /** pt-BR por omissão. */
+  variant?: ClergyVariant;
+  /** O nome da paróquia (guia dos fiéis). */
+  parishName?: string | null;
 };
-
-const CLERGY_PATH = "<strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>";
 
 const clergyList = (items: { title: string; body: string }[]) => `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:8px 0 27px;">
@@ -5316,141 +5325,168 @@ const clergyList = (items: { title: string; body: string }[]) => `
 </table>`;
 
 export const renderClergyEmail = (payload: ClergyEmailInput) => {
+  const pt = payload.variant === "pt";
+  /** Brasil primeiro, Portugal a seguir. */
+  const w = (br: string, pp: string) => (pt ? pp : br);
   const priest = payload.clergyKind === "priest";
   const role = priest ? "padre" : "diácono";
-  const greeting = `Olá, ${escapeHtml(payload.name?.trim() || (priest ? "Padre" : "Diácono"))},`;
+  const short = payload.shortName?.trim() || null;
+  const hello = `Olá, ${escapeHtml(short || payload.name?.trim() || (priest ? "Padre" : "Diácono"))},`;
   const note = payload.note?.trim() ? escapeHtml(payload.note.trim()) : null;
   const reason = note ? Card({ children: InfoRow({ label: "Motivo", value: note, isLast: true }) }) : "";
+  const step = (n: number, text: string) => Text(`<strong>${n}.</strong> ${text}`, "margin:0 0 12px;");
+  const whatsapp = (lead: string) => `${Text(lead)}${WhatsAppButton("pt")}`;
+  const doubts = whatsapp(w("Alguma dúvida? Mande uma mensagem pelo WhatsApp do Apostolado.", "Alguma dúvida? Envie uma mensagem pelo WhatsApp do Apostolado."));
+  const createSteps = `
+    ${step(1, "Abra a app e toque em <strong>Rezar</strong>, na barra de baixo.")}
+    ${step(2, "No topo, toque em <strong>Ministério</strong>.")}
+    ${step(3, `Em <strong>${w("Sua paróquia", "A sua paróquia")}</strong>, toque em <strong>Página da paróquia</strong> e escreva o nome e a cidade.`)}
+    ${Text("Pronto: a paróquia fica na app, com uma página e um QR para os fiéis entrarem.", "margin-top:19px;")}`;
   const ministry = clergyList([
-    { title: "Missa de hoje", body: "As leituras do dia e a Liturgia das Horas, num só lugar." },
+    { title: "Missa de hoje", body: "As leituras e a Liturgia das Horas." },
     priest
-      ? { title: "Para levar à Missa", body: "Os pedidos de oração dos fiéis, para lembrar no altar." }
-      : { title: "Pedidos dos fiéis", body: "Os pedidos de oração da comunidade, para rezar por eles." },
-    { title: "Ritual de Bênçãos", body: "As bênçãos do livro, organizadas e prontas a usar." },
+      ? { title: "Para levar à Missa", body: "Os pedidos dos paroquianos." }
+      : { title: "Pedidos dos fiéis", body: "Os pedidos de oração da comunidade." },
+    { title: "Ritual de Bênçãos", body: "Em letra grande." },
   ]);
+  const closing = Text("Que Nossa Senhora acompanhe o seu ministério.", `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`);
+  const page = (subject: string, title: string, preview: string, subtitle: string, body: string) => ({
+    subject,
+    html: Layout({
+      title,
+      preview,
+      children: `${Header({ title, subtitle })}${Section({ children: body })}`,
+    }),
+  });
 
   switch (payload.kind) {
     case "invite":
-      return {
-        subject: `A sua conta de ${role} está à espera`,
-        html: Layout({
-          title: "Falta um passo",
-          preview: `Verifique a sua conta de ${role} e receba o Ministério na app.`,
+      return page(
+        w(`Sua conta de ${role} está esperando`, `A sua conta de ${role} está à espera`),
+        "Falta um passo",
+        w(`Verifique sua conta de ${role} e receba o Ministério na app.`, `Verifique a sua conta de ${role} e receba o Ministério na app.`),
+        w(`Verifique sua conta de ${role} na app Garabandal.`, `Verifique a sua conta de ${role} na app Garabandal.`),
+        `
+        ${Text(hello)}
+        ${Text("Com a conta verificada, o Rezar ganha uma parte só para o seu ministério:")}
+        ${ministry}
+        ${Text(`O selo de ${role} aparece ao lado do seu nome na Comunidade e o Rezar+ fica incluído.`)}
+        ${Card({
           children: `
-            ${Header({ title: "Falta um passo", subtitle: `Verifique a sua conta de ${role} na app Garabandal.` })}
-            ${Section({
-              children: `
-                ${Text(greeting)}
-                ${Text("Com a conta verificada, o Rezar ganha uma parte só para o seu ministério:")}
-                ${ministry}
-                ${Text(`O selo de ${role} aparece ao lado do seu nome na Comunidade e o Rezar+ fica incluído.`)}
-                ${Card({
-                  children: `
-                    ${InfoRow({ label: "1", value: `Abra a app e toque em ${CLERGY_PATH}.` })}
-                    ${InfoRow({ label: "2", value: "Indique a diocese e um contacto." })}
-                    ${InfoRow({ label: "3", value: "Envie uma foto do celebret ou do cartão de clérigo.", isLast: true })}
-                  `,
-                })}
-                ${Text("Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo depois da decisão.", `font-size:14px;color:${COLORS.textLight};`)}
-              `,
-            })}
+            ${InfoRow({ label: "1", value: "Abra a app e toque em <strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>." })}
+            ${InfoRow({ label: "2", value: w("Indique a diocese e um contato.", "Indique a diocese e um contacto.") })}
+            ${InfoRow({ label: "3", value: "Envie uma foto do celebret ou do cartão de clérigo.", isLast: true })}
           `,
-        }),
-      };
+        })}
+        ${Text(w(
+          "Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo depois da decisão.",
+          "Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo a seguir à decisão.",
+        ), `font-size:14px;color:${COLORS.textLight};`)}
+        ${doubts}`,
+      );
     case "received":
-      return {
-        subject: "Recebemos o seu pedido",
-        html: Layout({
-          title: "Pedido recebido",
-          preview: "Vamos confirmar os seus dados, normalmente em até 48 horas.",
-          children: `
-            ${Header({ title: "Pedido recebido", subtitle: `Verificação da conta de ${role}` })}
-            ${Section({
-              children: `
-                ${Text(greeting)}
-                ${Text("Obrigado. Vamos confirmar os seus dados com a diocese ou a paróquia, normalmente em até 48 horas. Assim que decidirmos, avisamos por aqui e na app.")}
-                ${Text("A foto do documento serve só para esta verificação e é apagada logo depois da decisão.", `font-size:14px;color:${COLORS.textLight};`)}
-              `,
-            })}
-          `,
-        }),
-      };
-    case "verified": {
-      // Textos aprovados pelo dono a 05-12-2026 (docs/PLANO_AVISOS_PADRE.md, secção 1, na app).
-      const short = payload.shortName?.trim() || null;
-      const hello = `Olá, ${escapeHtml(short || payload.name?.trim() || (priest ? "Padre" : "Diácono"))},`;
-      const step = (n: number, text: string) => Text(`<strong>${n}.</strong> ${text}`, "margin:0 0 12px;");
-      return {
-        subject: short ? `${short}, sua conta está verificada` : `Sua conta de ${role} está verificada`,
-        html: Layout({
-          title: "Sua conta está verificada",
-          preview: "Três toques e sua paróquia está na app.",
-          children: `
-            ${Header({ title: "Sua conta está verificada", subtitle: "Três toques e sua paróquia está na app." })}
-            ${Section({
-              children: `
-                ${Text(hello)}
-                ${Text(`Sua conta de ${role} foi verificada. Obrigado pela confiança. O selo já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído.`)}
-                ${Text("<strong>Comece por aqui. Leva 2 minutos:</strong>", "margin:27px 0 14px;")}
-                ${step(1, "Abra a app e toque em <strong>Rezar</strong>, na barra de baixo.")}
-                ${step(2, "No topo, toque em <strong>Ministério</strong>.")}
-                ${step(3, "Em <strong>Sua paróquia</strong>, toque em <strong>Página da paróquia</strong> e escreva o nome e a cidade.")}
-                ${Text("Pronto: a paróquia fica na app, com uma página e um QR para os fiéis entrarem.", "margin-top:19px;")}
-                ${Text("<strong>No Ministério você também tem:</strong>", "margin:27px 0 0;")}
-                ${clergyList([
-                  { title: "Missa de hoje", body: "As leituras e a Liturgia das Horas." },
-                  { title: "Para levar à Missa", body: "Os pedidos dos paroquianos." },
-                  { title: "Ritual de Bênçãos", body: "Em letra grande." },
-                ])}
-                ${Text("Se algo não estiver claro, mande uma mensagem pelo WhatsApp do Apostolado.")}
-                ${WhatsAppButton("pt")}
-                ${Text("Que Nossa Senhora acompanhe o seu ministério.", `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`)}
-              `,
-            })}
-          `,
-        }),
-      };
-    }
+      return page(
+        w("Recebemos seu pedido", "Recebemos o seu pedido"),
+        "Pedido recebido",
+        w("Vamos confirmar seus dados, normalmente em até 48 horas.", "Vamos confirmar os seus dados, normalmente em 48 horas."),
+        `Verificação da conta de ${role}`,
+        `
+        ${Text(hello)}
+        ${Text(w(
+          "Obrigado. Vamos confirmar seus dados com a diocese ou a paróquia, normalmente em até 48 horas. Assim que decidirmos, avisamos por aqui e na app.",
+          "Obrigado. Vamos confirmar os seus dados com a diocese ou a paróquia, normalmente em 48 horas. Assim que decidirmos, avisamos por aqui e na app.",
+        ))}
+        ${Text(w(
+          "A foto do documento serve só para esta verificação e é apagada logo depois da decisão.",
+          "A foto do documento serve só para esta verificação e é apagada logo a seguir à decisão.",
+        ), `font-size:14px;color:${COLORS.textLight};`)}`,
+      );
+    case "verified":
+      return page(
+        short ? w(`${short}, sua conta está verificada`, `${short}, a sua conta está verificada`) : w(`Sua conta de ${role} está verificada`, `A sua conta de ${role} está verificada`),
+        w("Sua conta está verificada", "A sua conta está verificada"),
+        w("Três toques e sua paróquia está na app.", "Três toques e a sua paróquia fica na app."),
+        w("Três toques e sua paróquia está na app.", "Três toques e a sua paróquia fica na app."),
+        `
+        ${Text(hello)}
+        ${Text(w(
+          `Sua conta de ${role} foi verificada. Obrigado pela confiança. O selo já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído.`,
+          `A sua conta de ${role} foi verificada. Obrigado pela confiança. O selo já aparece ao lado do seu nome na Comunidade, e o Rezar+ está incluído.`,
+        ))}
+        ${Text("<strong>Comece por aqui. Leva 2 minutos:</strong>", "margin:27px 0 14px;")}
+        ${createSteps}
+        ${Text(w("<strong>No Ministério você também tem:</strong>", "<strong>No Ministério também tem:</strong>"), "margin:27px 0 0;")}
+        ${ministry}
+        ${whatsapp(w("Se algo não estiver claro, mande uma mensagem pelo WhatsApp do Apostolado.", "Se algo não estiver claro, envie uma mensagem pelo WhatsApp do Apostolado."))}
+        ${closing}`,
+      );
     case "rejected":
-      return {
-        subject: "O seu pedido de verificação",
-        html: Layout({
-          title: "Falta acertar um detalhe",
-          preview: "Ainda não conseguimos verificar a sua conta.",
-          children: `
-            ${Header({ title: "Falta acertar um detalhe", subtitle: `Verificação da conta de ${role}` })}
-            ${Section({
-              children: `
-                ${Text(greeting)}
-                ${Text("Revimos o seu pedido e ainda não conseguimos verificar a conta.")}
-                ${reason}
-                ${Text(`Pode corrigir e enviar de novo na app, em ${CLERGY_PATH}. Se tiver dúvidas, mande uma mensagem pelo WhatsApp do Apostolado.`)}
-                ${WhatsAppButton("pt")}
-              `,
-            })}
-          `,
-        }),
-      };
+      return page(
+        w("Seu pedido de verificação", "O seu pedido de verificação"),
+        "Falta acertar um detalhe",
+        w("Ainda não conseguimos verificar sua conta.", "Ainda não conseguimos verificar a sua conta."),
+        `Verificação da conta de ${role}`,
+        `
+        ${Text(hello)}
+        ${Text(w("Revimos seu pedido e ainda não conseguimos verificar a conta.", "Revimos o seu pedido e ainda não conseguimos verificar a conta."))}
+        ${reason}
+        ${Text(w(
+          "Você pode corrigir e enviar de novo na app, em <strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>.",
+          "Pode corrigir e enviar de novo na app, em <strong>Perfil</strong> → <strong>Sou padre ou diácono</strong>.",
+        ))}
+        ${doubts}`,
+      );
     case "revoked":
-      return {
-        subject: `A sua conta de ${role}`,
-        html: Layout({
-          title: "O selo foi retirado",
-          preview: `O selo de ${role} foi retirado da sua conta.`,
-          children: `
-            ${Header({ title: "O selo foi retirado", subtitle: `Conta de ${role}` })}
-            ${Section({
-              children: `
-                ${Text(greeting)}
-                ${Text(`O selo de ${role} foi retirado da sua conta, e o Ministério deixa de aparecer na app.`)}
-                ${reason}
-                ${Text("Se acha que foi um engano, mande uma mensagem pelo WhatsApp do Apostolado para falarmos.")}
-                ${WhatsAppButton("pt")}
-              `,
-            })}
-          `,
-        }),
-      };
+      return page(
+        w(`Sua conta de ${role}`, `A sua conta de ${role}`),
+        "O selo foi retirado",
+        `O selo de ${role} foi retirado da sua conta.`,
+        `Conta de ${role}`,
+        `
+        ${Text(hello)}
+        ${Text(`O selo de ${role} foi retirado da sua conta, e o Ministério deixa de aparecer na app.`)}
+        ${reason}
+        ${whatsapp(w(
+          "Se acha que foi um engano, mande uma mensagem pelo WhatsApp do Apostolado para conversarmos.",
+          "Se acha que foi um engano, envie uma mensagem pelo WhatsApp do Apostolado para falarmos.",
+        ))}`,
+      );
+    case "guide_parish":
+      return page(
+        w("Sua paróquia na app, em 3 toques", "A sua paróquia na app, em 3 toques"),
+        w("Sua paróquia na app", "A sua paróquia na app"),
+        "Nome e cidade bastam. Depois os fiéis entram pelo QR.",
+        w("Em 3 toques, pelo celular.", "Em 3 toques, no telemóvel."),
+        `
+        ${Text(hello)}
+        ${Text(w("Sua paróquia ainda não está na app. Leva um minuto:", "A sua paróquia ainda não está na app. Leva um minuto:"))}
+        ${createSteps}
+        ${whatsapp(w("Se preferir, mande uma mensagem pelo WhatsApp do Apostolado e ajudamos você.", "Se preferir, envie uma mensagem pelo WhatsApp do Apostolado e ajudamos."))}
+        ${closing}`,
+      );
+    case "guide_members": {
+      const parish = payload.parishName?.trim() ? escapeHtml(payload.parishName.trim()) : null;
+      return page(
+        "Como trazer os paroquianos para a app",
+        "Como trazer os paroquianos",
+        w("Duas maneiras, as duas pelo celular.", "Duas maneiras, as duas pelo telemóvel."),
+        parish || w("Sua paróquia na app", "A sua paróquia na app"),
+        `
+        ${Text(hello)}
+        ${Text(w(
+          `${parish ? `A página da <strong>${parish}</strong>` : "A página da paróquia"} já está na app. Agora faltam os paroquianos. Eles entram de duas maneiras:`,
+          `${parish ? `A página da <strong>${parish}</strong>` : "A página da paróquia"} já está na app. Agora faltam os paroquianos. Entram de duas maneiras:`,
+        ))}
+        ${step(1, "Mostre o <strong>QR</strong> no fim da Missa: <strong>Rezar</strong> → <strong>Ministério</strong> → <strong>Mostrar QR</strong>.")}
+        ${step(2, w(
+          "Envie o <strong>link</strong> no grupo de WhatsApp da paróquia: na mesma tela, <strong>Enviar link</strong>.",
+          "Envie o <strong>link</strong> no grupo de WhatsApp da paróquia: no mesmo ecrã, <strong>Enviar link</strong>.",
+        ))}
+        ${Text("Quem entra vê os horários e os avisos da paróquia na app.", "margin-top:19px;")}
+        ${doubts}
+        ${closing}`,
+      );
+    }
   }
 };
 
