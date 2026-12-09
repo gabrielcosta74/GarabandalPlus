@@ -533,10 +533,37 @@ export class FactPtClient {
   async findClientsByTin(tin: string): Promise<FactPtRemoteClient[]> {
     const normalizedTin = tin.replace(/[\s.-]/g, '');
     if (!normalizedTin) return [];
-    const result = await this.request<FactPtPage<FactPtRemoteClient>>(
-      `/clients?searchTin=${encodeURIComponent(normalizedTin)}`,
-    );
-    return result.data ?? [];
+    const searchByTin = async (value: string) => {
+      const result = await this.request<FactPtPage<FactPtRemoteClient>>(
+        `/clients?searchTin=${encodeURIComponent(value)}`,
+      );
+      return result.data ?? [];
+    };
+
+    const matches = await searchByTin(normalizedTin);
+    // FACT.pt can store a CPF as a number, losing its leading zeroes.
+    const numericTin = normalizedTin.replace(/^0+(?=\d+$)/, '');
+    if (matches.length || numericTin === normalizedTin) return matches;
+
+    return (await searchByTin(numericTin)).filter((candidate) => {
+      const candidateTin = String(candidate?.tin ?? '').replace(/[\s.-]/g, '');
+      return candidateTin === numericTin || candidateTin === normalizedTin;
+    });
+  }
+
+  async findUniqueClientByTin(tin: string): Promise<FactPtRemoteClient | null> {
+    const uniqueById = new Map<string, FactPtRemoteClient>();
+    for (const candidate of await this.findClientsByTin(tin)) {
+      if (candidate?.id !== undefined && candidate?.id !== null) {
+        uniqueById.set(String(candidate.id), candidate);
+      }
+    }
+    if (uniqueById.size > 1) {
+      throw new Error(
+        'Existem vários clientes FACT.pt com o mesmo NIF; é necessária revisão administrativa.',
+      );
+    }
+    return uniqueById.values().next().value ?? null;
   }
 
   async findClients(search: string): Promise<FactPtRemoteClient[]> {
@@ -714,8 +741,7 @@ export class FactPtClient {
     }
 
     const tin = input.tin || '';
-    const existingClients = await this.findClientsByTin(tin);
-    const existingClient = existingClients[0];
+    const existingClient = await this.findUniqueClientByTin(tin);
     if (existingClient) {
       return { client: existingClient, created: false, updated: false };
     }
@@ -735,8 +761,7 @@ export class FactPtClient {
     } catch (error) {
       if (!isDuplicateTinError(error)) throw error;
 
-      const reconciledClients = await this.findClientsByTin(tin);
-      const reconciledClient = reconciledClients[0];
+      const reconciledClient = await this.findUniqueClientByTin(tin);
       if (!reconciledClient) throw error;
       return { client: reconciledClient, created: false, updated: false };
     }

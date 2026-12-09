@@ -891,19 +891,7 @@ async function resolveReviewClient(
     | 'exact_tin'
     | 'exact_email_and_compatible_name' = 'exact_tin';
   if (tin) {
-    const uniqueById = new Map<string, FactPtRemoteClient>();
-    (await client.findClientsByTin(tin)).forEach((candidate) => {
-      if (candidate?.id !== undefined && candidate?.id !== null) {
-        uniqueById.set(String(candidate.id), candidate);
-      }
-    });
-    const matches = [...uniqueById.values()];
-    if (matches.length > 1) {
-      throw new Error(
-        'Existem vários clientes FACT.pt com o mesmo NIF; é necessária revisão administrativa.',
-      );
-    }
-    remoteClient = matches[0] || null;
+    remoteClient = await client.findUniqueClientByTin(tin);
   } else {
     matchReason = 'exact_email_and_compatible_name';
     remoteClient = await client.findExistingFinalConsumerClient(

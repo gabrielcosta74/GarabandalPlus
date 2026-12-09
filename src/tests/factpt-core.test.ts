@@ -1037,6 +1037,56 @@ describe('FACT.pt HTTP client', () => {
     expect(attemptedBody.client).not.toHaveProperty('forceTin');
   });
 
+  it('reuses a Brazilian CPF stored as a number by FACT.pt', async () => {
+    const remoteClient = { id: '60', tin: '1234567890' };
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ AppResponse: { data: [] } }))
+      .mockResolvedValueOnce(Response.json({
+        AppResponse: { data: [{ id: '61', tin: '12345678900' }, remoteClient] },
+      }));
+    const client = new FactPtClient(sandboxConfig(), {
+      fetch: fetchMock,
+      rateLimiter: immediateRateLimiter(),
+    });
+    const input = {
+      name: 'Cliente Teste',
+      tin: '012.345.678-90',
+      address: 'Rua de Teste, 1',
+      zip: '29000-000',
+      city: 'Vitória',
+      country: 'br',
+      email: 'cliente@example.test',
+      finalConsumer: false,
+    };
+
+    await expect(client.findOrCreateClient(input)).resolves.toEqual({
+      client: remoteClient,
+      created: false,
+      updated: false,
+    });
+    expect(fetchMock.mock.calls.map(([url, options]) => [url, options?.method]))
+      .toEqual([
+        ['http://api.sandbox.fact.pt/clients?searchTin=01234567890', 'GET'],
+        ['http://api.sandbox.fact.pt/clients?searchTin=1234567890', 'GET'],
+      ]);
+  });
+
+  it('requires review when the numeric CPF matches multiple clients', async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ AppResponse: { data: [] } }))
+      .mockResolvedValueOnce(Response.json({
+        AppResponse: { data: [{ id: '60', tin: '1234567890' }, { id: '61', tin: '1234567890' }] },
+      }));
+    const client = new FactPtClient(sandboxConfig(), {
+      fetch: fetchMock,
+      rateLimiter: immediateRateLimiter(),
+    });
+
+    await expect(client.findUniqueClientByTin('01234567890'))
+      .rejects.toThrow('Existem vários clientes FACT.pt com o mesmo NIF');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('creates named final consumers and reuses existing profiles without updating them', async () => {
     const input = {
       name: 'Titular sem NIF',
