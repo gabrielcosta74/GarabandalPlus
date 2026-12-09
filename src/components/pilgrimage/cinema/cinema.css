@@ -191,6 +191,10 @@ body:has(.pilgrimage-detail) {
   font-size: .85rem;
   font-weight: 500;
 }
+.pg-hero-price { display: none; }
+@media (min-width: 1024px) {
+  .pg-hero-price { display: block; margin-top: 1.25rem; color: var(--pg-on-night); font-size: .95rem; }
+}
 .pg-hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1043,6 +1047,8 @@ body:has(.pilgrimage-detail) {
 .pg-dock-bar-main { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .pg-dock-bar-price { display: grid; min-width: 0; gap: .1rem; text-align: left; color: inherit; }
 .pg-dock-bar-label { overflow: hidden; color: var(--pg-on-night-muted); font-size: .68rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.pg-dock-bar-amounts { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem .5rem; }
+.pg-dock-bar-estimate { font-size: .8rem; white-space: nowrap; }
 .pg-dock-bar-value { font-size: 1.4rem; letter-spacing: -.02em; line-height: 1.05; }
 .pg-dock-bar-more { display: inline-flex; align-items: center; gap: .25rem; color: var(--pg-on-night); font-size: .72rem; font-weight: 500; text-decoration: underline; text-decoration-color: rgb(242 242 240 / 30%); text-underline-offset: 3px; }
 .pg-dock-bar .pg-btn { flex: none; }

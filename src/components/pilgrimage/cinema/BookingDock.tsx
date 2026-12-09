@@ -257,7 +257,10 @@ export default function BookingDock({
                         <div className="pg-dock-bar-main">
                             <button type="button" className="pg-dock-bar-price" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" aria-expanded={sheetOpen}>
                                 <span className="pg-dock-bar-label">{isEn ? 'Donation from / person · no flight' : 'Doação desde / pessoa · sem voo'}</span>
-                                <span className="pg-display pg-dock-bar-value">{summary.startingEUR}</span>
+                                <span className="pg-dock-bar-amounts">
+                                    <span className="pg-display pg-dock-bar-value">{summary.startingEUR}</span>
+                                    {summary.startingConverted && <span className="pg-dock-bar-estimate">≈ {summary.startingConverted}</span>}
+                                </span>
                                 <span className="pg-dock-bar-more">{isEn ? 'All details' : 'Todos os detalhes'} <ChevronUp size={12} aria-hidden /></span>
                             </button>
                             <CtaButton cta={cta} placement="sticky_bar" compact />

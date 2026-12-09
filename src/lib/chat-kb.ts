@@ -79,7 +79,8 @@ type RelatedPilgrimage = {
 export function buildPilgrimageContext(
     p: Pilgrimage | null,
     itinerary: ItineraryItem[] = [],
-    relatedPilgrimages: RelatedPilgrimage[] = []
+    relatedPilgrimages: RelatedPilgrimage[] = [],
+    priceEstimate: string | null = null
 ): string {
     if (!p) return 'NENHUMA peregrinação específica foi selecionada — responde apenas a perguntas gerais.';
 
@@ -241,7 +242,9 @@ PREÇOS:
 - Valor total apresentado no site para o terrestre, sem voo/passagem aérea: ${hasDisplayedPrice ? money(totalDisplayedPrice) : 'N/D'}
 - Composição do valor: restante/base ${money(p.base_price)} + 1ª doação/taxa de inscrição ${money(p.deposit_value)}
 - Se perguntarem "custo total da viagem", explicar que o terrestre é o valor acima e que voo, seguro, despesas pessoais, quarto individual e outros extras podem alterar o total conforme a pessoa.
-- Se perguntarem em reais/BRL, explicar que o valor contratual é sempre em euros e que o valor em reais depende do câmbio do dia e do banco/operadora usados; sugerir consultar a cotação no próprio banco. Não inventar cotação nem indicar PDFs.
+${priceEstimate
+    ? `- ESTIMATIVA CAMBIAL do total terrestre: aproximadamente ${priceEstimate}. Quando perguntarem o preço, apresenta esta estimativa juntamente com o total em EUR. Indica que o pagamento é em EUR e que o banco/operadora pode aplicar outro câmbio ou encargos. A estimativa não inclui voos e não serve para converter prestações, suplementos ou outros valores.`
+    : '- Sem estimativa cambial publicada neste contexto; indica o total em EUR e explica que a conversão depende do câmbio e do banco/operadora. Não inventes uma estimativa.'}
 - Suplementos de quarto (esta é a lista COMPLETA de tipos de quarto desta peregrinação — não acrescentes nem retires tipos, e indica sempre o valor de cada um):
 ${supplementsText}
 - Suplemento de quarto individual: ${singleSupplement !== null && singleSupplement !== undefined ? `+${money(singleSupplement)}` : 'não publicado no contexto'}

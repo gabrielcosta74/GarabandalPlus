@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { loadGeneralKb, buildPilgrimageContext } from '../../../lib/chat-kb';
+import { convertReferencePrice, formatReferencePrice } from '../../../lib/currency';
+import { fetchReferenceExchangeRate } from '../../../lib/reference-exchange-rate';
 import {
     WHATSAPP_NUMBER,
     CONTACT_EMAIL,
@@ -477,7 +479,7 @@ As respostas a estes temas EXISTEM nos contextos abaixo. Responde SEMPRE com o q
   Se pedirem "o roteiro em PDF", a resposta CORRETA começa assim: "Não temos um PDF para descarregar, mas posso contar-lhe o itinerário aqui mesmo:" e segue com os dias. É PROIBIDO começar essa resposta com "${escalationMarker}".
 - Passos da inscrição e onde se finaliza
 - Contacto da agência parceira do Brasil, quando estiver na base de conhecimento
-- Preço em reais/BRL: explica que o valor contratual é em euros e que o valor em reais depende do câmbio do dia. Isto NÃO é escalada.
+- Preço em reais/BRL ou dólares/USD: quando estiver disponível a ESTIMATIVA CAMBIAL do contexto, indica-a ao lado do total em EUR, com as condições do contexto. Sem estimativa, indica o total em EUR e explica que a conversão depende do câmbio e da operadora. Isto NÃO é escalada.
 - Somas para famílias/grupos: podes somar os valores do contexto aplicando os descontos da base de conhecimento. Mostra a composição do cálculo e diz que a confirmação final é feita pela equipa. Isto NÃO é escalada.
 
 -----------------------------------------------------------
@@ -572,7 +574,7 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
-        const { messages, pilgrimageSlug, pilgrimageTitle, sessionId, context, locale, formStep } = body || {};
+        const { messages, pilgrimageSlug, pilgrimageTitle, sessionId, context, locale, currency, formStep } = body || {};
 
         if (!messages || !Array.isArray(messages) || messages.length === 0) {
             return NextResponse.json({ error: 'Formato de mensagens inválido' }, { status: 400 });
@@ -599,7 +601,22 @@ export async function POST(req: Request) {
         }
 
         const { pilgrimage, itinerary, relatedPilgrimages } = await fetchPilgrimageContext(pilgrimageSlug);
-        const pilgrimageContext = buildPilgrimageContext(pilgrimage, itinerary, relatedPilgrimages);
+        const lastUserMessage = [...sanitized].reverse().find(m => m.role === 'user')?.content || '';
+        const asksForBRL = /\b(?:reais|real brasileiro|brl)\b|R\$/i.test(lastUserMessage);
+        const asksForUSD = /\b(?:usd|dollars?|d[oó]lares?)\b|US\$/i.test(lastUserMessage);
+        const asksForPrice = /\b(?:pre[cç]os?|valor(?:es)?|quanto|custa|cust[oó]|price|cost|how much)\b/i.test(lastUserMessage);
+        const referenceCurrency = asksForBRL && !asksForUSD ? 'BRL'
+            : asksForUSD && !asksForBRL ? 'USD'
+            : asksForPrice && (currency === 'BRL' || currency === 'USD') ? currency
+            : null;
+        const landPrice = Number(pilgrimage?.base_price || 0) + Number(pilgrimage?.deposit_value || 0);
+        const rate = referenceCurrency && Number.isFinite(landPrice) && landPrice > 0
+            ? await fetchReferenceExchangeRate(referenceCurrency)
+            : null;
+        const priceEstimate = referenceCurrency && rate !== null
+            ? `${formatReferencePrice(convertReferencePrice(landPrice, referenceCurrency, rate), referenceCurrency)} (${referenceCurrency})`
+            : null;
+        const pilgrimageContext = buildPilgrimageContext(pilgrimage, itinerary, relatedPilgrimages, priceEstimate);
         const generalKb = loadGeneralKb();
         const language = detectChatLanguage(sanitized, locale);
         const parsedStep = formStep && typeof formStep.current === 'number' && typeof formStep.total === 'number'
@@ -613,7 +630,6 @@ export async function POST(req: Request) {
         const systemPrompt = buildSystemPrompt(pilgrimageContext, generalKb, context, language, parsedStep);
 
         // A phone/email typed into the chat is a call-back request, not a question.
-        const lastUserMessage = [...sanitized].reverse().find(m => m.role === 'user')?.content || '';
         const contact = extractContactDetails(lastUserMessage);
         const contactCaptured = Boolean(contact.email || contact.phone);
         if (contactCaptured) {

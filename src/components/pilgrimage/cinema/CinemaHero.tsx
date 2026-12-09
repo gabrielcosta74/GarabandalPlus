@@ -25,6 +25,7 @@ type Props = {
     back: { href: string; label: string };
     cta: BookingCta;
     itineraryLabel: string;
+    priceLabel: string;
 };
 
 /**
@@ -35,7 +36,7 @@ type Props = {
  * - Capa em paisagem (foto larga): passa a ecrã inteiro, com o título por cima.
  * O título "A - B - C" divide-se: a primeira parte em grande, o resto manuscrito.
  */
-export default function CinemaHero({ title, coverImage, meta, scarcityLabel, back, cta, itineraryLabel }: Props) {
+export default function CinemaHero({ title, coverImage, meta, scarcityLabel, back, cta, itineraryLabel, priceLabel }: Props) {
     const reduce = useReducedMotion();
     const ref = useRef<HTMLElement>(null);
     const [mode, setMode] = useState<'poster' | 'landscape'>('poster');
@@ -160,6 +161,8 @@ export default function CinemaHero({ title, coverImage, meta, scarcityLabel, bac
                         {meta}
                         {scarcityLabel && <span className="pg-hero-scarcity">{scarcityLabel}</span>}
                     </motion.p>
+
+                    <motion.p className="pg-hero-price" {...enter(1.3)}>{priceLabel}</motion.p>
 
                     <motion.div className="pg-hero-actions" {...enter(1.4)}>
                         <CtaButton cta={cta} placement="hero" />

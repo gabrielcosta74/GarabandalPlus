@@ -17,6 +17,7 @@ import { captureInterest } from '../../lib/interest-capture';
 import { captureAnalyticsEvent } from '../../lib/analytics';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { useLocale } from '../../contexts/LocaleContext';
+import { useCurrency } from '../providers/CurrencyProvider';
 import { isNovemberCampaignPilgrimage } from '../../lib/utils';
 
 type Message = {
@@ -188,6 +189,7 @@ export default function ChatWidget({
     hideLauncher,
 }: Props) {
     const { locale } = useLocale();
+    const { currency } = useCurrency();
     const isEn = locale === 'en';
     const isForm = context === 'registration-form';
     const CHIPS_PAGE = isWaitlist
@@ -400,6 +402,7 @@ export default function ChatWidget({
                     sessionId,
                     context,
                     locale,
+                    currency,
                     formStep: formStepInfo,
                 }),
             });

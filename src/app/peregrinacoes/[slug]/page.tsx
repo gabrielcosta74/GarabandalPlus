@@ -621,6 +621,7 @@ export default function PilgrimageDetailPage() {
                     scarcityLabel={showScarcity ? (isEn ? `${scarcityPct}% of spots already filled` : `${scarcityPct}% das vagas já preenchidas`) : null}
                     back={back}
                     cta={cta}
+                    priceLabel={`${isEn ? 'From' : 'Desde'} ${summary.startingEUR}${summary.startingConverted ? ` (≈ ${summary.startingConverted})` : ''} · ${isEn ? 'per person, flights excluded' : 'por pessoa, voo à parte'}`}
                     itineraryLabel={isEn ? 'See the itinerary' : 'Ver o roteiro'}
                 />
 

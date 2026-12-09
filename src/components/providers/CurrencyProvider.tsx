@@ -1,9 +1,13 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
-import { getExchangeRate } from '../../lib/currency';
-
-type Currency = 'EUR' | 'BRL' | 'USD';
+import {
+    convertReferencePrice,
+    detectReferenceCurrency,
+    formatReferencePrice,
+    getExchangeRate,
+    type ReferenceCurrency as Currency,
+} from '../../lib/currency';
 
 interface CurrencyContextType {
     currency: Currency;
@@ -17,12 +21,6 @@ interface CurrencyContextType {
 }
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
-
-const US_TIMEZONE_CITIES = [
-    'New_York', 'Chicago', 'Denver', 'Los_Angeles', 'Phoenix', 'Anchorage',
-    'Detroit', 'Indianapolis', 'Louisville', 'Boise', 'Juneau', 'Honolulu',
-    'Adak', 'Nome', 'Yakutat', 'Sitka', 'Menominee', 'Metlakatla'
-];
 
 export function CurrencyProvider({ children }: { children: ReactNode }) {
     const [currency, setCurrency] = useState<Currency>('EUR');
@@ -51,27 +49,10 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
                         if (savedCurrency === 'BRL' || savedCurrency === 'EUR' || savedCurrency === 'USD') {
                             targetCurrency = savedCurrency as Currency;
                         } else {
-                            // 2. Automatic Detection via Locale and Timezone
-                            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-                            const locale = (navigator.language || '').toLowerCase();
-
-                            const isBrazilTz = timeZone.startsWith('America/') && [
-                                'Sao_Paulo', 'Bahia', 'Belem', 'Boa_Vista', 'Campo_Grande', 'Cuiaba',
-                                'Eirunepe', 'Fortaleza', 'Maceio', 'Manaus', 'Noronha', 'Porto_Velho',
-                                'Recife', 'Rio_Branco', 'Santarem', 'Araguaina'
-                            ].some(city => timeZone.includes(city));
-
-                            const isBrazilLocale = locale.includes('pt-br');
-
-                            const isUSTz = timeZone.startsWith('America/') &&
-                                US_TIMEZONE_CITIES.some(city => timeZone.includes(city));
-                            const isUSLocale = locale === 'en-us' || locale.startsWith('en-us');
-
-                            if (isBrazilTz || isBrazilLocale) {
-                                targetCurrency = 'BRL';
-                            } else if (isUSTz || isUSLocale) {
-                                targetCurrency = 'USD';
-                            }
+                            targetCurrency = detectReferenceCurrency(
+                                Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+                                navigator.language || '',
+                            );
                         }
                     }
                 }
@@ -125,12 +106,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
     const convertPrice = (amountInEur: number) => {
         if (currency === 'EUR') return amountInEur;
-        const raw = amountInEur * rate;
-        if (currency === 'BRL') {
-            return Math.round(raw / 5) * 5;
-        }
-        // USD: round to nearest whole dollar
-        return Math.round(raw);
+        return convertReferencePrice(amountInEur, currency, rate);
     };
 
     const formatEUR = (amountInEur: number) => {
@@ -149,21 +125,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
             return formatEUR(amountInEur);
         }
 
-        if (currency === 'BRL') {
-            return new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0,
-            }).format(finalAmount);
-        }
-
-        return new Intl.NumberFormat('en-US', {
-            style: 'currency',
-            currency: 'USD',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-        }).format(finalAmount);
+        return formatReferencePrice(finalAmount, currency);
     };
 
     const formatConverted = (amountInEur: number) => {
