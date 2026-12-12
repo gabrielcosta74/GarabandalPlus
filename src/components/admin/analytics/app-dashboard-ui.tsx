@@ -25,7 +25,7 @@ export function Panel({ title, detail, action, children }: {
 export function Stat({ label, value, caption }: { label: string; value: ReactNode; caption: ReactNode }) {
   return (
     <div className={styles.stat}>
-      <div className="text-xs font-semibold text-[#56625a]">{label}</div>
+      <div className="text-xs font-semibold text-[#59677e]">{label}</div>
       <div className={styles.statNumber + ' my-2 tabular-nums'}>{value}</div>
       <div className={styles.caption}>{caption}</div>
     </div>
@@ -48,7 +48,7 @@ export function DataTable({ headers, children, label }: {
 }
 
 export function Empty({ children = 'Sem dados neste período.' }: { children?: ReactNode }) {
-  return <p className="rounded-xl bg-[#f3f6f4] px-4 py-5 text-sm text-[#56625a]">{children}</p>;
+  return <p className="rounded-xl bg-[#f4f6fc] px-4 py-5 text-sm text-[#59677e]">{children}</p>;
 }
 
 export function RankedBars({ rows, label, percentage = false }: {
@@ -64,13 +64,13 @@ export function RankedBars({ rows, label, percentage = false }: {
         <li key={row.label}>
           <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
             <span className="font-semibold">{row.label}</span>
-            <span className="text-right tabular-nums text-[#56625a]">
+            <span className="text-right tabular-nums text-[#59677e]">
               {row.detail && <span className="mr-2">{row.detail}</span>}
-              <strong className="text-[#17221c]">{percentage ? fmtPct(row.value) : fmt(row.value)}</strong>
+              <strong className="text-[#152038]">{percentage ? fmtPct(row.value) : fmt(row.value)}</strong>
             </span>
           </div>
-          <div aria-hidden="true" className="h-[6px] overflow-hidden rounded-full bg-[#e8efe9]">
-            <div className="h-full rounded-full bg-[#378168]" style={{ width: Math.min(100, row.value * 100 / max) + '%' }} />
+          <div aria-hidden="true" className="h-[6px] overflow-hidden rounded-full bg-[#e9edfc]">
+            <div className="h-full rounded-full bg-[#5161dd]" style={{ width: Math.min(100, row.value * 100 / max) + '%' }} />
           </div>
         </li>
       ))}

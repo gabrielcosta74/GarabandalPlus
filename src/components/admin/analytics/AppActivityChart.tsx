@@ -15,9 +15,9 @@ export const ACTIVITY_METRICS = {
 export type ActivityMetric = keyof typeof ACTIVITY_METRICS;
 
 const initialSize = { width: 320, height: 290 };
-const primary = '#08694f';
-const secondary = '#7f928a';
-const light = '#a8cbbd';
+const primary = '#4354cf';
+const secondary = '#0e967d';
+const light = '#b8c3ff';
 
 export const chartCaptions: Record<ActivityMetric, string> = {
   reach: 'Aparelhos distintos nas janelas móveis de 7 e 30 dias. Cada ponto termina na data indicada.',
@@ -52,9 +52,9 @@ export default function AppActivityChart({ daily, pulse, metric }: {
       <div className={styles.chart} role="group" aria-label={ACTIVITY_METRICS[metric] + ' ao longo do tempo'}>
         <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={initialSize}>
           <ComposedChart data={data} margin={{ top: 12, right: 10, left: 0, bottom: 0 }} accessibilityLayer>
-            <CartesianGrid vertical={false} stroke="#e6ebe8" strokeDasharray="3 5" />
-            <XAxis dataKey="day" tickFormatter={shortDay} tickLine={false} axisLine={false} tickMargin={10} minTickGap={33} tick={{ fontSize: 11, fill: '#59655e' }} />
-            <YAxis width={43} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(value) => fmt(value)} tick={{ fontSize: 11, fill: '#59655e' }} />
+            <CartesianGrid vertical={false} stroke="#e7ebf5" strokeDasharray="3 5" />
+            <XAxis dataKey="day" tickFormatter={shortDay} tickLine={false} axisLine={false} tickMargin={10} minTickGap={33} tick={{ fontSize: 11, fill: '#5c6983' }} />
+            <YAxis width={43} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(value) => fmt(value)} tick={{ fontSize: 11, fill: '#5c6983' }} />
             <Tooltip cursor={{ fill: '#102d2010', stroke: '#869a90', strokeDasharray: '3 4' }}
               labelFormatter={(value) => shortDay(String(value))} formatter={(value) => fmt(Number(value))}
               contentStyle={{ border: '1px solid #dce5df', borderRadius: 8, fontSize: 12, boxShadow: '0 4px 14px #18352712' }} />

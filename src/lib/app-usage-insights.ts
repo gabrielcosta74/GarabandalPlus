@@ -506,8 +506,16 @@ export const notificationStateName: Record<NotificationState, string> = {
 };
 
 export type InstallSourceRow = {
+  campaign: string | null;
   source: string | null;
   medium: string | null;
   platform: string | null;
+  devices: number;
+};
+
+export type AcquisitionReport = {
+  sources: InstallSourceRow[];
+  website: Record<string,number|null>;
+  origins: [string,number][];
   devices: number;
 };
