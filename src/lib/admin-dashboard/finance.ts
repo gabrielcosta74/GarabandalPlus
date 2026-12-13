@@ -2,6 +2,8 @@ import { allRows, type DashboardDatabase } from "./query";
 import {
   bookingHref,
   buildFinance,
+  civilDay,
+  lisbonMidnight,
   isTestPilgrimage,
   type FinanceData,
   type Transaction,
@@ -25,6 +27,7 @@ type Payment = {
   amount: number;
   created_at: string;
   booking_id: string;
+  billing_name: string | null;
   booking: {
     pilgrimage_id: string;
     pilgrims: { full_name: string }[];
@@ -66,7 +69,7 @@ export async function loadFinance(
       db
         .from("pilgrimage_payments")
         .select(
-          "id,amount,created_at,booking_id,booking:bookings(pilgrimage_id,pilgrims(full_name),pilgrimage:pilgrimages(title))",
+          "id,amount,created_at,booking_id,billing_name,booking:bookings(pilgrimage_id,pilgrims(full_name),pilgrimage:pilgrimages(title))",
         )
         .in("status", ["succeeded", "verified", "paid", "manual"])
         .gte("created_at", period.previousFrom)
@@ -79,8 +82,9 @@ export async function loadFinance(
         .from("pagamentos_quotas")
         .select("id,valor,data_pagamento,user_id")
         .in("estado", ["pago", "paid"])
-        .gte("data_pagamento", period.previousFrom)
-        .lt("data_pagamento", period.to)
+        // SQL DATE drops the time. Include the last Lisbon day touched by [from, to).
+        .gte("data_pagamento", civilDay(new Date(period.previousFrom)))
+        .lte("data_pagamento", civilDay(new Date(Date.parse(period.to) - 1)))
         .order("id")
         .range(a, b),
     ),
@@ -121,7 +125,10 @@ export async function loadFinance(
     ...realPayments.map((p) => ({
       id: `payment:${p.id}`,
       source: "pilgrimages" as const,
-      name: p.booking?.pilgrims?.[0]?.full_name || "Peregrino",
+      name:
+        p.billing_name?.trim() ||
+        p.booking?.pilgrims?.[0]?.full_name ||
+        "Peregrino",
       detail: p.booking?.pilgrimage?.title || "Pagamento de peregrinação",
       amount: Number(p.amount),
       date: p.created_at,
@@ -135,7 +142,7 @@ export async function loadFinance(
       name: memberNames.get(q.user_id) || "Membro",
       detail: "Anuidade confirmada",
       amount: Number(q.valor),
-      date: q.data_pagamento,
+      date: lisbonMidnight(q.data_pagamento).toISOString(),
       href: q.user_id
         ? `/admin/membros/${encodeURIComponent(q.user_id)}`
         : "/admin/membros",

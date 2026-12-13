@@ -1,13 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { supabaseBrowser } from "../lib/supabase-browser";
 
 export type AdminNotification = {
     id: string;
-    type: 'order' | 'member' | 'booking' | 'donation' | 'system';
+    type: 'order' | 'member' | 'booking' | 'donation' | 'system' | 'auction' | 'house_booking';
     title: string;
     message: string;
+    paymentAmount?: string;
     link?: string;
     read_at: string | null;
     created_at: string;
@@ -25,6 +26,8 @@ type AdminNotificationContextType = {
     counts: NotificationCounts;
     notifications: AdminNotification[];
     isLoading: boolean;
+    failed: boolean;
+    adminId: string | null;
     refreshCounts: () => Promise<void>;
     markAsRead: (id: string) => Promise<void>;
     markAllAsRead: () => Promise<void>;
@@ -41,31 +44,57 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
         unreadNotifications: 0,
     });
     const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+    const [failed, setFailed] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
+    const [adminId, setAdminId] = useState<string | null>(null);
+    const generation = useRef(0);
+
+    const reset = useCallback(() => {
+        generation.current++;
+        setAdminId(null);
+        setIsLoading(false);
+        setCounts({orders:0,members:0,bookings:0,factpt:0,unreadNotifications:0});
+        setNotifications([]);
+    }, []);
+
     const fetchCounts = useCallback(async () => {
+        const request = ++generation.current;
         try {
             if (!supabaseBrowser) return;
             const { data: sessionData } = await supabaseBrowser.auth.getSession();
             const token = sessionData.session?.access_token;
-            if (!token) return;
+            if (request !== generation.current) return;
+            if (!token || !sessionData.session) {
+                reset();
+                return;
+            }
 
             const res = await fetch("/api/admin/notifications/stats", {
                 headers: { Authorization: `Bearer ${token}` },
                 cache: "no-store",
             });
 
-            if (res.ok) {
-                const data = await res.json();
-                setCounts(data.counts);
-                setNotifications(data.notifications || []);
+            if (request !== generation.current) return;
+            if (res.status === 401 || res.status === 403) {
+                reset();
+                setFailed(true);
+                return;
             }
+            if (!res.ok) throw new Error("Atividade indisponível");
+            const data = await res.json();
+            if (request !== generation.current) return;
+            setAdminId(sessionData.session.user.id);
+            setFailed(false);
+            setCounts(data.counts);
+            setNotifications(data.notifications || []);
         } catch (err) {
+            if (request === generation.current) setFailed(true);
             console.error("Failed to fetch admin notifications", err);
         } finally {
-            setIsLoading(false);
+            if (request === generation.current) setIsLoading(false);
         }
-    }, []);
+    }, [reset]);
 
     const markAsRead = async (id: string) => {
         try {
@@ -108,15 +137,53 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
         }
     }
 
-    // Initial load + Polling
+    // Keep the protected endpoint as the only source of display data.
+    // Realtime signals new inserts. Polling also recovers missed events.
     useEffect(() => {
-        fetchCounts();
-        const interval = setInterval(fetchCounts, 60000); // Poll every 60s
-        return () => clearInterval(interval);
-    }, [fetchCounts]);
+        if (!adminId) return;
+        let timer: ReturnType<typeof setTimeout>;
+        const schedule = () => {
+            clearTimeout(timer);
+            if (!document.hidden) timer = setTimeout(fetchCounts, 180);
+        };
+        const channel = supabaseBrowser
+            .channel('admin-notification-inserts')
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_notifications' }, schedule)
+            .subscribe(status => { if (status === 'SUBSCRIBED') schedule(); });
+        return () => {
+            clearTimeout(timer);
+            void supabaseBrowser.removeChannel(channel);
+        };
+    }, [adminId, fetchCounts]);
+
+    // The layout survives login and logout, as well as admin-to-admin navigation.
+    useEffect(() => {
+        void fetchCounts();
+        let loginTimer: ReturnType<typeof setTimeout>;
+        const { data: { subscription } } = supabaseBrowser.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_OUT') {
+                clearTimeout(loginTimer);
+                reset();
+            } else if (event === 'SIGNED_IN' && session) {
+                clearTimeout(loginTimer);
+                loginTimer = setTimeout(fetchCounts, 0);
+            }
+        });
+        const refreshVisible = () => {
+            if (document.visibilityState === 'visible') void fetchCounts();
+        };
+        const interval = setInterval(refreshVisible, 60000);
+        document.addEventListener('visibilitychange', refreshVisible);
+        return () => {
+            clearTimeout(loginTimer);
+            subscription.unsubscribe();
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', refreshVisible);
+        };
+    }, [fetchCounts, reset]);
 
     return (
-        <AdminNotificationContext.Provider value={{ counts, notifications, isLoading, refreshCounts: fetchCounts, markAsRead, markAllAsRead }}>
+        <AdminNotificationContext.Provider value={{ counts, adminId, notifications, isLoading, failed, refreshCounts: fetchCounts, markAsRead, markAllAsRead }}>
             {children}
         </AdminNotificationContext.Provider>
     );

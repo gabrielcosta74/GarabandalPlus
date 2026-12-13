@@ -1,47 +1,35 @@
 "use client";
-
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   ArrowRight,
+  ArrowUpRight,
+  Bell,
   CheckCircle2,
-  CircleAlert,
+  ChevronDown,
+  ChevronRight,
   Clock3,
   FileCheck2,
   Package,
-  RefreshCw,
   Users,
   Wallet,
-  Compass,
-  CalendarDays,
-  ChevronRight,
-  Heart,
-  ShoppingBag,
+  Plane,
+  Mail,
+  SquareArrowOutUpRight,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   bookingHref,
   civilDay,
   money,
   sources,
   type FinanceData,
-  type Metric,
   type OperationsData,
-  type RevenuePoint,
-  type Source,
   type TaskGroup,
 } from "../../../lib/admin-dashboard/model";
-import styles from "./dashboard.module.css";
+import { ActivityPanel } from "./Activity";
+import { ActivityIcon } from "./ActivityIcon";
+import { Revenue } from "./Revenue";
+import s from "./dashboard.module.css";
 
 const groups: {
   key: TaskGroup;
@@ -75,7 +63,7 @@ const groups: {
   },
   {
     key: "members",
-    label: "Anuidades vencidas",
+    label: "Quotas vencidas",
     icon: Users,
     href: "/admin/membros",
   },
@@ -93,71 +81,6 @@ const numberLabel = (value: number | null | undefined) =>
 const amountLabel = (value: number | null | undefined) =>
   value == null ? "—" : money(value);
 
-export function DashboardRefresh({
-  refreshing,
-  onRefresh,
-}: {
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  return (
-    <button className={styles.button} onClick={onRefresh} disabled={refreshing}>
-      <RefreshCw size={15} className={refreshing ? styles.spin : ""} />
-      {refreshing ? "A atualizar…" : "Atualizar"}
-    </button>
-  );
-}
-function Empty({ children }: { children: React.ReactNode }) {
-  return <div className={styles.empty}>{children}</div>;
-}
-function Trend({ metric }: { metric: Metric }) {
-  if (metric.trend === null)
-    return <span className={styles.muted}>Sem base de comparação</span>;
-  const value = metric.trend;
-  return (
-    <span className={styles.comparison}>
-      <span
-        className={
-          value > 0
-            ? styles.positive
-            : value < 0
-              ? styles.negative
-              : styles.neutral
-        }
-      >
-        {value > 0 ? (
-          <ArrowUpRight size={13} />
-        ) : value < 0 ? (
-          <ArrowDownRight size={13} />
-        ) : null}
-        {Math.abs(value).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%
-      </span>
-      <span>vs período anterior</span>
-    </span>
-  );
-}
-function Stat({
-  label,
-  value,
-  detail,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: typeof Wallet;
-}) {
-  return (
-    <article className={styles.stat}>
-      <div className={styles.statLabel}>
-        {label}
-        <Icon size={17} />
-      </div>
-      <strong>{value}</strong>
-      <p>{detail}</p>
-    </article>
-  );
-}
 export type DashboardViewProps = {
   operations?: OperationsData;
   finance?: FinanceData;
@@ -172,825 +95,448 @@ export type DashboardViewProps = {
   onCustom: (from: string, to: string) => void;
 };
 
-export default function DashboardView({
-  operations,
-  finance,
-  operationsError,
-  financeError,
-  refreshing,
-  onRefresh,
-  range,
-  onRange,
-  customFrom,
-  customTo,
-  onCustom,
-}: DashboardViewProps) {
+const shortcuts = [
+  ["Transações", "/admin/transacoes", Wallet],
+  ["Caixa de entrada", "/admin/email", Mail],
+  ["Membros", "/admin/membros", Users],
+  ["Peregrinações", "/admin/peregrinacoes", Plane],
+  ["Encomendas", "/admin/encomendas", Package],
+  ["Faturação", "/admin/faturacao", FileCheck2],
+] as const;
+function Priorities({ data, total }: { data?: OperationsData; total: string }) {
   const [group, setGroup] = useState<TaskGroup | "all">("all");
-  const [showAllTasks, setShowAllTasks] = useState(false);
-  const [source, setSource] = useState<Source | "all">("all");
-  const [bucket, setBucket] = useState<"day" | "week" | "month">("day");
-  const [draftFrom, setDraftFrom] = useState(customFrom);
-  const [draftTo, setDraftTo] = useState(customTo);
-  const [dateError, setDateError] = useState("");
-  const counts = operations?.counts;
-  const total =
-    counts && Object.values(counts).some((n) => n !== null)
-      ? Object.values(counts).reduce<number>((sum, n) => sum + (n || 0), 0)
-      : null;
-  const partial = Boolean(operations?.errors.length || operationsError);
+  const [expanded, setExpanded] = useState(false);
   const tasks =
-    operations?.tasks.filter((t) => group === "all" || t.group === group) || [];
-  const shownTasks = tasks.slice(0, showAllTasks ? 100 : 3);
-  const selectedTotal = group === "all" ? total : counts?.[group];
-  const series = useMemo(() => {
-    const result = new Map<string, RevenuePoint>();
-    for (const point of finance?.series || []) {
-      const date = new Date(`${point.date}T12:00:00Z`);
-      if (bucket === "week")
-        date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-      const key =
-        bucket === "month"
-          ? `${point.date.slice(0, 7)}-01`
-          : date.toISOString().slice(0, 10);
-      const entry = result.get(key) || {
-        date: key,
-        pilgrimages: 0,
-        store: 0,
-        donations: 0,
-        quotas: 0,
-      };
-      for (const s of sources) entry[s.key] += point[s.key];
-      result.set(key, entry);
-    }
-    return [...result.values()];
-  }, [finance?.series, bucket]);
-  const updatedAt = operations?.updatedAt;
-  const failed = operationsError || financeError;
-  const selectedSources =
-    source === "all" ? sources : sources.filter((s) => s.key === source);
+    data?.tasks.filter((t) => group === "all" || group === t.group) || [];
+  const current = groups.find((g) => g.key === group);
   return (
-    <div className={styles.dashboard}>
-      <div className={styles.intro}>
-        <span className={styles.updated}>
-          <span className={partial ? styles.dotWarning : styles.dot} />
-          {updatedAt
-            ? `Situação atual · ${dateLabel(updatedAt, { hour: "2-digit", minute: "2-digit" })}`
-            : "A carregar situação atual…"}
-        </span>
+    <section id="tarefas" className={s.panel}>
+      <div className={s.heading}>
+        <h2>
+          A tratar <span>{total}</span>
+        </h2>
+        <label className={s.select}>
+          <select
+            aria-label="Filtrar pendências"
+            value={group}
+            onChange={(e) => {
+              setExpanded(false);
+              setGroup(e.target.value as typeof group);
+            }}
+          >
+            <option value="all">Todas</option>
+            {groups.map((g) => (
+              <option key={g.key} value={g.key}>
+                {g.label} ({numberLabel(data?.counts[g.key])})
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} />
+        </label>
       </div>
-      {failed && (
-        <div className={styles.error} role="alert">
-          <CircleAlert size={18} />
-          <div>
-            <strong>Alguns dados não estão disponíveis</strong>
-            <p>
-              {operationsError || financeError}
-              {operations && operationsError
-                ? " A situação abaixo corresponde à última atualização bem-sucedida."
-                : ""}
-            </p>
-          </div>
-          <button onClick={onRefresh} disabled={refreshing}>
-            Tentar novamente
+      <div className={s.taskGroups}>
+        {groups.map((g) => (
+          <button
+            key={g.key}
+            onClick={() => {
+              setGroup(group === g.key ? "all" : g.key);
+              setExpanded(false);
+            }}
+            aria-pressed={group === g.key}
+          >
+            <g.icon size={16} />
+            <span>{g.label}</span>
+            <b>{numberLabel(data?.counts[g.key])}</b>
           </button>
-        </div>
-      )}
-      {operations?.errors.length ? (
-        <div className={styles.error} role="status">
-          <CircleAlert size={18} />
-          <p>
-            Não foi possível consultar: {operations.errors.join(", ")}. Os
-            indicadores afetados aparecem como indisponíveis.
+        ))}
+      </div>
+      <div className={s.list}>
+        {tasks.slice(0, expanded ? 100 : 4).map((t) => {
+          const g = groups.find((g) => g.key === t.group)!;
+          return (
+            <Link
+              key={t.id}
+              href={t.href}
+              prefetch={false}
+              title={t.action}
+              className={s.row}
+            >
+              <span className={s.icon} data-kind={g.key}>
+                <g.icon size={17} />
+              </span>
+              <span className={s.copy}>
+                <strong>{t.title.replace(/^Sócio /, "Membro ")}</strong>
+                <small>{t.detail}</small>
+              </span>
+              <span className={s.trailing}>
+                {t.amount != null && <strong>{money(t.amount)}</strong>}
+                <small>{t.since && dateLabel(t.since)}</small>
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+          );
+        })}
+        {!tasks.length && (
+          <p className={s.empty}>
+            {!data ||
+            (current
+              ? data.counts[current.key] === null
+              : data.errors.length > 0) ? (
+              "Sem dados disponíveis."
+            ) : (
+              <>
+                <CheckCircle2 size={18} /> Tudo em dia
+              </>
+            )}
           </p>
+        )}
+      </div>
+      {tasks.length > 4 && (
+        <button className={s.footer} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Mostrar menos" : "Ver mais pendências"}
+          <ChevronDown size={15} />
+        </button>
+      )}
+      {current && (
+        <Link className={s.footer} href={current.href}>
+          Abrir {current.label.toLowerCase()} <ArrowRight size={15} />
+        </Link>
+      )}
+    </section>
+  );
+}
+function Trips({ data }: { data?: OperationsData }) {
+  const [index, setIndex] = useState(0);
+  const trips = data?.upcoming || [];
+  const trip = trips[index] || trips[0];
+  const occupied = trip ? Math.max(0, trip.capacity - trip.available) : 0;
+  const days =
+    trip && data
+      ? Math.round(
+          (Date.parse(trip.startDate.slice(0, 10)) -
+            Date.parse(civilDay(new Date(data.updatedAt)))) /
+            86400000,
+        )
+      : 0;
+  return (
+    <section id="partidas" className={s.panel}>
+      <div className={s.heading}>
+        <h2>Próximas partidas</h2>
+        <Link
+          aria-label="Todas as peregrinações"
+          className={s.iconBtn}
+          href="/admin/peregrinacoes"
+        >
+          <ArrowUpRight size={18} />
+        </Link>
+      </div>
+      {!trip ? (
+        <p className={s.empty}>
+          {data && !data.errors.length
+            ? "Sem partidas agendadas."
+            : "Sem dados disponíveis."}
+        </p>
+      ) : (
+        <>
+          <div className={s.tripList}>
+            {trips.map((t, i) => (
+              <button
+                aria-pressed={trip.id === t.id}
+                key={t.id}
+                onClick={() => setIndex(i)}
+              >
+                <span>{dateLabel(t.startDate)}</span>
+                <strong>{t.title}</strong>
+                <ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
+          <div className={s.occupancy}>
+            <Link href={"/admin/peregrinacoes/" + trip.id}>
+              {trip.title} <ArrowUpRight size={15} />
+            </Link>
+            <small>
+              {dateLabel(trip.startDate, {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}{" "}
+              ·{" "}
+              {days === 0
+                ? "Hoje"
+                : days === 1
+                  ? "Amanhã"
+                  : "Em " + days + " dias"}
+            </small>
+            <div>
+              <b>
+                {occupied} / {trip.capacity} lugares
+              </b>
+              <span>{trip.available} livres</span>
+            </div>
+            <progress
+              max={trip.capacity || 1}
+              value={Math.min(occupied, trip.capacity)}
+              aria-label="Lugares ocupados"
+            />
+            <small>
+              {trip.confirmed} confirmados · {trip.reserved} sem pagamento
+            </small>
+            <div>
+              <span>
+                Recebido<strong>{amountLabel(trip.received)}</strong>
+              </span>
+              <span>
+                Por receber<strong>{amountLabel(trip.outstanding)}</strong>
+              </span>
+            </div>
+            <small>
+              {numberLabel(trip.pendingReceipts)} comprovativos ·{" "}
+              {numberLabel(trip.overdueBookings)} reservas em atraso
+            </small>
+          </div>
+          <Link className={s.footer} href={bookingHref(trip.id)}>
+            Gerir inscrições <ArrowRight size={15} />
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}
+function Period({ finance }: { finance?: FinanceData }) {
+  if (!finance || !finance.series.length) return null;
+  return (
+    <small className={s.period}>
+      {dateLabel(finance.series[0].date)} –{" "}
+      {dateLabel(finance.series[finance.series.length - 1].date)}
+    </small>
+  );
+}
+function Receipts({ finance }: { finance?: FinanceData }) {
+  const [more, setMore] = useState(false);
+  return (
+    <section className={s.panel}>
+      <div className={s.heading}>
+        <h2>Recebimentos</h2>
+        <Link className={s.textLink} href="/admin/transacoes">
+          Transações <ArrowUpRight size={15} />
+        </Link>
+      </div>
+      <Period finance={finance} />
+      <div className={s.list}>
+        {finance?.transactions.slice(0, more ? 12 : 5).map((tx) => {
+          return (
+            <Link
+              prefetch={false}
+              href={tx.href}
+              className={s.row}
+              data-source={tx.source}
+              key={tx.id}
+            >
+              <ActivityIcon kind={tx.source} />
+              <span className={s.copy}>
+                <strong>{tx.name}</strong>
+                <small>{tx.detail}</small>
+              </span>
+              <span className={s.category}>
+                {sources.find((x) => x.key === tx.source)?.label}
+              </span>
+              <span className={s.trailing}>
+                <strong>{money(tx.amount)}</strong>
+                <small>{dateLabel(tx.date)}</small>
+              </span>
+              <ChevronRight size={16} />
+            </Link>
+          );
+        })}
+      </div>
+      {!finance?.transactions.length && (
+        <p className={s.empty}>
+          {finance
+            ? "Sem recebimentos neste período."
+            : "Sem dados disponíveis."}
+        </p>
+      )}
+      {(finance?.transactions.length || 0) > 5 && (
+        <button className={s.footer} onClick={() => setMore(!more)}>
+          {more ? "Mostrar menos" : "Ver mais recebimentos"}
+          <ChevronDown size={15} />
+        </button>
+      )}
+    </section>
+  );
+}
+function Stat({
+  href,
+  label,
+  value,
+  kind,
+}: {
+  href: string;
+  label: string;
+  value: string;
+  kind: string;
+}) {
+  return (
+    <Link href={href} className={s.stat}>
+      <ActivityIcon kind={kind} />
+      <span>
+        {label}
+        <strong key={value}>{value}</strong>
+      </span>
+      <ArrowUpRight size={15} />
+    </Link>
+  );
+}
+export default function DashboardView(props: DashboardViewProps) {
+  const {
+    operations: ops,
+    finance,
+    operationsError,
+    financeError,
+    onRefresh,
+    refreshing,
+  } = props;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [unread, setUnread] = useState(0);
+  const counts = Object.values(ops?.counts || {});
+  const total = counts.some((x) => x != null)
+    ? numberLabel(counts.reduce<number>((a, x) => a + (x || 0), 0)) +
+      (counts.includes(null) ? "+" : "")
+    : "—";
+  const partial = operationsError || financeError || ops?.errors.length;
+  return (
+    <div className={s.dashboard}>
+      <header className={s.header}>
+        <div>
+          <h1>Visão geral</h1>
+          <p>
+            {ops &&
+              dateLabel(ops.updatedAt, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+          </p>
+        </div>
+        <span className={s.sync} data-error={!!partial}>
+          <i />
+          {partial
+            ? "Dados parciais"
+            : ops
+              ? "Sincronizado às " +
+                dateLabel(ops.updatedAt, { hour: "2-digit", minute: "2-digit" })
+              : "A sincronizar"}
+        </span>
+        <button
+          className={s.bell}
+          aria-label={"Notificações · " + unread + " por ler"}
+          onClick={() => dialog.current?.showModal()}
+        >
+          <Bell size={19} />
+          {unread > 0 && <i />}
+        </button>
+        <details
+          className={s.shortcuts}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") e.currentTarget.open = false;
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget))
+              e.currentTarget.open = false;
+          }}
+        >
+          <summary className={s.primary}>
+            <SquareArrowOutUpRight size={15} />
+            Atalhos
+            <ChevronDown size={14} />
+          </summary>
+          <div>
+            {shortcuts.map(([title, url, Icon]) => (
+              <Link key={url} href={url}>
+                <Icon size={16} />
+                {title}
+              </Link>
+            ))}
+          </div>
+        </details>
+      </header>
+      {partial ? (
+        <div role="alert" className={s.warning}>
+          {[operationsError, financeError, ...(ops?.errors || [])]
+            .filter(Boolean)
+            .join(" · ")}{" "}
           <button onClick={onRefresh} disabled={refreshing}>
             Tentar novamente
           </button>
         </div>
       ) : null}
-
-      <section
-        className={`${styles.panel} ${styles.attention}`}
-        aria-labelledby="attention-title"
-        aria-busy={!operations && !operationsError}
-      >
-        <div className={styles.panelHeader}>
-          <div>
-            <div className={styles.headingLine}>
-              <h2 id="attention-title">A tratar</h2>
-              <span className={styles.countBadge}>
-                {numberLabel(total)}
-                {partial && total !== null ? "+" : ""}
-              </span>
-            </div>
-            <p>Pendências atuais, por ordem de prioridade.</p>
-          </div>
-          <span className={styles.currentBadge}>
-            <Clock3 size={13} /> Situação atual
-          </span>
-        </div>
-        <div
-          className={styles.taskFilters}
-          role="group"
-          aria-label="Filtrar pendências"
-        >
-          <button
-            onClick={() => {
-              setGroup("all");
-              setShowAllTasks(false);
-            }}
-            aria-pressed={group === "all"}
-            className={group === "all" ? styles.selectedFilter : ""}
-          >
-            Todas <span>{numberLabel(total)}</span>
-          </button>
-          {groups.map((g) => (
-            <button
-              key={g.key}
-              aria-pressed={group === g.key}
-              onClick={() => {
-                setGroup(g.key);
-                setShowAllTasks(false);
-              }}
-              className={group === g.key ? styles.selectedFilter : ""}
-            >
-              <g.icon size={15} />
-              {g.label}
-              <span>{numberLabel(counts?.[g.key])}</span>
-            </button>
-          ))}
-        </div>
-        {!operations ? (
-          <Empty>
-            {operationsError
-              ? "Pendências indisponíveis. Tente atualizar."
-              : "A consultar pagamentos, envios e anuidades…"}
-          </Empty>
-        ) : shownTasks.length ? (
-          <div className={styles.taskList}>
-            {shownTasks.map((task) => {
-              const category = groups.find((g) => g.key === task.group)!;
-              return (
-                <Link href={task.href} key={task.id} className={styles.taskRow}>
-                  <span
-                    className={`${styles.taskIcon} ${task.group === "invoices" || task.group === "overdue" ? styles.urgentIcon : ""}`}
-                  >
-                    <category.icon size={18} />
-                  </span>
-                  <div className={styles.taskText}>
-                    <strong>{task.title}</strong>
-                    <p>{task.detail}</p>
-                  </div>
-                  <div className={styles.taskMeta}>
-                    {task.amount != null && (
-                      <strong>{money(task.amount)}</strong>
-                    )}
-                    <span>
-                      {task.since
-                        ? `Desde ${dateLabel(task.since)}`
-                        : "Data não disponível"}
-                    </span>
-                  </div>
-                  <span className={styles.taskAction}>
-                    {task.action}
-                    <ChevronRight size={15} />
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <Empty>
-            {partial ? (
-              <>
-                <CircleAlert size={20} /> Não há pendências nas fontes
-                disponíveis. Há dados por consultar.
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={23} />
-                <strong>
-                  {group === "all"
-                    ? "Tudo em dia"
-                    : "Sem pendências nesta área"}
-                </strong>
-                <span>Não há ações por resolver nos registos consultados.</span>
-              </>
-            )}
-          </Empty>
-        )}
-        {(tasks.length > 3 || (selectedTotal || 0) > tasks.length) && (
-          <div className={styles.panelFooter}>
-            <span>
-              {Math.min(shownTasks.length, tasks.length)} de{" "}
-              {numberLabel(selectedTotal)} pendências
-              {partial ? " conhecidas" : ""}
-            </span>
-            {tasks.length > 3 && (
-              <button onClick={() => setShowAllTasks(!showAllTasks)}>
-                {showAllTasks ? "Mostrar menos" : "Mostrar mais"}
-                <ArrowRight size={14} />
-              </button>
-            )}
-            {(selectedTotal || 0) > tasks.length && group !== "all" && (
-              <Link href={groups.find((g) => g.key === group)!.href}>
-                Ver todas na gestão <ArrowRight size={14} />
-              </Link>
-            )}
-          </div>
-        )}
-      </section>
-
-      <div className={styles.sectionHeading}>
-        <h2>Em acompanhamento</h2>
-        <span>Situação atual</span>
-      </div>
-      <section className={styles.stats} aria-label="Indicadores atuais">
+      <div className={s.stats}>
         <Stat
-          label="Por receber · Peregrinações"
-          value={amountLabel(operations?.outstanding)}
-          detail="Saldo das reservas não canceladas"
-          icon={Wallet}
+          label="Membros ativos"
+          kind="member"
+          value={numberLabel(ops?.activeMembers)}
+          href="/admin/membros"
         />
         <Stat
           label="Reservas confirmadas"
-          value={numberLabel(operations?.confirmedBookings)}
-          detail="Reservas com estado confirmado"
-          icon={Compass}
+          kind="booking"
+          value={numberLabel(ops?.confirmedBookings)}
+          href="/admin/peregrinacoes"
         />
         <Stat
-          label="Membros ativos"
-          value={numberLabel(operations?.activeMembers)}
-          detail="Sócios com a anuidade em dia"
-          icon={Users}
+          label="Por receber em viagens"
+          kind="balance"
+          value={amountLabel(ops?.outstanding)}
+          href="#partidas"
         />
-      </section>
-
-      <section className={styles.panel} aria-labelledby="trips-title">
-        <div className={styles.panelHeader}>
-          <div>
-            <h2 id="trips-title">Próximas peregrinações</h2>
-            <p>Partidas, ocupação e pagamentos para acompanhar.</p>
-          </div>
-          <Link className={styles.textLink} href="/admin/peregrinacoes">
-            Ver todas <ArrowRight size={15} />
-          </Link>
-        </div>
-        {!operations ? (
-          <Empty>A carregar peregrinações…</Empty>
-        ) : operations.errors.includes("Peregrinações") ? (
-          <Empty>Peregrinações indisponíveis. Tente atualizar.</Empty>
-        ) : !operations.upcoming.length ? (
-          <Empty>Nenhuma partida futura registada.</Empty>
-        ) : (
-          <div className={styles.trips}>
-            {operations.upcoming.slice(0, 2).map((trip) => {
-              const days = Math.round(
-                (Date.parse(`${trip.startDate.slice(0, 10)}T12:00:00Z`) -
-                  Date.parse(
-                    `${civilDay(new Date(operations.updatedAt))}T12:00:00Z`,
-                  )) /
-                  86400000,
-              );
-              const occupied = Math.max(0, trip.capacity - trip.available);
-              return (
-                <article key={trip.id} className={styles.trip}>
-                  <div className={styles.tripTop}>
-                    <span className={styles.dateTile}>
-                      <span>
-                        {dateLabel(trip.startDate, { month: "short" }).replace(
-                          ".",
-                          "",
-                        )}
-                      </span>
-                      <strong>
-                        {dateLabel(trip.startDate, { day: "2-digit" })}
-                      </strong>
-                    </span>
-                    <div>
-                      <span className={styles.tripCountdown}>
-                        {days === 0
-                          ? "Partida hoje"
-                          : `Partida em ${days} dias`}{" "}
-                        · {dateLabel(trip.startDate, { year: "numeric" })}
-                      </span>
-                      <h3>
-                        <Link href={`/admin/peregrinacoes/${trip.id}`}>
-                          {trip.title}
-                        </Link>
-                      </h3>
-                    </div>
-                  </div>
-                  <div className={styles.occupancyLabel}>
-                    <span>
-                      {occupied} de {trip.capacity} lugares ocupados
-                    </span>
-                    <strong>{trip.available} livres</strong>
-                  </div>
-                  <div
-                    className={styles.progress}
-                    role="progressbar"
-                    aria-label={`Ocupação de ${trip.title}`}
-                    aria-valuenow={Math.min(occupied, trip.capacity)}
-                    aria-valuemin={0}
-                    aria-valuemax={trip.capacity || 1}
-                  >
-                    <span
-                      style={{
-                        width: `${trip.capacity ? Math.min(100, (occupied / trip.capacity) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <p className={styles.occupancyDetail}>
-                    {trip.confirmed} participantes confirmados · {trip.reserved}{" "}
-                    sem pagamento
-                  </p>
-                  <div className={styles.tripAmounts}>
-                    <div>
-                      <span>Recebido</span>
-                      <strong>{amountLabel(trip.received)}</strong>
-                    </div>
-                    <div>
-                      <span>Por receber</span>
-                      <strong>{amountLabel(trip.outstanding)}</strong>
-                    </div>
-                  </div>
-                  <div className={styles.tripBottom}>
-                    <span
-                      className={
-                        trip.pendingReceipts || trip.overdueBookings
-                          ? styles.warningText
-                          : styles.muted
-                      }
-                    >
-                      {trip.pendingReceipts === null
-                        ? "Pagamentos indisponíveis"
-                        : trip.pendingReceipts || trip.overdueBookings
-                          ? [
-                              trip.pendingReceipts
-                                ? `${trip.pendingReceipts} comprovativo${trip.pendingReceipts === 1 ? "" : "s"} por validar`
-                                : "",
-                              trip.overdueBookings
-                                ? `${trip.overdueBookings} reserva${trip.overdueBookings === 1 ? "" : "s"} em atraso`
-                                : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")
-                          : "Sem pendências de pagamento"}
-                    </span>
-                    <Link href={bookingHref(trip.id)}>
-                      Inscrições <ArrowRight size={14} />
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section
-        className={styles.financial}
-        aria-labelledby="finance-title"
-        aria-busy={refreshing}
-      >
-        <div className={styles.financeHeading}>
-          <div>
-            <h2 id="finance-title">Resumo financeiro</h2>
-            <p>Valores brutos confirmados, pela data de registo.</p>
-          </div>
-          <label className={styles.selectLabel}>
-            <CalendarDays size={16} />
-            <span className={styles.srOnly}>Período financeiro</span>
-            <select
-              aria-label="Período financeiro"
-              value={range}
-              onChange={(e) => {
-                onRange(e.target.value);
-                setBucket(
-                  e.target.value === "year"
-                    ? "month"
-                    : e.target.value === "90"
-                      ? "week"
-                      : "day",
-                );
-              }}
-            >
-              <option value="7">Últimos 7 dias</option>
-              <option value="30">Últimos 30 dias</option>
-              <option value="month">Este mês</option>
-              <option value="90">Últimos 90 dias</option>
-              <option value="year">Este ano</option>
-              <option value="custom">Personalizado</option>
-            </select>
-          </label>
-        </div>
-        {range === "custom" && (
-          <form
-            className={styles.customDates}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!draftFrom || !draftTo || draftFrom > draftTo) {
-                setDateError(
-                  "Escolha datas válidas, com início anterior ao fim.",
-                );
-                return;
-              }
-              setDateError("");
-              onCustom(draftFrom, draftTo);
-            }}
-          >
-            <label>
-              De
-              <input
-                type="date"
-                required
-                value={draftFrom}
-                onChange={(e) => setDraftFrom(e.target.value)}
-              />
-            </label>
-            <label>
-              Até
-              <input
-                type="date"
-                required
-                value={draftTo}
-                onChange={(e) => setDraftTo(e.target.value)}
-              />
-            </label>
-            <button type="submit" className={styles.button}>
-              Aplicar período
-            </button>
-            {dateError && <span role="alert">{dateError}</span>}
-          </form>
-        )}
-        {financeError && (
-          <p className={styles.warningText} role="status">
-            {finance
-              ? "A atualização falhou. Os valores abaixo correspondem ao período indicado e à última consulta bem-sucedida."
-              : "Resumo indisponível. Não foram apresentados valores a zero."}
-          </p>
-        )}
-        {!finance ? (
-          <Empty>
-            {financeError
-              ? "Não foi possível consultar os dados financeiros."
-              : "A preparar o resumo financeiro…"}
-          </Empty>
-        ) : (
-          <>
-            <div className={styles.periodNote}>
-              {dateLabel(finance.period.from, {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              })}{" "}
-              —{" "}
-              {dateLabel(
-                new Date(Date.parse(finance.period.to) - 1).toISOString(),
-                { day: "numeric", month: "short", year: "numeric" },
-              )}
-              <span>
-                Comparação com o período anterior de igual duração · Atualizado
-                às{" "}
-                {dateLabel(finance.updatedAt, {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </span>
-            </div>
-            <div className={styles.financeSummary}>
-              <div>
-                <span>Volume confirmado</span>
-                <strong>{money(finance.revenue.value)}</strong>
-                <Trend metric={finance.revenue} />
-              </div>
-              <details className={styles.storeDetail}>
-                <summary>Detalhe da loja</summary>
-                <dl>
-                  <div>
-                    <dt>Encomendas pagas</dt>
-                    <dd>{numberLabel(finance.orders.value)}</dd>
-                  </div>
-                  <div>
-                    <dt>Valor médio por encomenda</dt>
-                    <dd>{money(finance.averageOrder.value)}</dd>
-                  </div>
-                  <div>
-                    <dt>Volume da loja</dt>
-                    <dd>{money(finance.distribution.store)}</dd>
-                  </div>
-                </dl>
-              </details>
-            </div>
-            <div className={styles.chartGrid}>
-              <div className={styles.chartPanel}>
-                <div className={styles.chartHeading}>
-                  <h3>Evolução das receitas</h3>
-                  <div className={styles.chartControls}>
-                    <select
-                      aria-label="Origem das receitas"
-                      value={source}
-                      onChange={(e) =>
-                        setSource(e.target.value as Source | "all")
-                      }
-                    >
-                      <option value="all">Todas as origens</option>
-                      {sources.map((s) => (
-                        <option key={s.key} value={s.key}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="Agrupar receitas"
-                      value={bucket}
-                      onChange={(e) =>
-                        setBucket(e.target.value as typeof bucket)
-                      }
-                    >
-                      <option value="day">Por dia</option>
-                      <option value="week">Por semana</option>
-                      <option value="month">Por mês</option>
-                    </select>
-                  </div>
-                </div>
-                <div
-                  className={styles.chart}
-                  role="img"
-                  aria-label={`Evolução das receitas: ${source === "all" ? "todas as origens" : sources.find((s) => s.key === source)?.label}. Valores totais disponíveis em Receita por origem.`}
-                >
-                  <ResponsiveContainer
-                    width="100%"
-                    height="100%"
-                    minWidth={0}
-                    initialDimension={{ width: 1, height: 265 }}
-                  >
-                    <BarChart
-                      data={series}
-                      margin={{ top: 18, right: 8, left: 0, bottom: 0 }}
-                    >
-                      <CartesianGrid
-                        vertical={false}
-                        stroke="#e9edf2"
-                        strokeDasharray="3 4"
-                      />
-                      <XAxis
-                        dataKey="date"
-                        tickFormatter={(v) =>
-                          dateLabel(
-                            v,
-                            bucket === "month"
-                              ? { month: "short" }
-                              : { day: "numeric", month: "short" },
-                          )
-                        }
-                        tick={{ fontSize: 11, fill: "#657185" }}
-                        axisLine={false}
-                        tickLine={false}
-                        minTickGap={35}
-                      />
-                      <YAxis
-                        width={70}
-                        tickFormatter={(v) =>
-                          new Intl.NumberFormat("pt-PT", {
-                            notation: "compact",
-                            maximumFractionDigits: 1,
-                          }).format(v) + " €"
-                        }
-                        tick={{ fontSize: 11, fill: "#657185" }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        cursor={{ fill: "#f2f4f7" }}
-                        labelFormatter={(v) =>
-                          dateLabel(String(v), {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                          })
-                        }
-                        formatter={(v, name) => [money(Number(v)), name]}
-                        contentStyle={{
-                          borderRadius: 12,
-                          border: "1px solid #e3e8ef",
-                          fontSize: 13,
-                        }}
-                      />
-                      {selectedSources.map((s) => (
-                        <Bar
-                          key={s.key}
-                          dataKey={s.key}
-                          name={s.label}
-                          fill={s.color}
-                          stackId="revenue"
-                          maxBarSize={26}
-                        />
-                      ))}
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className={styles.legend}>
-                  {selectedSources.map((s) => (
-                    <span key={s.key}>
-                      <i style={{ background: s.color }} />
-                      {s.label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className={styles.distribution}>
-                <h3>Receita por origem</h3>
-                <p>Distribuição no período</p>
-                {sources.map((s) => {
-                  const value = finance.distribution[s.key];
-                  const percentage = finance.revenue.value
-                    ? (value / finance.revenue.value) * 100
-                    : 0;
-                  return (
-                    <div className={styles.sourceRow} key={s.key}>
-                      <div>
-                        <span>
-                          <i style={{ background: s.color }} />
-                          {s.label}
-                        </span>
-                        <strong>{money(value)}</strong>
-                      </div>
-                      <div className={styles.sourceBar}>
-                        <span
-                          style={{
-                            width: `${Math.max(0, Math.min(100, percentage))}%`,
-                            background: s.color,
-                          }}
-                        />
-                      </div>
-                      <small>
-                        {percentage.toLocaleString("pt-PT", {
-                          maximumFractionDigits: 1,
-                        })}
-                        % do total
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <details className={styles.chartDetails}>
-              <summary>Consultar valores do gráfico em tabela</summary>
-              <div className={styles.tableScroll}>
-                <table>
-                  <caption>
-                    Receitas por{" "}
-                    {bucket === "day"
-                      ? "dia"
-                      : bucket === "week"
-                        ? "semana"
-                        : "mês"}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      {selectedSources.map((s) => (
-                        <th key={s.key}>{s.label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {series.map((point) => (
-                      <tr key={point.date}>
-                        <td>{dateLabel(point.date)}</td>
-                        {selectedSources.map((s) => (
-                          <td key={s.key}>{money(point[s.key])}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-            {finance.excludedTests > 0 && (
-              <p className={styles.dataNote}>
-                Registos identificados como teste privado FACT.pt excluídos
-                deste resumo.
-              </p>
-            )}
-          </>
-        )}
-      </section>
-
-      <div className={styles.bottomGrid}>
-        <section className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <div>
-              <h2>Últimos recebimentos</h2>
-              <p>Pagamentos confirmados no período selecionado.</p>
-            </div>
-            <Link href="/admin/transacoes" className={styles.textLink}>
-              Transações <ArrowRight size={15} />
+        <Stat label="Pendências" kind="pending" value={total} href="#tarefas" />
+      </div>
+      <div className={s.grid}>
+        <Revenue {...props} />
+        <ActivityPanel dialog={dialog} onUnread={setUnread} />
+        <Priorities data={ops} total={total} />
+        <Trips data={ops} />
+        <Receipts finance={finance} />
+        <section className={s.panel}>
+          <div className={s.heading}>
+            <h2>Loja</h2>
+            <Link href="/admin/loja" className={s.textLink}>
+              Stock <ArrowUpRight size={15} />
             </Link>
           </div>
-          {!finance ? (
-            <Empty>
-              {financeError
-                ? "Recebimentos indisponíveis."
-                : "A carregar recebimentos…"}
-            </Empty>
-          ) : !finance.transactions.length ? (
-            <Empty>Sem recebimentos confirmados neste período.</Empty>
-          ) : (
-            <div className={styles.activity}>
-              {finance.transactions.slice(0, 5).map((tx) => {
-                const Icon =
-                  tx.source === "store"
-                    ? ShoppingBag
-                    : tx.source === "donations"
-                      ? Heart
-                      : tx.source === "quotas"
-                        ? Users
-                        : Compass;
-                return (
-                  <Link
-                    href={tx.href}
-                    key={tx.id}
-                    className={styles.activityRow}
-                  >
-                    <span className={styles.activityIcon}>
-                      <Icon size={17} />
-                    </span>
-                    <div>
-                      <strong>{tx.name}</strong>
-                      <p>{tx.detail}</p>
-                    </div>
-                    <span className={styles.activityAmount}>
-                      <strong>{money(tx.amount)}</strong>
-                      <small>
-                        {dateLabel(tx.date, {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </small>
-                    </span>
-                    <ChevronRight size={14} />
-                  </Link>
-                );
-              })}
-            </div>
+          <Period finance={finance} />
+          <div className={s.shop}>
+            {[
+              ["Encomendas pagas", numberLabel(finance?.orders.value)],
+              ["Valor médio", amountLabel(finance?.averageOrder.value)],
+              ["Receita", amountLabel(finance?.distribution.store)],
+            ].map(([key, v]) => (
+              <div key={key}>
+                {key}
+                <strong>{v}</strong>
+              </div>
+            ))}
+          </div>
+          <div className={s.heading}>
+            <h3>Stock baixo</h3>
+          </div>
+          <div className={s.list}>
+            {ops?.lowStock?.map((item) => (
+              <Link className={s.row} key={item.id} href="/admin/loja">
+                <span className={s.copy}>{item.name}</span>
+                <b>{item.stock} un.</b>
+              </Link>
+            ))}
+          </div>
+          {!ops?.lowStock?.length && (
+            <p className={s.empty}>
+              {ops?.lowStock ? "Stock em dia." : "Stock indisponível."}
+            </p>
           )}
         </section>
-        <aside className={styles.aside}>
-          <section className={styles.panel}>
-            <div className={styles.panelHeader}>
-              <div>
-                <h2>Loja & stock</h2>
-                <p>Situação atual dos produtos.</p>
-              </div>
-              <Package size={19} />
-            </div>
-            {operations?.lowStock == null ? (
-              <Empty>
-                {operations
-                  ? "Não foi possível consultar o stock."
-                  : "A consultar stock…"}
-              </Empty>
-            ) : !operations.lowStock.length ? (
-              <div className={styles.stockOk}>
-                <CheckCircle2 size={20} />
-                <div>
-                  <strong>Stock acompanhado</strong>
-                  <p>Sem produtos abaixo de 10 unidades.</p>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.stockList}>
-                {operations.lowStock.map((item) => (
-                  <Link href="/admin/loja" key={item.id}>
-                    <span>{item.name}</span>
-                    <strong
-                      className={
-                        item.stock === 0 ? styles.negative : styles.warningText
-                      }
-                    >
-                      {item.stock === 0 ? "Esgotado" : `${item.stock} un.`}
-                    </strong>
-                    <ChevronRight size={14} />
-                  </Link>
-                ))}
-              </div>
-            )}
-            <div className={styles.panelFooter}>
-              <Link href="/admin/loja">
-                Gerir loja e stock <ArrowRight size={14} />
-              </Link>
-            </div>
-          </section>
-        </aside>
       </div>
-      <footer className={styles.footer}>
-        <span>Horários de Portugal continental · EUR</span>
-        <span>Atualização automática a cada minuto</span>
-      </footer>
     </div>
   );
 }

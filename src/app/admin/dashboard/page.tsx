@@ -4,9 +4,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import AdminShell from "../AdminShell";
 import { supabaseBrowser } from "../../../lib/supabase-browser";
-import DashboardView, {
-  DashboardRefresh,
-} from "../../../components/admin/dashboard/DashboardView";
+import DashboardView from "../../../components/admin/dashboard/DashboardView";
 import {
   civilDay,
   shiftDay,
@@ -64,12 +62,7 @@ export default function AdminDashboardPage() {
     void Promise.allSettled([operations.mutate(), finance.mutate()]);
   };
   return (
-    <AdminShell
-      title="Visão geral"
-      description="Prioridades, peregrinações e atividade do apostolado."
-      showBackLink={false}
-      toolbar={<DashboardRefresh refreshing={refreshing} onRefresh={refresh} />}
-    >
+    <AdminShell title="Visão geral" customHeader>
       <DashboardView
         operations={operations.data}
         finance={finance.data}

@@ -7,6 +7,8 @@ import {
   resolvePeriod,
   type Transaction,
 } from "../lib/admin-dashboard/model";
+import { createClient } from "@supabase/supabase-js";
+import { loadFinance } from "../lib/admin-dashboard/finance";
 import { allRows } from "../lib/admin-dashboard/query";
 
 const now = new Date("2026-09-08T15:00:00Z");
@@ -119,5 +121,30 @@ describe("complete and reliable data reads", () => {
         Promise.resolve({ data: null, error: { message: "unavailable" } }),
       ),
     ).rejects.toThrow("unavailable");
+  });
+});
+
+describe("quota calendar dates", () => {
+  it.each([
+    ["2026-12-12T16:30:00Z", "2026-12-12"],
+    ["2026-07-11T23:30:00Z", "2026-07-12"],
+    ["2026-07-11T23:00:00Z", "2026-07-11"],
+  ])("includes the last Lisbon day before %s", async (end, day) => {
+    const bounds = resolvePeriod(new URLSearchParams("range=7"), new Date(end));
+    const db = createClient("https://example.test", "test", {
+      global: {
+        fetch: async (input) => {
+          const url = new URL(String(input));
+          if (!url.pathname.endsWith("/pagamentos_quotas")) return Response.json([]);
+          expect(url.searchParams.getAll("data_pagamento")).toContain(`lte.${day}`);
+          return Response.json([1, 2].map((id) => ({
+            id, user_id: "member", valor: 25, data_pagamento: day,
+          })));
+        },
+      },
+    });
+    const data = await loadFinance(db, bounds);
+    expect(data.series.at(-1)).toMatchObject({ date: day, quotas: 50 });
+    expect(data.distribution.quotas).toBe(50);
   });
 });

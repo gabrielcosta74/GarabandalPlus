@@ -11,6 +11,7 @@ type AdminShellProps = {
   title: string;
   description?: string;
   toolbar?: ReactNode;
+  customHeader?: boolean;
   showBackLink?: boolean;
   children: ReactNode;
 };
@@ -20,6 +21,7 @@ export default function AdminShell({
   description,
   toolbar,
   showBackLink = true,
+  customHeader,
   children,
 }: AdminShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,8 +84,8 @@ export default function AdminShell({
           </button>
         </div>
 
-        <div className="flex-1 p-3 sm:p-4 md:p-8 overflow-y-auto">
-          <header className="mb-4 md:mb-8 border-b pb-4">
+        <div className={customHeader ? "flex-1 bg-[#f6f7fa]" : "flex-1 p-3 sm:p-4 md:p-8 overflow-y-auto"}>
+          {!customHeader && <header className="mb-4 md:mb-8 border-b pb-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="min-w-0">
                 {showBackLink && (
@@ -96,7 +98,7 @@ export default function AdminShell({
               </div>
               {toolbar && <div className="w-full md:w-auto">{toolbar}</div>}
             </div>
-          </header>
+          </header>}
           <main>
             {children}
           </main>

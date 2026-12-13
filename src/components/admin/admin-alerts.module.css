@@ -1,0 +1,151 @@
+.stack {
+  position: fixed;
+  z-index: 10000;
+  top: calc(18px + env(safe-area-inset-top));
+  right: 20px;
+  display: grid;
+  gap: 10px;
+  width: min(398px, calc(100vw - 24px));
+  pointer-events: none;
+  font:
+    500 13px/1.45 var(--font-admin-sans),
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.card {
+  --ink: #193b62;
+  display: flex;
+  position: relative;
+  align-items: stretch;
+  overflow: hidden;
+  pointer-events: auto;
+  border: 1px solid #dfe5ec;
+  background: #fff;
+  color: #152239;
+  box-shadow:
+    0 12px 40px #172b4d1c,
+    0 2px 6px #172b4d0a;
+  border-radius: 15px;
+}
+.card[data-kind="booking"] {
+  --ink: #255bb5;
+}
+.card[data-kind="member"] {
+  --ink: #6953b5;
+}
+.card[data-kind="order"] {
+  --ink: #14816f;
+}
+.card[data-kind="donation"] {
+  --ink: #ad527c;
+}
+.card:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  pointer-events: none;
+  background: var(--ink);
+  opacity: 0.75;
+  transform-origin: left;
+  animation: fade 7s linear forwards;
+}
+.card[data-paused="true"]:after {
+  animation-play-state: paused;
+}
+@keyframes fade {
+  to {
+    transform: scaleX(0);
+  }
+}
+.card a {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 4px 16px 16px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.card a > span:first-child {
+  width: 37px;
+  height: 37px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 8%, white);
+  margin-top: 2px;
+}
+.card a svg {
+  stroke-width: 1.55;
+}
+.content {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.label {
+  display: block;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.content strong {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: 14px;
+  letter-spacing: -0.25px;
+  margin: 3px 0;
+  font-weight: 700;
+}
+.content b {
+  white-space: nowrap;
+  letter-spacing: -0.1px;
+}
+.detail {
+  display: block;
+  color: #546379;
+  font-size: 12px;
+}
+.buttons {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px 7px 9px 0;
+}
+.buttons button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #62738c;
+  cursor: pointer;
+}
+.buttons button:hover {
+  background: #f1f4f8;
+  color: #142438;
+}
+.card :is(a, button):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+@media (max-width: 600px) {
+  .stack {
+    top: calc(10px + env(safe-area-inset-top));
+    right: 12px;
+  }
+  .card a {
+    padding-left: 12px;
+    gap: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card:after {
+    animation: none;
+  }
+}

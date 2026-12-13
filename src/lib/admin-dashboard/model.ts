@@ -1,8 +1,8 @@
 export const sources = [
-  { key: "pilgrimages", label: "Peregrinações", color: "#b58a37" },
-  { key: "store", label: "Loja", color: "#5275a1" },
-  { key: "donations", label: "Doações", color: "#438975" },
-  { key: "quotas", label: "Anuidades", color: "#8c75a7" },
+  { key: "pilgrimages", label: "Peregrinações", color: "#255bb5" },
+  { key: "store", label: "Loja", color: "#14816f" },
+  { key: "donations", label: "Doações", color: "#ad527c" },
+  { key: "quotas", label: "Quotas", color: "#6953b5" },
 ] as const;
 export type Source = (typeof sources)[number]["key"];
 export type Metric = { value: number; previous: number; trend: number | null };
