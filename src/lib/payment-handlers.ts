@@ -9,7 +9,8 @@ import { ensureNotificationRecord, markNotificationSent } from './email-notifica
 import { processPaidStoreOrder } from './store-orders';
 import { generateMemberDiplomaPdf } from './member-diploma';
 import { createAdminNotification } from './admin-notifications';
-import { calculateNextQuotaDate } from './membership-logic';
+import { resolveQuotaDateAfterPayment } from './membership-logic';
+import { isPaidStatus } from './membership-status';
 import { getNextMemberNumber } from './membership-db';
 import { sendMarketingEmail } from './marketing-email';
 
@@ -363,6 +364,11 @@ export async function handleMembershipSuccess(ctx: PaymentHandlerContext) {
     const { supabaseServer, amountCents, currency, paymentReference, externalReference, method, metadata, customerDetails } = ctx;
     const userId = metadata.userId || null;
 
+    // Read before the update below marks it as paid: a repeated confirmation must not move the due date.
+    const { data: previousPayment } = await supabaseServer.from('pagamentos_quotas').select('estado, data_pagamento')
+        .match(externalReference ? { external_reference: externalReference } : { payment_intent_id: paymentReference })
+        .maybeSingle();
+
     // Update Payment Record
     const membershipPaymentUpdate: Record<string, unknown> = {
         estado: 'pago',
@@ -393,7 +399,12 @@ export async function handleMembershipSuccess(ctx: PaymentHandlerContext) {
         const { data: membro } = await supabaseServer.from('membros').select('*').eq('id', userId).single();
 
         const paymentDate = ctx.paymentDate || new Date();
-        const nextQuotaDate = calculateNextQuotaDate(paymentDate);
+        const nextQuotaDate = resolveQuotaDateAfterPayment({
+            gatewayDate: ctx.paymentDate,
+            alreadyPaid: isPaidStatus(previousPayment?.estado),
+            recordedDate: previousPayment?.data_pagamento,
+            currentDueDate: membro?.proxima_quota,
+        });
         const wasMember = !!membro?.is_membro;
         const emailLocale = resolveEmailLocale(metadata.locale) === 'en'
             ? 'en'
