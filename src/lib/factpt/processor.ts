@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { sendFactPtFiscalDocumentEmail } from '../email';
+import { createAdminNotification } from '../admin-notifications';
 import { supabaseServer } from '../supabase';
 import {
   buildFactPtClientInput,
@@ -16,6 +17,7 @@ import {
 import { buildFactPtDocument } from './builders';
 import { clientNamesAreCompatible, FactPtClient, FactPtError } from './client';
 import {
+  associatesKnownTaxNumber,
   getFactPtConfig,
   getFactPtUnitId,
   isFactPtProductionEnabled,
@@ -446,6 +448,7 @@ async function resolveFiscalSnapshot(
 
   if (!job.approved_at) {
     fiscal = await completeIdentityFromFactPtClient(fiscal, client);
+    fiscal = await associateKnownTaxNumber(fiscal, client);
   }
 
   const taxes = await client.listTaxes();
@@ -506,6 +509,18 @@ function samePayer(
   return sameText(customer.email, remote.email)
     || clientNamesAreCompatible(customer.name, remote.name || '')
     || clientNamesAreCompatible(remote.name || '', customer.name);
+}
+
+/** Same email, compatible name and a single tax number; anything less changes nothing. */
+export async function associateKnownTaxNumber(
+  fiscal: FactPtFiscalSnapshot,
+  client: Pick<FactPtClient, 'findExistingBillingClient'>,
+): Promise<FactPtFiscalSnapshot> {
+  if (!associatesKnownTaxNumber() || fiscal.sourceType !== 'donation') return fiscal;
+  if (fiscal.genericConsumer || fiscal.existingClientId) return fiscal;
+  if (normalizeFactPtTin(fiscal.customer.nif)) return fiscal;
+  const known = await client.findExistingBillingClient(fiscal.customer);
+  return known ? hydrateFactPtFiscalSnapshotFromClient(fiscal, known) : fiscal;
 }
 
 /**
@@ -1044,6 +1059,21 @@ async function sendIssuedDocumentEmail(
   return result.sent;
 }
 
+/** The payment is in but the FR is not: someone has to act. Once per document. */
+async function notifyFailure(job: FactPtJob) {
+  if (job.environment !== 'production') return;
+  const customer = hasStoredFiscalSnapshot(job.fiscal_snapshot)
+    ? job.fiscal_snapshot.customer.name
+    : null;
+  await createAdminNotification(
+    job.source_type === 'donation' ? 'donation' : 'order',
+    'Fatura com erro',
+    `O pagamento está registado, mas a fatura${customer ? ` de ${customer}` : ''} não foi emitida. Veja em Faturação.`,
+    '/admin/faturacao',
+    `factpt-failed-${job.id}`,
+  );
+}
+
 async function updateFailure(
   db: SupabaseClient,
   job: FactPtJob,
@@ -1110,6 +1140,7 @@ async function updateFailure(
       })
       .eq('id', job.id);
     if (updateError) throw updateError;
+    await notifyFailure(job);
     return 'failed';
   }
 
@@ -1126,6 +1157,7 @@ async function updateFailure(
     })
     .eq('id', job.id);
   if (updateError) throw updateError;
+  if (!shouldRetry) await notifyFailure(job);
   return shouldRetry ? 'deferred' : 'failed';
 }
 

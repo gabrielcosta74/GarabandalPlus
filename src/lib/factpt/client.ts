@@ -348,6 +348,19 @@ export function selectExistingFactPtBillingClient(
     )[0] || null;
 }
 
+const FINAL_CONSUMER_NAME_LIMIT = 100;
+const LAST_FINAL_CONSUMER_NUMBER = 20;
+
+/** FACT.pt allows one final consumer per name, so a namesake becomes «Ana Costa (2)». */
+function numberedFinalConsumerName(name: string, number: number): string {
+  const suffix = ` (${number})`;
+  return `${name.trim().slice(0, FINAL_CONSUMER_NAME_LIMIT - suffix.length).trimEnd()}${suffix}`;
+}
+
+function withoutFinalConsumerNumber(name: string | undefined): string {
+  return String(name || '').replace(/\s+\(\d{1,2}\)\s*$/, '');
+}
+
 function isSameFinalConsumerIdentity(
   client: FactPtRemoteClient,
   input: FactPtClientCreateInput,
@@ -363,7 +376,10 @@ function isSameFinalConsumerIdentity(
     return Boolean(
       localEmail
         && remoteEmail === localEmail
-        && clientNamesAreCompatible(input.name, client.name || '')
+        && clientNamesAreCompatible(
+          input.name,
+          withoutFinalConsumerNumber(client.name),
+        )
         && sameCountry,
     );
   }
@@ -418,11 +434,15 @@ function uniqueFinalConsumerClient(
   );
   if (byAddress.length <= 1) return byAddress[0] || null;
 
-  // Genuine duplicates of the same address. FACT.pt ids are sequential, so the
-  // highest one is the profile the customer was registered at most recently.
-  return byAddress.reduce((latest, candidate) =>
-    (Number(candidate.id) > Number(latest.id) ? candidate : latest),
-  );
+  // Genuine duplicates of the same address.
+  return newestClient(byAddress);
+}
+
+/** FACT.pt ids are sequential: the highest is the profile registered last. */
+function newestClient(clients: FactPtRemoteClient[]): FactPtRemoteClient | null {
+  return clients.reduce<FactPtRemoteClient | null>((latest, candidate) =>
+    (!latest || Number(candidate.id) > Number(latest.id) ? candidate : latest),
+  null);
 }
 
 async function readJsonEnvelope<T>(
@@ -695,6 +715,52 @@ export class FactPtClient {
     );
   }
 
+  /**
+   * The name belongs to a profile that may be someone else's. Register this
+   * person apart, with their own email and address, under the next free number.
+   */
+  private async createNumberedFinalConsumer(
+    input: FactPtClientCreateInput,
+    namesakes: FactPtRemoteClient[],
+    refusal: unknown,
+  ): Promise<{
+    client: FactPtRemoteClient;
+    created: boolean;
+    updated: boolean;
+  }> {
+    const taken = new Set(namesakes.map((client) => normalizedClientName(client.name)));
+    for (let number = 2; number <= LAST_FINAL_CONSUMER_NUMBER; number += 1) {
+      const name = numberedFinalConsumerName(input.name, number);
+      if (taken.has(normalizedClientName(name))) continue;
+      try {
+        const created = await this.createClient({ ...input, name });
+        return {
+          client: {
+            id: String(created.data.id),
+            name,
+            email: input.email,
+            address: input.address,
+            zip: input.zip,
+            city: input.city,
+            country: input.country,
+            isFinalConsumer: true,
+          },
+          created: true,
+          updated: false,
+        };
+      } catch (error) {
+        if (!isDuplicateFinalConsumerNameError(error)) throw error;
+        // Taken meanwhile, possibly by an earlier attempt for this same person.
+        const reconciled = uniqueFinalConsumerClient(
+          await this.findClients(name),
+          input,
+        );
+        if (reconciled) return { client: reconciled, created: false, updated: false };
+      }
+    }
+    throw refusal;
+  }
+
   async findOrCreateClient(
     input: FactPtClientCreateInput,
   ): Promise<{
@@ -731,12 +797,22 @@ export class FactPtClient {
         };
       } catch (error) {
         if (!isDuplicateFinalConsumerNameError(error)) throw error;
-        const reconciled = uniqueFinalConsumerClient(
-          await this.findClients(input.name),
+        const byRefusedName = await this.findClients(input.name);
+        const reconciled = uniqueFinalConsumerClient(byRefusedName, input)
+          // The same person under several profiles, none at today's address:
+          // FACT.pt refuses another one, so use the most recent.
+          || newestClient(matchingFinalConsumerClients(
+            [...byEmail, ...byName, ...byRefusedName],
+            input,
+          ));
+        if (reconciled) {
+          return { client: reconciled, created: false, updated: false };
+        }
+        return this.createNumberedFinalConsumer(
           input,
+          [...byName, ...byRefusedName],
+          error,
         );
-        if (!reconciled) throw error;
-        return { client: reconciled, created: false, updated: false };
       }
     }
 

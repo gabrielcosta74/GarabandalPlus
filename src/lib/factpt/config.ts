@@ -70,6 +70,17 @@ export function isFactPtProductionEnabled(
   );
 }
 
+/**
+ * Put the tax number FACT.pt already has for a donor on the FR even when the
+ * donor did not write it. Off until the accountant agrees: such an FR is
+ * reported to the tax authority under that number.
+ */
+export function associatesKnownTaxNumber(
+  env: Environment = process.env,
+): boolean {
+  return env.FACTPT_ASSOCIATE_KNOWN_NIF?.trim().toLowerCase() === 'true';
+}
+
 /** @deprecated Compatibility alias for deployments still carrying the pilot variable. */
 export const isFactPtProductionPilotEnabled = isFactPtProductionEnabled;
 

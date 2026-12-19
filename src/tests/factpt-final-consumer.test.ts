@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FactPtClient,
   FactPtRateLimiter,
   type FactPtConfig,
 } from '../lib/factpt';
+import { associateKnownTaxNumber } from '../lib/factpt/processor';
+import type { FactPtFiscalSnapshot } from '../lib/factpt/types';
 
 function sandboxConfig(): FactPtConfig {
   return {
@@ -136,5 +138,104 @@ describe('FACT.pt legacy final consumers', () => {
       created: false,
       updated: false,
     });
+  });
+
+  const ana = {
+    name: 'Ana Costa', email: 'ana@example.test', address: 'Rua 1', zip: '1000-001',
+    city: 'Lisboa', country: 'pt', finalConsumer: true,
+  };
+  const remote = (values: object) => ({ ...ana, country: 'PT', isFinalConsumer: true, ...values });
+  const refused = () => new Response(JSON.stringify({
+    HttpStatusCode: 422,
+    AppStatusMsg: 'ERR',
+    AppResponse: { errors: { name: 'The final consumer name already exists.' } },
+  }), { status: 422 });
+  const sentNames = (fetchMock: { mock: { calls: unknown[][] } }) => fetchMock.mock.calls
+    .flatMap(([, init]) => ((init as RequestInit)?.method === 'POST'
+      ? [JSON.parse(String((init as RequestInit).body)).client.name] : []));
+
+  it('registers a namesake apart, with their own details, under the next free number', async () => {
+    const others = [
+      remote({ id: '1', email: 'outra@example.test' }),
+      remote({ id: '2', name: 'Ana Costa (2)', email: 'terceira@example.test' }),
+    ];
+    const { client, fetchMock } = clientWithResponses(
+      ok([]), ok(others), refused(), ok(others), ok({ id: 3 }),
+    );
+    await expect(client.findOrCreateClient(ana)).resolves.toMatchObject({
+      client: { id: '3', name: 'Ana Costa (3)', email: ana.email, address: ana.address },
+      created: true,
+    });
+    expect(sentNames(fetchMock)).toEqual(['Ana Costa', 'Ana Costa (3)']);
+  });
+
+  it('recognises the numbered profile the next month, even for a single name', async () => {
+    for (const name of ['Ana Costa', 'Ana']) {
+      const own = remote({ id: '3', name: `${name} (2)` });
+      const { client, fetchMock } = clientWithResponses(ok([own]), ok([]));
+      await expect(client.findOrCreateClient({ ...ana, name })).resolves.toMatchObject({
+        client: { id: '3' }, created: false,
+      });
+      expect(sentNames(fetchMock)).toEqual([]);
+    }
+  });
+
+  it('never takes a numbered profile that belongs to someone else', async () => {
+    const other = remote({ id: '2', name: 'Ana Costa (2)', email: 'outra@example.test' });
+    const { client } = clientWithResponses(
+      ok([]), ok([]), refused(), ok([]), refused(), ok([other]), ok({ id: 9 }),
+    );
+    await expect(client.findOrCreateClient(ana)).resolves.toMatchObject({
+      client: { id: '9', name: 'Ana Costa (3)' }, created: true,
+    });
+  });
+
+  it('uses the newest profile of the same person when the address changed', async () => {
+    const old = [remote({ id: '1', address: 'Rua 8', zip: '8000-001' }), remote({ id: '2', address: 'Rua 9', zip: '9000-001' })];
+    const { client, fetchMock } = clientWithResponses(ok(old), ok(old), refused(), ok(old));
+    await expect(client.findOrCreateClient(ana)).resolves.toMatchObject({
+      client: { id: '2' }, created: false,
+    });
+    expect(sentNames(fetchMock)).toEqual(['Ana Costa']);
+  });
+
+  it('keeps long names inside the FACT.pt limit and stops on any other error', async () => {
+    const long = 'A'.repeat(100);
+    const first = clientWithResponses(ok([]), ok([]), refused(), ok([]), ok({ id: 5 }));
+    await first.client.findOrCreateClient({ ...ana, name: long });
+    expect(sentNames(first.fetchMock)[1]).toBe(`${'A'.repeat(96)} (2)`);
+
+    const invalid = new Response(JSON.stringify({
+      HttpStatusCode: 422, AppStatusMsg: 'ERR', AppResponse: { errors: { zip: 'Invalid zip.' } },
+    }), { status: 422 });
+    const second = clientWithResponses(ok([]), ok([]), invalid);
+    await expect(second.client.findOrCreateClient(ana)).rejects.toThrow();
+    expect(sentNames(second.fetchMock)).toEqual(['Ana Costa']);
+  });
+});
+
+describe('known tax number', () => {
+  const fiscal = {
+    sourceType: 'donation',
+    customer: { name: 'Ana Costa', email: 'ana@example.test', nif: null, address: 'Rua 1', postalCode: '1000-001', city: 'Lisboa', country: 'PT' },
+  } as unknown as FactPtFiscalSnapshot;
+  const known = { id: '7', name: 'Ana Costa', email: 'ana@example.test', tin: '123456789', address: 'Rua 1', zip: '1000-001', city: 'Lisboa', country: 'PT' };
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is off by default', async () => {
+    const findExistingBillingClient = vi.fn().mockResolvedValue(known);
+    await expect(associateKnownTaxNumber(fiscal, { findExistingBillingClient })).resolves.toBe(fiscal);
+    expect(findExistingBillingClient).not.toHaveBeenCalled();
+  });
+
+  it('uses the known profile only when enabled and the donor wrote no tax number', async () => {
+    vi.stubEnv('FACTPT_ASSOCIATE_KNOWN_NIF', 'true');
+    const findExistingBillingClient = vi.fn().mockResolvedValue(known);
+    await expect(associateKnownTaxNumber(fiscal, { findExistingBillingClient })).resolves.toMatchObject({
+      existingClientId: '7', customer: { nif: '123456789' },
+    });
+    const written = { ...fiscal, customer: { ...fiscal.customer, nif: '987654321' } };
+    await expect(associateKnownTaxNumber(written, { findExistingBillingClient })).resolves.toBe(written);
   });
 });

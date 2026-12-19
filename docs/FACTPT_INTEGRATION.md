@@ -80,6 +80,17 @@ mesmo consumidor final; se os contactos ou a morada mudaram, atualizar por
 `POST /clients/{id}`. Ao criar, enviar `finalConsumer:true` e omitir
 completamente `tin`, `ric` e `retention`.
 
+A FACT.pt só aceita um Consumidor Final por nome. Se recusar um nome:
+
+1. se houver um perfil da mesma pessoa (mesmo email e nome compatível), reutilizar o mais recente;
+2. senão, criar `Nome (2)`, `Nome (3)`… com o email e a morada de quem pagou. Nos
+   pagamentos seguintes esse perfil é reconhecido pelo email;
+3. se mesmo assim falhar, o documento fica em `failed` e o admin recebe um aviso.
+
+`FACTPT_ASSOCIATE_KNOWN_NIF=true` usa, nas doações sem NIF escrito, o NIF que a
+FACT.pt já tem para o mesmo email e nome. Está desligado até a contabilidade
+confirmar que se pode comunicar a fatura com NIF sem a pessoa o pedir.
+
 ## Endpoints utilizados
 
 - `GET /clients?searchTin=...`
