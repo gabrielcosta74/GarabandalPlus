@@ -12,6 +12,8 @@ import {
 interface CurrencyContextType {
     currency: Currency;
     isLoading: boolean;
+    /** Quanto vale 1 € na moeda atual; `null` enquanto o câmbio não chega. */
+    exchangeRate: number | null;
     formatPrice: (amountInEur: number) => string;
     convertPrice: (amountInEur: number) => number;
     formatEUR: (amountInEur: number) => string;
@@ -134,7 +136,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <CurrencyContext.Provider value={{ currency, isLoading, formatPrice, convertPrice, formatEUR, formatConverted, setPreferredCurrency }}>
+        <CurrencyContext.Provider value={{ currency, isLoading, exchangeRate: rateIsStale ? null : rate, formatPrice, convertPrice, formatEUR, formatConverted, setPreferredCurrency }}>
             {children}
         </CurrencyContext.Provider>
     );
@@ -143,6 +145,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 const DEFAULT_CURRENCY_CONTEXT: CurrencyContextType = {
     currency: 'EUR',
     isLoading: false,
+    exchangeRate: 1,
     formatEUR: (amount) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount),
     formatPrice: (amount) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount),
     convertPrice: (amount) => amount,

@@ -1,0 +1,231 @@
+/* A casa é o fundo. Na fotografia (4:3) ocupa 8–90% da largura e 21–70% da
+   altura, com céu por cima: o fundo prolonga esse céu e o texto fica nele. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100svh - 4.5rem);
+  background: linear-gradient(180deg, #17477a, #2a69a8 60%);
+  color: #fff;
+}
+
+.photo {
+  position: absolute;
+  bottom: 0;
+  left: -8vw;
+  width: 116vw;
+  aspect-ratio: 4 / 3;
+  mask-image: linear-gradient(180deg, transparent, #000 20%);
+}
+
+/* Escurece o céu atrás do texto, sem tocar na casa. */
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(23 71 122 / 0.75), rgb(23 71 122 / 0) 34%);
+}
+
+.intro {
+  position: relative;
+  /* Em baixo, o espaço da casa, para o texto nunca lhe chegar. */
+  padding: calc(3.5rem + env(safe-area-inset-top, 0px)) 1.25rem 72vw;
+}
+
+.float {
+  position: fixed;
+  z-index: 40;
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  left: 1.25rem;
+  right: 6rem;
+  border-radius: 999px;
+  box-shadow: 0 12px 30px -8px rgb(15 27 51 / 0.5);
+}
+
+.closing {
+  background: linear-gradient(180deg, #1f5a9b, #2f71b5);
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    /* O beirado fica sempre abaixo do botão, e vê-se a casa até ao chão. */
+    --photo-top: max(4vw, calc(27.5rem - 24vw));
+    min-height: 0;
+    height: calc(var(--photo-top) + 57vw);
+  }
+
+  .photo {
+    top: var(--photo-top);
+    bottom: auto;
+    left: 0;
+    width: 100%;
+  }
+
+  .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 7rem 2.5rem 0;
+    text-align: center;
+  }
+
+  .float {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    bottom: 1.5rem;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    padding: 0.5rem 0.5rem 0.5rem 1.75rem;
+    background: rgb(255 255 255 / 0.92);
+    backdrop-filter: blur(20px) saturate(1.4);
+    box-shadow:
+      0 0 0 1px rgb(15 27 51 / 0.06),
+      0 20px 50px -16px rgb(15 27 51 / 0.4);
+  }
+}
+
+/* Portáteis com ecrã baixo: a barra fixa sai de cima do texto. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .float {
+    left: auto;
+    right: 6.5rem;
+    transform: none;
+  }
+}
+
+.plus {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq[open] .plus {
+  transform: rotate(45deg);
+}
+
+.faq::details-content {
+  block-size: 0;
+  overflow: hidden;
+}
+
+.faq[open]::details-content {
+  block-size: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo img {
+    animation: settle 1.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .faq {
+    interpolate-size: allow-keywords;
+  }
+
+  .faq::details-content {
+    transition:
+      block-size 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+      content-visibility 0.35s allow-discrete;
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.05);
+  }
+}
+
+/* O apelo em vídeo, de margem a margem. */
+.film {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: min(100svh, 56rem);
+  overflow: hidden;
+  background: #0b1220;
+  color: #fff;
+}
+
+.filmLoop {
+  position: absolute;
+  /* Telemóvel: sobe, para se ver o telhado por cima do texto e menos céu. */
+  top: -24%;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+}
+
+.filmShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(11 18 32 / 0) 15%, rgb(11 18 32 / 0.7) 45%, #0b1220 75%);
+}
+
+.theatre {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+}
+
+.theatreClose {
+  position: absolute;
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  cursor: pointer;
+}
+
+.theatreClose:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.filmEnd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  text-align: center;
+  background: rgb(11 18 32 / 0.88);
+}
+
+@media (min-width: 1024px) {
+  .filmLoop {
+    top: 0;
+  }
+
+  .filmShade {
+    background:
+      linear-gradient(90deg, rgb(11 18 32 / 0.8), rgb(11 18 32 / 0.42) 50%, rgb(11 18 32 / 0)),
+      linear-gradient(0deg, rgb(11 18 32 / 0.6), transparent 45%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theatre[open],
+  .filmEnd {
+    animation: dim 0.4s ease-out;
+  }
+}
+
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}

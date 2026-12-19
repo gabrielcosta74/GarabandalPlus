@@ -2303,6 +2303,134 @@ export const renderDonationReceiptEmail = (payload: DonationReceiptInput) => {
   };
 };
 
+export type DonationMonthlyEmailInput = {
+  kind: 'started' | 'paid' | 'failed' | 'cancelled' | 'link';
+  donorName: string;
+  amount: number;
+  locale?: EmailLocale;
+  nextChargeOn?: string | null;
+  /** Últimos 4 dígitos, para a pessoa reconhecer o cartão. */
+  cardSuffix?: string | null;
+  manageUrl: string;
+};
+
+// Donativo mensal: um email por acontecimento, sempre com a ligação para gerir
+// ou cancelar sem conta.
+export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) => {
+  const locale = payload.locale === 'en' ? 'en' : 'pt';
+  const isEn = locale === 'en';
+  const amount = formatCurrency(payload.amount, 'EUR', locale);
+  const name = escapeHtml(payload.donorName.trim().split(/\s+/)[0] || '');
+  const next = payload.nextChargeOn ? formatDate(payload.nextChargeOn, locale) : null;
+  const copy = {
+    started: isEn
+      ? {
+          subject: `Your monthly donation of ${amount} has started`,
+          title: 'May God reward you',
+          text: `Dear ${name}, we have received your first donation. From now on you help rebuild the Welcome House every month.`,
+          button: 'Manage my donation',
+          note: 'You do not need to do anything each month. To change the amount or cancel, use the button above, with no account needed. Your invoice comes in a separate email.',
+        }
+      : {
+          subject: `Sua doação mensal de ${amount} começou`,
+          title: 'Deus lhe pague',
+          text: `${name}, recebemos sua primeira doação. A partir de agora, você ajuda todos os meses a reerguer a Casa de Acolhimento.`,
+          button: 'Gerir minha doação',
+          note: 'Você não precisa fazer nada a cada mês. Para mudar o valor ou cancelar, use o botão acima, sem precisar de conta. A fatura chega em outro email.',
+        },
+    paid: isEn
+      ? {
+          subject: `We received your monthly donation of ${amount}`,
+          title: 'Thank you for another month',
+          text: `Dear ${name}, your donation for this month has arrived. Thank you for continuing to help the Welcome House.`,
+          button: 'Manage my donation',
+          note: 'To change the amount or cancel, use the button above. Your invoice comes in a separate email.',
+        }
+      : {
+          subject: `Recebemos sua doação mensal de ${amount}`,
+          title: 'Obrigado por mais um mês',
+          text: `${name}, sua doação deste mês chegou. Obrigado por continuar ajudando a Casa de Acolhimento.`,
+          button: 'Gerir minha doação',
+          note: 'Para mudar o valor ou cancelar, use o botão acima. A fatura chega em outro email.',
+        },
+    failed: isEn
+      ? {
+          subject: 'This month’s donation did not go through',
+          title: 'Your card was not charged',
+          text: `Dear ${name}, your bank did not accept this month’s donation. It happens when a card expires or is replaced. Nothing was charged, and we will not try again on our own.`,
+          button: 'Use another card',
+          note: 'If you would rather stop, you can cancel on the same page. Thank you for everything you have already given.',
+        }
+      : {
+          subject: 'Sua doação deste mês não foi concluída',
+          title: 'Seu cartão não foi cobrado',
+          text: `${name}, o banco não aceitou a doação deste mês. Acontece quando o cartão vence ou é trocado. Nada foi cobrado, e não vamos tentar de novo sozinhos.`,
+          button: 'Usar outro cartão',
+          note: 'Se preferir parar, pode cancelar na mesma página. Obrigado por tudo o que já doou.',
+        },
+    cancelled: isEn
+      ? {
+          subject: 'Your monthly donation has been cancelled',
+          title: 'Your monthly donation is cancelled',
+          text: `Dear ${name}, we will not charge your card again. Thank you for every month you helped the Welcome House.`,
+          button: 'See my donations',
+          note: 'If you would like to help again one day, you will always be welcome.',
+        }
+      : {
+          subject: 'Sua doação mensal foi cancelada',
+          title: 'Sua doação mensal está cancelada',
+          text: `${name}, não vamos cobrar mais seu cartão. Obrigado por cada mês em que ajudou a Casa de Acolhimento.`,
+          button: 'Ver minhas doações',
+          note: 'Se um dia quiser voltar a ajudar, será sempre bem-vindo.',
+        },
+    link: isEn
+      ? {
+          subject: 'Your link to manage your monthly donation',
+          title: 'Manage your monthly donation',
+          text: `Dear ${name}, use the button below to see your donation, change the amount or cancel.`,
+          button: 'Open my donation',
+          note: 'If you did not ask for this link, you can ignore this email.',
+        }
+      : {
+          subject: 'Seu link para gerir a doação mensal',
+          title: 'Gerir sua doação mensal',
+          text: `${name}, use o botão abaixo para ver sua doação, mudar o valor ou cancelar.`,
+          button: 'Abrir minha doação',
+          note: 'Se você não pediu este link, pode ignorar este email.',
+        },
+  }[payload.kind];
+  const charged = payload.kind === 'started' || payload.kind === 'paid';
+  const rows = [
+    { label: isEn ? 'Monthly donation' : 'Doação mensal', value: amount },
+    ...(charged && next ? [{ label: isEn ? 'Next donation' : 'Próxima doação', value: next }] : []),
+    ...(charged && payload.cardSuffix ? [{ label: isEn ? 'Card' : 'Cartão', value: isEn ? `ending in ${escapeHtml(payload.cardSuffix)}` : `final ${escapeHtml(payload.cardSuffix)}` }] : []),
+  ];
+
+  return {
+    subject: copy.subject,
+    html: Layout({
+      title: copy.title,
+      preview: copy.subject,
+      locale,
+      children: `
+        ${Header({ title: copy.title })}
+        ${Section({
+          children: `
+            ${Text(copy.text)}
+            ${payload.kind === 'cancelled' ? '' : Card({
+              children: `
+                ${rows.map((row, index) => InfoRow({ ...row, isLast: index === rows.length - 1 })).join('')}
+              `,
+            })}
+            ${Button({ label: copy.button, url: escapeHtml(payload.manageUrl), size: 'lg' })}
+            ${Text(copy.note, `font-size:14px;line-height:23px;color:${COLORS.textLight};`)}
+          `,
+        })}
+      `,
+    }),
+  };
+};
+
 export const renderGeneralLeadEmail = (payload: GeneralLeadInput) => {
   const locale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';

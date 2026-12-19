@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { runReconcile } from '../../../../lib/reduniq-reconcile';
+import { reconcileMonthlyBatch } from '../../../../lib/reduniq/monthly-donations';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,12 +34,13 @@ export async function GET(req: Request) {
     }
 
     try {
-        const { results, summary } = await runReconcile(supabaseServer, {
-            windowDays,
-            minAgeMinutes,
-            apply: true,
-            markFailed: true,
-        });
+        const [{ results, summary }, monthlyDonations] = await Promise.all([
+            runReconcile(supabaseServer, { windowDays, minAgeMinutes, apply: true, markFailed: true }),
+            reconcileMonthlyBatch(supabaseServer).catch(() => {
+                console.error('[cron/reduniq-reconcile] monthly donations could not run');
+                return { checked: 0, failed: 1 };
+            }),
+        ]);
 
         const reconciled = results
             .filter((r) => r.applied || r.markedFailed)
@@ -71,6 +73,7 @@ export async function GET(req: Request) {
             reconciled,
             blockingFailures,
             reviewRequired,
+            monthlyDonations,
         }));
         if (blockingFailures.length > 0) {
             return NextResponse.json(
@@ -89,6 +92,7 @@ export async function GET(req: Request) {
             summary,
             reconciled,
             reviewRequired,
+            monthlyDonations,
         });
     } catch (e: any) {
         console.error('[cron/reduniq-reconcile] error', e);

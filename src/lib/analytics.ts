@@ -46,6 +46,8 @@ const SENSITIVE_INTERACTION_PREFIXES = [
   '/en/auth-callback',
   '/thank-you',
   '/en/thank-you',
+  '/donations/mensal',
+  '/en/donations/monthly',
   '/loja-online/checkout',
   '/en/store/checkout',
   '/auth/forgot-password',

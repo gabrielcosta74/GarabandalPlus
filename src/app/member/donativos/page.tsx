@@ -6,6 +6,7 @@ import DashboardShell from '../../../components/dashboard/DashboardShell';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { useLocale } from '../../../contexts/LocaleContext';
 import { useAuth } from '../../../contexts/AuthContext';
+import { MONTHLY_PATH } from '../../../lib/donation-monthly';
 import { Heart, HeartHandshake, ArrowRight } from 'lucide-react';
 
 type Donation = {
@@ -102,6 +103,13 @@ export default function MemberDonationsPage() {
               </p>
             </div>
           </section>
+        )}
+
+        {process.env.NEXT_PUBLIC_DONATION_MONTHLY_ENABLED === '1' && (
+          <Link href={MONTHLY_PATH[isEn ? 'en' : 'pt']} className="flex min-h-16 items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white px-6 py-4 font-semibold text-gray-900 shadow-sm transition-colors hover:bg-gray-50">
+            {isEn ? 'Manage or cancel a monthly donation' : 'Gerir ou cancelar o donativo mensal'}
+            <ArrowRight className="h-5 w-5 shrink-0 text-gray-400" aria-hidden />
+          </Link>
         )}
 
         {/* List */}

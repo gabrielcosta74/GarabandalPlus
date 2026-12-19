@@ -1,7 +1,9 @@
 import { Metadata } from 'next';
-import { Suspense } from 'react';
 import DonationsClient from './DonationsClient';
 import { APP_URL } from '../../lib/config';
+import { loadDonationsCount, loadMeta } from '../../lib/donations';
+
+export const revalidate = 600;
 
 export const metadata: Metadata = {
     title: 'Doações — Apoie o Apostolado de Garabandal',
@@ -33,7 +35,9 @@ export const metadata: Metadata = {
     },
 };
 
-export default function DonationsPage() {
+export default async function DonationsPage() {
+    const [meta, count] = await Promise.all([loadMeta(), loadDonationsCount()]);
+
     const donateActionSchema = {
         '@context': 'https://schema.org',
         '@type': 'DonateAction',
@@ -94,9 +98,7 @@ export default function DonationsPage() {
                 // eslint-disable-next-line react/no-danger
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
             />
-            <Suspense fallback={null}>
-                <DonationsClient />
-            </Suspense>
+            <DonationsClient initialProgress={{ ...meta, count }} />
         </>
     );
 }

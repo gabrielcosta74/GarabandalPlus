@@ -1,0 +1,173 @@
+import { formatMoney } from './money';
+
+export type DonationProgress = {
+    goal: number;
+    raised: number;
+    count: number | null;
+};
+
+export const COPY = {
+    pt: {
+        hero: {
+            alt: 'A casa de pedra, perto de Garabandal, como está hoje',
+            title: 'Precisamos da sua ajuda',
+            text: 'Esta casa, perto de Garabandal, está em ruínas. Com o seu donativo, vai voltar a abrir as portas e acolher quem vem rezar a Nossa Senhora.',
+        },
+        give: {
+            question: 'Quanto quer doar?',
+            hint: 'Também pode escrever o valor.',
+            less: 'Diminuir o valor',
+            more: 'Aumentar o valor',
+            button: 'Doar',
+            about: 'cerca de',
+            charged: (euros: string) => `O pagamento é feito em euros: ${euros}.`,
+            use: { EUR: 'Usar euros', BRL: 'Usar reais', USD: 'Usar dólares' },
+            float: (p: number) => `${p}% angariado`,
+        },
+        progress: {
+            title: (p: number) => `Já chegámos a ${p}%. Falta a sua ajuda.`,
+            text: 'À esquerda, a casa como está hoje. À direita, como queremos deixá-la. A linha está nos donativos já recebidos. Arraste para ver a casa completa.',
+            today: 'Hoje',
+            project: 'Projeto',
+            slider: 'Comparar a casa hoje com o projeto',
+            note: 'Fotografia real da casa e ilustração do projeto gerada por IA. O resultado final pode ser diferente.',
+            raised: 'Angariado',
+            goal: 'Meta',
+            count: 'Donativos recebidos',
+        },
+        film: {
+            title: 'Ajude-nos a reconstruir esta casa',
+            text: 'O telhado está em ruínas e as paredes precisam de reforço. Sozinhos não conseguimos. Veja no vídeo como está a casa hoje.',
+            play: 'Ver o vídeo',
+            note: null,
+            endTitle: 'Esta casa precisa de si',
+            endText: 'Dê o que puder. Cada donativo ajuda a pôr-lhe um telhado novo.',
+            again: 'Ver outra vez',
+            close: 'Fechar o vídeo',
+        },
+        works: {
+            title: 'Primeiro, é preciso salvar o telhado',
+            text: 'É a obra mais urgente. É com a sua ajuda que vamos começar.',
+            items: [
+                ['Telhado e paredes', 'Um telhado novo e o reforço das fundações e das paredes de pedra.'],
+                ['Água, luz e saneamento', 'Redes novas em toda a casa.'],
+                ['Isolamento', 'Materiais que aguentem os invernos da montanha.'],
+                ['Quartos, cozinha e convívio', 'Os espaços onde os peregrinos vão ser recebidos.'],
+            ],
+        },
+        people: {
+            title: 'Uma porta aberta para quem vem rezar',
+            text: [
+                'Numa primeira fase, a casa vai acolher o Apostolado. Depois, os sacerdotes e os peregrinos que chegam de todo o mundo.',
+                'No futuro, queremos que seja também um refúgio para quem vier durante os acontecimentos anunciados por Nossa Senhora.',
+            ],
+            alt: 'A casa vista da rua, numa manhã de nevoeiro, com o telhado em parte caído',
+        },
+        auction: {
+            title: 'Leilão solidário',
+            text: 'Peças oferecidas para ajudar as obras da casa.',
+            current: 'Lance atual',
+            start: 'Valor mínimo',
+            ends: 'Termina a',
+        },
+        faq: {
+            title: 'Antes de doar',
+            text: 'O Apostolado de Garabandal é uma associação sem fins lucrativos. Se tiver alguma dúvida, escreva-nos.',
+            link: 'Transparência e recibos',
+            href: '/transparencia',
+            monthly: 'Gerir ou cancelar o donativo mensal',
+            items: [
+                ['Como posso pagar?', 'Com cartão, MB WAY, PIX, Multibanco ou transferência bancária. Os métodos disponíveis aparecem quando avança com o donativo.'],
+                ['O pagamento é seguro?', 'Sim. Os pagamentos online são processados por parceiros certificados. Não guardamos os dados do seu cartão.'],
+                ['Como funciona a transferência bancária?', 'Mostramos os dados da conta e pedimos que envie o comprovativo no próprio formulário. O donativo fica registado depois desse envio.'],
+                ['Posso pedir recibo?', 'Sim. Enviamos a fatura por email depois de confirmarmos o pagamento. Se quiser, pode incluir o seu NIF ou CPF.'],
+                ['Para que servem os donativos?', 'Para as obras da Casa de Acolhimento e para a missão do Apostolado: peregrinações, evangelização e projetos em curso.'],
+            ],
+        },
+        closing: { title: 'Esta casa conta consigo', text: 'Dê o que puder. Grande ou pequeno, o seu donativo aproxima-a de abrir as portas. Deus lhe pague.' },
+    },
+    en: {
+        hero: {
+            alt: 'The stone house near Garabandal as it is today',
+            title: 'We need your help',
+            text: 'This house near Garabandal is in ruins. With your gift, it will open its doors again and welcome those who come to pray to Our Lady.',
+        },
+        give: {
+            question: 'How much would you like to give?',
+            hint: 'You can also type an amount.',
+            less: 'Decrease amount',
+            more: 'Increase amount',
+            button: 'Donate',
+            about: 'about',
+            charged: (euros: string) => `You will be charged in euros: ${euros}.`,
+            use: { EUR: 'Use euros', BRL: 'Use reais', USD: 'Use US dollars' },
+            float: (p: number) => `${p}% raised`,
+        },
+        progress: {
+            title: (p: number) => `We have reached ${p}%. Now we need you.`,
+            text: 'On the left, the house as it is today. On the right, how we want to leave it. The line marks the donations received so far. Drag it to see the whole house.',
+            today: 'Today',
+            project: 'Project',
+            slider: 'Compare the house today with the project',
+            note: 'Real photograph of the house and an AI-generated illustration of the project. The final result may differ.',
+            raised: 'Raised',
+            goal: 'Goal',
+            count: 'Donations received',
+        },
+        film: {
+            title: 'Help us rebuild this house',
+            text: 'The roof is in ruins and the walls need reinforcing. We cannot do this alone. Watch the video to see the house as it is today.',
+            play: 'Watch the video',
+            note: 'The video is in Portuguese.',
+            endTitle: 'This house needs you',
+            endText: 'Give what you can. Every donation helps give it a new roof.',
+            again: 'Watch again',
+            close: 'Close the video',
+        },
+        works: {
+            title: 'First, we must save the roof',
+            text: 'It is the most urgent work. With your help, this is where we begin.',
+            items: [
+                ['Roof and walls', 'A new roof, and reinforced foundations and stone walls.'],
+                ['Water, power and sanitation', 'New systems throughout the house.'],
+                ['Insulation', 'Materials that can stand the mountain winters.'],
+                ['Bedrooms, kitchen and shared rooms', 'The spaces where pilgrims will be received.'],
+            ],
+        },
+        people: {
+            title: 'An open door for those who come to pray',
+            text: [
+                'At first, the house will be home to the Apostolate. Then it will receive priests and pilgrims arriving from all over the world.',
+                'In the future, we want it to be a refuge too, for those who come during the events announced by Our Lady.',
+            ],
+            alt: 'The house seen from the street on a misty morning, with part of its roof fallen in',
+        },
+        auction: {
+            title: 'Charity auction',
+            text: 'Pieces donated to help fund the works.',
+            current: 'Current bid',
+            start: 'Starting price',
+            ends: 'Ends',
+        },
+        faq: {
+            title: 'Before you donate',
+            text: 'The Garabandal Apostolate is a non-profit association. If you have any questions, please write to us.',
+            link: null,
+            href: null,
+            monthly: 'Manage or cancel a monthly donation',
+            items: [
+                ['How can I pay?', 'By card, MB WAY, PIX, Multibanco or bank transfer. The available methods appear when you continue with your donation.'],
+                ['Is the payment secure?', 'Yes. Online payments are processed by certified partners. We do not store your card details.'],
+                ['How does bank transfer work?', 'We show you the account details and ask you to upload the proof of payment in the form. Your donation is registered once you send it.'],
+                ['Can I request a receipt?', 'Yes. We email the invoice after confirming the payment. You can add your tax number if you wish.'],
+                ['What are donations used for?', 'For the works on the Welcome House and for the mission of the Apostolate: pilgrimages, evangelisation and current projects.'],
+            ],
+        },
+        closing: { title: 'This house is counting on you', text: 'Give what you can. Large or small, your donation brings it closer to opening its doors. May God reward you.' },
+    },
+};
+
+export type DonationCopy = (typeof COPY)['pt'] | (typeof COPY)['en'];
+
+/** Euros sem casas decimais quando o valor é inteiro: «50 €», «€50». */
+export const formatAmount = (value: number, isEn: boolean) => formatMoney(value, 'EUR', isEn);

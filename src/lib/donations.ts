@@ -35,3 +35,13 @@ export const loadMeta = cache(async (): Promise<DonationMeta> => {
 
 export const formatCurrency = (value: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'EUR' }).format(value);
+
+/** Número de donativos pagos, o mesmo valor que /api/donations/meta devolve. */
+export const loadDonationsCount = cache(async (): Promise<number | null> => {
+    if (!supabaseServer) return null;
+    const { count, error } = await supabaseServer
+        .from('donations')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'succeeded');
+    return error ? null : count ?? null;
+});

@@ -1,0 +1,265 @@
+/* Telemóvel: sobe do fundo do ecrã. A partir de 640px: cartão ao centro. */
+.dialog {
+  width: 100%;
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2rem 2rem 0 0;
+  background: #fff;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+  background: rgb(15 27 51 / 0.6);
+}
+
+.sheet {
+  position: relative;
+}
+
+.close {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.close:hover {
+  background: #fff;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.photo {
+  position: relative;
+  padding-bottom: 2.5rem;
+}
+
+.frame {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: var(--color-paper);
+}
+
+.badge {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 5rem;
+  height: 5rem;
+  margin-left: -2.5rem;
+  overflow: visible;
+}
+
+.halo {
+  fill: #2f71b5;
+  opacity: 0;
+  transform-origin: 40px 40px;
+}
+
+.track,
+.ring,
+.tick,
+.sign {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track {
+  stroke: var(--color-line);
+  stroke-width: 4;
+}
+
+.disc {
+  fill: #1f5a9b;
+  transform: scale(0);
+  transform-origin: 40px 40px;
+}
+
+.ring {
+  stroke: #1f5a9b;
+  stroke-width: 4;
+  stroke-dasharray: 26 100;
+  transform: rotate(-90deg);
+  transform-origin: 40px 40px;
+}
+
+.tick {
+  stroke: #fff;
+  stroke-width: 5.5;
+  stroke-dasharray: 100;
+}
+
+.sign {
+  stroke: var(--color-ink);
+  stroke-width: 4.5;
+}
+
+.badge[data-state='paid'] .ring {
+  stroke-dasharray: 100 100;
+}
+
+.badge[data-state='paid'] .disc {
+  transform: none;
+}
+
+.badge:is([data-state='pending'], [data-state='unknown'], [data-state='failed']) .ring {
+  opacity: 0;
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+
+.fold[data-open='true'] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+@media (min-width: 640px) {
+  .dialog {
+    width: 29rem;
+    margin: auto;
+    border-radius: 2rem;
+    box-shadow: 0 40px 100px -30px rgb(15 27 51 / 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dialog[open]::backdrop {
+    animation: fade 0.4s ease-out;
+  }
+
+  .frame img {
+    animation: settle 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .badge[data-state='checking'] .ring {
+    animation: turn 1.1s linear infinite;
+  }
+
+  /* O anel fecha, enche, e o sinal desenha-se. */
+  .ring {
+    transition: stroke-dasharray 0.5s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .badge[data-state='paid'] .disc {
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
+  }
+
+  .tick {
+    animation: draw 0.45s cubic-bezier(0.65, 0, 0.35, 1) 0.65s backwards;
+  }
+
+  .badge[data-state='paid'] .halo {
+    animation: halo 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.65s;
+  }
+
+  .fold {
+    transition: grid-template-rows 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+  }
+
+  .words > * {
+    animation: up 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+  }
+
+  .words > :last-child {
+    animation-delay: 0.23s;
+  }
+
+  .fold[data-open='true'] .reveal {
+    animation: up 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.55s backwards;
+  }
+
+  .fold[data-open='true'] .reveal + .reveal {
+    animation-delay: 0.67s;
+  }
+
+  .fold[data-open='true'] .reveal + .reveal + .reveal {
+    animation-delay: 0.79s;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(3rem);
+    opacity: 0;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes turn {
+  from {
+    transform: rotate(-90deg);
+  }
+
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+
+  1% {
+    opacity: 1;
+  }
+}
+
+@keyframes halo {
+  from {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes up {
+  from {
+    transform: translateY(0.875rem);
+    opacity: 0;
+  }
+}

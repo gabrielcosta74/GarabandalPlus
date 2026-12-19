@@ -8,9 +8,28 @@ import {
     fiscalBillingMissingFields,
     normalizeFiscalBilling,
 } from '../../../../lib/fiscal-billing';
+import { sanitizeAttribution } from '../../../../lib/app-donation-attribution';
 
 export async function POST(request: Request) {
     try {
+        const authorization = request.headers.get('authorization') || '';
+        const accessToken = authorization.toLowerCase().startsWith('bearer ')
+            ? authorization.slice(7).trim()
+            : '';
+
+        if (!supabaseServer) {
+            throw new Error("Supabase não configurado");
+        }
+
+        let authenticatedUserId: string | null = null;
+        if (accessToken) {
+            const { data: authenticated, error: authError } = await supabaseServer.auth.getUser(accessToken);
+            if (authError || !authenticated.user) {
+                return NextResponse.json({ message: 'Sessão inválida. Faz login novamente.' }, { status: 401 });
+            }
+            authenticatedUserId = authenticated.user.id;
+        }
+
         const body = await request.json();
         const {
             amount,
@@ -25,6 +44,7 @@ export async function POST(request: Request) {
             proofUrl,
             receiptRequired
         } = body;
+        const appAttribution = sanitizeAttribution(body?.appAttribution);
 
         const normalizedAmount = Number(amount);
         if (!Number.isFinite(normalizedAmount) || normalizedAmount < 1) {
@@ -58,13 +78,10 @@ export async function POST(request: Request) {
         const finalName = billing.name;
         const finalEmail = billing.email;
 
-        if (!supabaseServer) {
-            throw new Error("Supabase não configurado");
-        }
-
         const { data, error } = await supabaseServer
             .from('donations')
             .insert({
+                user_id: authenticatedUserId,
                 amount_cents: Math.round(normalizedAmount * 100),
                 currency: 'EUR',
                 method: 'bank_transfer',
@@ -83,6 +100,7 @@ export async function POST(request: Request) {
                     provider: 'bank_transfer',
                     donorMessage: donorMessage?.trim() || null,
                     taxIdRequested: billing.taxIdRequested,
+                    ...(appAttribution ? { app: appAttribution } : {}),
                 },
             })
             .select()
@@ -108,8 +126,9 @@ export async function POST(request: Request) {
         }
 
         return NextResponse.json({ success: true, donation: data });
-    } catch (err: any) {
+    } catch (err: unknown) {
         console.error('Erro em /api/donations/manual:', err);
-        return NextResponse.json({ message: err.message || "Erro interno" }, { status: 500 });
+        const message = err instanceof Error && err.message ? err.message : "Erro interno";
+        return NextResponse.json({ message }, { status: 500 });
     }
 }

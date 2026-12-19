@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import AdminTable from '../../../components/admin/AdminTable';
+import MonthlyDonations from './MonthlyDonations';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import {
   Search,
@@ -45,6 +46,7 @@ type DonationRow = {
 
 type StatusFilter = 'all' | 'pending_verification' | 'succeeded' | 'failed' | 'pending' | 'canceled';
 type ReceiptFilter = 'all' | 'pending' | 'sent' | 'not_required';
+type KindFilter = 'all' | 'once' | 'monthly';
 type MethodFilter = 'all' | 'bank_transfer' | 'stripe_card' | 'stripe_apple_pay' | 'pix' | 'mbway' | 'multibanco';
 
 const formatCurrency = (cents: number, currency = 'EUR') =>
@@ -85,6 +87,7 @@ const methodLabel = (item: DonationRow) => {
   if (reduniqMethod.includes('mbway')) return 'MB WAY';
   if (reduniqMethod.includes('multibanco')) return 'Multibanco';
   if (reduniqMethod.includes('pix')) return 'PIX';
+  if (reduniqMethod.includes('apple')) return 'Apple Pay';
   if (reduniqMethod.includes('card')) return 'Cartão (Reduniq)';
   if (raw === 'stripe_card') return 'Cartão';
   if (raw === 'stripe_apple_pay') return 'Apple Pay';
@@ -110,6 +113,8 @@ const getReceiptDataState = (item: DonationRow) => {
 };
 
 export default function AdminDonationsPage() {
+  const [view, setView] = useState<'todos' | 'mensais'>('todos');
+  const [openMonthly, setOpenMonthly] = useState<string | null>(null);
   const [rows, setRows] = useState<DonationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,15 +123,25 @@ export default function AdminDonationsPage() {
     status: StatusFilter;
     receipt_status: ReceiptFilter;
     method: MethodFilter;
+    kind: KindFilter;
     search: string;
     with_proof: boolean;
   }>({
     status: 'all',
     receipt_status: 'all',
     method: 'all',
+    kind: 'all',
     search: '',
     with_proof: false,
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('ver') === 'mensais') setView('mensais');
+    // Ligação vinda das Transações: mostra só esse donativo.
+    const id = params.get('id');
+    if (id) setFilters((prev) => ({ ...prev, search: id }));
+  }, []);
 
   const load = async () => {
     setLoading(true);
@@ -140,6 +155,7 @@ export default function AdminDonationsPage() {
       if (filters.status !== 'all') params.set('status', filters.status);
       if (filters.receipt_status !== 'all') params.set('receipt_status', filters.receipt_status);
       if (filters.method !== 'all') params.set('method', filters.method);
+      if (filters.kind !== 'all') params.set('kind', filters.kind);
       if (filters.with_proof) params.set('with_proof', 'true');
 
       const res = await fetch(`/api/admin/donations?${params.toString()}`, {
@@ -164,7 +180,7 @@ export default function AdminDonationsPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.status, filters.receipt_status, filters.method, filters.with_proof]);
+  }, [filters.status, filters.receipt_status, filters.method, filters.kind, filters.with_proof]);
 
   const patchDonation = async (id: string, payload: Record<string, any>) => {
     setActionLoading(id);
@@ -344,6 +360,15 @@ export default function AdminDonationsPage() {
       render: (item: DonationRow) => (
         <div className="text-xs">
           <p className="font-medium">{methodLabel(item)}</p>
+          {item.metadata?.donation_subscription_id && (
+            <button
+              type="button"
+              onClick={() => { setOpenMonthly(item.metadata?.donation_subscription_id); setView('mensais'); }}
+              className="my-1 block rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100"
+            >
+              Mensal, ver histórico
+            </button>
+          )}
           {item.proof_url ? (
             <a
               href={item.proof_url}
@@ -362,7 +387,22 @@ export default function AdminDonationsPage() {
   ];
 
   return (
-    <AdminLayout title="Gestão de Doações" isLoading={loading}>
+    <AdminLayout title="Gestão de Doações" isLoading={loading && view === 'todos'}>
+      <div className="mb-6 inline-flex rounded-xl bg-gray-100 p-1">
+        {([['todos', 'Todos os donativos'], ['mensais', 'Mensais']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={view === id}
+            onClick={() => { setOpenMonthly(null); setView(id); }}
+            className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors ${view === id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'mensais' ? <MonthlyDonations initialId={openMonthly} /> : <>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3">
           <div className="w-10 h-10 bg-garabandal-gold/10 rounded-xl flex items-center justify-center text-garabandal-gold">
@@ -439,6 +479,17 @@ export default function AdminDonationsPage() {
           <option value="pix">PIX</option>
           <option value="mbway">MB WAY</option>
           <option value="multibanco">Multibanco</option>
+        </select>
+
+        <select
+          aria-label="Frequência"
+          className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 outline-none"
+          value={filters.kind}
+          onChange={(e) => setFilters((prev) => ({ ...prev, kind: e.target.value as KindFilter }))}
+        >
+          <option value="all">Frequência: Todas</option>
+          <option value="once">Uma vez</option>
+          <option value="monthly">Mensal</option>
         </select>
 
         <label className="text-xs font-semibold text-gray-600 inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50">
@@ -544,6 +595,7 @@ export default function AdminDonationsPage() {
       />
 
       {error && <p className="text-red-600 mt-4 text-center font-bold">{error}</p>}
+      </>}
     </AdminLayout>
   );
 }

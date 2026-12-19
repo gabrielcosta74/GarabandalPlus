@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { sanitizeAttribution } from '../../../lib/app-donation-attribution';
 
 export const runtime = 'nodejs';
 
@@ -41,6 +42,8 @@ const bodySchema = z.object({
   donorMessage: z.string().trim().optional().nullable(),
   receiptRequired: z.boolean().optional().default(false),
   referralCode: z.string().trim().optional(),
+  // Donativos que vêm da app: validado de novo em sanitizeAttribution.
+  appAttribution: z.unknown().optional(),
 });
 
 export async function POST(request: Request) {
@@ -149,13 +152,31 @@ export async function POST(request: Request) {
       data.receiptRequired = billing.taxIdRequested;
     }
 
+    // Never trust a donation userId supplied by the client. Only a verified session
+    // may associate the donation with an account; guests remain supported.
+    let checkoutUserId = userId;
+    if (type === 'donation') {
+      checkoutUserId = undefined;
+      const accessToken = (request.headers.get('authorization') || '').match(/^Bearer +(.+)$/i)?.[1]?.trim();
+      if (accessToken) {
+        if (!supabaseServer) {
+          return NextResponse.json({ message: 'Serviço indisponível.' }, { status: 503 });
+        }
+        const { data: authenticated, error: authError } = await supabaseServer.auth.getUser(accessToken);
+        if (authError || !authenticated.user) {
+          return NextResponse.json({ message: 'Sessão inválida. Faz login novamente.' }, { status: 401 });
+        }
+        checkoutUserId = authenticated.user.id;
+      }
+    }
+
     // 2. Create Session (Stripe or Reduniq)
     // createCheckoutSession handles URLs internally based on type and provider
     const checkoutUrl = await createCheckoutSession({
       amount: data.amount,
       type: type,
       locale,
-      userId: userId,
+      userId: checkoutUserId,
       provider: provider, // Passed through
       orderRef,
       reduniqSolution: data.reduniqSolution,
@@ -170,6 +191,7 @@ export async function POST(request: Request) {
       donorNif: data.donorNif,
       donorMessage: data.donorMessage,
       receiptRequired: data.receiptRequired,
+      appAttribution: type === 'donation' ? sanitizeAttribution(data.appAttribution) : null,
     });
 
     if (!checkoutUrl) {

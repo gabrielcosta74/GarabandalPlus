@@ -4,6 +4,16 @@ import { verifyAdmin } from '../../../../lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
+/** A Reduniq fica gravada como cartão ou PIX; o método verdadeiro está em `metadata.reduniq_method`. */
+const PAID_WITH: Record<string, string> = {
+    bank_transfer: 'method.eq.bank_transfer',
+    stripe_card: 'and(method.eq.stripe_card,or(metadata->>reduniq_method.is.null,metadata->>reduniq_method.ilike.*card*))',
+    stripe_apple_pay: 'method.eq.stripe_apple_pay,metadata->>reduniq_method.ilike.*apple*',
+    pix: 'method.eq.pix,metadata->>reduniq_method.ilike.*pix*',
+    mbway: 'metadata->>reduniq_method.ilike.*mbway*',
+    multibanco: 'metadata->>reduniq_method.ilike.*multibanco*',
+};
+
 export async function GET(req: Request) {
     const { authorized, error: authError } = await verifyAdmin(req);
     if (!authorized) {
@@ -20,6 +30,7 @@ export async function GET(req: Request) {
         const status = url.searchParams.get('status');
         const receiptStatus = url.searchParams.get('receipt_status');
         const method = url.searchParams.get('method');
+        const kind = url.searchParams.get('kind');
         const onlyWithProof = url.searchParams.get('with_proof') === 'true';
         const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '200', 10) || 200, 1), 500);
         const offset = Math.max(parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
@@ -37,8 +48,12 @@ export async function GET(req: Request) {
             query = query.eq('receipt_status', receiptStatus);
         }
         if (method && method !== 'all') {
-            query = query.eq('method', method as any);
+            const paidWith = PAID_WITH[method];
+            if (!paidWith) return NextResponse.json({ error: 'Método inválido.' }, { status: 400 });
+            query = query.or(paidWith);
         }
+        if (kind === 'monthly') query = query.not('metadata->>donation_subscription_id', 'is', null);
+        if (kind === 'once') query = query.is('metadata->>donation_subscription_id', null);
         if (onlyWithProof) {
             query = query.not('proof_url', 'is', null);
         }

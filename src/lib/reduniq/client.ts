@@ -12,6 +12,7 @@ type ReduniqInitParams = {
     action?: 100 | 101;
     mode?: 'redirect' | 'lightbox' | 'iframe' | 'webless';
     targetOriginUrl?: string;
+    tokenizeCard?: boolean;
 };
 
 type ReduniqInitResponse = {
@@ -205,6 +206,7 @@ export class ReduniqClient {
                 ...(params.notificationUrl ? { notificationUrl: params.notificationUrl } : {}),
                 ...(params.targetOriginUrl ? { targetOriginUrl: params.targetOriginUrl } : {}),
                 ...(params.languageCode ? { languageCode: params.languageCode } : {}),
+                ...(params.tokenizeCard ? { payToken: { action: 500, shared: 0 } } : {}),
                 privateData: [
                     { name: 'orderRef', value: params.orderRef }
                 ],
@@ -254,6 +256,44 @@ export class ReduniqClient {
         };
 
         return await this.post(payload);
+    }
+
+    async createRecurringPayment(params: { amountCents: number; orderRef: string; tokenId: string; startDate: string; description?: string; notificationUrl?: string }): Promise<PostResult> {
+        return this.post({
+            method: 'createRecurringPayment',
+            api: { username: this.username, password: this.secret },
+            payment: { amount: params.amountCents, action: 101, description: params.description ?? 'Rezar+ - renovação mensal de teste' },
+            order: { ref: params.orderRef },
+            recurring: { action: 600, startDate: params.startDate, intervalUnit: 'month', intervalCount: 1 },
+            payToken: { id: params.tokenId },
+            ...(params.notificationUrl ? { notificationUrl: params.notificationUrl } : {}),
+            languageCode: 'por',
+        });
+    }
+
+    async getRecurringPayment(id: string): Promise<PostResult> {
+        return this.post({
+            method: 'getRecurringPayment',
+            api: { username: this.username, password: this.secret },
+            recurring: { id, action: 601 },
+        });
+    }
+
+    async disableRecurringPayment(id: string): Promise<PostResult> {
+        return this.post({
+            method: 'disableRecurringPayment',
+            api: { username: this.username, password: this.secret },
+            recurring: { id, action: 602 },
+        });
+    }
+
+    /** Apaga na Reduniq o cartão guardado. */
+    async disablePaymentToken(id: string): Promise<PostResult> {
+        return this.post({
+            method: 'disablePaymentToken',
+            api: { username: this.username, password: this.secret },
+            payToken: { id, action: 502 },
+        });
     }
 
     async doCapture(params: {

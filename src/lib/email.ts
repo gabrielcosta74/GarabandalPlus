@@ -5,6 +5,7 @@ import {
   renderMemberReceiptEmail,
   renderMemberDiplomaEmail,
   renderDonationReceiptEmail,
+  renderDonationMonthlyEmail,
   renderQuotaReminderEmail,
   renderPilgrimagePaymentReminderEmail,
   renderFactPtFiscalDocumentEmail,
@@ -41,6 +42,7 @@ import {
   MemberReceiptInput,
   MemberDiplomaInput,
   DonationReceiptInput,
+  DonationMonthlyEmailInput,
   QuotaReminderInput,
   PilgrimagePaymentReminderInput,
   FactPtFiscalDocumentRendererInput,
@@ -269,6 +271,23 @@ export const sendDonationReceiptEmail = async (payload: DonationReceiptInput) =>
   });
 };
 
+
+export const sendDonationMonthlyEmail = async (payload: DonationMonthlyEmailInput & { toEmail: string }) => {
+  if (!resendClient) {
+    console.warn('Resend nao configurado. Ignorar envio de email.');
+    return false;
+  }
+
+  const content = renderDonationMonthlyEmail(payload);
+  const { error } = await resendClient.emails.send({
+    from: notifyFrom,
+    to: [payload.toEmail],
+    subject: content.subject,
+    html: content.html,
+  });
+  if (error) throw new Error(error.message);
+  return true;
+};
 
 export const sendQuotaReminderEmail = async (payload: QuotaReminderInput) => {
   if (!resendClient) {

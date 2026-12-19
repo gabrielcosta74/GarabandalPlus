@@ -335,7 +335,9 @@ export async function handleDonationSuccess(ctx: PaymentHandlerContext) {
 
     // Notifications — guarded by ensureNotificationRecord so webhook retries don't duplicate.
     const notifRef = paymentReference || externalReference || '';
-    const notif = donorEmail && amountCents > 0
+    // Donativos mensais têm email próprio, com a ligação para cancelar.
+    const hasOwnEmail = (existingDonation?.metadata as any)?.recurring === true;
+    const notif = donorEmail && amountCents > 0 && !hasOwnEmail
         ? await ensureNotificationRecord(supabaseServer, { type: 'donation_paid', reference: notifRef, userId, email: donorEmail })
         : { shouldSend: false, recordId: null };
 

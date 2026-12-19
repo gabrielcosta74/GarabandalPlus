@@ -1,3 +1,4 @@
+import type { AppDonationAttribution } from './app-donation-attribution';
 import Stripe from 'stripe';
 import { supabaseServer } from './supabase';
 import { getAppUrl } from './config';
@@ -47,6 +48,8 @@ export type CheckoutPayload = {
   donorNif?: string | null;
   donorMessage?: string | null;
   receiptRequired?: boolean;
+  /** Pedido da app que levou a este donativo (ver app-donation-attribution.ts). */
+  appAttribution?: AppDonationAttribution | null;
 };
 
 type MemberSnapshot = {
@@ -122,6 +125,7 @@ export async function createCheckoutSession({
   donorNif,
   donorMessage,
   receiptRequired = false,
+  appAttribution = null,
 }: CheckoutPayload) {
   if (provider === 'stripe' && !stripe) throw new Error('Stripe não configurado.');
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Valor inválido.');
@@ -269,6 +273,7 @@ export async function createCheckoutSession({
               donorEmail: donorEmailValue || null,
               receiptRequired: !!receiptRequired,
               taxIdRequested: !!receiptRequired,
+              ...(appAttribution ? { app: appAttribution } : {}),
             },
       });
       if (donationError) throw donationError;
