@@ -273,7 +273,11 @@ export default function ThankYouPage() {
 
   // Renewals, and any fee opened from the app that is not a completed first payment.
   if (type === 'membership' && isReduniq && (isRenewal || (fromApp && !isReduniqSuccess))) {
-    const state = isReduniqFailed ? 'failed' : isReduniqSuccess ? 'paid' : isReduniqPending ? 'pending' : 'confirming';
+    // An error of ours after Reduniq accepted the payment is not a failed payment: never invite to pay twice.
+    const settled = reduniqConfirmStatus === 'done' || reduniqConfirmStatus === 'failed';
+    const state = isReduniqSuccess ? 'paid'
+      : !settled ? 'confirming'
+        : reduniqTxStatus === '3' || hasFailedReturnStatus ? 'failed' : 'pending';
     return <QuotaReturn fromApp={fromApp} locale={locale} quotaPath={isEn ? '/en/member/quota' : '/member/quota'} state={state} />;
   }
 

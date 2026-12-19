@@ -12,7 +12,7 @@ const COPY = {
   pt: {
     confirming: { title: 'A confirmar o pagamento', text: '' },
     paid: { title: 'Quota renovada', text: 'Obrigado por continuar connosco.' },
-    pending: { title: 'A aguardar o pagamento', text: 'A quota é renovada assim que o pagamento chegar.' },
+    pending: { title: 'Pagamento por confirmar', text: 'A quota fica em dia assim que o pagamento for confirmado. Não precisa de pagar outra vez.' },
     failed: { title: 'Pagamento não concluído', text: 'A sua quota não mudou. Pode tentar novamente.' },
     app: 'Voltar à app',
     site: 'Ver a minha quota',
@@ -20,7 +20,7 @@ const COPY = {
   en: {
     confirming: { title: 'Confirming your payment', text: '' },
     paid: { title: 'Annual fee renewed', text: 'Thank you for staying with us.' },
-    pending: { title: 'Waiting for your payment', text: 'Your fee is renewed as soon as the payment arrives.' },
+    pending: { title: 'Payment being confirmed', text: 'Your fee is up to date as soon as the payment is confirmed. There is no need to pay again.' },
     failed: { title: 'Payment not completed', text: 'Your fee has not changed. You can try again.' },
     app: 'Back to the app',
     site: 'View my annual fee',
