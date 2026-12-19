@@ -47,7 +47,7 @@ const confirm = (paymentDate?: Date) => handleMembershipSuccess({
 describe('membership payment and due date', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2026-12-19T12:00:00Z'), toFake: ['Date'] });
-    Object.assign(payment, { id: 'p1', estado: 'pendente', data_pagamento: '2026-12-19', email_notificado_at: 'sent', notes: null });
+    Object.assign(payment, { id: 'p1', estado: 'pendente', data_pagamento: '2026-12-19', email_notificado_at: 'sent', notes: '[locale:en] [renewal]' });
     Object.assign(member, { id: 'member-1', numero_socio: 40, is_membro: true, estado_quota: 'pago', proxima_quota: '2027-01-31', data_adesao: '2023-01-01', diploma_enviado_at: 'sent' });
     return () => { vi.useRealTimers(); };
   });
@@ -61,8 +61,16 @@ describe('membership payment and due date', () => {
     expect(member.proxima_quota).toBe('2028-01-31');
   });
 
+  it('leaves a first payment in December due in January, however often it is confirmed', async () => {
+    payment.notes = null;
+    Object.assign(member, { is_membro: false, estado_quota: 'pendente', proxima_quota: null });
+    await confirm();
+    await confirm(new Date('2026-12-19T11:58:00Z'));
+    expect(member.proxima_quota).toBe('2027-01-31');
+  });
+
   it('does not extend the fee when an older paid payment is confirmed again', async () => {
-    Object.assign(payment, { estado: 'pago', data_pagamento: '2026-10-05' });
+    Object.assign(payment, { estado: 'pago', data_pagamento: '2026-10-05', notes: null });
     await confirm();
     expect(member.proxima_quota).toBe('2027-01-31');
   });

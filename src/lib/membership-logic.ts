@@ -3,30 +3,46 @@
  * Extracted for testing purposes.
  */
 
+import { isPaidStatus } from './membership-status';
+
 // 1. Calculate Next Quota Date
-// Rule: the fee runs until Jan 31 of the year after the payment. Renewals open on Dec 1,
-// so a December payment already pays for the following year (Dec 2026 -> Jan 31, 2028).
-// It depends only on the payment date, never on the current due date: the webhook, the
-// thank-you page and the reconciliation can all process the same payment.
-export const calculateNextQuotaDate = (paymentDate: Date = new Date()) => {
-    const paidInDecember = paymentDate.getUTCMonth() === 11;
-    const feeYear = paymentDate.getUTCFullYear() + (paidInDecember ? 1 : 0);
+// Rule: the fee runs until Jan 31 of the year after the payment. Renewals open on Dec 1:
+// a December payment counts for the following year (Dec 2026 -> Jan 31, 2028) only when the
+// current fee was already paid. Anyone joining or returning in December pays the fee that is
+// running, and renews in January like everyone else.
+export const calculateNextQuotaDate = (paymentDate: Date = new Date(), isRenewal = false) => {
+    const paysNextYear = isRenewal && paymentDate.getUTCMonth() === 11;
+    const feeYear = paymentDate.getUTCFullYear() + (paysNextYear ? 1 : 0);
     return new Date(Date.UTC(feeYear + 1, 0, 31));
 };
 
-// First payments confirmed online before this day were sold as valid until Jan 31, 2027.
-const DECEMBER_RULE_START = Date.UTC(2026, 11, 14);
+// 1a. Whether the fee running on that day is already paid, so a new payment is a renewal.
+export const hasPaidCurrentFee = (
+    member: { is_membro?: boolean | null; estado_quota?: string | null; proxima_quota?: string | null } | null | undefined,
+    onDate: Date = new Date(),
+) => {
+    if (!member?.is_membro || !isPaidStatus(member.estado_quota) || !member.proxima_quota) return false;
+    return new Date(member.proxima_quota).getTime() >= calculateNextQuotaDate(onDate).getTime();
+};
+
+// Decided when the payment page opens and kept in the payment notes: the webhook, the
+// thank-you page and the reconciliation can all confirm the same payment, in any order,
+// and by then the member row may already have changed.
+export const RENEWAL_NOTE = '[renewal]';
+export const isRenewalNote = (notes?: string | null) => String(notes ?? '').includes(RENEWAL_NOTE);
 
 // 1b. Due date after an online payment is confirmed. The same payment can be confirmed again
 // months later (an old thank-you page reopened): it must neither extend nor shorten the fee.
 export const resolveQuotaDateAfterPayment = ({
     gatewayDate,
+    isRenewal,
     alreadyPaid,
     recordedDate,
     currentDueDate,
     now = new Date(),
 }: {
     gatewayDate?: Date | null;
+    isRenewal: boolean;
     /** The payment row was already marked as paid before this confirmation. */
     alreadyPaid: boolean;
     recordedDate?: string | null;
@@ -36,10 +52,7 @@ export const resolveQuotaDateAfterPayment = ({
     const recorded = alreadyPaid && recordedDate ? new Date(recordedDate) : null;
     const paymentDate = gatewayDate
         ?? (recorded && !Number.isNaN(recorded.getTime()) ? recorded : now);
-    const confirmedUnderOldRule = alreadyPaid && paymentDate.getTime() < DECEMBER_RULE_START;
-    const next = confirmedUnderOldRule
-        ? new Date(Date.UTC(paymentDate.getUTCFullYear() + 1, 0, 31))
-        : calculateNextQuotaDate(paymentDate);
+    const next = calculateNextQuotaDate(paymentDate, isRenewal);
     const current = currentDueDate ? new Date(currentDueDate) : null;
     return current && current.getTime() > next.getTime() ? current : next;
 };

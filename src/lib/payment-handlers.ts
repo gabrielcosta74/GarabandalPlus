@@ -9,7 +9,7 @@ import { ensureNotificationRecord, markNotificationSent } from './email-notifica
 import { processPaidStoreOrder } from './store-orders';
 import { generateMemberDiplomaPdf } from './member-diploma';
 import { createAdminNotification } from './admin-notifications';
-import { resolveQuotaDateAfterPayment } from './membership-logic';
+import { isRenewalNote, resolveQuotaDateAfterPayment } from './membership-logic';
 import { isPaidStatus } from './membership-status';
 import { getNextMemberNumber } from './membership-db';
 import { sendMarketingEmail } from './marketing-email';
@@ -365,7 +365,7 @@ export async function handleMembershipSuccess(ctx: PaymentHandlerContext) {
     const userId = metadata.userId || null;
 
     // Read before the update below marks it as paid: a repeated confirmation must not move the due date.
-    const { data: previousPayment } = await supabaseServer.from('pagamentos_quotas').select('estado, data_pagamento')
+    const { data: previousPayment } = await supabaseServer.from('pagamentos_quotas').select('estado, data_pagamento, notes')
         .match(externalReference ? { external_reference: externalReference } : { payment_intent_id: paymentReference })
         .maybeSingle();
 
@@ -401,6 +401,7 @@ export async function handleMembershipSuccess(ctx: PaymentHandlerContext) {
         const paymentDate = ctx.paymentDate || new Date();
         const nextQuotaDate = resolveQuotaDateAfterPayment({
             gatewayDate: ctx.paymentDate,
+            isRenewal: isRenewalNote(previousPayment?.notes),
             alreadyPaid: isPaidStatus(previousPayment?.estado),
             recordedDate: previousPayment?.data_pagamento,
             currentDueDate: membro?.proxima_quota,

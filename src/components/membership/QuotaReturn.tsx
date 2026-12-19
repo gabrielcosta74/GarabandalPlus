@@ -1,0 +1,58 @@
+"use client";
+
+import Link from 'next/link';
+import { Check, Clock, Loader2, X } from 'lucide-react';
+
+/** `/quota` in the mobile app. */
+const APP_QUOTA_URL = 'garabandalmembros://quota';
+
+type QuotaReturnState = 'confirming' | 'paid' | 'pending' | 'failed';
+
+const COPY = {
+  pt: {
+    confirming: { title: 'A confirmar o pagamento', text: '' },
+    paid: { title: 'Quota renovada', text: 'Obrigado por continuar connosco.' },
+    pending: { title: 'A aguardar o pagamento', text: 'A quota é renovada assim que o pagamento chegar.' },
+    failed: { title: 'Pagamento não concluído', text: 'A sua quota não mudou. Pode tentar novamente.' },
+    app: 'Voltar à app',
+    site: 'Ver a minha quota',
+  },
+  en: {
+    confirming: { title: 'Confirming your payment', text: '' },
+    paid: { title: 'Annual fee renewed', text: 'Thank you for staying with us.' },
+    pending: { title: 'Waiting for your payment', text: 'Your fee is renewed as soon as the payment arrives.' },
+    failed: { title: 'Payment not completed', text: 'Your fee has not changed. You can try again.' },
+    app: 'Back to the app',
+    site: 'View my annual fee',
+  },
+};
+
+const ICONS = { confirming: Loader2, paid: Check, pending: Clock, failed: X };
+
+/** Where the payment page returns after a renewal, or after paying from the app. */
+export default function QuotaReturn({ fromApp, locale, quotaPath, state }: {
+  fromApp: boolean;
+  locale: 'pt' | 'en';
+  quotaPath: string;
+  state: QuotaReturnState;
+}) {
+  const copy = COPY[locale];
+  const { title, text } = copy[state];
+  const Icon = ICONS[state];
+  const button = 'mt-8 flex h-12 w-full items-center justify-center rounded-full bg-white px-6 text-base font-semibold !text-black';
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#0C0D10] p-6 text-center text-white">
+      <div aria-live="polite" className="w-full max-w-sm">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/10">
+          <Icon aria-hidden="true" className={`h-8 w-8 ${state === 'confirming' ? 'animate-spin' : ''}`} />
+        </div>
+        <h1 className="mt-6 text-2xl font-bold">{title}</h1>
+        {text ? <p className="mt-2 text-base text-white/70">{text}</p> : null}
+        {state === 'confirming' ? null : fromApp
+          ? <a className={button} href={APP_QUOTA_URL}>{copy.app}</a>
+          : <Link className={button} href={quotaPath}>{copy.site}</Link>}
+      </div>
+    </main>
+  );
+}
