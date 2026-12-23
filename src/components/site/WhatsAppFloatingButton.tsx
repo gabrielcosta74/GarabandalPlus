@@ -55,6 +55,9 @@ export default function WhatsAppFloatingButton() {
     // Hide on CMS article/page reading views, per request.
     if (pathname && isCmsReadingPage(pathname)) return null;
 
+    // No telemóvel, o carrinho tem a barra do total e a sua própria ligação de ajuda.
+    const isCheckout = pathname?.endsWith('/checkout');
+
     return (
         <a
             href={`https://wa.me/${WHATSAPP_NUMBER}`}
@@ -68,7 +71,7 @@ export default function WhatsAppFloatingButton() {
             })}
             // Raised on mobile/tablet to clear the fixed MobileBottomNav (hidden at lg+).
             // z-40: above page content, but below modals/overlays (z-50+) and the mobile nav.
-            className="fixed right-5 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"
+            className={`${isCheckout ? 'max-lg:hidden ' : ''}fixed right-5 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2`}
         >
             <svg
                 xmlns="http://www.w3.org/2000/svg"

@@ -17,7 +17,7 @@ import WhatsAppFloatingButton from '../site/WhatsAppFloatingButton';
 import AppPromoPopup from '../promo/AppPromoPopup';
 import { PilgrimagePaymentAlertsProvider } from '../../contexts/PilgrimagePaymentAlertsContext';
 import PilgrimagePaymentAlerts from '../pilgrimage/PilgrimagePaymentAlerts';
-import { isFocusedRecoveryPath } from '../../lib/recovery-flow';
+import { isAuthPath, isFocusedRecoveryPath } from '../../lib/recovery-flow';
 
 export default function ClientLayout({
     children,
@@ -33,6 +33,7 @@ export default function ClientLayout({
     const isAdmin = pathname?.startsWith('/admin');
     const isEmbed = pathname?.startsWith('/embed');
     const isFocusedRecovery = isFocusedRecoveryPath(pathname);
+    const isAuth = isAuthPath(pathname);
     const isEarlyAccessLanding = pathname === '/acesso-antecipado' || pathname?.startsWith('/acesso-antecipado/');
     const isCheckinForm = pathname?.startsWith('/dados-check-in/');
     const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register)(?:\/|$)/.test(pathname || '');
@@ -40,9 +41,10 @@ export default function ClientLayout({
     const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
     // O convite da app para rezar juntos é uma página de ecrã inteiro, como a app.
     const isAppInvite = pathname?.startsWith('/rezar/') || pathname?.startsWith('/p/');
-    const suppressSenderPopup = isAdmin || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
-    const hideHeader = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
-    const hideFooter = isAdmin || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
+    const isStore = /^\/(?:loja|loja-online|en\/store)(?:\/|$)/.test(pathname || '');
+    const suppressSenderPopup = isAdmin || isStore || isAuth || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
+    const hideHeader = isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
+    const hideFooter = isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
 
     useEffect(() => {
         if (!suppressSenderPopup) return;
@@ -107,8 +109,8 @@ export default function ClientLayout({
                         {children}
                         {!hideFooter && <SiteFooter />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isCheckinForm && <CookieConsentBanner />}
-                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && <AppPromoPopup />}
-                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && <WhatsAppFloatingButton />}
+                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && !isAuth && <AppPromoPopup />}
+                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && !isAuth && <WhatsAppFloatingButton />}
                     </CurrencyProvider>
                 </PilgrimagePaymentAlertsProvider>
             </AuthProvider>

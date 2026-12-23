@@ -199,18 +199,6 @@ export const FLOW_COPY = {
 export type FlowCopy = (typeof FLOW_COPY)['pt'] | (typeof FLOW_COPY)['en'];
 export type MethodId = keyof (typeof FLOW_COPY)['pt']['payment']['methods'];
 
-/**
- * Página da Reduniq de cada método (`payment.solution`). Testados na conta do
- * Apostolado em 2026-12-16. Se um for recusado, o servidor abre a lista geral.
- */
-export const REDUNIQ_SOLUTIONS: Partial<Record<MethodId, number>> = {
-    reduniq_mbway: 110,
-    reduniq_multibanco: 111,
-    reduniq_apple_pay: 115,
-    reduniq_pix: 116,
-    reduniq_card: 117,
-};
-
 type Methods = { main: MethodId[]; more: MethodId[]; usual: MethodId };
 
 const BY_COUNTRY: Record<string, Methods> = {

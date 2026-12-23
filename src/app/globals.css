@@ -739,3 +739,25 @@ html.cc-done #cookie-consent {
 .admin-nav-scroll:hover::-webkit-scrollbar-thumb {
   background: #cbd5e1;
 }
+
+/* Carrinho: passos, quantidades e totais. Só transform e opacity, para ser fluido no telemóvel. */
+@keyframes checkout-step {
+  from { opacity: 0; transform: translate3d(var(--checkout-from, 28px), 0, 0); }
+}
+
+@keyframes checkout-roll {
+  from { opacity: 0; transform: translate3d(0, var(--checkout-roll, 60%), 0); }
+}
+
+.checkout-step { animation: checkout-step 480ms cubic-bezier(0.22, 1, 0.36, 1); }
+.checkout-roll { display: inline-block; animation: checkout-roll 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .checkout-step,
+  .checkout-roll { animation: none; }
+}
+
+/* Paisagem de entrar e criar conta: assenta devagar ao abrir. */
+@keyframes auth-photo { from { transform: scale(1.06); } }
+.auth-photo { animation: auth-photo 1800ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .auth-photo { animation: none; } }

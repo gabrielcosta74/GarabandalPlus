@@ -13,6 +13,11 @@ const FOCUSED_RECOVERY_PATHS = new Set([
   '/en/auth/update-password',
 ]);
 
+/** Entrar e criar conta ocupam o ecrã todo, sem o menu do site. */
+export function isAuthPath(pathname: string | null | undefined) {
+  return /^\/(?:en\/)?(?:login|register)\/?$/.test(pathname || '');
+}
+
 export function isFocusedRecoveryPath(pathname: string | null | undefined) {
   if (!pathname) return false;
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;

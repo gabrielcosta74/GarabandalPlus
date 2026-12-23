@@ -241,9 +241,9 @@ export default function UpdatePasswordFlow({
         subtitle={isEn ? 'This should only take a moment.' : 'Isto deverá demorar apenas um instante.'}
         align="center"
       >
-        <div role="status" aria-live="polite" className="flex min-h-32 flex-col items-center justify-center gap-4 text-slate-600">
-          <Loader2 className="h-8 w-8 animate-spin text-amber-600" aria-hidden="true" />
-          <span className="text-sm font-bold">{isEn ? 'Validating secure access…' : 'A validar o acesso seguro…'}</span>
+        <div role="status" aria-live="polite" className="flex min-h-32 flex-col items-center justify-center gap-4 text-muted">
+          <Loader2 className="h-8 w-8 animate-spin text-brand" aria-hidden="true" />
+          <span className="text-[15px]">{isEn ? 'Validating secure access…' : 'A validar o acesso seguro…'}</span>
         </div>
       </RecoveryShell>
     );
@@ -260,7 +260,7 @@ export default function UpdatePasswordFlow({
           : 'Use o código de 6 dígitos do mesmo email ou peça um novo.'}
         showHelp
       >
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-950">
+        <div className="rounded-xl bg-ink/[0.05] px-5 py-4 text-[17px] leading-relaxed">
           {isEn
             ? 'Some email services open secure links before you do. Your code still works.'
             : 'Alguns serviços de email abrem links seguros antes de si. O seu código continua a funcionar.'}
@@ -290,7 +290,7 @@ export default function UpdatePasswordFlow({
       >
         <form onSubmit={verifyCode} noValidate>
           {error && (
-            <div role="alert" className="mb-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-5 text-red-800">
+            <div role="alert" className="mb-5 flex gap-3 rounded-xl bg-red-50 px-5 py-4 text-[17px] font-semibold leading-relaxed text-red-900">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
@@ -298,7 +298,7 @@ export default function UpdatePasswordFlow({
 
           {editingEmail ? (
             <div className="mb-5">
-              <label htmlFor="code-email" className="mb-2 block text-sm font-extrabold text-slate-800">Email</label>
+              <label htmlFor="code-email" className="mb-2 block text-[15px] font-semibold">Email</label>
               <input
                 id="code-email"
                 type="email"
@@ -311,20 +311,20 @@ export default function UpdatePasswordFlow({
               />
             </div>
           ) : (
-            <div className="mb-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <Mail className="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
-              <p className="min-w-0 flex-1 break-all text-sm font-extrabold text-slate-800">{normalizedEmail}</p>
+            <div className="mb-5 flex items-center gap-3 rounded-2xl bg-ink/[0.05] px-5 py-3">
+              <Mail className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+              <p className="min-w-0 flex-1 break-all text-[17px] font-semibold">{normalizedEmail}</p>
               <button
                 type="button"
                 onClick={() => setEditingEmail(true)}
-                className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-bold text-slate-600 hover:text-slate-950"
+                className="min-h-11 shrink-0 rounded-xl px-2 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
               >
                 {isEn ? 'Change' : 'Alterar'}
               </button>
             </div>
           )}
 
-          <label htmlFor="recovery-code" className="mb-2 block text-sm font-extrabold text-slate-800">
+          <label htmlFor="recovery-code" className="mb-2 block text-[15px] font-semibold">
             {isEn ? '6-digit code' : 'Código de 6 dígitos'}
           </label>
           <input
@@ -344,7 +344,7 @@ export default function UpdatePasswordFlow({
             autoFocus
             enterKeyHint="done"
             aria-invalid={Boolean(error)}
-            className={`${recoveryInputClassName} text-center font-mono text-[28px] font-black tracking-[0.28em]`}
+            className={`${recoveryInputClassName} h-16! text-center text-[28px]! font-semibold tabular-nums tracking-[0.28em]`}
           />
 
           <button type="submit" disabled={!codeFormCanSubmit} className={`${recoveryPrimaryButtonClassName} mt-5`}>
@@ -358,7 +358,7 @@ export default function UpdatePasswordFlow({
           <button
             type="button"
             onClick={() => router.push(requestPath)}
-            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-sm font-bold text-slate-600 hover:text-slate-950"
+            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
           >
             {isEn ? 'Send a new code' : 'Enviar novo código'}
           </button>
@@ -377,7 +377,7 @@ export default function UpdatePasswordFlow({
         align="center"
       >
         <div className="mb-7 flex justify-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand/10 text-brand">
             <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
           </span>
         </div>
@@ -398,13 +398,13 @@ export default function UpdatePasswordFlow({
     >
       <form onSubmit={updatePassword} noValidate>
         {error && (
-          <div role="alert" className="mb-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-5 text-red-800">
+          <div role="alert" className="mb-5 flex gap-3 rounded-xl bg-red-50 px-5 py-4 text-[17px] font-semibold leading-relaxed text-red-900">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        <label htmlFor="new-password" className="mb-2 block text-sm font-extrabold text-slate-800">
+        <label htmlFor="new-password" className="mb-2 block text-[15px] font-semibold">
           {isEn ? 'New password' : 'Nova password'}
         </label>
         <div className="relative">
@@ -421,7 +421,7 @@ export default function UpdatePasswordFlow({
           <button
             type="button"
             onClick={() => setShowPassword((current) => !current)}
-            className="absolute inset-y-0 right-1 flex min-w-24 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-extrabold text-slate-600 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            className="absolute inset-y-0 right-1 flex min-w-24 items-center justify-center gap-1.5 rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
             aria-label={showPassword
               ? (isEn ? 'Hide password' : 'Ocultar password')
               : (isEn ? 'Show password' : 'Mostrar password')}
@@ -430,12 +430,12 @@ export default function UpdatePasswordFlow({
             {showPassword ? (isEn ? 'Hide' : 'Ocultar') : (isEn ? 'Show' : 'Mostrar')}
           </button>
         </div>
-        <p id="password-requirement" className={`mt-2 flex items-center gap-2 text-sm font-semibold ${passwordIsValid ? 'text-emerald-700' : 'text-slate-500'}`}>
+        <p id="password-requirement" className={`mt-2 flex items-center gap-2 text-[15px] ${passwordIsValid ? 'font-semibold text-brand-700' : 'text-muted'}`}>
           <LockKeyhole className="h-4 w-4" aria-hidden="true" />
           {isEn ? 'At least 8 characters' : 'Pelo menos 8 caracteres'}
         </p>
 
-        <label htmlFor="confirm-password" className="mb-2 mt-5 block text-sm font-extrabold text-slate-800">
+        <label htmlFor="confirm-password" className="mb-2 mt-5 block text-[15px] font-semibold">
           {isEn ? 'Confirm new password' : 'Confirmar nova password'}
         </label>
         <input
@@ -452,7 +452,7 @@ export default function UpdatePasswordFlow({
           aria-describedby="password-match-requirement"
           className={recoveryInputClassName}
         />
-        <p id="password-match-requirement" className={`mt-2 flex items-center gap-2 text-sm font-semibold ${passwordsMatch ? 'text-emerald-700' : 'text-slate-500'}`}>
+        <p id="password-match-requirement" className={`mt-2 flex items-center gap-2 text-[15px] ${passwordsMatch ? 'font-semibold text-brand-700' : 'text-muted'}`}>
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           {passwordsMatch
             ? (isEn ? 'Passwords match' : 'As passwords coincidem')

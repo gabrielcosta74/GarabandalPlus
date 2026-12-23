@@ -4,6 +4,7 @@ import { supabaseServer } from '../../../lib/supabase';
 import { buildProductPath } from '../../../lib/slug';
 import { inferIsDigitalProduct } from '../../../lib/product-kind';
 import { getPortugueseProductDescriptionFallback, localizeStoreProductText } from '../../../lib/store-i18n';
+import { getBookLanguages, getProductSeo } from '../../../lib/store-seo';
 import { getAdditionalProductImageUrls, toAbsoluteStoreImageUrl } from '../../../lib/store-merchandising';
 import {
   buildMerchantReturnPolicy,
@@ -150,10 +151,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     // Build rich title
     const typePrefix = isBook && isDigital ? 'Livro Digital' : isBook ? 'Livro' : isDigital ? 'Produto Digital' : 'Artigo Religioso';
-    const title = `${data.name} — ${typePrefix} | Apostolado de Garabandal`;
+    const seo = getProductSeo(data.product_id, 'pt');
+    const title = seo?.title ?? `${data.name} — ${typePrefix} | Apostolado de Garabandal`;
 
     // Build rich description using product fields
-    const description = buildProductSeoDescription(data, typePrefix, isBook, isDigital);
+    const description = seo?.description ?? buildProductSeoDescription(data, typePrefix, isBook, isDigital);
     const englishName = localizeStoreProductText(data, 'en').name;
 
     // Build keywords
@@ -184,7 +186,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       : [{ url: `${APP_URL}/opengraph-image`, width: 1200, height: 630, alt: title }];
 
     return {
-      title,
+      // `absolute`: a marca já vem no título, o modelo do site repetia-a.
+      title: { absolute: title },
       description,
       keywords,
       alternates: {
@@ -275,7 +278,7 @@ export default async function LojaProdutoLayout({ children, params }: Props) {
     }),
     url: productUrl,
     category: product.category || undefined,
-    inLanguage: 'pt-BR',
+    inLanguage: getBookLanguages(product.product_id) ?? 'pt-BR',
     ...buildProductReviewStructuredData(meta, product.name),
     seller: {
       '@type': ['Organization', 'NGO'],

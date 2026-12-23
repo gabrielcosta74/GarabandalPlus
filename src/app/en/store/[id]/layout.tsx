@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { APP_URL } from '../../../../lib/config';
 import { buildProductPath } from '../../../../lib/slug';
+import { getAdditionalProductImageUrls, toAbsoluteStoreImageUrl } from '../../../../lib/store-merchandising';
+import { getBookLanguages, getProductSeo } from '../../../../lib/store-seo';
 import { fetchProductForPage } from '../../../loja/[id]/page';
 import {
   buildMerchantReturnPolicy,
@@ -33,16 +35,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? buildProductPath(product.id, (product as any).name_pt || product.name, 'pt')
     : `/loja/${id}`;
 
-  const title = product?.name
+  const seo = product?.id ? getProductSeo(product.id, 'en') : null;
+  const title = seo?.title ?? (product?.name
     ? `${product.name} | Garabandal Apostolate Store`
-    : 'Product | Garabandal Apostolate Store';
-  const description = product?.description
+    : 'Product | Garabandal Apostolate Store');
+  const description = seo?.description ?? (product?.description
     ? String(product.description).slice(0, 155)
-    : 'Books, rosaries and devotional items from the Garabandal Apostolate online store.';
+    : 'Books, rosaries and devotional items from the Garabandal Apostolate online store.');
   const image = getAbsoluteImageUrl(product?.image) || `${APP_URL}/opengraph-image`;
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -84,20 +87,36 @@ export default async function EnglishStoreProductLayout({ children, params }: Pr
   const isBook = product.type_id?.includes('book');
   const isDigital = !product.isPhysical;
 
+  const productImages = [
+    ...(product.image ? [getAbsoluteImageUrl(product.image)] : []),
+    ...getAdditionalProductImageUrls(product.id, product.metadata, product.image)
+      .map((image) => toAbsoluteStoreImageUrl(image, APP_URL)),
+  ].filter(Boolean);
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${APP_URL}/en` },
+      { '@type': 'ListItem', position: 2, name: 'Store', item: `${APP_URL}/en/store` },
+      { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
+    ],
+  };
+
   const productSchema = {
     '@context': 'https://schema.org',
     '@type': getProductSchemaType(Boolean(isBook)),
     '@id': `${productUrl}#product`,
     name: product.name,
     description: product.description || undefined,
-    image: product.image ? [getAbsoluteImageUrl(product.image)] : undefined,
+    image: productImages.length > 0 ? productImages : undefined,
     ...buildProductIdentifierStructuredData(product.metadata, {
       isBook: Boolean(isBook),
       sku: product.sku || product.id,
       productId: product.id,
     }),
     url: productUrl,
-    inLanguage: 'en',
+    inLanguage: getBookLanguages(product.id) ?? 'en',
     ...buildProductReviewStructuredData(product.metadata, product.name),
     offers: {
       '@type': 'Offer',
@@ -118,6 +137,11 @@ export default async function EnglishStoreProductLayout({ children, params }: Pr
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
       {children}
     </>

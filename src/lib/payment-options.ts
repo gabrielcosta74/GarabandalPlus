@@ -47,6 +47,18 @@ export const UNIFIED_ONLINE_PAYMENT_OPTIONS: PaymentOption[] = [
   },
 ];
 
+/**
+ * Página da Reduniq de cada método (`payment.solution`). Testados na conta do
+ * Apostolado em 2026-12-16. Se um for recusado, o servidor abre a lista geral.
+ */
+export const REDUNIQ_SOLUTIONS: Partial<Record<string, number>> = {
+  reduniq_mbway: 110,
+  reduniq_multibanco: 111,
+  reduniq_apple_pay: 115,
+  reduniq_pix: 116,
+  reduniq_card: 117,
+};
+
 export const UNIFIED_DONATION_PAYMENT_OPTIONS: PaymentOption[] = [
   ...UNIFIED_ONLINE_PAYMENT_OPTIONS,
   {

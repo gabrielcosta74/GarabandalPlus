@@ -2,7 +2,8 @@ import { captureAnalyticsEvent } from '../../../lib/analytics';
 import type { AppDonationAttribution } from '../../../lib/app-donation-attribution';
 import { MONTHLY_CONSENT_VERSION } from '../../../lib/donation-monthly';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { REDUNIQ_SOLUTIONS, type MethodId } from './copy';
+import { REDUNIQ_SOLUTIONS } from '../../../lib/payment-options';
+import type { MethodId } from './copy';
 import type { Details } from './types';
 
 type Donation = {

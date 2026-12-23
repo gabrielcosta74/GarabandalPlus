@@ -99,14 +99,14 @@ export default function ForgotPasswordFlow({ locale }: ForgotPasswordFlowProps) 
         subtitle={isEn ? 'We sent the instructions to:' : 'Enviámos as instruções para:'}
         showHelp
       >
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <div className="rounded-2xl bg-ink/[0.05] p-5">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
               <Mail className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="break-all text-base font-extrabold text-emerald-950">{normalizedEmail}</p>
-              <p className="mt-1 text-sm leading-5 text-emerald-800">
+              <p className="break-all text-[17px] font-semibold">{normalizedEmail}</p>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">
                 {isEn ? 'Also check your Spam or Junk folder.' : 'Veja também a pasta Spam ou Lixo.'}
               </p>
             </div>
@@ -114,18 +114,18 @@ export default function ForgotPasswordFlow({ locale }: ForgotPasswordFlowProps) 
         </div>
 
         <ol className="mt-6 space-y-4" aria-label={isEn ? 'Next steps' : 'Próximos passos'}>
-          <li className="flex gap-3 text-base leading-6 text-slate-700">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-black text-white">1</span>
+          <li className="flex gap-3 text-[17px] leading-7">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-white">1</span>
             <span>{isEn ? 'Open the email from the Garabandal Apostolate.' : 'Abra o email enviado pelo Apostolado.'}</span>
           </li>
-          <li className="flex gap-3 text-base leading-6 text-slate-700">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-black text-white">2</span>
+          <li className="flex gap-3 text-[17px] leading-7">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-white">2</span>
             <span>{isEn ? 'Tap “Set new password”.' : 'Toque em “Definir nova password”.'}</span>
           </li>
         </ol>
 
         {error && (
-          <div role="alert" className="mt-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-5 text-red-800">
+          <div role="alert" className="mt-5 flex gap-3 rounded-xl bg-red-50 px-5 py-4 text-[17px] font-semibold leading-relaxed text-red-900">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
@@ -141,7 +141,7 @@ export default function ForgotPasswordFlow({ locale }: ForgotPasswordFlowProps) 
             type="button"
             onClick={() => void sendRecoveryEmail(true)}
             disabled={loading || resendSeconds > 0}
-            className="flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-sm font-bold text-slate-600 hover:text-slate-950 disabled:cursor-not-allowed disabled:text-slate-400"
+            className="flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />{isEn ? 'Sending…' : 'A enviar…'}</>
@@ -158,7 +158,7 @@ export default function ForgotPasswordFlow({ locale }: ForgotPasswordFlowProps) 
               setSent(false);
               setError(null);
             }}
-            className="flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-sm font-bold text-slate-600 hover:text-slate-950"
+            className="flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
           >
             {isEn ? 'Change email address' : 'Alterar o email'}
           </button>
@@ -176,13 +176,13 @@ export default function ForgotPasswordFlow({ locale }: ForgotPasswordFlowProps) 
     >
       <form onSubmit={handleSubmit} noValidate>
         {error && (
-          <div role="alert" className="mb-5 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-5 text-red-800">
+          <div role="alert" className="mb-5 flex gap-3 rounded-xl bg-red-50 px-5 py-4 text-[17px] font-semibold leading-relaxed text-red-900">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        <label htmlFor="recovery-email" className="mb-2 block text-sm font-extrabold text-slate-800">
+        <label htmlFor="recovery-email" className="mb-2 block text-[15px] font-semibold">
           Email
         </label>
         <input

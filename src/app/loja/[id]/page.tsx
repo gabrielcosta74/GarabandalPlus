@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import ProductDetailsClient from './ProductDetailsClient';
 import { type AppLocale } from '../../../lib/locale-routing';
 import { getStoreProductTypeText, localizeStoreProductText } from '../../../lib/store-i18n';
+import { fetchStoreProductsForPage } from '../../../lib/store-products';
 import { inferIsDigitalProduct } from '../../../lib/product-kind';
 
 type Props = {
@@ -81,7 +82,7 @@ export const fetchProductForPage = async (param: string, locale: AppLocale = 'pt
 
 export default async function ProductPage({ params }: Props) {
   const { id } = await params;
-  const product = await fetchProductForPage(id);
+  const [product, products] = await Promise.all([fetchProductForPage(id), fetchStoreProductsForPage('pt')]);
   if (!product) notFound();
-  return <ProductDetailsClient initialProduct={product} />;
+  return <ProductDetailsClient product={product} products={products} locale="pt" />;
 }
