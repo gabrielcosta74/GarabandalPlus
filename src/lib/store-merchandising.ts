@@ -33,11 +33,6 @@ const CURATED_ADDITIONAL_IMAGE_PATHS: Record<string, string[]> = {
     '/images/store/products/200000056/preview-01.jpg',
     '/images/store/products/200000056/preview-02.jpg',
   ],
-  '200000057': [
-    '/images/store/products/200000057/preview-01.jpg',
-    '/images/store/products/200000057/preview-02.jpg',
-    '/images/store/products/200000057/preview-03.jpg',
-  ],
   '978-989-33-8094--9': [
     '/images/store/products/978-989-33-8094--9/preview-01.jpg',
     '/images/store/products/978-989-33-8094--9/preview-02.jpg',

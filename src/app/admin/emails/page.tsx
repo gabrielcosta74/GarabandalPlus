@@ -142,7 +142,7 @@ const MOCK_MARKETING_PRODUCTS = [
     {
         title: 'Guia do Peregrino',
         price: '8,00 €',
-        imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/200000057/1766876326970.webp',
+        imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/guia-2026/ptes-cover.jpg',
         url: 'https://apostoladodegarabandal.com/loja/produto/200000057',
         label: 'Guia digital',
     },

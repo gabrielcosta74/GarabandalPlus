@@ -3027,7 +3027,7 @@ const WAITLIST_RECOMMENDED_PRODUCTS: MarketingTemplateProduct[] = [
   {
     title: 'Guia do Peregrino - Garabandal (Português / Espanhol) - PDF',
     price: '9,99 EUR',
-    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/200000057/1766876326970.webp',
+    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/guia-2026/ptes-cover.jpg',
     url: `${APP_URL}/loja/200000057-guia-do-peregrino-garabandal-portugues-espanhol-pdf`,
     label: 'Guia digital',
   },
