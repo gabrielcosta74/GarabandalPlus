@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
-import { calculateNextQuotaDate } from '../../../../../lib/membership-logic';
+import { calculateNextQuotaDate, hasPaidCurrentFee } from '../../../../../lib/membership-logic';
 import { normalizeQuotaStatus } from '../../../../../lib/membership-status';
 import { sendMemberDiplomaEmail, sendMemberReceiptEmail } from '../../../../../lib/email';
 import { generateMemberDiplomaPdf } from '../../../../../lib/member-diploma';
@@ -235,7 +235,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
                 ? true
                 : paymentType === 'quota' && !!update_quota;
             if (shouldUpdateQuota) {
-                const nextQuotaDate = calculateNextQuotaDate(validPaymentDate);
+                const { data: current, error: currentError } = await supabaseServer
+                    .from('membros')
+                    .select('is_membro, estado_quota, proxima_quota')
+                    .eq('id', id)
+                    .maybeSingle();
+                if (currentError) throw currentError;
+                const nextQuotaDate = calculateNextQuotaDate(validPaymentDate, hasPaidCurrentFee(current, validPaymentDate));
                 const { error: updateMemberError } = await supabaseServer
                     .from('membros')
                     .update({

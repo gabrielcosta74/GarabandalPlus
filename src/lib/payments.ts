@@ -2,7 +2,8 @@ import type { AppDonationAttribution } from './app-donation-attribution';
 import Stripe from 'stripe';
 import { supabaseServer } from './supabase';
 import { getAppUrl } from './config';
-import { isPaidStatus } from './membership-status';
+import { hasPaidCurrentFee, RENEWAL_NOTE } from './membership-logic';
+import { isPaidStatus, normalizeQuotaStatus } from './membership-status';
 import { reduniqClient } from './reduniq/client';
 import { resolveCountryMeta } from './country-utils';
 import {
@@ -50,6 +51,8 @@ export type CheckoutPayload = {
   receiptRequired?: boolean;
   /** Pedido da app que levou a este donativo (ver app-donation-attribution.ts). */
   appAttribution?: AppDonationAttribution | null;
+  /** Opened from the mobile app: the return page leads back to it. */
+  fromApp?: boolean;
 };
 
 type MemberSnapshot = {
@@ -65,7 +68,7 @@ const isFounder = (member?: MemberSnapshot | null) => {
   return tipo.includes('fundador');
 };
 
-const isWithinRenewWindow = (proximaQuota?: string | null) => {
+export const isWithinRenewWindow = (proximaQuota?: string | null) => {
   if (!proximaQuota) return true; // sem data, deixamos pagar
   const quotaDate = new Date(proximaQuota);
   if (Number.isNaN(quotaDate.getTime())) return true;
@@ -76,7 +79,7 @@ const isWithinRenewWindow = (proximaQuota?: string | null) => {
 };
 
 async function ensureCanPayMembership(userId: string) {
-  if (!supabaseServer) return;
+  if (!supabaseServer) return null;
   const { data: member, error } = await supabaseServer
     .from('membros')
     .select('id, is_membro, estado_quota, proxima_quota, tipo_subscricao')
@@ -85,11 +88,11 @@ async function ensureCanPayMembership(userId: string) {
 
   if (error) {
     console.warn('Não foi possível validar membro antes de criar checkout:', error);
-    return;
+    return null;
   }
 
   if (!member) {
-    return; // sem registo, permitimos (novo membro)
+    return null; // sem registo, permitimos (novo membro)
   }
 
   if (isFounder(member)) {
@@ -104,6 +107,8 @@ async function ensureCanPayMembership(userId: string) {
   if (isPaidAndOutsideWindow) {
     throw new Error('A quota atual ainda está em dia. Volta quando estiver perto do prazo de renovação.');
   }
+
+  return member;
 }
 
 export async function createCheckoutSession({
@@ -126,16 +131,21 @@ export async function createCheckoutSession({
   donorMessage,
   receiptRequired = false,
   appAttribution = null,
+  fromApp = false,
 }: CheckoutPayload) {
   if (provider === 'stripe' && !stripe) throw new Error('Stripe não configurado.');
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Valor inválido.');
   if (type === 'donation' && amount < 1) throw new Error('Valor inválido.');
 
+  let isRenewal = false;
+  let membershipNotes = locale === 'en' ? '[locale:en]' : '';
   if (type === 'membership') {
     if (!userId) {
       throw new Error('userId é obrigatório para quota.');
     }
-    await ensureCanPayMembership(userId);
+    const member = await ensureCanPayMembership(userId);
+    isRenewal = Boolean(member?.is_membro) || normalizeQuotaStatus(member?.estado_quota) === 'expirado';
+    if (hasPaidCurrentFee(member)) membershipNotes = `${membershipNotes} ${RENEWAL_NOTE}`.trim();
   }
 
   const membershipAmount = getMembershipAmountServer();
@@ -194,8 +204,9 @@ export async function createCheckoutSession({
     const orderRef = orderRefOverride || `reduniq_${Date.now()}_${Math.random().toString(36).substring(7)}`;
     const safeSiteUrl = siteUrl.replace(/\/$/, '');
     const thankYouPath = withLocalePrefix('/thank-you', locale);
-    const successUrl = `${safeSiteUrl}${thankYouPath}?type=${type}&amount=${normalizedAmount}&provider=reduniq&orderRef=${orderRef}&status=success`;
-    const errorUrl = `${safeSiteUrl}${thankYouPath}?type=${type}&amount=${normalizedAmount}&provider=reduniq&orderRef=${orderRef}&status=failed&canceled=true`;
+    const returnFlags = `${isRenewal ? '&renewal=1' : ''}${fromApp ? '&source=app' : ''}`;
+    const successUrl = `${safeSiteUrl}${thankYouPath}?type=${type}&amount=${normalizedAmount}&provider=reduniq&orderRef=${orderRef}&status=success${returnFlags}`;
+    const errorUrl = `${safeSiteUrl}${thankYouPath}?type=${type}&amount=${normalizedAmount}&provider=reduniq&orderRef=${orderRef}&status=failed&canceled=true${returnFlags}`;
     const languageCode = locale === 'en' ? 'eng' : 'por';
 
     const attemptInit = async (solution?: number) => await reduniqClient.initiatePayment({
@@ -286,7 +297,7 @@ export async function createCheckoutSession({
             payment_intent_id: initResult.token || initResult.transactionId || orderRef,
             external_reference: orderRef,
             data_pagamento: new Date().toISOString().slice(0, 10),
-            notes: locale === 'en' ? '[locale:en]' : null,
+            notes: membershipNotes || null,
       });
       if (membershipError) throw membershipError;
     }
@@ -385,7 +396,7 @@ export async function createCheckoutSession({
           payment_intent_id: session.payment_intent,
           external_reference: session.id,
           data_pagamento: new Date().toISOString().slice(0, 10),
-          notes: locale === 'en' ? '[locale:en]' : null,
+          notes: membershipNotes || null,
         });
       }
     } catch (err) {

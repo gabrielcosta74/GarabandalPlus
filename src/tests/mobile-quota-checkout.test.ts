@@ -1,0 +1,91 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  member: null as Record<string, unknown> | null,
+  user: { id: 'user-1', email: 'member@example.com' } as { id: string; email: string } | null,
+  checkout: vi.fn(),
+}));
+
+vi.mock('../lib/supabase', () => ({
+  supabaseServer: {
+    auth: { getUser: async () => ({ data: { user: state.user }, error: state.user ? null : new Error('invalid') }) },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.member, error: null }) }) }) }),
+  },
+}));
+vi.mock('../lib/payments', async (load) => ({ ...(await load<typeof import('../lib/payments')>()), createCheckoutSession: state.checkout }));
+vi.mock('../lib/rate-limit', () => ({ checkRateLimit: () => ({ allowed: true }) }));
+
+import { GET, POST } from '../app/api/mobile/quota-checkout/route';
+
+const url = (platform = 'ios') => `https://x.test/api/mobile/quota-checkout?platform=${platform}&locale=en`;
+const card = { method: 'reduniq_card', amountCents: 2500 };
+const pay = (platform?: string, token: string | null = 'token', body: object | null = card) =>
+  POST(new Request(url(platform), {
+    method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+
+describe('mobile quota checkout', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-12-19T12:00:00Z'), toFake: ['Date'] });
+    vi.stubEnv('MOBILE_QUOTA_CHECKOUT_PLATFORMS', 'ios');
+    vi.stubEnv('MEMBERSHIP_AMOUNT_EUR', '25');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.user = { id: 'user-1', email: 'member@example.com' };
+    state.member = { nome: 'Maria', email: 'm@example.com', is_membro: true, estado_quota: 'pago', proxima_quota: '2027-01-31', tipo_subscricao: 'regulares' };
+    state.checkout.mockReset().mockResolvedValue('https://pay.example/1');
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it('tells each store whether the button is on, with the amount', async () => {
+    expect((await (await GET(new Request(url('ios')))).json()).data).toEqual({ available: true, amount: 25, currency: 'EUR' });
+    expect((await (await GET(new Request(url('android')))).json()).data.available).toBe(false);
+  });
+
+  it('opens the payment for the owner of the session', async () => {
+    const response = await pay();
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.url).toBe('https://pay.example/1');
+    expect(state.checkout).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'membership', provider: 'reduniq', userId: 'user-1', amount: 25, locale: 'en', fromApp: true,
+    }));
+  });
+
+  it.each([['card', 117], ['mbway', 110], ['multibanco', 111], ['pix', 116]])('opens %s directly on Reduniq', async (name, solution) => {
+    const method = `reduniq_${name}`;
+    expect((await pay('ios', 'token', { method, amountCents: 2500 })).status).toBe(200);
+    expect(state.checkout).toHaveBeenCalledWith(expect.objectContaining({ paymentOptionId: method, reduniqSolution: solution }));
+  });
+
+  it.each([
+    [null], [{ ...card, amountCents: 100 }], [{ ...card, method: 'bank_transfer' }], [{ ...card, userId: 'someone-else' }],
+  ])('refuses a selection the member did not see %#', async (body) => {
+    expect((await pay('ios', 'token', body)).status).toBe(400);
+    expect(state.checkout).not.toHaveBeenCalled();
+  });
+
+  it('lets an expired member pay', async () => {
+    Object.assign(state.member!, { is_membro: false, estado_quota: 'expirado', proxima_quota: '2026-01-31' });
+    expect((await pay()).status).toBe(200);
+  });
+
+  it.each([
+    ['the store is switched off', () => undefined, 503, 'android'],
+    ['the member is suspended', () => { state.member!.estado_quota = 'revogado'; }, 403, 'ios'],
+    ['the member is a founder', () => { state.member!.tipo_subscricao = 'Fundador'; }, 409, 'ios'],
+    ['the fee is already renewed', () => { state.member!.proxima_quota = '2028-01-31'; }, 409, 'ios'],
+    ['the account has no member row', () => { state.member = null; }, 404, 'ios'],
+    ['the session is invalid', () => { state.user = null; }, 401, 'ios'],
+  ])('refuses when %s', async (_name, change, status, platform) => {
+    change();
+    expect((await pay(platform)).status).toBe(status);
+    expect(state.checkout).not.toHaveBeenCalled();
+  });
+
+  it('refuses a request without a session and hides gateway errors', async () => {
+    expect((await pay('ios', null)).status).toBe(401);
+    state.checkout.mockRejectedValue(new Error('gateway secret'));
+    const response = await pay();
+    expect(response.status).toBe(502);
+    expect(JSON.stringify(await response.json())).not.toContain('secret');
+  });
+});

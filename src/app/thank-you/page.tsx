@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
 import { captureStoreEvent } from '../../lib/analytics';
 import MemberWelcome from '../../components/membership/MemberWelcome';
+import QuotaReturn from '../../components/membership/QuotaReturn';
 
 export default function ThankYouPage() {
   const { refreshMemberData } = useAuth();
@@ -22,6 +23,8 @@ export default function ThankYouPage() {
   const [tokenParam, setTokenParam] = useState<string | null>(null);
   const [statusParam, setStatusParam] = useState<string | null>(null);
   const [canceledParam, setCanceledParam] = useState<string | null>(null);
+  const [isRenewal, setIsRenewal] = useState(false);
+  const [fromApp, setFromApp] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState<'idle' | 'confirming' | 'done' | 'failed'>('idle');
   const [digitalLinks, setDigitalLinks] = useState<Array<{ name: string; url: string }>>([]);
   const [confirmedEmail, setConfirmedEmail] = useState<string | null>(null);
@@ -54,6 +57,8 @@ export default function ThankYouPage() {
     setTokenParam(search.get('token'));
     setStatusParam(search.get('status'));
     setCanceledParam(search.get('canceled'));
+    setIsRenewal(search.get('renewal') === '1');
+    setFromApp(search.get('source') === 'app');
     setReady(true);
   }, []);
 
@@ -264,6 +269,16 @@ export default function ThankYouPage() {
         <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
       </div>
     );
+  }
+
+  // Renewals, and any fee opened from the app that is not a completed first payment.
+  if (type === 'membership' && isReduniq && (isRenewal || (fromApp && !isReduniqSuccess))) {
+    // An error of ours after Reduniq accepted the payment is not a failed payment: never invite to pay twice.
+    const settled = reduniqConfirmStatus === 'done' || reduniqConfirmStatus === 'failed';
+    const state = isReduniqSuccess ? 'paid'
+      : !settled ? 'confirming'
+        : reduniqTxStatus === '3' || hasFailedReturnStatus ? 'failed' : 'pending';
+    return <QuotaReturn fromApp={fromApp} locale={locale} quotaPath={isEn ? '/en/member/quota' : '/member/quota'} state={state} />;
   }
 
   if (type === 'membership' && !headerFailed && (!isReduniq || isReduniqSuccess)) {

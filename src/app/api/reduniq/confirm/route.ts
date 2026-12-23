@@ -96,7 +96,8 @@ function parsePaymentDate(data: any): Date | undefined {
   const raw = data?.transaction?.date;
   if (!raw || typeof raw !== 'string') return undefined;
   // Expected formats in docs: "YYYY-MM-DD HH:mm:ss" (sometimes with +00)
-  const normalized = raw.trim().replace(' ', 'T');
+  // "+00" alone is not a valid offset for Date: without ":00" the payment date is lost.
+  const normalized = raw.trim().replace(' ', 'T').replace(/(:\d{2}(?:\.\d+)?[+-]\d{2})$/, '$1:00');
   const maybeIso = normalized.includes('T') ? normalized : raw;
   const dt = new Date(maybeIso);
   if (Number.isNaN(dt.getTime())) return undefined;
