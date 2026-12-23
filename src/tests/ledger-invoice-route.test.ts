@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   assess: vi.fn(),
   audit: vi.fn(),
+  closes: vi.fn(),
 }));
+
+vi.mock('../lib/ledger/terminal-close-server', () => ({ loadTerminalCloses: mocks.closes }));
 
 vi.mock('../lib/ledger/server', () => ({
   db: () => ({ from: mocks.from, rpc: mocks.rpc }),
@@ -34,9 +37,11 @@ function request(body: unknown) {
 }
 
 let links: Record<string, unknown>[] | null = null;
+let current: Record<string, unknown> = movement;
 
 beforeEach(() => {
   links = null;
+  current = movement;
   vi.clearAllMocks();
   mocks.assess.mockResolvedValue(assessment);
   mocks.rpc.mockResolvedValue({ error: null });
@@ -46,7 +51,7 @@ beforeEach(() => {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       in: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: movement, error: null }),
+      maybeSingle: vi.fn().mockResolvedValue({ data: current, error: null }),
       then: (resolve: (value: unknown) => unknown) => resolve({ data: table === 'factpt_documents' ? [] : table === 'bank_transaction_links' ? links : null, error: null }),
     };
     return chain;
@@ -94,5 +99,45 @@ describe('ledger approval invoice guard', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect((await PATCH(request({ action: 'close_split' }), context)).status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledWith('ledger_approve_split_movement', { p_transaction_id: id, p_actor: 'admin@example.com' });
+  });
+});
+
+describe('daily MB WAY / Multibanco close', () => {
+  const paid = (paymentId: string, amount: number, invoiceRef: string | null) =>
+    ({ id: paymentId, kind: 'doacao', name: 'Pessoa', amount, paidOn: '2026-10-17', invoiceRef });
+  const close = (state: string, payments: unknown[]) =>
+    mocks.closes.mockResolvedValue(new Map([[id, { rail: 'mbway', paidOn: '2026-10-17', state, payments }]]));
+  beforeEach(() => { current = { ...movement, parsed_kind: 'tpa_close', counterparty_name: null }; });
+
+  it('is never approved as something that needs its own FR', async () => {
+    const response = await PATCH(request({ action: 'approve', categoryCode: 'doacao', invoiceRef: 'FR 2026D/1234' }), context);
+    expect(response.status).toBe(409);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('links every FR worked out by the server', async () => {
+    close('matched', [paid('a', 30, 'FR 2026D/1'), paid('b', 20, 'FR 2026Q/2')]);
+    expect((await PATCH(request({ action: 'link_close' }), context)).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith('ledger_link_terminal_close', {
+      p_transaction_id: id, p_invoice_refs: ['FR 2026D/1', 'FR 2026Q/2'], p_actor: 'admin@example.com',
+    });
+  });
+
+  it('refuses a doubtful close unless the chosen payments add up', async () => {
+    close('choose', [paid('a', 50, 'FR 2026D/1'), paid('b', 50, 'FR 2026D/2'), paid('c', 20, 'FR 2026D/3')]);
+    expect((await PATCH(request({ action: 'link_close' }), context)).status).toBe(409);
+    expect((await PATCH(request({ action: 'link_close', paymentIds: ['c'] }), context)).status).toBe(409);
+    expect((await PATCH(request({ action: 'link_close', paymentIds: ['a', 'unknown'] }), context)).status).toBe(409);
+    expect((await PATCH(request({ action: 'link_close', paymentIds: 'a' }), context)).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await PATCH(request({ action: 'link_close', paymentIds: ['b'] }), context)).status).toBe(200);
+  });
+
+  it('refuses a payment still without FR and an already linked close', async () => {
+    close('matched', [paid('a', 50, null)]);
+    expect((await PATCH(request({ action: 'link_close' }), context)).status).toBe(409);
+    close('linked', [paid('a', 50, 'FR 2026D/1')]);
+    expect((await PATCH(request({ action: 'link_close' }), context)).status).toBe(409);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

@@ -74,7 +74,7 @@ export default function MovimentosTab({
     const test = FILTERS.find(f => f.key === filter)!.test;
     const needle = query.trim().toLowerCase();
     const visible = movements.filter(m => test(m)
-      && (!needle || `${m.description} ${m.counterpartyName || ''}`.toLowerCase().includes(needle)));
+      && (!needle || `${m.description} ${m.counterpartyName || ''} ${(m.close?.payments || []).map(payment => `${payment.name || ''} ${payment.invoiceRef || ''}`).join(' ')}`.toLowerCase().includes(needle)));
     const groups = new Map<string, LedgerMovement[]>();
     visible.forEach(m => groups.set(m.bookingDate, [...(groups.get(m.bookingDate) || []), m]));
     return [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]));

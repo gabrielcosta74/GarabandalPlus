@@ -177,8 +177,8 @@ function classifyBuiltIn(description: string, text: string, incoming: boolean): 
       : result('gateway_fee', 'comissao_reduniq', null, 'Stripe');
   }
   if (/^FECHO (TPA|P\.? ?SERV)/.test(text)) {
-    // Card / MB Way terminal batch. In the workbook it is booked as a donation or quota.
-    return result('tpa_close', null, 'doacao');
+    // Daily sum of MB WAY / Multibanco payments, each with its own FR already (see terminal-close.ts).
+    return result('tpa_close', null, 'fecho_tpa');
   }
   if (/^COMISS?\.? ?TPA|^COMIS\.? ?P\.? ?SERV/.test(text)) {
     return result('gateway_fee', 'comissao_reduniq', null);

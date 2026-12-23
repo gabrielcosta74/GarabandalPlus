@@ -9,6 +9,7 @@ import { KIND_LABELS, categoriesFor, categoryLabel, requiresDocument, requiresIn
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { categoryForInvoice } from '../../../lib/ledger/factpt-mirror-rules';
 import { validateInvoiceRef } from '../../../lib/ledger/invoice-safety';
+import { closeReady, selectionFits } from '../../../lib/ledger/terminal-close';
 import { visualFor } from './theme';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
@@ -16,6 +17,7 @@ import { useToast } from './Toasts';
 import { Button, StatePill, cx, isOpen, movementTitle } from './ui';
 import DonationInvoiceField, { useDonationGate } from './DonationInvoiceField';
 import AgreementField from './AgreementField';
+import CloseField from './CloseField';
 import ExpenseDocumentsField from './ExpenseDocumentsField';
 import PilgrimageTransferField from './PilgrimageTransferField';
 import SplitField, { SplitParts, type SplitGateInfo } from './SplitField';
@@ -53,6 +55,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   const [typingInvoice, setTypingInvoice] = useState(false);
   const [splitting, setSplitting] = useState(false);
   const [splitGate, setSplitGate] = useState<SplitGateInfo | null>(null);
+  const [closePicked, setClosePicked] = useState<Set<string>>(new Set());
   const [invoiceRef, setInvoiceRef] = useState('');
   const [invoiceAssessment, setInvoiceAssessment] = useState<InvoiceAssessment | null>(null);
   const [checkingInvoice, setCheckingInvoice] = useState(false);
@@ -83,6 +86,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     setIgnoreReason('');
     setError(null);
     setSplitting(false);
+    setClosePicked(new Set());
     // Reset only when another movement is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movement?.id]);
@@ -134,6 +138,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     const who = `${movementTitle(target)} · ${formatEur(target.amount, { signed: true })}`;
     switch (body.action) {
       case 'approve': return { title: `Confirmado como ${categoryLabel(String(body.categoryCode))}`, description: who, undo: true };
+      case 'link_close': return { title: 'Faturas ligadas ao fecho', description: who, undo: isOpen(target) };
       case 'close_split': return { title: 'Movimento fechado', description: who, undo: true };
       case 'ignore': return { title: 'Movimento ignorado', description: who, undo: true };
       case 'reopen': return { title: 'Movimento reaberto', description: who, undo: false };
@@ -151,7 +156,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     if (onLocalChange) {
       const before: Partial<LedgerMovement> = {
         status: target.status, categoryCode: target.categoryCode, needsDocument: target.needsDocument,
-        invoiceRefs: target.invoiceRefs, ignoreReason: target.ignoreReason, reviewedBy: target.reviewedBy,
+        invoiceRefs: target.invoiceRefs, close: target.close, ignoreReason: target.ignoreReason, reviewedBy: target.reviewedBy,
         reviewedAt: target.reviewedAt, paperDocument: target.paperDocument, documentCount: target.documentCount, notes: target.notes,
       };
       const stamp = { reviewedBy: 'você', reviewedAt: new Date().toISOString() };
@@ -163,6 +168,12 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
           categoryCode: code,
           needsDocument: requiresDocument(code),
           invoiceRefs: body.invoiceRef ? [String(body.invoiceRef).toUpperCase()] : invoiceAssessment?.issued?.number ? [invoiceAssessment.issued.number] : target.invoiceRefs,
+        });
+      } else if (body.action === 'link_close') {
+        onLocalChange(target.id, {
+          ...stamp, status: 'reconciled', categoryCode: 'fecho_tpa',
+          invoiceRefs: closeChosen.map(payment => payment.invoiceRef as string),
+          close: target.close && { ...target.close, state: 'linked', payments: closeChosen },
         });
       } else if (body.action === 'ignore') onLocalChange(target.id, { ...stamp, status: 'ignored', ignoreReason: String(body.reason) });
       else if (body.action === 'reopen') onLocalChange(target.id, { status: target.categoryCode ? 'suggested' : 'unreviewed', ignoreReason: null });
@@ -246,6 +257,24 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
         : invoiceAssessment?.ambiguous && !manualPendingAllowed ? 'Há vários pagamentos ou documentos possíveis. Reveja-os antes de criar uma FR.'
           : invoiceAssessment?.pending?.type === 'donation' || invoiceAssessment?.pending?.type === 'quota'
             ? 'Há outro pagamento pendente provável para este movimento. Reveja-o antes de avançar.' : null;
+  // The daily MB WAY / Multibanco sum: never invoiced, only linked to the FRs inside it.
+  const isClose = view?.kind === 'tpa_close';
+  const close = view?.close ?? null;
+  const closeUnlinked = !!close && close.state !== 'linked' && view?.status !== 'ignored';
+  const closeChosen = !close ? [] : close.state === 'choose' ? close.payments.filter(payment => closePicked.has(payment.id)) : close.payments;
+  const canLinkClose = closeUnlinked && !locked && !busy && !!view && selectionFits(view.amount, closeChosen);
+  const linkCloseButton = closeUnlinked && close && (
+    <Button
+      variant="primary"
+      size="lg"
+      className="flex-1"
+      disabled={!canLinkClose}
+      onClick={() => void send(closeReady(close) ? { action: 'link_close' } : { action: 'link_close', paymentIds: closeChosen.map(payment => payment.id) })}
+    >
+      {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+      {closeChosen.length > 1 ? `Confirmar e ligar ${closeChosen.length} faturas` : 'Confirmar e ligar a fatura'}
+    </Button>
+  );
   const visual = visualFor(category || null);
   const Icon = visual.icon;
 
@@ -321,7 +350,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   <Line label="Descrição do banco"><span className="break-all font-mono text-[13px]">{view.description}</span></Line>
                   <Line label="Data valor">{formatDay(view.valueDate, true)}</Line>
                   <Line label="Saldo após">{formatEur(view.balanceAfter)}</Line>
-                  {view.invoiceRefs.length > 0 && <Line label="Fatura-recibo">{view.invoiceRefs.join(', ')}{view.invoiceFromApp ? ' · emitida pela app' : ''}</Line>}
+                  {view.invoiceRefs.length > 0 && !close && <Line label="Fatura-recibo">{view.invoiceRefs.join(', ')}{view.invoiceFromApp ? ' · emitida pela app' : ''}</Line>}
                   {view.linkedPaymentId && <Line label={view.linkedPaymentKind === 'donation' ? 'Doação' : 'Pagamento da reserva'}>{view.linkedPaymentLabel || `${view.linkedPaymentId.slice(0, 8)}…`}</Line>}
                   {view.status !== 'unreviewed' && view.status !== 'suggested' && (
                     <Line label={view.status === 'ignored' ? 'Ignorado' : 'Confirmado'}>
@@ -377,6 +406,32 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   </div>
                 )}
 
+                {close && view.status !== 'ignored' && (
+                  <div className="mt-6">
+                    <CloseField
+                      close={close}
+                      amount={view.amount}
+                      picked={closePicked}
+                      disabled={locked || busy}
+                      onToggle={paymentId => setClosePicked(previous => {
+                        const next = new Set(previous);
+                        if (!next.delete(paymentId)) next.add(paymentId);
+                        return next;
+                      })}
+                    />
+                    {open && closeUnlinked && !closeReady(close) && !selectionFits(view.amount, closeChosen) && (
+                      <button
+                        type="button"
+                        disabled={locked || busy}
+                        onClick={() => void send({ action: 'approve', categoryCode: 'fecho_tpa', invoiceRef: null })}
+                        className="mt-3 text-[13px] text-zinc-500 underline underline-offset-2 transition-colors duration-200 hover:text-zinc-800 disabled:opacity-50"
+                      >
+                        Confirmar o fecho sem ligar faturas
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {view.split && <div className="mt-6"><SplitParts parts={view.split} open={open} /></div>}
 
                 {open && !view.split && splitting && (
@@ -406,7 +461,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
 
                 {open && !view.split && !splitting && (
                   <div className="mt-6 space-y-6">
-                    <Field label="O que é este movimento?" hint={!view.categoryCode && view.suggestedCategoryCode ? `Sugestão: ${categoryLabel(view.suggestedCategoryCode)}` : undefined}>
+                    {!isClose && <Field label="O que é este movimento?" hint={!view.categoryCode && view.suggestedCategoryCode ? `Sugestão: ${categoryLabel(view.suggestedCategoryCode)}` : undefined}>
                       <div className="grid grid-cols-2 gap-2">
                         {categoriesFor(view.amount).map(option => {
                           const optionVisual = visualFor(option.code);
@@ -441,7 +496,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         </button>
                       )}
                       {view.linkedPaymentId && <p className="mt-2 text-xs text-blue-700">Este movimento já está ligado a um pagamento do site. A categoria fica fixa até resolver a FR.</p>}
-                    </Field>
+                    </Field>}
 
                     {category === 'peregrinacao' && <div className="space-y-3">
                       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -594,7 +649,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   ) : (
                     <div className="flex gap-2">
                       <Button variant="secondary" disabled={locked || busy || !!view.linkedPaymentId} onClick={() => setIgnoring(true)}>Ignorar</Button>
-                      {!issuingDonation && (category !== 'peregrinacao' || pilgrimageMode === 'issued') && <Button
+                      {linkCloseButton || !issuingDonation && (category !== 'peregrinacao' || pilgrimageMode === 'issued') && <Button
                         variant="primary"
                         size="lg"
                         className="flex-1"
@@ -607,9 +662,12 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                     </div>
                   )
                 ) : (
-                  <Button variant="secondary" className="w-full" disabled={locked || busy} onClick={() => void send({ action: 'reopen' })}>
-                    <Undo2 className="h-4 w-4" aria-hidden /> Reabrir movimento
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" className={linkCloseButton ? undefined : 'w-full'} disabled={locked || busy} onClick={() => void send({ action: 'reopen' })}>
+                      <Undo2 className="h-4 w-4" aria-hidden /> {linkCloseButton ? 'Reabrir' : 'Reabrir movimento'}
+                    </Button>
+                    {linkCloseButton}
+                  </div>
                 )}
               </footer>
             </>

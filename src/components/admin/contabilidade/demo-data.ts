@@ -1,4 +1,5 @@
 import { classifyMovement } from '../../../lib/ledger/classify';
+import type { TerminalClose } from '../../../lib/ledger/terminal-close';
 import type { SplitGateInfo } from './SplitField';
 import type { LedgerMovement } from './types';
 
@@ -26,6 +27,8 @@ type Seed = {
   done?: { category?: LedgerMovement['categoryCode']; invoice?: string; document?: boolean; paper?: boolean; ignored?: string };
   /** What the cross-check with FACT.pt or past confirmations would have found. */
   suggestion?: LedgerMovement['suggestion'];
+  /** The site payments a daily MB WAY / Multibanco sum is made of. */
+  close?: TerminalClose;
 };
 
 const NOVEMBER: Seed[] = [
@@ -45,7 +48,17 @@ const NOVEMBER: Seed[] = [
   { day: 5, description: 'I.SELO OP.BANC.', amount: -0.02 },
   { day: 5, description: 'TR-IPS-Rui Miguel Teixeira', amount: 25 },
   { day: 6, description: 'TR-Paula Cristina Lopes', amount: 100 },
-  { day: 6, description: 'FECHO TPA         01641285 035', amount: 60 },
+  { day: 6, description: 'FECHO TPA         01641285 035', amount: 85, close: { rail: 'mbway', paidOn: '2026-11-05', state: 'matched', payments: [
+    { id: 'demo-pay-1', kind: 'doacao', name: 'Beatriz Nogueira Pinto', amount: 60, paidOn: '2026-11-05', invoiceRef: 'FR 2026D/1257' },
+    { id: 'demo-pay-2', kind: 'quota', name: 'Duarte Vilela', amount: 25, paidOn: '2026-11-05', invoiceRef: 'FR 2026Q/133' },
+  ] } },
+  { day: 8, description: 'FECHO P.SERV. 202611071-43591', amount: 50, close: { rail: 'multibanco', paidOn: '2026-11-07', state: 'choose', payments: [
+    { id: 'demo-pay-3', kind: 'doacao', name: 'Celeste Amorim', amount: 50, paidOn: '2026-11-07', invoiceRef: 'FR 2026D/1259' },
+    { id: 'demo-pay-4', kind: 'peregrinacao', name: 'Joaquim Barros Leal', amount: 50, paidOn: '2026-11-07', invoiceRef: 'FR 2026D/1260' },
+  ] } },
+  { day: 9, description: 'FECHO TPA         01641285 038', amount: 40, done: { category: 'fecho_tpa' }, close: { rail: 'mbway', paidOn: '2026-11-08', state: 'matched', payments: [
+    { id: 'demo-pay-5', kind: 'doacao', name: 'Filomena Tavares', amount: 40, paidOn: '2026-11-08', invoiceRef: 'FR 2026D/1261' },
+  ] } },
   { day: 6, description: 'DD-VODAFONE PORTUGAL-COM. PE', amount: -32.99 },
   { day: 7, description: 'TRF.IPS P/ FACTOR M   CONSULT', amount: -307.5 },
   { day: 7, description: 'TR-IPS-Francisco Almeida Costa', amount: 1000 },
@@ -115,6 +128,7 @@ function build(period: string, unsorted: Seed[], openingBalance: number): Ledger
       documentCount: done?.document ? 1 : 0,
       invoiceRefs: done?.invoice ? [done.invoice] : [],
       suggestion: seed.suggestion ?? null,
+      close: seed.close ?? null,
       status,
       ignoreReason: done?.ignored ?? null,
       notes: null,

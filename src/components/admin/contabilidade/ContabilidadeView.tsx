@@ -7,6 +7,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { requiresDocument } from '../../../lib/ledger/categories';
 import { formatEur, formatPeriod } from '../../../lib/ledger/format';
+import { closeReady } from '../../../lib/ledger/terminal-close';
 import FechoTab from './FechoTab';
 import BankSyncStatus, { BankAlerts } from './BankSyncStatus';
 import ImportDialog from './ImportDialog';
@@ -218,12 +219,17 @@ function Contabilidade() {
     const total = rows.length === 1 ? formatEur(rows[0].amount, { signed: true }) : 'Comissões, imposto do selo e liquidações';
     const title = rows.length === 1 ? 'Movimento aprovado' : `${rows.length} movimentos aprovados`;
     if (ledger.isLocal) {
-      const snapshots = rows.map(row => ({ id: row.id, status: row.status, needsDocument: row.needsDocument, reviewedBy: row.reviewedBy, reviewedAt: row.reviewedAt }));
+      const snapshots = rows.map(row => ({ id: row.id, status: row.status, needsDocument: row.needsDocument, reviewedBy: row.reviewedBy, reviewedAt: row.reviewedAt, categoryCode: row.categoryCode, invoiceRefs: row.invoiceRefs, close: row.close }));
       rows.forEach(row => ledger.updateLocal(row.id, {
         status: 'reconciled',
         needsDocument: requiresDocument(row.categoryCode),
         reviewedBy: 'você',
         reviewedAt: new Date().toISOString(),
+        ...(row.close && closeReady(row.close) ? {
+          categoryCode: 'fecho_tpa' as const,
+          invoiceRefs: row.close.payments.map(payment => payment.invoiceRef as string),
+          close: { ...row.close, state: 'linked' as const },
+        } : {}),
       }));
       toast({
         title,
@@ -238,7 +244,7 @@ function Contabilidade() {
         await adminFetch(`/api/admin/contabilidade/movimentos/${row.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(closeReady(row.close) ? { action: 'link_close' } : {
             action: 'approve',
             categoryCode: row.categoryCode || row.suggestedCategoryCode,
             invoiceRef: row.suggestion?.confidence === 'manual' ? row.suggestion.invoiceRef : undefined,

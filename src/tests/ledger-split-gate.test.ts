@@ -19,7 +19,7 @@ vi.mock('../lib/ledger/invoice-assessment', () => ({ assessInvoice: state.assess
 
 import { splitGate } from '../lib/ledger/donation-issue';
 
-const movement = { id: 'm', amount: 100, booking_date: '2026-12-21', counterparty_name: 'Rui Costa', account_id: 'a' };
+const movement = { id: 'm', amount: 100, booking_date: '2026-12-21', counterparty_name: 'Rui Costa', account_id: 'a', parsed_kind: 'incoming_transfer' };
 const split = { donationAmount: 75, quotaAmount: 25, memberName: 'Ana Maria Costa' };
 const free = { issued: null, pending: null, ambiguous: false, nearbyIssuedCount: 0 };
 const manual = (number: string, amount: number, customer: string) => ({ number, amount, customer, date: '2026-12-21' });

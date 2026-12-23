@@ -4,7 +4,8 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Check, Info } from 'lucide-react';
 
 import { categoryLabel, requiresInvoice, KIND_LABELS } from '../../../lib/ledger/categories';
-import { formatEur } from '../../../lib/ledger/format';
+import { RAIL_NAME } from '../../../lib/ledger/terminal-close';
+import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { STATE_PILL, visualFor, type RowState } from './theme';
 import type { LedgerMovement } from './types';
 
@@ -266,7 +267,8 @@ export function LoadingRows({ rows = 6 }: { rows?: number }) {
 // ---------------------------------------------------------------------------
 
 /** First line for a movement: the person, else the kind of movement. */
-export function movementTitle(movement: Pick<LedgerMovement, 'counterpartyName' | 'description' | 'kind'>): string {
+export function movementTitle(movement: Pick<LedgerMovement, 'counterpartyName' | 'description' | 'kind' | 'close'>): string {
+  if (movement.close) return `Pagamentos ${RAIL_NAME[movement.close.rail]} de ${formatDay(movement.close.paidOn)}`;
   if (movement.counterpartyName) return movement.counterpartyName;
   return movement.kind !== 'other' ? KIND_LABELS[movement.kind] : movement.description;
 }

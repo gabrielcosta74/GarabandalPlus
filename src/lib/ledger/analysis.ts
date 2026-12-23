@@ -185,7 +185,8 @@ function buildFlow(input: AnalysisInput): Analysis['flow'] {
   const outBy = (test: (category: string | null) => boolean) =>
     sum(rows.filter(row => row.amount < 0 && test(row.category)).map(row => -row.amount));
 
-  const reduniq = inBy(category => category === 'liquidacao_reduniq');
+  // Cards arrive as settlements, MB WAY and Multibanco as daily closes: all are site payments.
+  const reduniq = inBy(category => category === 'liquidacao_reduniq' || category === 'fecho_tpa');
   const { pilgrimage: cardPilgrimage, donation: cardDonation, other: cardOther } = input.cardPayments;
   const cardTotal = cardPilgrimage + cardDonation + cardOther;
   const pilgrimageShare = cardTotal > 0 ? cardPilgrimage / cardTotal : 1;

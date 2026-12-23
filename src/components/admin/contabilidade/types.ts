@@ -1,5 +1,6 @@
 import type { CategoryCode, ParsedKind } from '../../../lib/ledger/classify';
 import type { SplitPartState } from '../../../lib/ledger/split';
+import type { TerminalClose } from '../../../lib/ledger/terminal-close';
 
 /** Client copy of LedgerMovement (src/lib/ledger/server.ts), kept free of server imports. */
 export type LedgerMovement = {
@@ -24,6 +25,8 @@ export type LedgerMovement = {
   linkedPaymentKind?: 'pilgrimage' | 'donation' | null;
   /** The parts of a transfer that paid a donation and a fee, each with its FR. */
   split?: SplitPartState[] | null;
+  /** The site payments inside a daily MB WAY / Multibanco sum, each with its FR. */
+  close?: TerminalClose | null;
   /** The supplier agreement (proforma) this expense pays off. */
   agreementId?: string | null;
   agreementLabel?: string | null;

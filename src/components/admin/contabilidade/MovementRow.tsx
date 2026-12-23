@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 
 import { formatDay } from '../../../lib/ledger/format';
+import { closeReady } from '../../../lib/ledger/terminal-close';
 import type { LedgerMovement } from './types';
 import { Amount, BADGE, CategoryPill, IconTile, StatePill, cx, effectiveCategory, movementTitle } from './ui';
 
@@ -27,6 +28,9 @@ export default function MovementRow({
 }) {
   const code = effectiveCategory(movement);
   const tentative = !movement.categoryCode;
+  // Who paid says more than "FECHO TPA 01683607"; the bank's words stay in the panel.
+  const payers = movement.close && movement.close.state !== 'choose'
+    ? [...new Set(movement.close.payments.map(payment => payment.name).filter(Boolean))].join(', ') : '';
   return (
     <div
       role="button"
@@ -50,7 +54,7 @@ export default function MovementRow({
         <p className="mt-0.5 truncate text-[13px] text-zinc-400">
           {showDate && <span className="text-zinc-500">{formatDay(movement.bookingDate)}</span>}
           {showDate && ' · '}
-          {movement.description}
+          {payers || movement.description}
         </p>
       </div>
       <div className="hidden min-w-0 md:block">{movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}</div>
@@ -80,6 +84,15 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
   const good = cx(BADGE, 'bg-emerald-500/10 text-emerald-700');
   const info = cx(BADGE, 'bg-sky-500/10 text-sky-700');
   if (movement.split) return <StatePill movement={movement} />;
+  if (movement.close && movement.close.state !== 'linked' && movement.status !== 'ignored') {
+    const { payments } = movement.close;
+    if (closeReady(movement.close)) {
+      const refs = payments.map(payment => payment.invoiceRef).join(', ');
+      if (!open) return <span className={info} title={`Já confirmado. Falta ligar: ${refs}`}>Ligar {payments.length === 1 ? 'a FR' : `${payments.length} FRs`}</span>;
+      return <span className={good} title={`Pagamentos do site que somam este valor: ${refs}`}>{payments.length === 1 ? payments[0].invoiceRef : `${payments.length} FRs`}</span>;
+    }
+    if (open) return <span className={cx(BADGE, 'bg-orange-500/10 text-orange-700')}>{movement.close.state === 'matched' ? 'Falta uma FR' : 'Escolher pagamentos'}</span>;
+  }
   if (open && movement.appInvoiceRef) {
     return <span className={good} title="Ligada ao pagamento registado no site; a FR já foi emitida pela app.">{movement.appInvoiceRef} · app</span>;
   }

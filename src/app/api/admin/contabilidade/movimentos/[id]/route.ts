@@ -7,6 +7,8 @@ import { assessInvoice } from '../../../../../../lib/ledger/invoice-assessment';
 import { normalizeInvoiceRef, validateInvoiceRef } from '../../../../../../lib/ledger/invoice-safety';
 import { db, requireAdmin } from '../../../../../../lib/ledger/server';
 import { splitPartsOf } from '../../../../../../lib/ledger/split';
+import { closeReady, selectionFits } from '../../../../../../lib/ledger/terminal-close';
+import { loadTerminalCloses } from '../../../../../../lib/ledger/terminal-close-server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -14,6 +16,7 @@ export const runtime = 'nodejs';
 type Body =
   | { action: 'approve'; categoryCode: string; invoiceRef?: string | null; acknowledgeNearby?: boolean }
   | { action: 'close_split' }
+  | { action: 'link_close'; paymentIds?: string[] }
   | { action: 'ignore'; reason: string }
   | { action: 'reopen' }
   | { action: 'paper_document'; value: boolean }
@@ -57,6 +60,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   }
   if (body.action === 'approve' && body.invoiceRef != null && typeof body.invoiceRef !== 'string')
     return Response.json({ error: 'FR inválida.' }, { status: 400 });
+  if (body.action === 'link_close' && body.paymentIds !== undefined
+      && (!Array.isArray(body.paymentIds) || body.paymentIds.some(paymentId => typeof paymentId !== 'string')))
+    return Response.json({ error: 'Pagamentos inválidos.' }, { status: 400 });
   if (body.action === 'ignore' && typeof body.reason !== 'string')
     return Response.json({ error: 'Indique um motivo válido.' }, { status: 400 });
   if (body.action === 'note' && typeof body.notes !== 'string')
@@ -66,7 +72,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
   const { data: movement, error: loadError } = await db()
     .from('bank_transactions')
-    .select('id, amount, booking_date, counterparty_name, status, category_code, needs_document, paper_document')
+    .select('id, amount, booking_date, value_date, description_raw, parsed_kind, counterparty_name, status, category_code, needs_document, paper_document')
     .eq('id', id)
     .maybeSingle();
   if (loadError) return Response.json({ error: loadError.message }, { status: 500 });
@@ -90,6 +96,32 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       await logAdminAudit({ adminEmail: admin.email, action: 'ledger.approve_split', details: { bank_transaction_id: id, invoiceRefs: numbers } });
       return Response.json({ ok: true });
     }
+    case 'link_close': {
+      // Worked out again here: what the page showed may be minutes old.
+      const close = (await loadTerminalCloses([movement])).get(id);
+      if (!close || close.state === 'linked') {
+        return Response.json({ error: 'Este movimento já tem as faturas ligadas ou não é um fecho.' }, { status: 409 });
+      }
+      const picked = body.paymentIds ? new Set(body.paymentIds) : null;
+      const payments = picked ? close.payments.filter(payment => picked.has(payment.id)) : close.payments;
+      if (picked ? payments.length !== picked.size : !closeReady(close)) {
+        return Response.json({ error: 'Os pagamentos deste fecho mudaram. Atualize a página e confirme de novo.' }, { status: 409 });
+      }
+      if (!selectionFits(Number(movement.amount), payments)) {
+        return Response.json({ error: 'Os pagamentos escolhidos não somam o valor do fecho, ou ainda falta uma fatura.' }, { status: 409 });
+      }
+      const invoiceRefs = payments.map(payment => payment.invoiceRef as string);
+      const { error: closeError } = await db().rpc('ledger_link_terminal_close', {
+        p_transaction_id: id, p_invoice_refs: invoiceRefs, p_actor: admin.email,
+      });
+      if (closeError) {
+        const duplicate = closeError.code === '23505';
+        return Response.json({ error: duplicate ? 'Uma destas faturas já está ligada a outro movimento.' : closeError.message },
+          { status: duplicate || closeError.code === 'P0001' ? 409 : 500 });
+      }
+      await logAdminAudit({ adminEmail: admin.email, action: 'ledger.link_close', details: { bank_transaction_id: id, invoiceRefs } });
+      return Response.json({ ok: true, invoiceRefs });
+    }
     case 'approve': {
       if (isSplit) {
         return Response.json({ error: 'Este movimento está dividido. Só fecha com a FR de cada parte.' }, { status: 409 });
@@ -99,6 +131,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       }
       if (!VALID_CATEGORIES.has(body.categoryCode)) {
         return Response.json({ error: 'Categoria inválida.' }, { status: 400 });
+      }
+      if (movement.parsed_kind === 'tpa_close' && requiresInvoice(body.categoryCode)) {
+        return Response.json({ error: 'Este movimento é a soma de pagamentos do site que já têm fatura. Ligue-o a essas faturas.' }, { status: 409 });
       }
       const needsInvoice = Number(movement.amount) > 0 && requiresInvoice(body.categoryCode);
       if (body.invoiceRef && !needsInvoice) {

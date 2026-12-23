@@ -9,7 +9,7 @@ import { assessInvoice } from './invoice-assessment';
 import { addDays, samePerson } from './invoice-safety';
 import { db } from './server';
 
-type Movement = { id: string; amount: number; booking_date: string; counterparty_name: string | null; account_id: string };
+type Movement = { id: string; amount: number; booking_date: string; counterparty_name: string | null; account_id: string; parsed_kind: string };
 
 export type DonationGate = {
   /** False: the "Emitir pela app" option is not offered, and the route refuses. */
@@ -27,6 +27,7 @@ const blocked = (blockedReason: string | null): DonationGate => ({ available: fa
  * order matters only for the message: any single failure means no FR.
  */
 export async function donationGate(movement: Movement): Promise<DonationGate> {
+  if (movement.parsed_kind === 'tpa_close') return blocked('É a soma de pagamentos do site que já têm fatura. Não se emite outra.');
   const [{ data: account, error: accountError }, { data: settings, error: settingsError }] = await Promise.all([
     db().from('bank_accounts').select('app_donation_fr_from').eq('id', movement.account_id).maybeSingle(),
     db().from('factpt_settings')

@@ -26,7 +26,7 @@ function cleanDonor(value: unknown): Partial<DonorIdentity> {
 
 async function loadMovement(id: string) {
   const { data, error } = await db().from('bank_transactions')
-    .select('id, amount, booking_date, counterparty_name, status, account_id').eq('id', id).maybeSingle();
+    .select('id, amount, booking_date, counterparty_name, status, account_id, parsed_kind').eq('id', id).maybeSingle();
   if (error) throw error;
   return data ? { ...data, amount: Number(data.amount) } : null;
 }

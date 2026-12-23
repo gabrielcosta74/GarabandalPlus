@@ -7,6 +7,7 @@ import {
 } from '../../../../../lib/ledger/server';
 import { bankLiveConfigured, loadBankLive } from '../../../../../lib/ledger/bank-live';
 import { partState, splitPartsOf, type SplitPart } from '../../../../../lib/ledger/split';
+import { loadTerminalCloses } from '../../../../../lib/ledger/terminal-close-server';
 import { documentedMovementIds, documentsByMovement } from '../../../../../lib/ledger/files';
 
 export const dynamic = 'force-dynamic';
@@ -109,12 +110,18 @@ export async function GET(req: Request) {
     const rows = (data || []) as unknown as Record<string, any>[];
     const ids = rows.map(row => row.id as string);
 
-    const [links, documents, closed] = await Promise.all([
+    const [links, documents, closed, closes] = await Promise.all([
       ids.length
         ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, amount, label, method').in('bank_transaction_id', ids)
         : Promise.resolve({ data: [], error: null }),
       documentsByMovement(ids),
       db().from('ledger_periods').select('status, closed_by, closed_at').eq('period', period).maybeSingle(),
+      // The month must open even if this extra reading fails.
+      loadTerminalCloses(rows.filter(row => row.parsed_kind === 'tpa_close' && row.status !== 'ignored') as Parameters<typeof loadTerminalCloses>[0])
+        .catch(closeError => {
+          console.error('Contabilidade: falhou a leitura dos fechos MB WAY / Multibanco', closeError);
+          return new Map() as Awaited<ReturnType<typeof loadTerminalCloses>>;
+        }),
     ]);
 
     // One transfer that paid two things has its own shape in the UI.
@@ -167,7 +174,7 @@ export async function GET(req: Request) {
       balanceAfter: row.balance_after === null ? null : Number(row.balance_after),
       kind: row.parsed_kind,
       categoryCode: row.category_code,
-      suggestedCategoryCode: row.category_code || row.raw?.suggested_category || null,
+      suggestedCategoryCode: row.category_code || (row.parsed_kind === 'tpa_close' ? 'fecho_tpa' : row.raw?.suggested_category) || null,
       counterpartyName: row.counterparty_name,
       needsDocument: row.needs_document,
       paperDocument: row.paper_document,
@@ -180,6 +187,7 @@ export async function GET(req: Request) {
         const doc = appInvoiceByPayment.get(part.targetId);
         return { ...part, ...partState(doc ? { factpt_number: doc.number, status: doc.status } : null) };
       }) ?? null,
+      close: closes.get(row.id) ?? null,
       agreementId: agreements.get(row.id)?.id ?? null,
       agreementLabel: agreements.get(row.id)?.label ?? null,
       linkedPaymentKind: linkedPayments.has(row.id) ? (linkedDonations.has(row.id) ? 'donation' : 'pilgrimage') : null,

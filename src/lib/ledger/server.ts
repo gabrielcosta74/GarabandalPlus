@@ -5,6 +5,7 @@ import { supabaseServer } from '../supabase';
 import { MAX_STATEMENT_BYTES } from './read-statement';
 import type { CategoryCode, CustomRule, ParsedKind } from './classify';
 import type { SplitPartState } from './split';
+import type { TerminalClose } from './terminal-close';
 
 /** Shape the admin UI works with, for both stored and preview movements. */
 export type LedgerMovement = {
@@ -29,6 +30,8 @@ export type LedgerMovement = {
   linkedPaymentKind?: 'pilgrimage' | 'donation' | null;
   /** The parts of a transfer that paid a donation and a fee, each with its FR. */
   split?: SplitPartState[] | null;
+  /** The site payments inside a daily MB WAY / Multibanco sum, each with its FR. */
+  close?: TerminalClose | null;
   /** The supplier agreement (proforma) this expense pays off. */
   agreementId?: string | null;
   agreementLabel?: string | null;

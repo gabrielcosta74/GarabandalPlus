@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Camera, Check, CheckCheck, ChevronDown } from 'lucide-react';
 
 import { inboxGroup, type InboxGroup } from '../../../lib/ledger/categories';
+import { closeReady } from '../../../lib/ledger/terminal-close';
 import MovementRow from './MovementRow';
 import type { LedgerMovement } from './types';
 import { Button, Card, EmptyState, Hint, SPRING, cx, isOpen, missingDocument } from './ui';
@@ -22,7 +23,7 @@ const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Sec
     key: 'approve',
     chip: 'Aprovar',
     title: 'Prontas a aprovar',
-    hint: 'Reconhecidas com certeza: FR da app ou da FACT.pt com o mesmo nome e valor, comissões, imposto do selo e liquidações. Aprovar não emite nada.',
+    hint: 'Reconhecidas com certeza: FR da app ou da FACT.pt com o mesmo nome e valor, fechos MB WAY / Multibanco com todas as faturas encontradas, comissões, imposto do selo e liquidações. Aprovar não emite nada.',
     sections: ['linked', 'manual', 'safe'],
   },
   {
@@ -51,6 +52,7 @@ const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Sec
 export function groupFor(movement: LedgerMovement): Section {
   // A split closes with its own two FRs, never through the bulk approval.
   if (movement.split) return 'income';
+  if (movement.kind === 'tpa_close' && isOpen(movement)) return closeReady(movement.close) ? 'linked' : 'review';
   if (movement.linkedPaymentId && movement.appInvoiceRef) return 'linked';
   if (movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) return 'manual';
   return inboxGroup({

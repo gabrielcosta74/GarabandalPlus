@@ -22,11 +22,14 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   }
 
   const { data: movement, error: movementError } = await db().from('bank_transactions')
-    .select('id, amount, booking_date, counterparty_name, status')
+    .select('id, amount, booking_date, counterparty_name, status, parsed_kind')
     .eq('id', id).maybeSingle();
   if (movementError) return Response.json({ error: movementError.message }, { status: 500 });
   if (!movement || Number(movement.amount) <= 0 || !['unreviewed', 'suggested'].includes(movement.status)) {
     return Response.json({ error: 'Movimento indisponível para associar.' }, { status: 409 });
+  }
+  if (movement.parsed_kind === 'tpa_close') {
+    return Response.json({ error: 'Este movimento é a soma de pagamentos do site que já têm fatura. Ligue-o a essas faturas.' }, { status: 409 });
   }
 
   const { data: existingLink, error: linkError } = await db().from('bank_transaction_links')
