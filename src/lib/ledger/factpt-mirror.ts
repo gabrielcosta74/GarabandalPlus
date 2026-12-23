@@ -111,14 +111,14 @@ export async function mirrorFreshness(): Promise<{ fresh: boolean; updatedAt: st
   return { updatedAt, fresh: !!updatedAt && Date.now() - Date.parse(updatedAt) < MIRROR_FRESH_HOURS * 3600000 };
 }
 
-export async function loadRepeatedInvoices(): Promise<RepeatedInvoice[]> {
+export async function loadRepeatedInvoices(proofs: Map<string, string> = new Map()): Promise<RepeatedInvoice[]> {
   const { data, error } = await db().from('factpt_remote_documents')
     .select('number, doc_type, gross, doc_date, payment_status, client_id, client_name');
   if (error) {
     if (isMissingTableError(error)) return [];
     throw error;
   }
-  return findRepeatedInvoices(data || []);
+  return findRepeatedInvoices(data || [], 3, proofs);
 }
 
 export async function findMirrorAmount(invoiceRef: string): Promise<number | null> {

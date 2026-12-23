@@ -116,12 +116,13 @@ export type RepeatedInvoice = { invoiceRefs: string[]; amount: number; date: str
 /**
  * Two FRs for the same client and amount within days are the footprint of a
  * duplicate. Monthly payers are weeks apart, so they never appear here. It only
- * warns: two people on one booking can be legitimate.
+ * warns: two people on one booking can be legitimate. `proofs` says which money
+ * stands behind each FR: when every FR has its own, nothing is repeated.
  */
 export function findRepeatedInvoices(rows: {
   number: string; doc_type: string; gross: number | string; doc_date: string;
   payment_status: string | null; client_id: string | null; client_name: string | null;
-}[], withinDays = 3): RepeatedInvoice[] {
+}[], withinDays = 3, proofs: Map<string, string> = new Map()): RepeatedInvoice[] {
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {
     const generic = /consumidor final/i.test(row.client_name || '');
@@ -134,7 +135,9 @@ export function findRepeatedInvoices(rows: {
     const ordered = [...group].sort((a, b) => a.doc_date.localeCompare(b.doc_date));
     let run: typeof rows = [];
     const close = () => {
-      if (run.length > 1) {
+      const money = run.map(row => proofs.get(invoiceRefFor(row.doc_type, row.number) as string));
+      const allProven = money.every(Boolean) && new Set(money).size === money.length;
+      if (run.length > 1 && !allProven) {
         repeated.push({
           invoiceRefs: run.map(row => invoiceRefFor(row.doc_type, row.number) as string),
           amount: Number(run[0].gross), date: run[run.length - 1].doc_date,

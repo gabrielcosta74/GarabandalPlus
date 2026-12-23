@@ -68,6 +68,29 @@ describe('payments with no money in the bank', () => {
     expect(states.get('p')).toBe('missing');
   });
 
+  it('accepts older money when the payer has the same name', () => {
+    const states = checkPaymentsAgainstBank(
+      [{ ...payment('p', 500, '2026-09-21'), people: ['Maria dos Anjos Lima Couto'] }],
+      [{ ...movement('m', 500, '2026-08-19'), names: ['Dra Maria Anjos Lyma C'] }], '2026-11-01');
+    expect(states.get('p')).toBe('candidate');
+  });
+
+  it('a movement closed by hand only counts for the person on its FR', () => {
+    const closed = { ...movement('m', 450, '2026-10-09'), names: ['Wise', 'Luisa Faria Neves'], nameRequired: true };
+    const check = (person: string) => checkPaymentsAgainstBank(
+      [{ ...payment('p', 450, '2026-10-10'), people: [person] }], [closed], '2026-11-01').get('p');
+    expect(check('Maria Luisa de Faria Neves')).toBe('candidate');
+    expect(check('Ana Costa')).toBe('missing');
+  });
+
+  it('gives a named movement to its payer, not to an earlier payment of the same amount', () => {
+    const states = checkPaymentsAgainstBank(
+      [{ ...payment('a', 450, '2026-10-10'), people: ['Ana Costa'] }, { ...payment('b', 450, '2026-10-11'), people: ['Rui Sousa Pinto'] }],
+      [{ ...movement('m', 450, '2026-10-09'), names: ['Rui Sousa Pinto'] }], '2026-11-01');
+    expect(states.get('a')).toBe('missing');
+    expect(states.get('b')).toBe('candidate');
+  });
+
   it('a linked payment needs nothing else', () => {
     const states = checkPaymentsAgainstBank([payment('p', 450, '2026-10-10', true)], [], '2026-11-01');
     expect(states.get('p')).toBe('linked');
@@ -165,6 +188,14 @@ describe('FRs that may be repeated', () => {
   it('finds the same client and amount days apart', () => {
     expect(findRepeatedInvoices([row('2026D/1', '2026-10-10'), row('2026D/2', '2026-10-12')]))
       .toEqual([{ invoiceRefs: ['FR 2026D/1', 'FR 2026D/2'], amount: 25, date: '2026-10-12', client: 'Ana Costa' }]);
+  });
+
+  it('stays quiet only when every FR has its own money', () => {
+    const rows = [row('2026D/1', '2026-10-10'), row('2026D/2', '2026-10-12')];
+    const check = (...proofs: [string, string][]) => findRepeatedInvoices(rows, 3, new Map(proofs)).length;
+    expect(check(['FR 2026D/1', 'card:a'], ['FR 2026D/2', 'card:b'])).toBe(0);
+    expect(check(['FR 2026D/1', 'card:a'], ['FR 2026D/2', 'card:a'])).toBe(1);
+    expect(check(['FR 2026D/1', 'card:a'])).toBe(1);
   });
 
   it('leaves monthly payers alone', () => {

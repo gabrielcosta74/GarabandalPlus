@@ -16,7 +16,7 @@ type Check = {
   repeated?: { invoiceRefs: string[]; amount: number; date: string; client: string | null }[];
 };
 
-/** Payments marked as paid with no money in the bank. Quiet when everything agrees. */
+/** Payments still without a bank movement, and FRs that may be repeated. Quiet when everything agrees. */
 export default function PaymentsBankCheck({ refreshKey }: { refreshKey: unknown }) {
   const [check, setCheck] = useState<Check | null>(null);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function PaymentsBankCheckView({ check }: { check: Check }) {
   }
 
   const parts = [
-    check.missing.length ? `${check.missing.length} ${check.missing.length === 1 ? 'pago' : 'pagos'} no site sem dinheiro no banco` : null,
+    check.missing.length ? `${check.missing.length} ${check.missing.length === 1 ? 'pagamento' : 'pagamentos'} por ligar ao banco` : null,
     repeated.length ? `${repeated.length} ${repeated.length === 1 ? 'FR talvez repetida' : 'FRs talvez repetidas'}` : null,
   ].filter(Boolean);
 
@@ -63,8 +63,8 @@ export function PaymentsBankCheckView({ check }: { check: Check }) {
           <TriangleAlert className="h-[17px] w-[17px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">{issues === 1 ? '1 coisa a verificar' : `${issues} coisas a verificar`}</span>
-          <span className="block truncate text-[13.5px] text-zinc-500">{parts.join(' · ')}</span>
+          <span className="block text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">{parts.join(' · ')}</span>
+          <span className="block truncate text-[13.5px] text-zinc-500">{check.missing.length ? 'O dinheiro pode ter entrado: falta encontrar o movimento certo' : 'Confirme se cada FR corresponde a um pagamento'}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1 text-[13.5px] font-medium text-zinc-500">
           {open ? 'Esconder' : 'Ver'}
@@ -112,7 +112,7 @@ function RepeatedInvoices({ rows }: { rows: NonNullable<Check['repeated']> }) {
     <Group
       icon={<Files className="h-4 w-4" />}
       title="FRs talvez repetidas"
-      hint="Mesmo cliente e mesmo valor com poucos dias de diferença. Pode estar certo, por exemplo duas pessoas na mesma reserva. Confirme na FACT.pt."
+      hint="Mesmo cliente e mesmo valor com poucos dias de diferença, sem um pagamento diferente reconhecido para cada FR. Pode estar certo. Confirme na FACT.pt."
     >
       {rows.map(row => (
         <div key={row.invoiceRefs.join()} className={ALERT_ROW}>
@@ -132,8 +132,8 @@ function MoneyCheck({ check }: { check: Check }) {
   return (
     <Group
       icon={<ShieldAlert className="h-4 w-4" />}
-      title="Pagos no site, sem dinheiro no banco"
-      hint="Pagamentos por transferência sem movimento com este valor há mais de 7 dias. Confirme se o registo está certo."
+      title="Pagamentos por ligar a um movimento do banco"
+      hint="Pagos por transferência há 7 dias ou mais, sem um movimento reconhecido. Não quer dizer que o dinheiro não entrou: pode ter vindo noutro nome, noutra data ou noutro valor."
     >
       {check.missing.map(payment => (
         <Link key={payment.id} href={payment.href} className={ALERT_ROW}>
