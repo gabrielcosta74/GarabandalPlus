@@ -37,3 +37,8 @@ export function sumAmounts(values: number[]): number {
   // Work in cents so totals never drift (0.1 + 0.2 problem).
   return values.reduce((total, value) => total + Math.round(value * 100), 0) / 100;
 }
+
+export function currentLisbonPeriod(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit' }).formatToParts(now);
+  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
+}

@@ -3,8 +3,10 @@ import { createHash } from 'node:crypto';
 
 import { categoryLabel } from './categories';
 import { DOCUMENT_KIND_LABELS, MAX_DOCUMENT_BYTES, detectDocumentType, documentProblem, isDocumentKind, type DocumentKind } from './document-rules';
-import { FILE_TARGET_TYPES, fileProblem, folderNameProblem, folderPath, type FileTargetType } from './files-rules';
-import { db, isMissingTableError } from './server';
+import { FILE_TARGET_TYPES, descendantIds, fileProblem, folderNameProblem, folderPath, type FileTargetType } from './files-rules';
+import { areaForCategory, documentPeriod, fileState, type AreaCode, type FileState } from './areas';
+import { arrangeUnfiled, closedYears, quietly, yearOf, yearsReady, type FolderRow } from './folder-years';
+import { db, isMissingTableError, readAll } from './server';
 
 /**
  * One place for every accounting file: folders the admin creates, the files in
@@ -18,7 +20,14 @@ import { db, isMissingTableError } from './server';
 export const LEDGER_BUCKET = 'ledger-documents';
 const BUCKETS = new Set(['ledger-documents', 'accounting-archive']);
 
-export type Folder = { id: string; parentId: string | null; name: string; fileCount: number; unlinkedCount: number };
+export type Folder = FolderRow & {
+  /** Files right here (not in folders below), plus the ones other years share with this area. */
+  fileCount: number;
+  unlinkedCount: number;
+  archiveCount: number;
+  /** A finished year: look and download only. */
+  locked: boolean;
+};
 
 export type FileMovement = {
   id: string; date: string; period: string; who: string; description: string; amount: number;
@@ -45,12 +54,17 @@ export type LedgerFile = {
   folderId: string | null;
   folderPath: string[];
   links: FileLink[];
+  /** The month it is about, when the date or the name says so. */
+  period: string | null;
+  state: FileState;
   /** What this file still needs, in one sentence; null when it's done. */
   missing: string | null;
 };
 
 export type FileView =
   | { view: 'folder'; folderId: string }
+  /** An area with everything under it, and what was paid in its year but filed in another. */
+  | { view: 'area'; folderId: string }
   | { view: 'unfiled' }
   | { view: 'unlinked' }
   | { view: 'search'; q: string }
@@ -58,13 +72,13 @@ export type FileView =
 
 type DocRow = {
   id: string; file_name: string | null; doc_kind: string | null; mime_type: string | null; size_bytes: number | null;
-  created_at: string; uploaded_by: string | null; doc_number: string | null; folder_id: string | null;
+  created_at: string; uploaded_by: string | null; doc_number: string | null; doc_date: string | null; folder_id: string | null;
   bank_transaction_id: string | null; storage_path: string; storage_bucket: string | null;
 };
 type LinkRow = { document_id: string; target_type: string; target_id: string; label: string | null; bank_transaction_id: string | null };
 type TxRow = { id: string; booking_date: string; period: string; description_raw: string; counterparty_name: string | null; amount: number; category_code: string | null; status: string };
 
-const DOC_COLUMNS = 'id, file_name, doc_kind, mime_type, size_bytes, created_at, uploaded_by, doc_number, folder_id, bank_transaction_id, storage_path, storage_bucket';
+const DOC_COLUMNS = 'id, file_name, doc_kind, mime_type, size_bytes, created_at, uploaded_by, doc_number, doc_date, folder_id, bank_transaction_id, storage_path, storage_bucket';
 const TX_COLUMNS = 'id, booking_date, period, description_raw, counterparty_name, amount, category_code, status';
 
 /** True once the folders migration is applied; every caller degrades to the old behaviour otherwise. */
@@ -99,36 +113,90 @@ function raise(error: { code?: string; message: string }): never {
 // Folders
 // ---------------------------------------------------------------------------
 
-export async function listFolders(): Promise<{ folders: Folder[]; unfiled: number; unlinked: number; total: number }> {
+type PaidLink = { document_id: string; bank_transactions: { period: string; category_code: string | null } | null };
+
+/** Files filed in one year and also paid in another: area folder id → document ids. */
+function sharedAreas(links: PaidLink[], folderOf: Map<string, string | null>, folders: Map<string, FolderRow>): Map<string, Set<string>> {
+  const areas = new Map([...folders.values()].filter(folder => folder.area).map(folder => [`${folder.year}:${folder.area}`, folder.id]));
+  const shared = new Map<string, Set<string>>();
+  for (const link of links) {
+    const movement = link.bank_transactions;
+    const home = yearOf(folders, folderOf.get(link.document_id) ?? null);
+    const area = areaForCategory(movement?.category_code);
+    if (!movement || !home || !area) continue;
+    const year = Number(movement.period.slice(0, 4));
+    const target = year === home ? undefined : areas.get(`${year}:${area}`);
+    if (target) shared.set(target, (shared.get(target) || new Set()).add(link.document_id));
+  }
+  return shared;
+}
+
+const readPaidLinks = () => readAll<PaidLink>((from, to) => db().from('ledger_document_links')
+  .select('document_id, bank_transactions(period, category_code)').order('id').range(from, to));
+
+export async function listFolders(): Promise<{ years: boolean; folders: Folder[]; unfiled: number; unlinked: number; total: number }> {
   await assertReady();
-  const [folders, docs, links] = await Promise.all([
-    db().from('ledger_folders').select('id, parent_id, name').order('name', { ascending: true }).limit(2000),
-    db().from('expense_documents').select('id, folder_id').limit(20000),
-    db().from('ledger_document_links').select('document_id').limit(50000),
+  const years = await yearsReady();
+  const [folders, docs, links, locked] = await Promise.all([
+    folderIndex(years),
+    readAll<{ id: string; folder_id: string | null; file_name: string | null; doc_date: string | null; uploaded_by: string | null }>(
+      (from, to) => db().from('expense_documents').select('id, folder_id, file_name, doc_date, uploaded_by').order('id').range(from, to)),
+    readPaidLinks(),
+    years ? closedYears() : Promise.resolve(new Set<number>()),
   ]);
-  if (folders.error) raise(folders.error);
-  if (docs.error) raise(docs.error);
-  if (links.error) raise(links.error);
-  const linked = new Set((links.data || []).map(row => row.document_id as string));
-  const files = new Map<string, number>();
-  const open = new Map<string, number>();
+  const linked = new Set(links.map(row => row.document_id));
+  const counts = new Map<string, { files: number; link: number; archive: number }>();
+  const count = (folder: string, state: FileState) => {
+    const entry = counts.get(folder) || { files: 0, link: 0, archive: 0 };
+    entry.files += 1;
+    if (state !== 'complete') entry[state] += 1;
+    counts.set(folder, entry);
+  };
   let unfiled = 0;
   let unlinked = 0;
-  for (const doc of docs.data || []) {
-    const folder = doc.folder_id as string | null;
-    const isLinked = linked.has(doc.id as string);
-    if (!isLinked) unlinked += 1;
-    if (!folder) { unfiled += 1; continue; }
-    files.set(folder, (files.get(folder) || 0) + 1);
-    if (!isLinked) open.set(folder, (open.get(folder) || 0) + 1);
+  for (const doc of docs) {
+    const state = stateOf(doc, linked.has(doc.id) ? 1 : 0, yearOf(folders, doc.folder_id));
+    if (state === 'link') unlinked += 1;
+    if (doc.folder_id) count(doc.folder_id, state); else unfiled += 1;
   }
+  for (const [folder, ids] of sharedAreas(links, new Map(docs.map(doc => [doc.id, doc.folder_id])), folders)) ids.forEach(() => count(folder, 'complete'));
   return {
-    folders: (folders.data || []).map(row => ({
-      id: row.id as string, parentId: row.parent_id as string | null, name: row.name as string,
-      fileCount: files.get(row.id as string) || 0, unlinkedCount: open.get(row.id as string) || 0,
-    })),
-    unfiled, unlinked, total: (docs.data || []).length,
+    years,
+    folders: [...folders.values()].map(folder => {
+      const entry = counts.get(folder.id);
+      return {
+        ...folder, fileCount: entry?.files || 0, unlinkedCount: entry?.link || 0, archiveCount: entry?.archive || 0,
+        locked: locked.has(yearOf(folders, folder.id) ?? 0),
+      };
+    }),
+    unfiled, unlinked, total: docs.length,
   };
+}
+
+function stateOf(doc: { file_name: string | null; doc_date: string | null; uploaded_by: string | null }, links: number, year: number | null): FileState {
+  return fileState({ links, imported: (doc.uploaded_by || '').startsWith('arquivo:'), period: documentPeriod(doc.file_name, doc.doc_date, year) });
+}
+
+const YEAR_CLOSED = 'Este ano está fechado: só dá para ver e descarregar. Para alterar, reabra um mês em Fecho.';
+
+/** Files and folders of a finished year stay as they are. */
+async function assertYearOpen(folderIds: Array<string | null | undefined>): Promise<Map<string, FolderRow>> {
+  const folders = await folderIndex();
+  const years = folderIds.map(id => yearOf(folders, id ?? null)).filter((year): year is number => !!year);
+  if (years.length) {
+    const closed = await closedYears();
+    if (years.some(year => closed.has(year))) throw new FileActionError(YEAR_CLOSED);
+  }
+  return folders;
+}
+
+/** Loose folders and files go inside an area, never straight into the year. */
+function assertInsideArea(folders: Map<string, FolderRow>, parentId: string | null, what: 'pasta' | 'ficheiro') {
+  const parent = parentId ? folders.get(parentId) : null;
+  if (parentId && !parent) throw new FileActionError('Pasta não encontrada.', 404);
+  if (parent?.year && !parent.area || what === 'pasta' && !parent && [...folders.values()].some(folder => folder.year)) {
+    throw new FileActionError(`Escolha uma das 8 áreas do ano para guardar ${what === 'pasta' ? 'a pasta' : 'o ficheiro'}.`, 400);
+  }
 }
 
 export async function createFolder(input: { name?: unknown; parentId?: unknown }, actor: string): Promise<string> {
@@ -136,6 +204,7 @@ export async function createFolder(input: { name?: unknown; parentId?: unknown }
   const problem = folderNameProblem(input.name);
   if (problem) throw new FileActionError(problem, 400);
   const parentId = typeof input.parentId === 'string' && input.parentId ? input.parentId : null;
+  assertInsideArea(await assertYearOpen([parentId]), parentId, 'pasta');
   const { data, error } = await db().from('ledger_folders')
     .insert({ name: String(input.name).trim(), parent_id: parentId, created_by: actor }).select('id').single();
   if (error) raise(error);
@@ -152,6 +221,9 @@ export async function updateFolder(id: string, input: { name?: unknown; parentId
   }
   if (input.parentId !== undefined) patch.parent_id = typeof input.parentId === 'string' && input.parentId ? input.parentId : null;
   if (!Object.keys(patch).length) return;
+  const parentId = patch.parent_id as string | null | undefined;
+  const folders = await assertYearOpen([id, parentId]);
+  if (parentId !== undefined) assertInsideArea(folders, parentId, 'pasta');
   const { data, error } = await db().from('ledger_folders').update(patch).eq('id', id).select('id').maybeSingle();
   if (error) raise(error);
   if (!data) throw new FileActionError('Pasta não encontrada.', 404);
@@ -169,6 +241,7 @@ export async function deleteFolder(id: string): Promise<void> {
   if ((children.count || 0) > 0 || (files.count || 0) > 0) {
     throw new FileActionError('Só é possível apagar pastas vazias. Mova primeiro os ficheiros e as subpastas.');
   }
+  await assertYearOpen([id]);
   const { error } = await db().from('ledger_folders').delete().eq('id', id);
   if (error) raise(error);
 }
@@ -177,10 +250,12 @@ export async function deleteFolder(id: string): Promise<void> {
 // Files
 // ---------------------------------------------------------------------------
 
-async function folderIndex(): Promise<Map<string, { parentId: string | null; name: string }>> {
-  const { data, error } = await db().from('ledger_folders').select('id, parent_id, name').limit(2000);
-  if (error) raise(error);
-  return new Map((data || []).map(row => [row.id as string, { parentId: row.parent_id as string | null, name: row.name as string }]));
+type FolderColumns = { id: string; parent_id: string | null; name: string; year?: number | null; area?: AreaCode | null };
+
+async function folderIndex(withYears?: boolean): Promise<Map<string, FolderRow>> {
+  const columns = withYears ?? await yearsReady() ? 'id, parent_id, name, year, area' : 'id, parent_id, name';
+  const rows = await readAll<FolderColumns>((from, to) => db().from('ledger_folders').select(columns).order('name').order('id').range(from, to));
+  return new Map(rows.map(row => [row.id, { id: row.id, parentId: row.parent_id, name: row.name, year: row.year ?? null, area: row.area ?? null }]));
 }
 
 async function describe(rows: DocRow[]): Promise<LedgerFile[]> {
@@ -215,12 +290,15 @@ async function describe(rows: DocRow[]): Promise<LedgerFile[]> {
     const kind: DocumentKind = isDocumentKind(row.doc_kind) ? row.doc_kind : 'fatura';
     const links = (byDoc.get(row.id) || []).sort((a, b) => (a.movement?.date || '').localeCompare(b.movement?.date || ''));
     const uploadedBy = row.uploaded_by || '';
+    const year = yearOf(folders, row.folder_id);
+    const state = stateOf(row, links.length, year);
     return {
       id: row.id, fileName: row.file_name || 'documento', kind, kindLabel: DOCUMENT_KIND_LABELS[kind],
       mimeType: row.mime_type, sizeBytes: row.size_bytes, createdAt: row.created_at,
       source: uploadedBy.startsWith('email:') ? 'email' : uploadedBy.startsWith('arquivo:') ? 'arquivo' : 'upload',
       docNumber: row.doc_number, folderId: row.folder_id, folderPath: folderPath(folders, row.folder_id),
-      links, missing: fileProblem(links.length),
+      links, period: documentPeriod(row.file_name, row.doc_date, year), state,
+      missing: state === 'link' ? fileProblem(links.length) : null,
     };
   });
 }
@@ -235,6 +313,7 @@ function toMovement(tx: TxRow): FileMovement {
 
 export async function listFiles(view: FileView): Promise<LedgerFile[]> {
   await assertReady();
+  if (view.view === 'area') return listArea(view.folderId);
   let query = db().from('expense_documents').select(DOC_COLUMNS).order('file_name', { ascending: true }).limit(1000);
   if (view.view === 'folder') query = query.eq('folder_id', view.folderId);
   else if (view.view === 'unfiled') query = query.is('folder_id', null);
@@ -250,17 +329,41 @@ export async function listFiles(view: FileView): Promise<LedgerFile[]> {
     if (!ids.length) return [];
     query = query.in('id', ids).order('created_at', { ascending: true });
   } else if (view.view === 'unlinked') {
-    const { data, error } = await db().from('ledger_document_links').select('document_id').limit(50000);
-    if (error) raise(error);
-    const linked = new Set((data || []).map(row => row.document_id as string));
-    const { data: all, error: allError } = await db().from('expense_documents').select(DOC_COLUMNS)
-      .order('file_name', { ascending: true }).limit(5000);
-    if (allError) raise(allError);
-    return describe(((all || []) as DocRow[]).filter(row => !linked.has(row.id)).slice(0, 1000));
+    const [links, all] = await Promise.all([
+      readAll<{ document_id: string }>((from, to) => db().from('ledger_document_links').select('document_id').order('id').range(from, to)),
+      readAll<DocRow>((from, to) => db().from('expense_documents').select(DOC_COLUMNS).order('file_name').order('id').range(from, to)),
+    ]);
+    const linked = new Set(links.map(row => row.document_id));
+    // Old papers that can't have a movement are not work to do.
+    return (await describe(all.filter(row => !linked.has(row.id)))).filter(file => file.state === 'link').slice(0, 1000);
   }
   const { data, error } = await query;
   if (error) raise(error);
   return describe((data || []) as DocRow[]);
+}
+
+async function listArea(areaId: string): Promise<LedgerFile[]> {
+  const folders = await folderIndex();
+  const inside = [...descendantIds([...folders.values()], areaId)];
+  const rows = await readAll<DocRow>((from, to) => db().from('expense_documents').select(DOC_COLUMNS)
+    .in('folder_id', inside).order('file_name').order('id').range(from, to));
+  if (folders.get(areaId)?.area) {
+    const links = await readPaidLinks();
+    const ids = [...new Set(links.map(link => link.document_id))];
+    const homes = new Map<string, string | null>();
+    for (let index = 0; index < ids.length; index += 300) {
+      const { data, error } = await db().from('expense_documents').select('id, folder_id').in('id', ids.slice(index, index + 300));
+      if (error) raise(error);
+      for (const row of data || []) homes.set(row.id as string, row.folder_id as string | null);
+    }
+    const shared = [...(sharedAreas(links, homes, folders).get(areaId) || [])];
+    if (shared.length) {
+      const { data, error } = await db().from('expense_documents').select(DOC_COLUMNS).in('id', shared.slice(0, 300));
+      if (error) raise(error);
+      rows.push(...((data || []) as DocRow[]));
+    }
+  }
+  return describe(rows);
 }
 
 export async function getFile(id: string): Promise<LedgerFile | null> {
@@ -287,6 +390,7 @@ export async function storeFile(req: Request, actor: string): Promise<{ id: stri
   const movementId = typeof movementValue === 'string' && /^[0-9a-f-]{36}$/i.test(movementValue) ? movementValue : null;
   const problem = documentProblem(file);
   if (problem) throw new FileActionError(problem, 400);
+  if (folderId) assertInsideArea(await assertYearOpen([folderId]), folderId, 'ficheiro');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = detectDocumentType(bytes);
   if (!type) throw new FileActionError('Use um PDF ou uma fotografia (JPG, PNG, WEBP ou HEIC).', 400);
@@ -329,6 +433,12 @@ export async function updateFile(id: string, input: { folderId?: unknown; kind?:
     patch.file_name = name;
   }
   if (!Object.keys(patch).length) return;
+  const { data: current, error: currentError } = await db().from('expense_documents').select('folder_id').eq('id', id).maybeSingle();
+  if (currentError) raise(currentError);
+  if (!current) throw new FileActionError('Ficheiro não encontrado.', 404);
+  const target = patch.folder_id as string | null | undefined;
+  const folders = await assertYearOpen([current.folder_id as string | null, target]);
+  if (target) assertInsideArea(folders, target, 'ficheiro');
   const { data, error } = await db().from('expense_documents').update(patch).eq('id', id).select('id').maybeSingle();
   if (error) raise(error);
   if (!data) throw new FileActionError('Ficheiro não encontrado.', 404);
@@ -338,9 +448,10 @@ export async function updateFile(id: string, input: { folderId?: unknown; kind?:
 export async function deleteFile(id: string): Promise<{ fileName: string | null }> {
   await assertReady();
   const { data: row, error: readError } = await db().from('expense_documents')
-    .select('id, storage_path, storage_bucket, file_name').eq('id', id).maybeSingle();
+    .select('id, storage_path, storage_bucket, file_name, folder_id').eq('id', id).maybeSingle();
   if (readError) raise(readError);
   if (!row) throw new FileActionError('Ficheiro não encontrado.', 404);
+  await assertYearOpen([row.folder_id as string | null]);
   const { error } = await db().from('expense_documents').delete().eq('id', id);
   if (error) raise(error);
   const bucket = BUCKETS.has(String(row.storage_bucket)) ? String(row.storage_bucket) : LEDGER_BUCKET;
@@ -388,6 +499,7 @@ export async function linkFile(id: string, target: { type: unknown; targetId: un
       // The old column stays the "main movement"; the trigger writes the link.
       const { error } = await db().from('expense_documents').update({ bank_transaction_id: targetId }).eq('id', id);
       if (error) raise(error);
+      await quietly(() => arrangeUnfiled(targetId));
       return;
     }
   }
@@ -475,11 +587,10 @@ export async function documentsByMovement(ids: string[]): Promise<Record<string,
 /** Every movement with at least one file, through any link. */
 export async function documentedMovementIds(): Promise<Set<string>> {
   const ready = await filesReady();
-  const { data, error } = ready
-    ? await db().from('ledger_document_links').select('bank_transaction_id').not('bank_transaction_id', 'is', null).limit(50000)
-    : await db().from('expense_documents').select('bank_transaction_id').limit(50000);
-  if (error) raise(error);
-  return new Set((data || []).map(row => row.bank_transaction_id as string).filter(Boolean));
+  const rows = await readAll<{ bank_transaction_id: string | null }>((from, to) => db()
+    .from(ready ? 'ledger_document_links' : 'expense_documents').select('bank_transaction_id')
+    .not('bank_transaction_id', 'is', null).order('id').range(from, to));
+  return new Set(rows.map(row => row.bank_transaction_id).filter((id): id is string => !!id));
 }
 
 export { FILE_TARGET_TYPES };

@@ -107,6 +107,24 @@ export async function loadCustomRules(): Promise<CustomRule[]> {
   }));
 }
 
+/**
+ * Reads every row, a page at a time: the database returns at most 1000 per
+ * request and says nothing about the rest. The query needs a fixed order.
+ */
+export async function readAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>,
+): Promise<T[]> {
+  const size = 1000;
+  const rows: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw error;
+    const batch = (data || []) as T[];
+    rows.push(...batch);
+    if (batch.length < size) return rows;
+  }
+}
+
 /** Fingerprints already stored for the period covered by a statement. */
 export async function loadExistingFingerprints(from: string | null, to: string | null): Promise<Set<string>> {
   const result = new Set<string>();

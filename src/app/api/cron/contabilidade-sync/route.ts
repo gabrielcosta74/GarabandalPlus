@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { syncMontepio } from '../../../../lib/ledger/bank-sync';
 import { runLedgerFollowUps } from '../../../../lib/ledger/follow-ups';
+import { keepYearsReady, quietly } from '../../../../lib/ledger/folder-years';
 import { runMailInvoices } from '../../../../lib/ledger/mail-invoices';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
     const { enriched, mirror, learned } = await runLedgerFollowUps();
     // Os débitos novos recebem as faturas das subscrições que já chegaram por email.
     const invoices = await runMailInvoices();
+    // O ano corrente existe sempre, e nada anexado fica sem pasta.
+    await quietly(keepYearsReady);
     const status = result.status === 'rate_limited' ? 429
       : result.status === 'failed' ? 502
         : result.status === 'not_configured' || result.status === 'not_ready' || result.status === 'expired' ? 503 : 200;

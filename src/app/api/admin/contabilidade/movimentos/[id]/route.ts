@@ -4,6 +4,7 @@ import { LEDGER_CATEGORIES, requiresInvoice } from '../../../../../../lib/ledger
 import { findMirrorAmount } from '../../../../../../lib/ledger/factpt-mirror';
 import { stopClosingWhenInvoiced } from '../../../../../../lib/ledger/finish-confirmed';
 import { assessInvoice } from '../../../../../../lib/ledger/invoice-assessment';
+import { followCategory, quietly } from '../../../../../../lib/ledger/folder-years';
 import { normalizeInvoiceRef, validateInvoiceRef } from '../../../../../../lib/ledger/invoice-safety';
 import { db, requireAdmin } from '../../../../../../lib/ledger/server';
 import { splitPartsOf } from '../../../../../../lib/ledger/split';
@@ -72,7 +73,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
   const { data: movement, error: loadError } = await db()
     .from('bank_transactions')
-    .select('id, amount, booking_date, value_date, description_raw, parsed_kind, counterparty_name, status, category_code, needs_document, paper_document')
+    .select('id, amount, booking_date, value_date, description_raw, parsed_kind, counterparty_name, status, category_code, needs_document, paper_document, raw')
     .eq('id', id)
     .maybeSingle();
   if (loadError) return Response.json({ error: loadError.message }, { status: 500 });
@@ -189,6 +190,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           { status: duplicate || approveError.code === 'P0001' ? 409 : 500 });
       }
       await logAdminAudit({ adminEmail: admin.email, action: 'ledger.approve', details: { bank_transaction_id: id, categoryCode: body.categoryCode, invoiceRef } });
+      // The attached file follows the category, unless somebody had moved it.
+      await quietly(() => followCategory(id, movement.category_code || movement.raw?.suggested_category || null, body.categoryCode));
       await learnCounterparty(movement.counterparty_name, body.categoryCode)
         .catch(learnError => console.error('Contabilidade: falhou a aprendizagem', learnError));
       return Response.json({ ok: true });

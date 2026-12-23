@@ -16,6 +16,7 @@ import {
   type MailFileKind,
   type MailSupplier,
 } from './mail-invoices-parse';
+import { arrangeUnfiled, quietly } from './folder-years';
 import { db, isMissingTableError } from './server';
 
 /**
@@ -334,6 +335,7 @@ export async function matchMailInvoices(actor: string | null = null): Promise<Ma
       result.waiting += 1;
       continue;
     }
+    await quietly(() => arrangeUnfiled(decision.transactionId));
     taken.add(decision.transactionId);
     result.attached += 1;
   }

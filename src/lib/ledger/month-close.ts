@@ -95,7 +95,4 @@ export async function loadMonthData(period: string): Promise<MonthData> {
   };
 }
 
-export function currentLisbonPeriod(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit' }).formatToParts(now);
-  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}`;
-}
+export { currentLisbonPeriod } from './format';

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { logAdminAudit } from '../../../../../../../lib/admin-audit';
 import { MAX_DOCUMENT_BYTES, detectDocumentType, documentProblem, documentStoragePath, isDocumentKind } from '../../../../../../../lib/ledger/document-rules';
 import { fileUrl, filesReady, listFiles } from '../../../../../../../lib/ledger/files';
+import { arrangeUnfiled, quietly } from '../../../../../../../lib/ledger/folder-years';
 import { requireLedgerReader } from '../../../../../../../lib/ledger/readers';
 import { db, requireAdmin } from '../../../../../../../lib/ledger/server';
 
@@ -104,6 +105,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return refusal(saveError);
     }
 
+    await quietly(() => arrangeUnfiled(id));
     await logAdminAudit({ adminEmail: admin.email, action: 'ledger.attach_document', details: { bank_transaction_id: id, document_id: saved.id, file_name: file.name } });
     return Response.json({ ok: true, id: saved.id });
   } catch (error) {

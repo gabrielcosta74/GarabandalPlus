@@ -3,6 +3,7 @@ import {
   db,
   getMontepioAccount,
   isMissingTableError,
+  readAll,
   type LedgerMovement,
 } from '../../../../../lib/ledger/server';
 import { bankLiveConfigured, loadBankLive } from '../../../../../lib/ledger/bank-live';
@@ -54,11 +55,19 @@ export async function GET(req: Request) {
 
   try {
     const url = new URL(req.url);
-    const { data: periodRows, error: periodError } = await db()
-      .from('bank_transactions')
-      .select('id, period, status, amount, needs_document, paper_document')
-      .order('period', { ascending: false })
-      .limit(5000);
+    // Every movement, page by page: balances and counters are wrong if one is left out.
+    type PeriodRow = { id: string; period: string; status: string; amount: number; needs_document: boolean; paper_document: boolean };
+    let periodRows: PeriodRow[] = [];
+    let periodError: { code?: string; message: string } | null = null;
+    try {
+      periodRows = await readAll<PeriodRow>((from, to) => db()
+        .from('bank_transactions')
+        .select('id, period, status, amount, needs_document, paper_document')
+        .order('period', { ascending: false }).order('id')
+        .range(from, to));
+    } catch (readError) {
+      periodError = readError as { code?: string; message: string };
+    }
     if (periodError) {
       if (isMissingTableError(periodError)) {
         // No ledger tables yet: show the account straight from the bank (read-only).
