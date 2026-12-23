@@ -1,8 +1,8 @@
+import { requireLedgerReader } from '../../../../../lib/ledger/readers';
 import {
   db,
   getMontepioAccount,
   isMissingTableError,
-  requireAdmin,
   type LedgerMovement,
 } from '../../../../../lib/ledger/server';
 import { bankLiveConfigured, loadBankLive } from '../../../../../lib/ledger/bank-live';
@@ -49,8 +49,8 @@ async function bankConnection() {
 
 /** Movements of one month (default: the latest month with movements). */
 export async function GET(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
 
   try {
     const url = new URL(req.url);
@@ -64,7 +64,7 @@ export async function GET(req: Request) {
         // No ledger tables yet: show the account straight from the bank (read-only).
         if (bankLiveConfigured()) {
           try {
-            const live = await loadBankLive({ force: url.searchParams.get('refresh') === '1' });
+            const live = await loadBankLive({ force: access.role === 'admin' && url.searchParams.get('refresh') === '1' });
             return Response.json({ dbReady: false, source: 'bank', bank: { fetchedAt: live.fetchedAt, nextRefreshAt: live.nextRefreshAt, rateLimited: live.rateLimited, balanceLimited: live.balanceLimited, validUntil: live.validUntil, balance: live.balance }, movements: live.movements });
           } catch (bankError) {
             const message = bankError instanceof Error ? bankError.message : 'Erro no banco.';

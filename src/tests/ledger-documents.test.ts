@@ -5,6 +5,7 @@ vi.mock('../lib/ledger/server', () => ({
   db: () => ({ from: mocks.from, storage: { from: () => ({ upload: mocks.upload, remove: mocks.remove }) } }),
   requireAdmin: async () => ({ ok: true, email: 'admin@example.com', userId: 'u' }),
 }));
+vi.mock('../lib/ledger/readers', () => ({ requireLedgerReader: async () => ({ ok: true, role: 'admin', email: 'admin@example.com', userId: 'u' }) }));
 vi.mock('../lib/admin-audit', () => ({ logAdminAudit: mocks.audit }));
 
 import { POST } from '../app/api/admin/contabilidade/movimentos/[id]/documentos/route';

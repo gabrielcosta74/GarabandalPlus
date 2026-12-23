@@ -40,7 +40,7 @@ export async function adminFetch(input: string, init: RequestInit = {}) {
   const { data: { session } } = await supabaseBrowser.auth.getSession();
   if (!session) {
     clearStoredPreview();
-    throw new Error('A sessão de administrador expirou. Entre novamente.');
+    throw new Error('A sessão expirou. Entre novamente.');
   }
   const response = await fetch(input, {
     ...init,
@@ -57,7 +57,7 @@ export async function adminFetch(input: string, init: RequestInit = {}) {
 export async function downloadAdminFile(input: string, fallbackName: string) {
   if (!supabaseBrowser) throw new Error('A ligação à área administrativa não está disponível.');
   const { data: { session } } = await supabaseBrowser.auth.getSession();
-  if (!session) throw new Error('A sessão de administrador expirou. Entre novamente.');
+  if (!session) throw new Error('A sessão expirou. Entre novamente.');
   const response = await fetch(input, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -174,7 +174,7 @@ export function useLedger() {
     refreshRef.current = false;
     if (demoRequested()) {
       setState(prev => ({ ...prev, loading: true, error: null }));
-      adminFetch('/api/admin/auth')
+      adminFetch('/api/admin/contabilidade/acesso')
         .then(() => { if (!cancelled) setState(localState('demo', demoMovements(), period, null)); })
         .catch(error => { if (!cancelled) setState(prev => ({ ...prev, loading: false, error: error instanceof Error ? error.message : 'Sem acesso.' })); });
       return () => { cancelled = true; };

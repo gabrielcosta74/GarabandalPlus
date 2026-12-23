@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { logAdminAudit } from '../../../../../../../lib/admin-audit';
 import { MAX_DOCUMENT_BYTES, detectDocumentType, documentProblem, documentStoragePath, isDocumentKind } from '../../../../../../../lib/ledger/document-rules';
 import { fileUrl, filesReady, listFiles } from '../../../../../../../lib/ledger/files';
+import { requireLedgerReader } from '../../../../../../../lib/ledger/readers';
 import { db, requireAdmin } from '../../../../../../../lib/ledger/server';
 
 export const dynamic = 'force-dynamic';
@@ -17,8 +18,8 @@ const refusal = (error: { code?: string; message: string }) =>
   Response.json({ error: error.message }, { status: error.code === 'P0001' ? 409 : 500 });
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
   const { id } = await context.params;
   if (!UUID.test(id)) return Response.json({ error: 'Movimento inválido.' }, { status: 400 });
 

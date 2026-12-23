@@ -1,13 +1,13 @@
 import { listDocuments } from '../../../../../lib/ledger/document-archive';
-import { requireAdmin } from '../../../../../lib/ledger/server';
+import { requireLedgerReader } from '../../../../../lib/ledger/readers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /** Read only. The year's documents, for the folder view. */
 export async function GET(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
   const year = new URL(req.url).searchParams.get('year') || String(new Date().getFullYear());
   if (!/^\d{4}$/.test(year)) return Response.json({ error: 'Ano inválido.' }, { status: 400 });
   try {

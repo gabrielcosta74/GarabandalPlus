@@ -2,7 +2,8 @@
 import JSZip from 'jszip';
 
 import { archivePaths, listDocuments } from '../../../../../../lib/ledger/document-archive';
-import { db, requireAdmin } from '../../../../../../lib/ledger/server';
+import { requireLedgerReader } from '../../../../../../lib/ledger/readers';
+import { db } from '../../../../../../lib/ledger/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -11,8 +12,8 @@ const MAX_BYTES = 250 * 1024 * 1024;
 
 /** The month's documents in one ZIP, one folder per category: what the accountant opens. */
 export async function GET(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
   const period = new URL(req.url).searchParams.get('period') || '';
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return Response.json({ error: 'Mês inválido.' }, { status: 400 });
 

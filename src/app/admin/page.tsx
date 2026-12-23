@@ -18,6 +18,19 @@ async function verifyAdminAccess(accessToken: string): Promise<boolean> {
   }
 }
 
+/** The accountant has no admin panel, only the read-only Contabilidade. */
+async function hasReaderAccess(accessToken: string): Promise<boolean> {
+  try {
+    const response = await fetch('/api/admin/contabilidade/acesso', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function AdminPage() {
   const [sessionChecking, setSessionChecking] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -39,6 +52,11 @@ export default function AdminPage() {
           const hasAdminAccess = await verifyAdminAccess(session.access_token);
           if (hasAdminAccess) {
             router.replace('/admin/dashboard');
+            return;
+          }
+
+          if (await hasReaderAccess(session.access_token)) {
+            router.replace('/admin/contabilista');
             return;
           }
 
@@ -77,6 +95,10 @@ export default function AdminPage() {
       if (data.session) {
         const hasAdminAccess = await verifyAdminAccess(data.session.access_token);
         if (!hasAdminAccess) {
+          if (await hasReaderAccess(data.session.access_token)) {
+            router.replace('/admin/contabilista');
+            return;
+          }
           setError('Esta conta não tem permissões de administrador.');
           return;
         }

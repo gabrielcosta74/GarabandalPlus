@@ -1,7 +1,8 @@
 import { buildAccountantWorkbook } from '../../../../../../lib/ledger/accountant-export';
 import { currentLisbonPeriod, loadMonthData } from '../../../../../../lib/ledger/month-close';
 import { evaluateClose } from '../../../../../../lib/ledger/month-close-rules';
-import { db, requireAdmin } from '../../../../../../lib/ledger/server';
+import { requireLedgerReader } from '../../../../../../lib/ledger/readers';
+import { db } from '../../../../../../lib/ledger/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -13,8 +14,8 @@ const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
  * An open month returns a draft built now, marked as such inside the file.
  */
 export async function GET(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
   const period = new URL(req.url).searchParams.get('period') || '';
   if (!PERIOD.test(period)) return Response.json({ error: 'Mês inválido.' }, { status: 400 });
 

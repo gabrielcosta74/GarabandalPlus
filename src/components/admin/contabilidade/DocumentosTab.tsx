@@ -42,6 +42,7 @@ export default function DocumentosTab({
   onPeriod,
   onOpenMovement,
   onCapture,
+  viewOnly = false,
 }: {
   /** Month loaded in the page; `missing` belongs to it. */
   period: string | null;
@@ -50,6 +51,8 @@ export default function DocumentosTab({
   onPeriod: (period: string) => void;
   onOpenMovement: (movementId: string, period: string) => void;
   onCapture?: () => void;
+  /** The accountant: the month's documents only, nothing to attach or organise. */
+  viewOnly?: boolean;
 }) {
   const year = (period || new Date().toISOString()).slice(0, 4);
   const [documents, setDocuments] = useState<Doc[] | null>(null);
@@ -60,10 +63,11 @@ export default function DocumentosTab({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [zipping, setZipping] = useState(false);
   const [reload, setReload] = useState(0);
-  const [mode, setMode] = useState<'pastas' | 'meses'>('pastas');
+  const [mode, setMode] = useState<'pastas' | 'meses'>(viewOnly ? 'meses' : 'pastas');
   useEffect(() => {
+    if (viewOnly) return;
     try { if (window.localStorage.getItem(MODE_KEY) === 'meses') setMode('meses'); } catch { /* storage blocked */ }
-  }, []);
+  }, [viewOnly]);
   const toast = useToast();
 
   useEffect(() => { setDocuments(null); }, [year]);
@@ -145,7 +149,7 @@ export default function DocumentosTab({
     setMode(next);
     try { window.localStorage.setItem(MODE_KEY, next); } catch { /* private window: keep it for this visit only */ }
   };
-  const switcher = (
+  const switcher = viewOnly ? null : (
     <div className="flex flex-wrap items-center justify-between gap-3 px-1">
       <div className="lg-pill inline-flex rounded-full p-1" role="tablist" aria-label="Como ver os documentos">
         {([['pastas', 'Pastas'], ['meses', 'Por mês']] as const).map(([key, label]) => (
@@ -224,7 +228,7 @@ export default function DocumentosTab({
                   <MovementRow
                     movement={movement}
                     onOpen={target => onOpenMovement(target.id, target.period)}
-                    action={(
+                    action={viewOnly ? undefined : (
                       <Button size="sm" onClick={event => { event.stopPropagation(); onOpenMovement(movement.id, movement.period); }}>
                         Anexar
                       </Button>
@@ -236,7 +240,7 @@ export default function DocumentosTab({
           </section>
         )}
 
-        <MailInvoicesCard refreshKey={documents} />
+        {!viewOnly && <MailInvoicesCard refreshKey={documents} />}
 
         <section>
           <header className="mb-2.5 flex flex-col gap-2.5 px-1 sm:flex-row sm:items-center sm:justify-between">

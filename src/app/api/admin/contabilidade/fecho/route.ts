@@ -2,6 +2,7 @@ import { logAdminAudit } from '../../../../../lib/admin-audit';
 import { buildAccountantWorkbook } from '../../../../../lib/ledger/accountant-export';
 import { currentLisbonPeriod, loadMonthData } from '../../../../../lib/ledger/month-close';
 import { evaluateClose, readyToClose } from '../../../../../lib/ledger/month-close-rules';
+import { requireLedgerReader } from '../../../../../lib/ledger/readers';
 import { db, isMissingTableError, requireAdmin } from '../../../../../lib/ledger/server';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,8 @@ async function state(period: string) {
 
 /** Read only: where the month stands, why it can or cannot close, and its history. */
 export async function GET(req: Request) {
-  const admin = await requireAdmin(req);
-  if (!admin.ok) return admin.response;
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
   const period = new URL(req.url).searchParams.get('period') || '';
   if (!PERIOD.test(period)) return Response.json({ error: 'Mês inválido.' }, { status: 400 });
   try {

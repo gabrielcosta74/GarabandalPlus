@@ -861,13 +861,13 @@ export const sendIntentionReportsAlert = async (payload: {
 };
 
 /** O código de 6 dígitos para entrar na app ou criar conta. */
-export const sendAuthCodeEmail = async (payload: { email: string; otpCode: string; locale?: 'pt' | 'en' }) => {
+export const sendAuthCodeEmail = async (payload: { email: string; otpCode: string; locale?: 'pt' | 'en'; subtitle?: string }) => {
   if (!resendClient) {
     console.warn('Resend nao configurado. Ignorar envio de email.');
     return false;
   }
 
-  const content = renderAuthCodeEmail({ otpCode: payload.otpCode, locale: payload.locale });
+  const content = renderAuthCodeEmail({ otpCode: payload.otpCode, locale: payload.locale, subtitle: payload.subtitle });
   const { data, error } = await resendClient.emails.send({
     from: notifyFrom,
     to: [payload.email],

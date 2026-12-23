@@ -49,6 +49,7 @@ export default function FechoTab({
   monthBalance,
   live,
   onChanged,
+  viewOnly = false,
 }: {
   period: string | null;
   movements: LedgerMovement[];
@@ -58,6 +59,8 @@ export default function FechoTab({
   monthBalance?: { opening: number; closing: number } | null;
   live: boolean;
   onChanged: () => void;
+  /** The accountant: sees the checks and downloads the Excel, never closes or reopens. */
+  viewOnly?: boolean;
 }) {
   const toast = useToast();
   const [server, setServer] = useState<CloseState | null>(null);
@@ -171,7 +174,7 @@ export default function FechoTab({
               </div>
               {check.state === 'fail' && check.goTo && !closed && (
                 <Button size="sm" onClick={() => onGo(check.goTo!)}>
-                  Resolver <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  {viewOnly ? 'Ver' : 'Resolver'} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               )}
             </li>
@@ -186,16 +189,16 @@ export default function FechoTab({
               {closed ? <Lock className="h-[18px] w-[18px]" /> : <FileSpreadsheet className="h-[18px] w-[18px]" />}
             </span>
             <div className="flex items-center gap-1.5">
-              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">{closed ? 'Enviado ao contabilista' : 'Enviar ao contabilista'}</h3>
+              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">{viewOnly ? 'Excel do mês' : closed ? 'Enviado ao contabilista' : 'Enviar ao contabilista'}</h3>
               <Hint align="right">
-                {closed
+                {viewOnly ? (closed ? 'O Excel final, guardado quando o mês fechou.' : 'O mês ainda está aberto: o rascunho pode mudar até ao fecho.') : closed
                   ? 'O Excel guardado no fecho é o que a Factor M recebe. Reabrir só com motivo, que fica registado.'
                   : 'Ao fechar, o mês fica bloqueado e o Excel fica guardado. Pode descarregar um rascunho antes.'}
               </Hint>
             </div>
           </div>
 
-          {!closed && (confirmingClose ? (
+          {!viewOnly && !closed && (confirmingClose ? (
             <div className="rounded-2xl bg-zinc-900/[0.04] p-4">
               <p className="text-[13px] text-zinc-700">Depois de fechado, nada de {formatPeriod(period)} pode ser alterado até alguém o reabrir com motivo.</p>
               <div className="mt-3 flex gap-2">
@@ -226,7 +229,7 @@ export default function FechoTab({
             </Button>
           )}
 
-          {closed && live && (reopening ? (
+          {!viewOnly && closed && live && (reopening ? (
             <div className="space-y-2">
               <textarea
                 autoFocus

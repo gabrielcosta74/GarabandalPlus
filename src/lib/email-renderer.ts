@@ -5372,7 +5372,7 @@ export const renderIntentionReportsAlertEmail = (payload: {
  * do Mail para o preencher sozinho. O código vai também no assunto, para se
  * ver logo na notificação.
  */
-export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLocale }) => {
+export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLocale; subtitle?: string }) => {
   const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';
   const code = escapeHtml(payload.otpCode);
@@ -5385,7 +5385,7 @@ export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLo
       children: `
         ${Header({
           title: isEn ? 'Your code' : 'O seu código',
-          subtitle: isEn ? 'Enter it in the app to continue.' : 'Escreva-o na app para continuar.',
+          subtitle: payload.subtitle || (isEn ? 'Enter it in the app to continue.' : 'Escreva-o na app para continuar.'),
         })}
         ${Section({
           children: `
