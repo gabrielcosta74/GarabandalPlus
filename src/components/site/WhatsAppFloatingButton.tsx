@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
+import { useOnHomeHero } from './useOnHomeHero';
 import { captureAnalyticsEvent } from '../../lib/analytics';
 
 // Apostolado WhatsApp contact number (international format, digits only for wa.me).
@@ -45,6 +46,8 @@ function isCmsReadingPage(pathname: string): boolean {
 
 export default function WhatsAppFloatingButton() {
     const pathname = usePathname();
+    // Na página inicial, no telemóvel, espera que se comece a deslizar: antes tapava os botões do hero.
+    const onHero = useOnHomeHero();
 
     // Hide on pilgrimage pages (PT /peregrinacoes and EN /pilgrimages), per request.
     const isPilgrimage =
@@ -71,7 +74,7 @@ export default function WhatsAppFloatingButton() {
             })}
             // Raised on mobile/tablet to clear the fixed MobileBottomNav (hidden at lg+).
             // z-40: above page content, but below modals/overlays (z-50+) and the mobile nav.
-            className={`${isCheckout ? 'max-lg:hidden ' : ''}fixed right-5 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2`}
+            className={`${isCheckout || onHero ? 'max-lg:hidden ' : ''}fixed right-5 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2`}
         >
             <svg
                 xmlns="http://www.w3.org/2000/svg"

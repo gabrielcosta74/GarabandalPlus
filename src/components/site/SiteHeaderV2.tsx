@@ -67,6 +67,7 @@ export default function SiteHeaderV2() {
   const [cartCount, setCartCount] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [highlights, setHighlights] = useState<NavHighlights>({});
   const [openMobileCat, setOpenMobileCat] = useState<CategoryKey | null>(null);
@@ -92,6 +93,7 @@ export default function SiteHeaderV2() {
 
     return scrollY.on('change', (latest: number) => {
       setScrolled(latest > 20);
+      setPastHero(latest > window.innerHeight - 88);
 
       const delta = latest - lastScrollY.current;
       lastScrollY.current = latest;
@@ -154,20 +156,18 @@ export default function SiteHeaderV2() {
   };
 
   const isHomePage = pathname === '/' || pathname === '/en';
-  // Transparent over the dark Hero only at the top of the homepage; turns into
-  // the solid white glass bar once scrolled (or on any other page).
-  const transparent = isHomePage && !scrolled;
+  // Sobre o hero preto da página inicial a barra é de vidro transparente; quando
+  // se chega às secções claras passa à barra branca das outras páginas.
+  const heroGlass = isHomePage && !pastHero;
   // Página de detalhe da peregrinação (PT e EN): versão escura e minimalista,
   // totalmente transparente no topo e em vidro escuro depois do scroll.
   const cinemaMatch = pathname?.match(/^\/(?:peregrinacoes|en\/pilgrimages)\/([^/]+)\/?$/);
-  const cinema = !!cinemaMatch && !CINEMA_RESERVED_SLUGS.has(cinemaMatch[1]);
+  const cinema = heroGlass || (!!cinemaMatch && !CINEMA_RESERVED_SLUGS.has(cinemaMatch[1]));
 
   // Shared styling for the circular cart and mobile-menu action buttons.
   // Dark text/icons on every state — the bar always sits on a light (glass) fill.
   const circleBtn = cinema
     ? 'bg-white/10 hover:bg-white/20 text-white border border-white/15 backdrop-blur-md'
-    : transparent
-    ? 'bg-white/50 hover:bg-white/70 text-slate-700 hover:text-garabandal-dark border border-white/50 backdrop-blur-md'
     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-garabandal-dark border border-slate-200 shadow-sm';
 
   return (
@@ -177,12 +177,12 @@ export default function SiteHeaderV2() {
       >
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
           <div
-            className={`flex items-center justify-between transition-all duration-500 ease-in-out rounded-[2rem] ${cinema ? 'h-16' : 'h-[4.5rem]'} px-4 sm:px-6 ${scrolled ? 'py-1' : 'py-2'} ${cinema ? (scrolled ? 'bg-[rgb(12_12_12/0.55)] backdrop-blur-xl border border-white/10 shadow-[0_12px_40px_rgb(0,0,0,0.35)]' : 'bg-transparent border border-transparent shadow-none') : transparent ? 'bg-white/85 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-transparent' : 'bg-white/90 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-slate-200/50'}`}
+            className={`flex items-center justify-between transition-all duration-500 ease-in-out rounded-[2rem] ${cinema ? 'h-16' : 'h-[4.5rem]'} px-4 sm:px-6 ${scrolled ? 'py-1' : 'py-2'} ${heroGlass ? 'border border-white/[0.14] bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_16px_40px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop-saturate-150' : cinema ? (scrolled ? 'bg-[rgb(12_12_12/0.55)] backdrop-blur-xl border border-white/10 shadow-[0_12px_40px_rgb(0,0,0,0.35)]' : 'bg-transparent border border-transparent shadow-none') : 'bg-white/90 backdrop-blur-xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-slate-200/50'}`}
           >
             {/* 1. Navigation (Desktop). "Início" is the first pill, same style as the rest. */}
             <nav className="hidden lg:flex items-center justify-start flex-1 gap-0.5 xl:gap-1">
-              <NavPill href={homeHref} label={locale === 'pt' ? 'Início' : 'Home'} active={pathname === '/' || pathname === '/en'} transparent={transparent} cinema={cinema} />
-              <NavPill href={aboutHref} label={locale === 'pt' ? 'Apostolado' : 'Apostolate'} active={pathname === aboutHref} transparent={transparent} cinema={cinema} />
+              <NavPill href={homeHref} label={locale === 'pt' ? 'Início' : 'Home'} active={pathname === '/' || pathname === '/en'} cinema={cinema} />
+              <NavPill href={aboutHref} label={locale === 'pt' ? 'Apostolado' : 'Apostolate'} active={pathname === aboutHref} cinema={cinema} />
 
               {/* Mega Dropdown for Content Categories */}
               <div
@@ -231,12 +231,12 @@ export default function SiteHeaderV2() {
                 </AnimatePresence>
               </div>
 
-              <NavPill href={t.urls.pilgrimages} label={t.nav.pilgrimages} active={pathname === t.urls.pilgrimages} transparent={transparent} cinema={cinema} />
-              <NavPill href={t.urls.store} label={t.nav.store} active={pathname === t.urls.store} transparent={transparent} cinema={cinema} />
-              <NavPill href={t.urls.donations} label={t.nav.donations} active={pathname === t.urls.donations} transparent={transparent} cinema={cinema} />
+              <NavPill href={t.urls.pilgrimages} label={t.nav.pilgrimages} active={pathname === t.urls.pilgrimages} cinema={cinema} />
+              <NavPill href={t.urls.store} label={t.nav.store} active={pathname === t.urls.store} cinema={cinema} />
+              <NavPill href={t.urls.donations} label={t.nav.donations} active={pathname === t.urls.donations} cinema={cinema} />
 
               {/* Primary call to action, always blue with a slow shimmer + glow (see .btn-member in globals.css). */}
-              <Link href={membershipHref} className={cinema ? 'ml-2 px-4 xl:px-5 py-2 rounded-full border border-white/25 text-[14px] xl:text-[15px] font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10 hover:border-white/40' : 'btn-member ml-2 px-5 xl:px-6 py-2.5 rounded-full text-[15px] xl:text-base font-semibold whitespace-nowrap text-white'}>
+              <Link href={membershipHref} className={cinema && !heroGlass ? 'ml-2 px-4 xl:px-5 py-2 rounded-full border border-white/25 text-[14px] xl:text-[15px] font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10 hover:border-white/40' : 'btn-member ml-2 px-5 xl:px-6 py-2.5 rounded-full text-[15px] xl:text-base font-semibold whitespace-nowrap text-white'}>
                 <span>{hasMembership ? t.nav.memberArea : t.nav.becomeMember}</span>
               </Link>
             </nav>
@@ -298,7 +298,7 @@ export default function SiteHeaderV2() {
               <Link href={t.urls.checkout} aria-label={t.nav.cart.label} className={`relative flex items-center justify-center w-11 h-11 rounded-full transition-all ${circleBtn}`}>
                 <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand text-white text-[10px] font-bold flex items-center justify-center shadow-sm ring-2 ring-white">
+                  <span className={`absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand text-white text-[10px] font-bold flex items-center justify-center shadow-sm ${cinema ? '' : 'ring-2 ring-white'}`}>
                     {cartCount}
                   </span>
                 )}
@@ -313,7 +313,7 @@ export default function SiteHeaderV2() {
                     <Link href={t.urls.login} className={`px-4 xl:px-5 py-2.5 rounded-full font-medium whitespace-nowrap transition-colors ${cinema ? 'text-[14px] xl:text-[15px] text-white/80 hover:text-white hover:bg-white/10' : 'text-[15px] xl:text-base text-slate-700 hover:text-garabandal-dark hover:bg-slate-50'}`}>
                       {t.nav.signIn}
                     </Link>
-                    <Link href={t.urls.register} className={cinema ? 'hidden' : 'hidden xl:inline-flex px-6 py-2.5 rounded-full text-base font-semibold whitespace-nowrap border border-slate-300 text-garabandal-dark hover:border-garabandal-dark hover:bg-slate-50 transition-colors'}>
+                    <Link href={t.urls.register} className={heroGlass ? 'hidden xl:inline-flex px-5 py-2 rounded-full text-[15px] font-medium whitespace-nowrap border border-white/25 text-white transition-colors hover:border-white/40 hover:bg-white/10' : cinema ? 'hidden' : 'hidden xl:inline-flex px-6 py-2.5 rounded-full text-base font-semibold whitespace-nowrap border border-slate-300 text-garabandal-dark hover:border-garabandal-dark hover:bg-slate-50 transition-colors'}>
                       {t.nav.createAccount}
                     </Link>
                   </div>
@@ -487,7 +487,7 @@ export default function SiteHeaderV2() {
 
 function NavPill({
   href, label, active, cinema = false,
-}: { href: string; label: string; active: boolean; transparent?: boolean; cinema?: boolean }) {
+}: { href: string; label: string; active: boolean; cinema?: boolean }) {
   const tone = cinema
     ? `text-[14px] xl:text-[15px] ${active ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white hover:bg-white/10'}`
     : `text-[15px] xl:text-base ${active ? 'bg-slate-100 text-garabandal-dark' : 'text-slate-700 hover:text-garabandal-dark hover:bg-slate-100/80'}`;

@@ -3,66 +3,57 @@ import Link from 'next/link';
 import { HERO_CONTENT, HERO_IMAGE_URL } from './constants';
 import { getTranslations } from '../../i18n';
 import HeroMemberAction from './HeroMemberAction';
-import { CONTAINER, buttonClass } from './ui';
+import { HERO_BUTTON } from './heroButton';
+import { CONTAINER } from './ui';
 
+const SIZES = '(max-width: 1023px) 120vh, 100vw';
+const PICTURE = 'object-cover object-[58%_0%] brightness-[0.66] contrast-[1.08] lg:origin-[50%_12%] lg:scale-[1.02] lg:object-[50%_12%]';
+
+/**
+ * Como a abertura de um filme: imagem limpa e com pouca exposição, que se perde
+ * no preto onde começa o texto. No telemóvel o texto fica todo em baixo;
+ * no computador o título fica em cima à esquerda, os botões em baixo e a imagem à direita.
+ */
 export default function Hero({ locale }: { locale: 'pt' | 'en' }) {
   const isEn = locale === 'en';
   const t = getTranslations(locale);
+  const secondary = `${HERO_BUTTON} border border-white/[0.16] bg-white/[0.09] text-white backdrop-blur-md hover:bg-white/15`;
 
   return (
-    <section className="relative isolate flex min-h-svh w-full overflow-hidden bg-ink">
-      {/* A responsive Next image avoids sending the original desktop asset to
-          small screens. It is the only preloaded image on the homepage. */}
-      <div className="absolute inset-0 z-0">
-        <Image
-          src={HERO_IMAGE_URL}
-          alt=""
-          fill
-          sizes="100vw"
-          preload
-          className="object-cover object-center lg:object-[center_top]"
-        />
-        {/* Darkened in layers: an even tint, a left-to-right fade behind the copy,
-            and a floor so the hero melts into the page below. */}
-        <div className="absolute inset-0 bg-ink/45" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/75 to-ink/20 lg:hidden" />
-        <div className="absolute inset-0 hidden bg-gradient-to-r from-ink via-ink/80 via-40% to-ink/5 lg:block" />
-        <div className="absolute inset-0 hidden bg-gradient-to-t from-ink/70 via-transparent to-ink/40 lg:block" />
+    <section className="relative isolate flex min-h-svh w-full overflow-hidden bg-[#080808]">
+      <div aria-hidden className="absolute inset-0 -z-10">
+        <div className="absolute inset-x-0 top-0 h-[82svh] lg:inset-y-0 lg:left-[14%] lg:right-auto lg:h-full lg:w-full">
+          {/* A única imagem pré-carregada da página inicial. */}
+          <div className="absolute inset-0 overflow-hidden">
+            <Image src={HERO_IMAGE_URL} alt="" fill sizes={SIZES} preload className={PICTURE} />
+          </div>
+          {/* No computador a imagem vai para a direita; a mesma, em espelho, continua a tela até à margem esquerda. */}
+          <div className="absolute inset-y-0 left-0.5 w-full origin-left -scale-x-100 overflow-hidden max-lg:hidden">
+            <Image src={HERO_IMAGE_URL} alt="" fill sizes={SIZES} className={PICTURE} />
+          </div>
+          {/* Os pontos intermédios evitam a risca que um degradê de dois pontos deixa. */}
+          <div className="absolute inset-x-0 bottom-0 h-[62%] bg-[linear-gradient(to_top,#080808_0%,rgba(8,8,8,0.94)_14%,rgba(8,8,8,0.72)_34%,rgba(8,8,8,0.38)_58%,rgba(8,8,8,0.12)_80%,transparent_100%)] lg:hidden" />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(8,8,8,0.62)_0%,rgba(8,8,8,0.54)_24%,rgba(8,8,8,0.3)_44%,rgba(8,8,8,0.08)_60%,transparent_70%)] max-lg:hidden" />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(to_top,rgba(8,8,8,0.8)_0%,rgba(8,8,8,0.5)_30%,rgba(8,8,8,0.16)_68%,transparent_100%)] max-lg:hidden" />
+        <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/45 to-transparent" />
       </div>
 
-      <div className={`${CONTAINER} relative z-10 flex flex-col justify-end pb-16 pt-40 lg:justify-center lg:pb-24`}>
-        <div className="max-w-2xl">
-          {/* All LCP candidates are visible in the first HTML response. Entrance
-              animations here previously held the subtitle at opacity:0 until
-              React and Framer Motion had hydrated on the phone. */}
-          <p className="mb-6 text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
-            {isEn ? 'Non-profit association' : 'Associação sem fins lucrativos'}
-          </p>
-          <h1 className="text-[clamp(2.75rem,1.8rem+4.6vw,5.5rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-white text-balance">
+      <div className={`${CONTAINER} flex flex-col justify-end pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-[42svh] lg:pb-[clamp(3rem,8vh,5.5rem)] lg:pt-[clamp(8.5rem,19vh,12rem)]`}>
+        <div className="w-full lg:flex lg:max-w-[46rem] lg:flex-1 lg:flex-col">
+          {/* O texto vem já visível no primeiro HTML: sem animação de entrada,
+              para não atrasar o que se vê primeiro no telemóvel. */}
+          <h1 className="max-w-[7.5em] text-[clamp(2.5rem,13.2vw,4rem)] font-medium leading-[1.12] tracking-[-0.035em] text-white text-balance lg:text-[clamp(4rem,0.9rem+5vw,6rem)] lg:leading-[1.16]">
             {isEn ? 'Garabandal Apostolate' : HERO_CONTENT.title}
           </h1>
-
-          <p className="mt-7 max-w-xl text-lg leading-relaxed text-white/80 sm:text-xl">
-            {isEn
-              ? 'The official space of the Garabandal Apostolate. A place of faith, prayer and sharing the Message.'
-              : 'O espaço oficial do Apostolado de Garabandal. Um lugar de fé, oração e divulgação da Mensagem.'}
+          <p className="mt-5 text-[17px] leading-snug text-white/80 text-balance lg:mt-auto lg:pt-16 lg:text-[1.1875rem] lg:text-white/75">
+            {isEn ? 'Faith, prayer and the Message of Our Lady.' : 'Fé, oração e a Mensagem de Nossa Senhora.'}
           </p>
 
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <HeroMemberAction
-              locale={locale}
-              memberHref={t.urls.member}
-              becomeMemberHref={t.urls.becomeMember}
-            />
-            <div className="flex gap-3">
-              <Link href={t.urls.donations} className={buttonClass('ghost', 'flex-1 sm:flex-none')}>
-                {isEn ? 'Donate' : 'Doar'}
-              </Link>
-              <Link href={t.urls.intentions} className={buttonClass('ghost', 'flex-1 sm:flex-none')}>
-                <span className="sm:hidden">{isEn ? 'Prayers' : 'Intenções'}</span>
-                <span className="hidden sm:inline">{isEn ? 'Prayer requests' : 'Pedidos de oração'}</span>
-              </Link>
-            </div>
+          <div className="mt-8 flex flex-wrap gap-2 sm:gap-3 lg:mt-7">
+            <HeroMemberAction locale={locale} memberHref={t.urls.member} becomeMemberHref={t.urls.becomeMember} />
+            <Link href={t.urls.donations} className={secondary}>{isEn ? 'Donate' : 'Doar'}</Link>
+            <Link href={t.urls.intentions} className={secondary}>{isEn ? 'Ask for prayer' : 'Pedir oração'}</Link>
           </div>
         </div>
       </div>

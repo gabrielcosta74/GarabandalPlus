@@ -7,6 +7,7 @@ import { cn } from '../../lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocale } from '../../contexts/LocaleContext';
+import { useOnHomeHero } from './useOnHomeHero';
 
 interface MobileBottomNavProps {
     onOpenMenu: () => void;
@@ -28,6 +29,8 @@ export default function MobileBottomNav({
     const [hidden, setHidden] = useState(false);
     const lastScroll = useRef(0);
     const { t, locale } = useLocale();
+    // Sobre o hero preto da página inicial, a barra também é preta.
+    const dark = useOnHomeHero();
 
     // Smart Visibility Logic — hide on routes with their own sticky bottom actions
     useEffect(() => {
@@ -85,7 +88,7 @@ export default function MobileBottomNav({
                 transition={{ type: 'spring', stiffness: 500, damping: 22 }}
                 className={cn(
                     'flex flex-col items-center justify-center gap-1 transition-colors duration-300',
-                    isActive ? 'text-brand' : 'text-slate-700'
+                    dark ? (isActive ? 'text-white' : 'text-white/65') : isActive ? 'text-brand' : 'text-slate-700'
                 )}
             >
                 <Icon
@@ -94,7 +97,7 @@ export default function MobileBottomNav({
                 />
                 <span className={cn(
                     'text-[10px] leading-none tracking-tight',
-                    isActive ? 'font-bold text-brand-700' : 'font-medium'
+                    isActive ? `font-bold ${dark ? '' : 'text-brand-700'}` : 'font-medium'
                 )}>{label}</span>
             </motion.div>
         );
@@ -119,7 +122,10 @@ export default function MobileBottomNav({
             initial={false}
             animate={{ y: hidden ? 160 : 0 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-0 left-0 right-0 z-[90] border-t border-white/40 bg-white/70 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-2xl supports-[backdrop-filter]:bg-white/55 lg:hidden pb-[env(safe-area-inset-bottom,16px)]"
+            className={cn(
+                'fixed bottom-0 left-0 right-0 z-[90] border-t backdrop-blur-2xl transition-colors duration-300 lg:hidden pb-[env(safe-area-inset-bottom,16px)]',
+                dark ? 'border-white/10 bg-[#080808]/85' : 'border-white/40 bg-white/70 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] supports-[backdrop-filter]:bg-white/55'
+            )}
         >
             <div className="flex h-16 items-center justify-between px-2 pt-1">
                 <NavItem href={t.urls.home} icon={Home} label={t.mobileNav.home} />
