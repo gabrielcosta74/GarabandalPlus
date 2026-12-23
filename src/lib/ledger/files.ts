@@ -65,6 +65,8 @@ export type FileView =
   | { view: 'folder'; folderId: string }
   /** An area with everything under it, and what was paid in its year but filed in another. */
   | { view: 'area'; folderId: string }
+  /** The newest files under a folder, for the year's first page. */
+  | { view: 'recent'; folderId: string }
   | { view: 'unfiled' }
   | { view: 'unlinked' }
   | { view: 'search'; q: string }
@@ -311,9 +313,18 @@ function toMovement(tx: TxRow): FileMovement {
   };
 }
 
+const RECENT_FILES = 6;
+
 export async function listFiles(view: FileView): Promise<LedgerFile[]> {
   await assertReady();
   if (view.view === 'area') return listArea(view.folderId);
+  if (view.view === 'recent') {
+    const inside = [...descendantIds([...(await folderIndex()).values()], view.folderId)];
+    const { data, error } = await db().from('expense_documents').select(DOC_COLUMNS)
+      .in('folder_id', inside).order('created_at', { ascending: false }).order('id').limit(RECENT_FILES);
+    if (error) raise(error);
+    return describe((data || []) as DocRow[]);
+  }
   let query = db().from('expense_documents').select(DOC_COLUMNS).order('file_name', { ascending: true }).limit(1000);
   if (view.view === 'folder') query = query.eq('folder_id', view.folderId);
   else if (view.view === 'unfiled') query = query.is('folder_id', null);

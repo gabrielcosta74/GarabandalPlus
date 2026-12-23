@@ -7,7 +7,7 @@ import { Check, Eye, LogOut } from 'lucide-react';
 import { formatEur, sumAmounts } from '../../../lib/ledger/format';
 import DocumentosTab from './DocumentosTab';
 import FechoTab from './FechoTab';
-import { MonthSwitcher, OpenMonths, Segmented } from './MonthControls';
+import { BottomTabs, MonthSwitcher, OpenMonths, Segmented } from './MonthControls';
 import MovementRow from './MovementRow';
 import MovimentosTab from './MovimentosTab';
 import Overview from './Overview';
@@ -16,7 +16,7 @@ import { ToastProvider } from './Toasts';
 import { pendingOf, type Pending } from './pending';
 import type { LedgerMovement } from './types';
 import { useLedger } from './useLedger';
-import { Card, EmptyState, ErrorState, Hint, IconButton, LoadingRows, missingDocument } from './ui';
+import { Card, EmptyState, ErrorState, Hint, IconButton, LoadingRows, needsInvoiceFile } from './ui';
 
 type Tab = 'em-falta' | 'movimentos' | 'documentos' | 'fecho';
 
@@ -66,7 +66,7 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
   const live = ledger.mode === 'live';
 
   return (
-    <div className="relative isolate mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-5 sm:px-8">
+    <div className="lg-above-tabs relative isolate mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-5 sm:px-8">
       <div className="lg-ambient pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px]" aria-hidden />
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -80,7 +80,7 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <MonthSwitcher periods={ledger.periods} period={ledger.period} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />
+        {tab !== 'documentos' && <MonthSwitcher periods={ledger.periods} period={ledger.period} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />}
         <Segmented tabs={TABS} tab={tab} openCount={pending.length} onChange={changeTab} />
         {ledger.mode === 'demo' && <span className="lg-pill rounded-full px-2.5 py-1 text-[12px] font-medium text-zinc-500">Exemplo</span>}
         <div className="ml-auto"><OpenMonths counts={ledger.openByPeriod} current={ledger.period} onPick={ledger.setPeriod} /></div>
@@ -96,12 +96,13 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
           ) : tab === 'movimentos' ? (
             <MovimentosTab movements={ledger.movements} selectedId={selectedId} onOpen={openMovement} monthBalance={ledger.monthBalance} />
           ) : tab === 'documentos' ? (
-            live ? (
+            live || ledger.mode === 'demo' ? (
               <DocumentosTab
                 viewOnly
+                example={ledger.mode === 'demo'}
                 period={ledger.period}
                 periods={ledger.periods}
-                missing={ledger.movements.filter(missingDocument)}
+                missing={ledger.movements.filter(needsInvoiceFile)}
                 onPeriod={ledger.setPeriod}
                 onOpenMovement={(id, period) => { if (period !== ledger.period) ledger.setPeriod(period); setSelectedId(id); }}
               />
@@ -121,6 +122,8 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
           )}
         </>
       )}
+
+      <BottomTabs tabs={TABS} tab={tab} openCount={pending.length} onChange={changeTab} />
 
       <ReaderDrawer movement={selected} live={live} onClose={() => setSelectedId(null)} />
     </div>

@@ -1,15 +1,21 @@
 import { logAdminAudit } from '../../../../../lib/admin-audit';
 import { createFolder, filesReady, listFolders } from '../../../../../lib/ledger/files';
-import { handle } from '../../../../../lib/ledger/files-http';
+import { handle, respond } from '../../../../../lib/ledger/files-http';
+import { requireLedgerReader } from '../../../../../lib/ledger/readers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /** Every folder with its file counts, plus the "Sem pasta" and "Por ligar" totals. */
 export async function GET(req: Request) {
-  return handle(req, async () => {
-    if (!(await filesReady())) return { ready: false, folders: [], unfiled: 0, unlinked: 0, total: 0 };
-    return { ready: true, ...(await listFolders()) };
+  const access = await requireLedgerReader(req);
+  if (!access.ok) return access.response;
+  return respond(async () => {
+    if (!(await filesReady())) return { ready: false, years: false, folders: [], unfiled: 0, unlinked: 0, total: 0 };
+    const tree = await listFolders();
+    if (access.role === 'admin') return { ready: true, ...tree };
+    // Papers still without a folder are the admin's to sort out first.
+    return { ready: true, ...tree, unfiled: 0, unlinked: tree.folders.reduce((sum, folder) => sum + folder.unlinkedCount, 0), total: tree.total - tree.unfiled };
   });
 }
 

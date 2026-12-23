@@ -9,7 +9,7 @@ import { closeReady } from '../../../lib/ledger/terminal-close';
 import FechoTab from './FechoTab';
 import BankSyncStatus, { BankAlerts } from './BankSyncStatus';
 import ImportDialog from './ImportDialog';
-import { MonthSwitcher, OpenMonths, Segmented } from './MonthControls';
+import { BottomTabs, MonthSwitcher, OpenMonths, Segmented } from './MonthControls';
 import MovementDrawer from './MovementDrawer';
 import MovimentosTab from './MovimentosTab';
 import Overview from './Overview';
@@ -22,7 +22,7 @@ import { ToastProvider, useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch, useLedger } from './useLedger';
 import QuickCapture from './QuickCapture';
-import { Card, EmptyState, ErrorState, LoadingRows, SPRING, cx, isOpen, missingDocument } from './ui';
+import { Card, EmptyState, ErrorState, LoadingRows, SPRING, cx, isOpen, missingDocument, needsInvoiceFile } from './ui';
 
 type Tab = 'por-tratar' | 'movimentos' | 'documentos' | 'fecho';
 
@@ -151,7 +151,7 @@ function Contabilidade() {
   const showOverview = tab === 'por-tratar' || tab === 'movimentos';
 
   return (
-    <div className="relative isolate flex flex-col gap-5 pb-10">
+    <div className="lg-above-tabs relative isolate flex flex-col gap-5 pb-10">
       <div className="lg-ambient pointer-events-none absolute -inset-x-8 -top-8 -z-10 h-[720px] md:-inset-x-12" aria-hidden />
       {/* Toolbar: a translucent layer the page scrolls under. */}
       <div
@@ -162,7 +162,8 @@ function Contabilidade() {
         )}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-          <MonthSwitcher periods={ledger.periods} period={ledger.period} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />
+          {/* The documents choose their own year. */}
+          {tab !== 'documentos' && <MonthSwitcher periods={ledger.periods} period={ledger.period} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />}
           {ledger.mode === 'demo' && (
             <span className="lg-pill rounded-full px-2.5 py-1 text-[12px] font-medium text-zinc-500" title="Nomes e valores inventados. Nada é guardado.">
               Exemplo
@@ -174,7 +175,7 @@ function Contabilidade() {
             </span>
           )}
 
-          <div className="order-last w-full lg:order-none lg:flex lg:w-auto lg:flex-1 lg:justify-center">
+          <div className="order-last hidden w-full md:block lg:order-none lg:flex lg:w-auto lg:flex-1 lg:justify-center">
             <Segmented tabs={TABS} tab={tab} openCount={openCount} onChange={changeTab} />
           </div>
 
@@ -232,20 +233,21 @@ function Contabilidade() {
                 readOnlyReason={ledger.readOnlyReason}
                 onOpen={openMovement}
                 onApprove={rows => void approve(rows)}
-                onQuickCapture={ledger.mode === 'live' && !ledger.readOnlyReason ? () => setCaptureList(ledger.movements.filter(missingDocument)) : undefined}
+                onQuickCapture={ledger.mode === 'live' && !ledger.readOnlyReason ? () => setCaptureList(ledger.movements.filter(needsInvoiceFile)) : undefined}
                 aside={<OpenMonths counts={ledger.openByPeriod} current={ledger.period} onPick={ledger.setPeriod} />}
                 notices={ledger.mode === 'live' ? <PaymentsBankCheck refreshKey={ledger.movements} /> : null}
               />
             ) : tab === 'documentos' ? (
-              ledger.mode === 'live'
+              ledger.mode === 'live' || ledger.mode === 'demo'
                 ? (
                   <DocumentosTab
+                    example={ledger.mode === 'demo'}
                     period={ledger.period}
                     periods={ledger.periods}
-                    missing={ledger.movements.filter(missingDocument)}
+                    missing={ledger.movements.filter(needsInvoiceFile)}
                     onPeriod={ledger.setPeriod}
                     onOpenMovement={(id, docPeriod) => { if (docPeriod !== ledger.period) ledger.setPeriod(docPeriod); setSelectedId(id); }}
-                    onCapture={!ledger.readOnlyReason ? () => setCaptureList(ledger.movements.filter(missingDocument)) : undefined}
+                    onCapture={ledger.mode === 'live' && !ledger.readOnlyReason ? () => setCaptureList(ledger.movements.filter(needsInvoiceFile)) : undefined}
                   />
                 )
                 : <Card><EmptyState title="Os documentos aparecem com os movimentos reais" /></Card>
@@ -266,6 +268,8 @@ function Contabilidade() {
           </motion.div>
         </>
       )}
+
+      <BottomTabs tabs={TABS} tab={tab} openCount={openCount} onChange={changeTab} />
 
       <QuickCapture
         open={!!captureList}

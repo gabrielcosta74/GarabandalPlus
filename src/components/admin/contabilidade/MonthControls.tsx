@@ -2,7 +2,7 @@
 
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Folder, List, LockKeyhole, type LucideIcon } from 'lucide-react';
 
 import { formatPeriod } from '../../../lib/ledger/format';
 import { Count, IconButton, SPRING, cx } from './ui';
@@ -61,11 +61,11 @@ export function MonthSwitcher({
 
   return (
     <div className="lg-pill flex items-center rounded-full p-0.5">
-      <IconButton label="Mês anterior" className="h-8 w-8" disabled={!older} onClick={() => older && onPick(older)}>
+      <IconButton label="Mês anterior" className="h-10 w-10 md:h-8 md:w-8" disabled={!older} onClick={() => older && onPick(older)}>
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </IconButton>
       <Menu as="div" className="relative">
-        <MenuButton className="relative flex h-8 min-w-[8rem] items-center sm:min-w-[9.5rem] justify-center gap-1.5 rounded-full px-3 text-[14px] font-semibold tracking-[-0.01em] text-zinc-900 outline-none transition-colors duration-150 hover:bg-zinc-900/[0.04] focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 data-[open]:bg-zinc-900/[0.06]">
+        <MenuButton className="relative flex h-10 min-w-[8rem] items-center sm:min-w-[9.5rem] justify-center gap-1.5 rounded-full px-3 text-[14px] font-semibold tracking-[-0.01em] text-zinc-900 md:h-8 outline-none transition-colors duration-150 hover:bg-zinc-900/[0.04] focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 data-[open]:bg-zinc-900/[0.06]">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
               key={period || 'none'}
@@ -100,7 +100,7 @@ export function MonthSwitcher({
           ))}
         </MenuItems>
       </Menu>
-      <IconButton label="Mês seguinte" className="h-8 w-8" disabled={!newer} onClick={() => newer && onPick(newer)}>
+      <IconButton label="Mês seguinte" className="h-10 w-10 md:h-8 md:w-8" disabled={!newer} onClick={() => newer && onPick(newer)}>
         <ChevronRight className="h-4 w-4" aria-hidden />
       </IconButton>
     </div>
@@ -115,7 +115,7 @@ export function Segmented<Key extends string>({ tabs, tab, openCount, onChange }
   onChange: (tab: Key) => void;
 }) {
   return (
-    <nav className="lg-pill flex max-w-full overflow-x-auto rounded-full p-1 [scrollbar-width:none]" aria-label="Secções da contabilidade">
+    <nav className="lg-pill hidden max-w-full overflow-x-auto rounded-full p-1 [scrollbar-width:none] md:flex" aria-label="Secções da contabilidade">
       {tabs.map((item, index) => {
         const active = tab === item.key;
         return (
@@ -142,6 +142,43 @@ export function Segmented<Key extends string>({ tabs, tab, openCount, onChange }
                 <Count value={openCount} tone="attention" />
               </motion.span>
             )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** In the order of the tabs: what is left to do, the bank, the documents, closing. */
+const TAB_ICONS: LucideIcon[] = [CircleAlert, List, Folder, LockKeyhole];
+
+/** On the phone the four sections stay at the bottom, all visible, under the thumb. */
+export function BottomTabs<Key extends string>({ tabs, tab, openCount, onChange }: {
+  tabs: { key: Key; label: string }[];
+  tab: Key;
+  openCount: number;
+  onChange: (tab: Key) => void;
+}) {
+  return (
+    <nav className="lg-tabbar fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 md:hidden" aria-label="Secções da contabilidade">
+      {tabs.map((item, index) => {
+        const Icon = TAB_ICONS[index] || List;
+        const active = tab === item.key;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => onChange(item.key)}
+            aria-current={active ? 'page' : undefined}
+            className={cx('flex h-[60px] min-w-0 flex-col items-center justify-center gap-1 text-[12px] outline-none focus-visible:bg-zinc-900/[0.06]', active ? 'font-semibold text-zinc-950' : 'font-medium text-zinc-500')}
+          >
+            <span className="relative">
+              <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+              {index === 0 && openCount > 0 && (
+                <span className="absolute -right-3.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-600 px-1 text-[11px] font-semibold tabular-nums text-white">{openCount}</span>
+              )}
+            </span>
+            <span className="max-w-full truncate px-0.5">{item.label}</span>
           </button>
         );
       })}

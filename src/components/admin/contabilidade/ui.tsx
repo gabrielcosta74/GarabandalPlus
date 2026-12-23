@@ -192,7 +192,7 @@ export function StatePill({ movement }: { movement: LedgerMovement }) {
 
 export function Amount({ value, className }: { value: number | null; className?: string }) {
   return (
-    <span className={cx('whitespace-nowrap font-semibold tracking-[-0.01em] tabular-nums', value !== null && value > 0 ? 'text-emerald-600' : 'text-zinc-900', className)}>
+    <span className={cx('whitespace-nowrap font-semibold tracking-[-0.01em] tabular-nums text-zinc-900', className)}>
       {formatEur(value, { signed: true })}
     </span>
   );
@@ -296,6 +296,11 @@ export function bankDebitGuess(movement: LedgerMovement): boolean {
   if (movement.status === 'ignored') return false;
   if (!movement.categoryCode) return isBankDebit(movement.amount, movement.suggestedCategoryCode);
   return missingDocument(movement) && looksLikeBankDebit(movement);
+}
+
+/** An invoice is really missing: a line that reads like a bank fee is a question, not a paper to look for. */
+export function needsInvoiceFile(movement: LedgerMovement): boolean {
+  return missingDocument(movement) && !bankDebitGuess(movement);
 }
 
 export function missingInvoice(movement: LedgerMovement): boolean {

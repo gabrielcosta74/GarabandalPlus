@@ -51,7 +51,7 @@ export default function MovementRow({
       <IconTile code={code} dashed={tentative} />
       <div className="min-w-0">
         <p className="truncate text-[15px] font-medium tracking-[-0.012em] text-zinc-900">{movementTitle(movement)}</p>
-        <p className="mt-0.5 truncate text-[13px] text-zinc-400">
+        <p className="mt-0.5 truncate text-[13px] text-zinc-500">
           {showDate && <span className="text-zinc-500">{formatDay(movement.bookingDate)}</span>}
           {showDate && ' · '}
           {payers || movement.description}
@@ -63,7 +63,7 @@ export default function MovementRow({
       <div className="col-span-3 flex items-center justify-between gap-2 pl-[56px] md:col-span-1 md:justify-end md:pl-0">
         <div className="flex min-w-0 items-center gap-3 md:hidden">
           {movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}
-          <RowBadge movement={movement} />
+          <span className="flex shrink-0"><RowBadge movement={movement} /></span>
         </div>
         {action ?? <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-[transform,color] duration-150 ease-out group-hover/row:translate-x-0.5 group-hover/row:text-zinc-400" aria-hidden />}
       </div>

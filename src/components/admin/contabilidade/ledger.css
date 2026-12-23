@@ -51,6 +51,27 @@
     0 2px 6px rgb(9 9 11 / 0.05);
 }
 
+/* Phone: the four sections, fixed at the bottom, clear of the home indicator. */
+.lg-tabbar {
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgb(255 255 255 / 0.92);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border-top: 1px solid rgb(9 9 11 / 0.08);
+}
+
+/* Phone: the main action of a tab, just above the sections. */
+.lg-dock-action {
+  bottom: calc(60px + env(safe-area-inset-bottom) + 12px);
+}
+
+/* Phone: the end of the page stays clear of both. */
+@media (max-width: 767px) {
+  .lg-above-tabs {
+    padding-bottom: calc(144px + env(safe-area-inset-bottom));
+  }
+}
+
 /* Icon medallion: one neutral material for every category. */
 .lg-icon {
   background: linear-gradient(180deg, #ffffff, #f0f0f2);
@@ -68,7 +89,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .lg-glass, .lg-pill, .lg-float {
+  .lg-glass, .lg-pill, .lg-float, .lg-tabbar {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: #ffffff;

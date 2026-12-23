@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Camera, ChevronRight, Download, FileText, Folder, Image as ImageIcon, LoaderCircle, Mail, Search, X } from 'lucide-react';
+import { ArrowUpRight, Camera, Download, FileText, Image as ImageIcon, LoaderCircle, Mail, Search, X } from 'lucide-react';
 
 import { formatDay, formatEur, formatPeriod } from '../../../lib/ledger/format';
 import DocumentPreview, { type PreviewDoc } from './DocumentPreview';
+import { demoFilesApi } from './demo-files';
 import FilesBrowser from './FilesBrowser';
 import MailInvoicesCard from './MailInvoicesCard';
 import MovementRow from './MovementRow';
@@ -43,6 +44,7 @@ export default function DocumentosTab({
   onOpenMovement,
   onCapture,
   viewOnly = false,
+  example = false,
 }: {
   /** Month loaded in the page; `missing` belongs to it. */
   period: string | null;
@@ -51,8 +53,10 @@ export default function DocumentosTab({
   onPeriod: (period: string) => void;
   onOpenMovement: (movementId: string, period: string) => void;
   onCapture?: () => void;
-  /** The accountant: the month's documents only, nothing to attach or organise. */
+  /** The accountant: the same folders and months, nothing to attach or organise. */
   viewOnly?: boolean;
+  /** Example page: invented files, folders only. */
+  example?: boolean;
 }) {
   const year = (period || new Date().toISOString()).slice(0, 4);
   const [documents, setDocuments] = useState<Doc[] | null>(null);
@@ -63,20 +67,24 @@ export default function DocumentosTab({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [zipping, setZipping] = useState(false);
   const [reload, setReload] = useState(0);
-  const [mode, setMode] = useState<'pastas' | 'meses'>(viewOnly ? 'meses' : 'pastas');
+  const [mode, setMode] = useState<'pastas' | 'meses'>(viewOnly && !example ? 'meses' : 'pastas');
   useEffect(() => {
-    if (viewOnly) return;
-    try { if (window.localStorage.getItem(MODE_KEY) === 'meses') setMode('meses'); } catch { /* storage blocked */ }
-  }, [viewOnly]);
+    if (example) return;
+    try {
+      const stored = window.localStorage.getItem(MODE_KEY);
+      if (stored === 'meses' || stored === 'pastas') setMode(stored);
+    } catch { /* storage blocked */ }
+  }, [example]);
   const toast = useToast();
 
   useEffect(() => { setDocuments(null); }, [year]);
   useEffect(() => {
+    if (mode !== 'meses') return;
     setError(null);
     adminFetch(`/api/admin/contabilidade/documentos?year=${year}`)
       .then((result: { documents: Doc[] }) => setDocuments(result.documents))
       .catch(loadError => setError(loadError instanceof Error ? loadError.message : 'Não foi possível ler os documentos.'));
-  }, [year, reload]);
+  }, [year, reload, mode]);
 
   // The page's month moves (another tab, a movement opened elsewhere): follow it.
   useEffect(() => { setMonth(period); }, [period]);
@@ -149,8 +157,8 @@ export default function DocumentosTab({
     setMode(next);
     try { window.localStorage.setItem(MODE_KEY, next); } catch { /* private window: keep it for this visit only */ }
   };
-  const switcher = viewOnly ? null : (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+  const switcher = example ? null : (
+    <div className="flex flex-wrap items-center gap-3 px-1">
       <div className="lg-pill inline-flex rounded-full p-1" role="tablist" aria-label="Como ver os documentos">
         {([['pastas', 'Pastas'], ['meses', 'Por mês']] as const).map(([key, label]) => (
           <button
@@ -159,23 +167,24 @@ export default function DocumentosTab({
             role="tab"
             aria-selected={mode === key}
             onClick={() => chooseMode(key)}
-            className={cx('h-8 rounded-full px-4 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-zinc-900/15',
+            className={cx('h-10 rounded-full px-4 text-[14px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-8 md:text-[13px]',
               mode === key ? 'lg-thumb text-zinc-950' : 'text-zinc-500 hover:text-zinc-900')}
           >
             {label}
           </button>
         ))}
       </div>
-      <p className="text-[12.5px] text-zinc-500">
-        {mode === 'pastas' ? 'As suas pastas. Cada ficheiro mostra a que movimento do banco está ligado.' : 'Os documentos de cada mês, como no ZIP para o contabilista.'}
-      </p>
+      {mode === 'meses' && <p className="text-[13px] text-zinc-500">Como no ZIP para a contabilidade.</p>}
     </div>
   );
   if (mode === 'pastas') {
     return (
       <div className="space-y-5">
         {switcher}
-        <FilesBrowser missing={missing} period={period} onOpenMovement={onOpenMovement} />
+        <FilesBrowser
+          missing={missing} period={period} onOpenMovement={onOpenMovement} onCapture={onCapture} viewOnly={viewOnly}
+          api={example ? demoFilesApi : adminFetch} example={example}
+        />
       </div>
     );
   }

@@ -8,8 +8,13 @@ export const UUID = /^[0-9a-f-]{36}$/i;
 export async function handle(req: Request, work: (admin: { email: string }) => Promise<unknown>): Promise<Response> {
   const admin = await requireAdmin(req);
   if (!admin.ok) return admin.response;
+  return respond(() => work({ email: admin.email }));
+}
+
+/** The same answers for a route that already checked who is asking. */
+export async function respond(work: () => Promise<unknown>): Promise<Response> {
   try {
-    const result = await work({ email: admin.email });
+    const result = await work();
     if (result instanceof Response) return result;
     return Response.json(result ?? { ok: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

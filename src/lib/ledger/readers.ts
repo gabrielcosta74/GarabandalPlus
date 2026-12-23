@@ -44,9 +44,12 @@ export async function requireLedgerReader(req: Request): Promise<LedgerReader> {
   }
 }
 
-/** A reader only opens files that justify a bank movement, never the rest of the archive. */
-export async function justifiesMovement(docId: string): Promise<boolean> {
-  const { data, error } = await db().from('expense_documents').select('bank_transaction_id').eq('id', docId).maybeSingle();
+/** A reader sees what is filed in a folder or justifies a movement; not what the admin has yet to sort. */
+export const readerMaySee = (file: { folderId: string | null; links: { movement: unknown }[] }) => !!file.folderId || file.links.some(link => link.movement);
+
+/** The same rule, for one document about to be opened. */
+export async function readerMayOpen(docId: string): Promise<boolean> {
+  const { data, error } = await db().from('expense_documents').select('folder_id, bank_transaction_id').eq('id', docId).maybeSingle();
   if (error) throw error;
-  return !!data?.bank_transaction_id;
+  return !!(data?.folder_id || data?.bank_transaction_id);
 }

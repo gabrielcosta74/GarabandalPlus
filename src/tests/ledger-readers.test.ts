@@ -10,7 +10,7 @@ vi.mock('../lib/supabase', () => {
   return { supabaseServer: { auth: { getUser: mocks.getUser }, from: () => chain } };
 });
 
-import { requireLedgerReader } from '../lib/ledger/readers';
+import { readerMayOpen, readerMaySee, requireLedgerReader } from '../lib/ledger/readers';
 import { requireAdmin } from '../lib/ledger/server';
 
 const request = (token = 'token') => new Request('http://localhost/x', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -50,6 +50,20 @@ describe('requireLedgerReader', () => {
   });
 });
 
+describe('what a reader sees', () => {
+  it('is what has a folder or justifies a movement', async () => {
+    expect(readerMaySee({ folderId: 'f', links: [] })).toBe(true);
+    expect(readerMaySee({ folderId: null, links: [{ movement: {} }] })).toBe(true);
+    expect(readerMaySee({ folderId: null, links: [{ movement: null }] })).toBe(false);
+    mocks.row.mockResolvedValue({ data: { folder_id: null, bank_transaction_id: null }, error: null });
+    expect(await readerMayOpen('d')).toBe(false);
+    mocks.row.mockResolvedValue({ data: { folder_id: 'f', bank_transaction_id: null }, error: null });
+    expect(await readerMayOpen('d')).toBe(true);
+    mocks.row.mockResolvedValue({ data: null, error: null });
+    expect(await readerMayOpen('d')).toBe(false);
+  });
+});
+
 /** The promise to the user: a reader changes nothing. Checked over every route file. */
 describe('routes open to a reader', () => {
   const root = join(__dirname, '../app/api');
@@ -59,8 +73,13 @@ describe('routes open to a reader', () => {
   it('are only the ones chosen', () => {
     expect(open.map(file => file.replace('admin/contabilidade/', '')).sort()).toEqual([
       'acesso/route.ts', 'documentos/[docId]/route.ts', 'documentos/route.ts', 'documentos/zip/route.ts',
-      'fecho/excel/route.ts', 'fecho/route.ts', 'movimentos/[id]/documentos/route.ts', 'movimentos/route.ts',
+      'fecho/excel/route.ts', 'fecho/route.ts', 'ficheiros/route.ts', 'movimentos/[id]/documentos/route.ts', 'movimentos/route.ts', 'pastas/route.ts',
     ]);
+  });
+
+  it('trust a handle() that only lets admins through', () => {
+    const source = readFileSync(join(__dirname, '../lib/ledger/files-http.ts'), 'utf8');
+    expect(source).toMatch(/function handle\([^{]*\{ email[^{]*\{\s*const admin = await requireAdmin\(req\);\s*if \(!admin\.ok\) return admin\.response;/);
   });
 
   it('never accept a reader in a method that writes', () => {
@@ -69,7 +88,8 @@ describe('routes open to a reader', () => {
       for (const handler of handlers) {
         if (handler.startsWith('GET(')) continue;
         expect(handler, file).not.toContain('requireLedgerReader(');
-        expect(handler, file).toContain('requireAdmin(');
+        // handle() is the admin check of the folder and file routes.
+        expect(handler, file).toMatch(/requireAdmin\(|return handle\(req,/);
       }
     }
   });
