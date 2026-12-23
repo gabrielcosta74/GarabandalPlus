@@ -1,6 +1,7 @@
 import { previewPilgrimageCustomer } from '../../../../../lib/factpt/source-snapshots';
 import { normalizeForMatch } from '../../../../../lib/ledger/classify';
 import { db, requireAdmin } from '../../../../../lib/ledger/server';
+import { findTakenPilgrimagePayments } from '../../../../../lib/ledger/taken-payments';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,13 +24,7 @@ async function describeBookings(rows: BookingRow[], amount: number) {
   const matchingPaymentIds = rows.flatMap(row => row.pilgrimage_payments || [])
     .filter(payment => !payment.deleted && Math.round(Number(payment.amount) * 100) === Math.round(amount * 100))
     .map(payment => payment.id);
-  const batches = Array.from({ length: Math.ceil(matchingPaymentIds.length / 100) }, (_, index) =>
-    matchingPaymentIds.slice(index * 100, (index + 1) * 100));
-  const linkResults = await Promise.all(batches.map(batch => db().from('bank_transaction_links')
-    .select('target_id').eq('target_type', 'pilgrimage_payment').in('target_id', batch)));
-  const linkError = linkResults.find(result => result.error)?.error;
-  if (linkError) throw linkError;
-  const linkedPaymentIds = new Set(linkResults.flatMap(result => (result.data || []).map(link => link.target_id)));
+  const linkedPaymentIds = await findTakenPilgrimagePayments(matchingPaymentIds);
   return rows.map(row => ({
     id: row.id,
     status: row.status,

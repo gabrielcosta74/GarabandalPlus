@@ -1,5 +1,6 @@
 import { addDays, samePerson } from '../../../../../../../lib/ledger/invoice-safety';
 import { db, requireAdmin } from '../../../../../../../lib/ledger/server';
+import { findTakenPilgrimagePayments } from '../../../../../../../lib/ledger/taken-payments';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -47,12 +48,6 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const amount = Number(movement.amount);
     const payer = movement.counterparty_name as string | null;
 
-    // Payments already tied to another bank movement are taken.
-    const { data: links, error: linksError } = await db().from('bank_transaction_links')
-      .select('target_id').eq('target_type', 'pilgrimage_payment');
-    if (linksError) throw linksError;
-    const taken = new Set((links || []).map(link => String(link.target_id)));
-
     const { data: payments, error: paymentsError } = await db().from('pilgrimage_payments')
       .select('id, status, created_at, verified_at, booking_id, bookings(id, user_id, status, total_amount, paid_amount, pilgrimage_id, pilgrims(full_name), pilgrimages(title))')
       .eq('method', 'bank_transfer').eq('amount', amount).eq('deleted', false)
@@ -60,6 +55,8 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       .lte('created_at', addDays(movement.booking_date, 45))
       .limit(50);
     if (paymentsError) throw paymentsError;
+    // Payments already tied to another bank movement are taken.
+    const taken = await findTakenPilgrimagePayments((payments || []).map(payment => String(payment.id)));
 
     const { data: bookings, error: bookingsError } = await db().from('bookings')
       .select('id, user_id, status, total_amount, paid_amount, pilgrimage_id, pilgrims(full_name), pilgrimages!inner(title, start_date)')

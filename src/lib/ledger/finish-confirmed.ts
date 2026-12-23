@@ -50,6 +50,42 @@ async function closeSplitWhenInvoiced(movement: { id: string; reviewed_by: strin
   return true;
 }
 
+type MarkedMovement = { id: string; raw: Record<string, unknown> | null; reviewed_by: string | null };
+
+/** False while the movement has to wait (no payment linked, or its FR is not out yet). */
+async function closeOne(movement: MarkedMovement): Promise<boolean> {
+  const { data: links, error: linksError } = await db().from('bank_transaction_links')
+    .select('target_type, target_id, amount').eq('bank_transaction_id', movement.id)
+    .in('target_type', [...Object.keys(SOURCES), 'quota']);
+  if (linksError) throw linksError;
+  const parts = splitPartsOf(links || []);
+  if (parts) return closeSplitWhenInvoiced(movement, parts);
+  const link = links?.[0];
+  const source = link ? SOURCES[link.target_type] : null;
+  if (!link || !source) return false;
+
+  const { data: document, error: documentError } = await db().from('factpt_documents')
+    .select('factpt_number, status').eq('environment', 'production')
+    .eq('source_table', source.table).eq('source_id', link.target_id).maybeSingle();
+  if (documentError) throw documentError;
+  if (!document?.factpt_number || !['issued', 'email_failed'].includes(document.status)) return false;
+
+  const { error: approveError } = await db().rpc('ledger_approve_movement', {
+    p_transaction_id: movement.id,
+    p_category_code: source.category,
+    p_invoice_ref: document.factpt_number,
+    p_invoice_method: 'rule',
+    p_actor: movement.reviewed_by || 'sistema',
+  });
+  if (approveError) throw approveError;
+
+  const raw = { ...(movement.raw || {}) };
+  delete raw.close_when_invoiced;
+  const { error: saveError } = await db().from('bank_transactions').update({ raw }).eq('id', movement.id);
+  if (saveError) throw saveError;
+  return true;
+}
+
 export async function closeInvoicedMovements(onlyId?: string): Promise<{ closed: number }> {
   let query = db().from('bank_transactions').select('id, raw, reviewed_by')
     .eq('status', 'suggested').eq('raw->>close_when_invoiced', 'true');
@@ -59,39 +95,12 @@ export async function closeInvoicedMovements(onlyId?: string): Promise<{ closed:
 
   let closed = 0;
   for (const movement of movements || []) {
-    const { data: links, error: linksError } = await db().from('bank_transaction_links')
-      .select('target_type, target_id, amount').eq('bank_transaction_id', movement.id)
-      .in('target_type', [...Object.keys(SOURCES), 'quota']);
-    if (linksError) throw linksError;
-    const parts = splitPartsOf(links || []);
-    if (parts) {
-      if (await closeSplitWhenInvoiced(movement, parts)) closed += 1;
-      continue;
+    try {
+      if (await closeOne(movement)) closed += 1;
+    } catch (cause) {
+      // One movement to review must never stop the others from closing.
+      console.error('Contabilidade: movimento por fechar', movement.id, cause);
     }
-    const link = links?.[0];
-    const source = link ? SOURCES[link.target_type] : null;
-    if (!link || !source) continue;
-
-    const { data: document, error: documentError } = await db().from('factpt_documents')
-      .select('factpt_number, status').eq('environment', 'production')
-      .eq('source_table', source.table).eq('source_id', link.target_id).maybeSingle();
-    if (documentError) throw documentError;
-    if (!document?.factpt_number || !['issued', 'email_failed'].includes(document.status)) continue;
-
-    const { error: approveError } = await db().rpc('ledger_approve_movement', {
-      p_transaction_id: movement.id,
-      p_category_code: source.category,
-      p_invoice_ref: document.factpt_number,
-      p_invoice_method: 'rule',
-      p_actor: movement.reviewed_by || 'sistema',
-    });
-    if (approveError) throw approveError;
-
-    const raw = { ...(movement.raw || {}) };
-    delete raw.close_when_invoiced;
-    const { error: saveError } = await db().from('bank_transactions').update({ raw }).eq('id', movement.id);
-    if (saveError) throw saveError;
-    closed += 1;
   }
   return { closed };
 }

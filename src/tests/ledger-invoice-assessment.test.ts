@@ -60,4 +60,16 @@ describe('manual choice of equal pending pilgrimage payments', () => {
     expect(assessment.nearbyIssuedCount).toBe(0);
     expect(assessment.manualPendingPaymentIds).toEqual(['payment-1', 'payment-2']);
   });
+
+  it('ignores an issued FR that another movement holds only by its number', async () => {
+    fixture.documents = [{
+      id: 'document-1', factpt_number: 'FR 2026D/1', status: 'issued', amount: 100,
+      payment_confirmed_at: '2026-10-18T12:00:00Z', fiscal_snapshot: { customer: { name: 'Maria Costa' } },
+      source_snapshot: null, source_type: 'pilgrimage', source_table: 'pilgrimage_payments', source_id: 'payment-old',
+    }];
+    fixture.links = [{ target_type: 'factpt_document', target_id: 'FR 2026D/1' }];
+    const assessment = await assessInvoice(movement, 'peregrinacao');
+    expect(assessment.issued).toBeNull();
+    expect(assessment.nearbyIssuedCount).toBe(0);
+  });
 });

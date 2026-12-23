@@ -4,6 +4,7 @@ const paymentId = '11111111-1111-4111-8111-111111111111';
 const pilgrimageId = '22222222-2222-4222-8222-222222222222';
 const linkQuery = vi.hoisted(() => vi.fn());
 
+vi.mock('server-only', () => ({}));
 vi.mock('../lib/ledger/server', () => ({
   requireAdmin: async () => ({ ok: true }),
   db: () => ({

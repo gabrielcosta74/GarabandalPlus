@@ -75,7 +75,7 @@ export async function assessInvoice(movement: Movement, category: string): Promi
   // candidate for this movement, even when amount, date and payer match.
   const takenDocumentIds = new Set<string>();
   if ((documents || []).length) {
-    const possibleIds = [...new Set((documents || []).flatMap(document => [document.id, document.source_id]).filter(Boolean))];
+    const possibleIds = [...new Set((documents || []).flatMap(document => [document.id, document.source_id, document.factpt_number]).filter(Boolean))];
     const batches = Array.from({ length: Math.ceil(possibleIds.length / 100) }, (_, index) =>
       possibleIds.slice(index * 100, (index + 1) * 100));
     const results = await Promise.all(batches.map(batch => db().from('bank_transaction_links')
@@ -84,7 +84,9 @@ export async function assessInvoice(movement: Movement, category: string): Promi
     if (linkError) throw linkError;
     for (const link of results.flatMap(result => result.data || [])) {
       for (const document of documents || []) {
-        if (link.target_type === 'factpt_document' && link.target_id === document.id
+        // Closed movements keep the FR number, not the document id.
+        if (link.target_type === 'factpt_document'
+              && (link.target_id === document.id || link.target_id === document.factpt_number)
             || ['donation', 'pilgrimage_payment', 'quota'].includes(link.target_type)
               && link.target_id === document.source_id) {
           takenDocumentIds.add(document.id);

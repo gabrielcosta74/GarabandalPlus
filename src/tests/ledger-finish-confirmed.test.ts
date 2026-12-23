@@ -90,4 +90,18 @@ describe('closing a movement once its FR exists', () => {
     await closeInvoicedMovements();
     expect(state.rpc.mock.calls[0][1]).toMatchObject({ p_category_code: 'peregrinacao' });
   });
+
+  it('keeps closing the others when one cannot be closed', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    state.movements = [
+      { id: 'stuck', reviewed_by: null, raw: { close_when_invoiced: true } },
+      { id: 'm2', reviewed_by: null, raw: { close_when_invoiced: true } },
+    ];
+    state.rpc.mockResolvedValueOnce({ error: { code: '23505', message: 'duplicate key' } });
+    await expect(closeInvoicedMovements()).resolves.toEqual({ closed: 1 });
+    expect(state.rpc).toHaveBeenLastCalledWith('ledger_approve_movement', expect.objectContaining({ p_transaction_id: 'm2' }));
+    expect(state.updates).toHaveLength(1);
+    expect(log).toHaveBeenCalledWith(expect.any(String), 'stuck', expect.anything());
+    log.mockRestore();
+  });
 });
