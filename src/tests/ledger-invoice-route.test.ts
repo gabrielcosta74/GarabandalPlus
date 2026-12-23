@@ -33,7 +33,10 @@ function request(body: unknown) {
   });
 }
 
+let links: Record<string, unknown>[] | null = null;
+
 beforeEach(() => {
+  links = null;
   vi.clearAllMocks();
   mocks.assess.mockResolvedValue(assessment);
   mocks.rpc.mockResolvedValue({ error: null });
@@ -42,8 +45,9 @@ beforeEach(() => {
     const chain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockReturnThis(),
       maybeSingle: vi.fn().mockResolvedValue({ data: movement, error: null }),
-      then: (resolve: (value: unknown) => unknown) => resolve({ data: table === 'factpt_documents' ? [] : null, error: null }),
+      then: (resolve: (value: unknown) => unknown) => resolve({ data: table === 'factpt_documents' ? [] : table === 'bank_transaction_links' ? links : null, error: null }),
     };
     return chain;
   });
@@ -81,5 +85,14 @@ describe('ledger approval invoice guard', () => {
     const response = await PATCH(request({ action: 'approve', categoryCode: 'doacao', invoiceRef: 'FR 2026D/1234' }), context);
     expect(response.status).toBe(409);
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('never closes a split movement with a single FR', async () => {
+    links = [{ target_type: 'donation', target_id: 'd', amount: 25 }, { target_type: 'quota', target_id: 'q', amount: 25 }];
+    const refused = await PATCH(request({ action: 'approve', categoryCode: 'doacao', invoiceRef: 'FR 2026D/9' }), context);
+    expect(refused.status).toBe(409);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await PATCH(request({ action: 'close_split' }), context)).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith('ledger_approve_split_movement', { p_transaction_id: id, p_actor: 'admin@example.com' });
   });
 });

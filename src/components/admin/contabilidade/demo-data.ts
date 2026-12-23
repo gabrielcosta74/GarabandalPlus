@@ -1,4 +1,5 @@
 import { classifyMovement } from '../../../lib/ledger/classify';
+import type { SplitGateInfo } from './SplitField';
 import type { LedgerMovement } from './types';
 
 /*
@@ -7,6 +8,15 @@ import type { LedgerMovement } from './types';
  * the real Montepio descriptions seen in the 2026 workbook, so the classifier
  * runs on them exactly as it will on real lines.
  */
+
+/** An invented member for trying "Dividir" in the example page. */
+export const DEMO_SPLIT_GATE: SplitGateInfo = {
+  available: true, blockedReason: null, nearbyManual: [], payerName: 'Paula Cristina Lopes', suggestedId: 'demo-member',
+  members: [{
+    id: 'demo-member', name: 'Paula Cristina Lopes', number: '412', email: 'paula.lopes@exemplo.pt', nif: '123456789',
+    address: 'Rua do Exemplo, 10', zip: '4000-001', city: 'Porto', country: 'PT', nextFee: '2027-01-31', match: 'exact',
+  }],
+};
 
 type Seed = {
   day: number;

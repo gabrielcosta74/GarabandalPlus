@@ -6,12 +6,14 @@ import { stopClosingWhenInvoiced } from '../../../../../../lib/ledger/finish-con
 import { assessInvoice } from '../../../../../../lib/ledger/invoice-assessment';
 import { normalizeInvoiceRef, validateInvoiceRef } from '../../../../../../lib/ledger/invoice-safety';
 import { db, requireAdmin } from '../../../../../../lib/ledger/server';
+import { splitPartsOf } from '../../../../../../lib/ledger/split';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 type Body =
   | { action: 'approve'; categoryCode: string; invoiceRef?: string | null; acknowledgeNearby?: boolean }
+  | { action: 'close_split' }
   | { action: 'ignore'; reason: string }
   | { action: 'reopen' }
   | { action: 'paper_document'; value: boolean }
@@ -70,11 +72,28 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   if (loadError) return Response.json({ error: loadError.message }, { status: 500 });
   if (!movement) return Response.json({ error: 'Movimento não encontrado.' }, { status: 404 });
 
+  const { data: paymentLinks, error: paymentLinksError } = await db().from('bank_transaction_links')
+    .select('target_type, target_id, amount').eq('bank_transaction_id', id).in('target_type', ['donation', 'quota']);
+  if (paymentLinksError) return Response.json({ error: paymentLinksError.message }, { status: 500 });
+  const isSplit = !!splitPartsOf(paymentLinks || []);
+
   const stamp = { reviewed_by: admin.email, reviewed_at: new Date().toISOString() };
   let update: Record<string, unknown>;
 
   switch (body.action) {
+    case 'close_split': {
+      // The database checks that every part has its FR and that they add up.
+      const { data: numbers, error: splitError } = await db().rpc('ledger_approve_split_movement', {
+        p_transaction_id: id, p_actor: admin.email,
+      });
+      if (splitError) return Response.json({ error: splitError.message }, { status: splitError.code === 'P0001' ? 409 : 500 });
+      await logAdminAudit({ adminEmail: admin.email, action: 'ledger.approve_split', details: { bank_transaction_id: id, invoiceRefs: numbers } });
+      return Response.json({ ok: true });
+    }
     case 'approve': {
+      if (isSplit) {
+        return Response.json({ error: 'Este movimento está dividido. Só fecha com a FR de cada parte.' }, { status: 409 });
+      }
       if (movement.status === 'reconciled' || movement.status === 'ignored') {
         return Response.json({ error: 'Este movimento já foi tratado. Reabra-o antes de alterar.' }, { status: 409 });
       }
@@ -159,7 +178,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       });
       if (reopenError) return Response.json({ error: reopenError.message }, { status: reopenError.code === 'P0001' ? 409 : 500 });
       await stopClosingWhenInvoiced(id).catch(stopError => console.error('Contabilidade: falhou ao reabrir', stopError));
-      if (movement.status === 'reconciled') {
+      // A split never taught the system what this payer usually pays.
+      if (movement.status === 'reconciled' && !isSplit) {
         await forgetConfirmation(movement.counterparty_name, movement.category_code)
           .catch(learnError => console.error('Contabilidade: falhou a aprendizagem', learnError));
       }

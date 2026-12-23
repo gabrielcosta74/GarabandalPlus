@@ -2,7 +2,7 @@ import 'server-only';
 
 import { factptReadClient, mirrorFreshness, loadManualInvoices } from './factpt-mirror';
 import {
-  candidateFromRemoteClient, matchManualInvoice, rankDonorCandidates,
+  candidateFromRemoteClient, categoryForInvoice, matchManualInvoice, rankDonorCandidates,
   type DonorCandidate, type DonorIdentity, type MirrorClientRow, type PastDonationRow,
 } from './factpt-mirror-rules';
 import { assessInvoice } from './invoice-assessment';
@@ -65,6 +65,51 @@ export async function donationGate(movement: Movement): Promise<DonationGate> {
   if (namedMany) return blocked('Há várias FRs manuais para esta pessoa com este valor. Associe a certa em vez de emitir outra.');
 
   return { available: true, blockedReason: null, nearbyManual: manual?.invoiceRefs || [] };
+}
+
+/**
+ * A split issues two FRs, so everything is checked three times: the whole
+ * amount (one FR may already cover it), the donation and the fee. Both the
+ * payer and the member are looked for, because a relative may have paid.
+ */
+export async function splitGate(
+  movement: Movement,
+  split?: { donationAmount: number; quotaAmount: number; memberName: string },
+): Promise<DonationGate> {
+  const whole = await donationGate(movement);
+  if (!whole.available) return whole;
+
+  const { data: settings, error } = await db().from('factpt_settings')
+    .select('production_quotas_enabled, quotas_go_live_at').eq('environment', 'production').maybeSingle();
+  if (error) throw error;
+  if (!settings?.production_quotas_enabled || !settings.quotas_go_live_at
+      || Date.parse(settings.quotas_go_live_at) > Date.now()) {
+    return blocked('A emissão automática de quotas não está ativa na FACT.pt.');
+  }
+  if (!split) return whole;
+
+  const nearby = new Set<string>(whole.nearbyManual);
+  const taken = await takenInvoiceRefs();
+  const quotaInvoices = (await loadManualInvoices(addDays(movement.booking_date, -2), taken))
+    .filter(invoice => categoryForInvoice(invoice.number) === 'quota');
+  const names = [...new Set([movement.counterparty_name, split.memberName].filter((name): name is string => !!name))];
+  for (const name of names) {
+    const donation = await donationGate({ ...movement, amount: split.donationAmount, counterparty_name: name });
+    if (!donation.available) return blocked(`Doação: ${donation.blockedReason || 'a emissão não está disponível.'}`);
+    donation.nearbyManual.forEach(ref => nearby.add(ref));
+
+    const quota = { ...movement, amount: split.quotaAmount, counterparty_name: name };
+    const assessment = await assessInvoice(quota, 'quota');
+    if (assessment.issued || assessment.pending || assessment.ambiguous) {
+      return blocked('Quota: já existe uma FR ou um pagamento do site com este valor para esta pessoa.');
+    }
+    const manual = matchManualInvoice({ amount: quota.amount, bookingDate: quota.booking_date, counterpartyName: name }, quotaInvoices);
+    if (manual && quotaInvoices.some(invoice => manual.invoiceRefs.includes(invoice.number) && samePerson(name, invoice.customer))) {
+      return blocked(`Quota: a ${manual.invoiceRefs[0]} já foi emitida à mão para esta pessoa.`);
+    }
+    manual?.invoiceRefs.forEach(ref => nearby.add(ref));
+  }
+  return { available: true, blockedReason: null, nearbyManual: [...nearby] };
 }
 
 export type ClientConflict = Pick<DonorIdentity, 'name' | 'email' | 'address' | 'zip' | 'city' | 'country'>;

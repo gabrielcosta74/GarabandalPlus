@@ -85,7 +85,7 @@ export async function assessInvoice(movement: Movement, category: string): Promi
     for (const link of results.flatMap(result => result.data || [])) {
       for (const document of documents || []) {
         if (link.target_type === 'factpt_document' && link.target_id === document.id
-            || (link.target_type === 'donation' || link.target_type === 'pilgrimage_payment')
+            || ['donation', 'pilgrimage_payment', 'quota'].includes(link.target_type)
               && link.target_id === document.source_id) {
           takenDocumentIds.add(document.id);
         }

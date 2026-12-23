@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   movements: [] as Record<string, unknown>[],
   links: [] as Record<string, unknown>[],
   document: null as Record<string, unknown> | null,
+  documentsBySource: {} as Record<string, Record<string, unknown>>,
   rpc: vi.fn(),
   updates: [] as Record<string, unknown>[],
 }));
@@ -21,7 +22,15 @@ vi.mock('../lib/ledger/server', () => ({
     rpc: state.rpc,
     from: (table: string) => {
       if (table === 'bank_transaction_links') return chain(state.links);
-      if (table === 'factpt_documents') return chain(state.document);
+      if (table === 'factpt_documents') {
+        // A split asks once per part, each by its own payment.
+        const query = chain(state.document);
+        query.eq = (column: string, value: string) => {
+          if (column === 'source_id' && state.documentsBySource[value]) return chain(state.documentsBySource[value]);
+          return query;
+        };
+        return query;
+      }
       const query = chain(state.movements);
       return { ...query, select: () => query, update: (patch: Record<string, unknown>) => { state.updates.push(patch); return { eq: async () => ({ error: null }) }; } };
     },
@@ -34,6 +43,7 @@ beforeEach(() => {
   state.rpc.mockReset();
   state.rpc.mockResolvedValue({ error: null });
   state.updates = [];
+  state.documentsBySource = {};
   state.movements = [{ id: 'm1', reviewed_by: 'admin@example.com', raw: { close_when_invoiced: true, other: 1 } }];
   state.links = [{ target_type: 'donation', target_id: 'd1' }];
   state.document = { factpt_number: 'FR 2026D/9', status: 'issued' };
@@ -62,6 +72,17 @@ describe('closing a movement once its FR exists', () => {
     state.document = { factpt_number: null, status: 'failed' };
     await closeInvoicedMovements();
     expect(state.rpc).not.toHaveBeenCalled();
+  });
+
+  it('closes a split only when both FRs exist', async () => {
+    state.links = [{ target_type: 'donation', target_id: 'd1', amount: 75 }, { target_type: 'quota', target_id: 'q1', amount: 25 }];
+    state.documentsBySource = { d1: { factpt_number: 'FR 2026D/9', status: 'issued' }, q1: { factpt_number: null, status: 'failed' } };
+    await expect(closeInvoicedMovements()).resolves.toEqual({ closed: 0 });
+    expect(state.rpc).not.toHaveBeenCalled();
+    state.documentsBySource.q1 = { factpt_number: 'FR 2026Q/1', status: 'issued' };
+    await expect(closeInvoicedMovements()).resolves.toEqual({ closed: 1 });
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect(state.rpc).toHaveBeenCalledWith('ledger_approve_split_movement', { p_transaction_id: 'm1', p_actor: 'admin@example.com' });
   });
 
   it('uses the pilgrimage category for a booking payment', async () => {

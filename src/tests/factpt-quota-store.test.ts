@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { splitInvoiceTexts } from '../lib/ledger/split';
 import { buildFactPtDocument } from '../lib/factpt/builders';
 import { getFactPtConfig } from '../lib/factpt/config';
 import {
@@ -137,6 +138,28 @@ describe('FACT.pt quota and store snapshots', () => {
       ...fiscal,
       lines: fiscal.lines.map((line) => ({ ...line, taxId: 'isento-9' })),
     })).toEqual({ type: 'invoice_receipt', reason: 'quota_final_consumer' });
+  });
+
+  it('names the year the fee covers when it was paid ahead', async () => {
+    const db = fakeDb({
+      pagamentos_quotas: [{
+        id: 'quota-3', user_id: 'member-1', valor: 25, estado: 'pago',
+        metodo_pagamento: 'bank_transfer', data_pagamento: '2026-12-21', quota_year: 2027,
+        notes: '[TYPE:QUOTA]',
+      }],
+      membros: [member],
+    });
+
+    const source = await loadFactPtSourceSnapshot(db as never, 'quota', 'quota-3');
+    expect(source.comments).toBe('Pagamento da quota relativo ao ano de 2027\nMembership Payment 2027');
+    expect(source.emailSourceLabel).toBe('Quota anual de membro 2027');
+    // The panel shows the admin exactly what the FR will say.
+    const shown = splitInvoiceTexts(2027).quota;
+    expect(source.items[0].description).toBe(shown.item);
+    expect(String(source.comments).split('\n')[0]).toBe(shown.comment);
+    expect(source.paymentDate).toBe('2026-12-21');
+    expect(source.seriesCode).toBe('2026Q');
+    expect(buildInitialFactPtFiscalSnapshot(source, 1).paymentMethod).toBe('bank_transfer');
   });
 
   it('keeps the quota-as-donation path on the 2026D donation article', async () => {

@@ -1,4 +1,5 @@
 import { categoryLabel, requiresInvoice } from './categories';
+import type { SplitKind } from './split';
 
 /*
  * What has to be true before a month goes to the accountant. Pure: the server
@@ -34,6 +35,8 @@ export type MonthData = {
   movements: CloseMovement[];
   /** movement id → FR numbers linked to it */
   invoiceRefs: Record<string, string[]>;
+  /** movement id → its parts, only for a transfer split in two */
+  parts?: Record<string, { kind: SplitKind; amount: number }[]>;
   /** movement id → names of the attached files */
   documents: Record<string, string[]>;
   /** FRs issued in the month, plus any FR linked to one of its movements */

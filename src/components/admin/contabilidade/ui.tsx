@@ -156,6 +156,13 @@ export function CategoryPill({ code, tentative = false }: { code: string | null 
 
 export function rowState(movement: LedgerMovement): { state: RowState; label: string } {
   if (movement.status === 'ignored') return { state: 'ignored', label: 'Ignorado' };
+  if (movement.split && isOpen(movement)) {
+    const issued = movement.split.filter(part => part.state === 'issued').length;
+    return {
+      state: movement.split.some(part => part.state === 'failed') ? 'missing' : 'confirm',
+      label: `${issued} de ${movement.split.length} FRs`,
+    };
+  }
   const items = missingItems(movement);
   if (items.length === 0) return { state: 'complete', label: 'Completo' };
   if (items.includes('fatura')) return { state: 'missing', label: 'Sem FR ligada' };

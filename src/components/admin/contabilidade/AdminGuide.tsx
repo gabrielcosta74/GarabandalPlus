@@ -49,7 +49,10 @@ export default function AdminGuide({ issuing }: { issuing: boolean }) {
           <Step n="4" title="Quota ou loja">
             Emita a FR na FACT.pt. Se o sistema não a encontrar, escreva o número no movimento.
           </Step>
-          <Step n="5" title="Despesas">
+          <Step n="5" title="Doação e quota na mesma transferência">
+            Abra o movimento e use «Dividir». Saem duas FRs e o movimento fecha quando ambas existirem.
+          </Step>
+          <Step n="6" title="Despesas">
             Anexe o PDF ou a fotografia da fatura. Se só existir em papel, marque «Fatura em papel».
           </Step>
         </div>

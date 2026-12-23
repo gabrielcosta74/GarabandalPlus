@@ -6,6 +6,7 @@ import {
   type LedgerMovement,
 } from '../../../../../lib/ledger/server';
 import { bankLiveConfigured, loadBankLive } from '../../../../../lib/ledger/bank-live';
+import { partState, splitPartsOf, type SplitPart } from '../../../../../lib/ledger/split';
 import { documentedMovementIds, documentsByMovement } from '../../../../../lib/ledger/files';
 
 export const dynamic = 'force-dynamic';
@@ -110,11 +111,18 @@ export async function GET(req: Request) {
 
     const [links, documents, closed] = await Promise.all([
       ids.length
-        ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, label, method').in('bank_transaction_id', ids)
+        ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, amount, label, method').in('bank_transaction_id', ids)
         : Promise.resolve({ data: [], error: null }),
       documentsByMovement(ids),
       db().from('ledger_periods').select('status, closed_by, closed_at').eq('period', period).maybeSingle(),
     ]);
+
+    // One transfer that paid two things has its own shape in the UI.
+    const splits = new Map<string, SplitPart[]>();
+    for (const id of ids) {
+      const parts = splitPartsOf((links.data || []).filter(link => link.bank_transaction_id === id));
+      if (parts) splits.set(id, parts);
+    }
 
     const invoiceRefs = new Map<string, string[]>();
     const invoiceFromApp = new Set<string>();
@@ -124,7 +132,7 @@ export async function GET(req: Request) {
     const agreements = new Map<string, { id: string; label: string | null }>();
     (links.data || []).forEach((link: { bank_transaction_id: string; target_type: string; target_id: string | null; label: string | null; method?: string }) => {
       if (link.target_type === 'agreement' && link.target_id) agreements.set(link.bank_transaction_id, { id: link.target_id, label: link.label });
-      if ((link.target_type === 'pilgrimage_payment' || link.target_type === 'donation') && link.target_id) {
+      if ((link.target_type === 'pilgrimage_payment' || link.target_type === 'donation') && link.target_id && !splits.has(link.bank_transaction_id)) {
         linkedPayments.set(link.bank_transaction_id, link.target_id);
         if (link.target_type === 'donation') linkedDonations.add(link.bank_transaction_id);
         if (link.label) linkedPaymentLabels.set(link.bank_transaction_id, link.label);
@@ -134,12 +142,12 @@ export async function GET(req: Request) {
       if (link.method === 'rule') invoiceFromApp.add(link.bank_transaction_id);
     });
     // FR the app already issued for the site payment a movement is linked to.
-    const linkedPaymentIds = [...new Set(linkedPayments.values())];
+    const linkedPaymentIds = [...new Set([...linkedPayments.values(), ...[...splits.values()].flat().map(part => part.targetId)])];
     const appInvoiceByPayment = new Map<string, { number: string | null; status: string }>();
     if (linkedPaymentIds.length) {
       const { data: appDocs, error: appDocsError } = await db().from('factpt_documents')
         .select('source_id, factpt_number, status')
-        .eq('environment', 'production').in('source_table', ['pilgrimage_payments', 'donations'])
+        .eq('environment', 'production').in('source_table', ['pilgrimage_payments', 'donations', 'pagamentos_quotas'])
         .in('source_id', linkedPaymentIds);
       if (appDocsError) throw appDocsError;
       (appDocs || []).forEach(doc => {
@@ -168,6 +176,10 @@ export async function GET(req: Request) {
       invoiceFromApp: invoiceFromApp.has(row.id),
       linkedPaymentId: linkedPayments.get(row.id) || null,
       linkedPaymentLabel: linkedPaymentLabels.get(row.id) || null,
+      split: splits.get(row.id)?.map(part => {
+        const doc = appInvoiceByPayment.get(part.targetId);
+        return { ...part, ...partState(doc ? { factpt_number: doc.number, status: doc.status } : null) };
+      }) ?? null,
       agreementId: agreements.get(row.id)?.id ?? null,
       agreementLabel: agreements.get(row.id)?.label ?? null,
       linkedPaymentKind: linkedPayments.has(row.id) ? (linkedDonations.has(row.id) ? 'donation' : 'pilgrimage') : null,

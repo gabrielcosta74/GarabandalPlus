@@ -3,7 +3,7 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CheckCircle2, CircleDashed, FileText, LoaderCircle, Undo2, UploadCloud, X } from 'lucide-react';
+import { CheckCircle2, CircleDashed, FileText, LoaderCircle, Split, Undo2, UploadCloud, X } from 'lucide-react';
 
 import { KIND_LABELS, categoriesFor, categoryLabel, requiresDocument, requiresInvoice } from '../../../lib/ledger/categories';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
@@ -18,6 +18,8 @@ import DonationInvoiceField, { useDonationGate } from './DonationInvoiceField';
 import AgreementField from './AgreementField';
 import ExpenseDocumentsField from './ExpenseDocumentsField';
 import PilgrimageTransferField from './PilgrimageTransferField';
+import SplitField, { SplitParts, type SplitGateInfo } from './SplitField';
+import { DEMO_SPLIT_GATE } from './demo-data';
 
 type Props = {
   movement: LedgerMovement | null;
@@ -49,6 +51,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   const [pilgrimageMode, setPilgrimageMode] = useState<'site' | 'issued'>('site');
   const [donationMode, setDonationMode] = useState<'issued' | 'app'>('issued');
   const [typingInvoice, setTypingInvoice] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [splitGate, setSplitGate] = useState<SplitGateInfo | null>(null);
   const [invoiceRef, setInvoiceRef] = useState('');
   const [invoiceAssessment, setInvoiceAssessment] = useState<InvoiceAssessment | null>(null);
   const [checkingInvoice, setCheckingInvoice] = useState(false);
@@ -63,6 +67,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   // Keep the last movement while the panel animates out.
   const [shown, setShown] = useState<LedgerMovement | null>(movement);
   const movementId = movement?.id;
+  const isSplit = !!movement?.split;
   useEffect(() => { if (movement) setShown(movement); }, [movement]);
 
   useEffect(() => {
@@ -77,6 +82,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     setIgnoring(false);
     setIgnoreReason('');
     setError(null);
+    setSplitting(false);
     // Reset only when another movement is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movement?.id]);
@@ -92,7 +98,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   }, [category]);
 
   useEffect(() => {
-    if (!movementId || !category || !requiresInvoice(category) || onLocalChange) {
+    if (!movementId || !category || !requiresInvoice(category) || onLocalChange || isSplit) {
       setInvoiceAssessment(null);
       setInvoiceCheckError(null);
       return;
@@ -107,13 +113,28 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
       .catch(checkError => { if (active) setInvoiceCheckError(checkError instanceof Error ? checkError.message : 'Falha na verificação da FR.'); })
       .finally(() => { if (active) setCheckingInvoice(false); });
     return () => { active = false; };
-  }, [movementId, category, onLocalChange]);
+  }, [movementId, category, onLocalChange, isSplit]);
+
+  // Only asked for when the admin wants to split: it reads FACT.pt data and the members list.
+  useEffect(() => {
+    setSplitGate(null);
+    if (!splitting || !movementId) return;
+    if (onLocalChange) { setSplitGate(DEMO_SPLIT_GATE); return; }
+    let active = true;
+    void adminFetch(`/api/admin/contabilidade/movimentos/${movementId}/dividir`)
+      .then((result: SplitGateInfo) => { if (active) setSplitGate(result); })
+      .catch(checkError => {
+        if (active) setSplitGate({ available: false, blockedReason: checkError instanceof Error ? checkError.message : 'Falha ao verificar o movimento.', nearbyManual: [] });
+      });
+    return () => { active = false; };
+  }, [splitting, movementId, onLocalChange]);
 
   /** Words for the toast shown after each action. */
   const describe = (body: Record<string, unknown>, target: LedgerMovement) => {
     const who = `${movementTitle(target)} · ${formatEur(target.amount, { signed: true })}`;
     switch (body.action) {
       case 'approve': return { title: `Confirmado como ${categoryLabel(String(body.categoryCode))}`, description: who, undo: true };
+      case 'close_split': return { title: 'Movimento fechado', description: who, undo: true };
       case 'ignore': return { title: 'Movimento ignorado', description: who, undo: true };
       case 'reopen': return { title: 'Movimento reaberto', description: who, undo: false };
       case 'paper_document': return { title: body.value ? 'Marcado como fatura em papel' : 'Fatura em papel desmarcada', description: undefined, undo: false };
@@ -193,7 +214,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
 
   const view = movement ?? shown;
   const open = !!view && isOpen(view);
-  const offerDonationGate = open && category === 'doacao' && !onLocalChange && !view?.linkedPaymentId;
+  const offerDonationGate = open && category === 'doacao' && !onLocalChange && !view?.linkedPaymentId && !view?.split;
   const donationGate = useDonationGate(offerDonationGate && movementId ? movementId : null);
   const issuingDonation = category === 'doacao' && donationMode === 'app' && !!donationGate?.available;
 
@@ -311,7 +332,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   {view.status === 'ignored' && view.ignoreReason && <Line label="Motivo">{view.ignoreReason}</Line>}
                   {!open && view.notes && <Line label="Nota">{view.notes}</Line>}
                 </dl>
-                {view.status !== 'reconciled' && view.status !== 'ignored' && (view.appInvoiceRef || view.suggestion) && (
+                {view.status !== 'reconciled' && view.status !== 'ignored' && !view.split && !splitting && (view.appInvoiceRef || view.suggestion) && (
                   <div className={cx('mt-4 rounded-2xl px-4 py-3 text-sm',
                     view.appInvoiceRef || view.suggestion?.confidence === 'manual' ? 'bg-emerald-50 text-emerald-800'
                       : view.suggestion?.confidence === 'ambiguous' ? 'bg-orange-50 text-orange-800' : 'bg-sky-50 text-sky-800')}>
@@ -356,7 +377,34 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   </div>
                 )}
 
-                {open && (
+                {view.split && <div className="mt-6"><SplitParts parts={view.split} open={open} /></div>}
+
+                {open && !view.split && splitting && (
+                  <div className="mt-6">
+                    <p className="mb-3 text-sm font-semibold text-zinc-900">Dividir em doação e quota</p>
+                    {!splitGate ? <p className="flex items-center gap-2 text-sm text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />A verificar se já existe alguma fatura…</p>
+                      : !splitGate.available ? <p className="rounded-xl bg-zinc-50 px-3.5 py-3 text-sm text-zinc-700">{splitGate.blockedReason || 'A emissão pela app não está ativa para este movimento.'}</p>
+                        : (
+                          <SplitField
+                            key={view.id}
+                            movementId={view.id}
+                            amount={view.amount}
+                            bookingDate={view.bookingDate}
+                            gate={splitGate}
+                            disabled={locked}
+                            preview={!!onLocalChange}
+                            onSplit={parts => {
+                              if (onLocalChange) onLocalChange(view.id, { split: parts, categoryCode: 'doacao', status: 'suggested' });
+                              else onChanged();
+                              onClose();
+                              toast({ title: 'Doação e quota registadas', description: onLocalChange ? 'Exemplo: nada foi emitido.' : 'As duas faturas saem dentro de minutos e o movimento fecha sozinho.' });
+                            }}
+                          />
+                        )}
+                  </div>
+                )}
+
+                {open && !view.split && !splitting && (
                   <div className="mt-6 space-y-6">
                     <Field label="O que é este movimento?" hint={!view.categoryCode && view.suggestedCategoryCode ? `Sugestão: ${categoryLabel(view.suggestedCategoryCode)}` : undefined}>
                       <div className="grid grid-cols-2 gap-2">
@@ -385,6 +433,13 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                           );
                         })}
                       </div>
+                      {view.amount > 0 && !view.linkedPaymentId && (
+                        <button type="button" disabled={locked || busy} onClick={() => setSplitting(true)}
+                          className="mt-2 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-zinc-300 px-3 py-2.5 text-left text-[13px] font-medium text-zinc-700 transition hover:border-zinc-500 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-50">
+                          <Split className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
+                          Dividir: doação e quota na mesma transferência
+                        </button>
+                      )}
                       {view.linkedPaymentId && <p className="mt-2 text-xs text-blue-700">Este movimento já está ligado a um pagamento do site. A categoria fica fixa até resolver a FR.</p>}
                     </Field>
 
@@ -521,7 +576,14 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
 
               <footer className="border-t border-zinc-100 bg-white px-6 py-4">
                 {readOnlyReason && <p className="mb-3 text-sm text-zinc-500">{readOnlyReason}</p>}
-                {open ? (
+                {open && view.split ? (
+                  <Button variant="primary" size="lg" className="w-full" disabled={locked || busy || !!onLocalChange || view.split.some(part => part.state !== 'issued')} onClick={() => void send({ action: 'close_split' })}>
+                    {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                    {view.split.every(part => part.state === 'issued') ? 'Fechar movimento' : 'Fecha quando as duas faturas existirem'}
+                  </Button>
+                ) : open && splitting ? (
+                  <Button variant="ghost" className="w-full" onClick={() => setSplitting(false)}>Cancelar a divisão</Button>
+                ) : open ? (
                   ignoring ? (
                     <div className="flex gap-2">
                       <Button variant="ghost" className="flex-1" onClick={() => setIgnoring(false)}>Cancelar</Button>

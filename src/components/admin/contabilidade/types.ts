@@ -1,4 +1,5 @@
 import type { CategoryCode, ParsedKind } from '../../../lib/ledger/classify';
+import type { SplitPartState } from '../../../lib/ledger/split';
 
 /** Client copy of LedgerMovement (src/lib/ledger/server.ts), kept free of server imports. */
 export type LedgerMovement = {
@@ -21,6 +22,8 @@ export type LedgerMovement = {
   linkedPaymentId?: string | null;
   linkedPaymentLabel?: string | null;
   linkedPaymentKind?: 'pilgrimage' | 'donation' | null;
+  /** The parts of a transfer that paid a donation and a fee, each with its FR. */
+  split?: SplitPartState[] | null;
   /** The supplier agreement (proforma) this expense pays off. */
   agreementId?: string | null;
   agreementLabel?: string | null;

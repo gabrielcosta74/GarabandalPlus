@@ -266,7 +266,10 @@ const loadQuotaSnapshot = async (
   const authEmail = await loadAuthEmail(supabase, userId);
   const amount = requirePositiveAmount(payment.valor, sourceType);
   const paidYear = String(payment.data_pagamento || payment.created_at || '').slice(0, 4);
-  const year = /^\d{4}$/.test(paidYear) ? paidYear : String(new Date().getFullYear());
+  // A fee paid ahead (December, for the next year) says which year it covers.
+  const feeYear = String(payment.quota_year || '');
+  const year = [feeYear, paidYear].find((value) => /^\d{4}$/.test(value))
+    || String(new Date().getFullYear());
   const isDonation = sourceType === 'donation';
   // A billing identity confirmed at checkout wins over the member profile.
   // The columns exist but no checkout fills them yet.

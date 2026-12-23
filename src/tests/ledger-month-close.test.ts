@@ -87,6 +87,32 @@ describe('the workbook for the accountant', () => {
     expect(String(workbook.getWorksheet('Resumo')!.getRow(2).getCell(1).value)).toContain('admin@example.com');
   });
 
+  it('shows a split transfer once in the statement and in both categories of the summary', async () => {
+    const data = month({
+      movements: [move('a', 100), move('b', -10)],
+      invoiceRefs: { a: ['FR 2026D/9', 'FR 2026Q/3'] },
+      parts: { a: [{ kind: 'donation', amount: 75 }, { kind: 'quota', amount: 25 }] },
+      invoices: [
+        { ...month().invoices[0], gross: 75 },
+        { ...month().invoices[0], number: 'FR 2026Q/3', series: 'Q', gross: 25 },
+      ],
+      linkedAnywhere: ['FR 2026D/9', 'FR 2026Q/3'],
+      closing: 190,
+    });
+    expect(readyToClose(evaluateClose(data, '2026-11'))).toBe(true);
+    const bytes = await buildAccountantWorkbook(data, evaluateClose(data, '2026-11'), { generatedAt: '2026-11-07T18:00:00Z', draft: false });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes);
+    const statement = workbook.getWorksheet('Extrato bancário')!;
+    expect(statement.getRow(2).getCell(4).value).toBe(100);
+    expect(String(statement.getRow(2).values)).toContain('75,00 € + ');
+    const summary = workbook.getWorksheet('Resumo')!;
+    const rows: string[] = [];
+    summary.eachRow(row => rows.push((row.values as unknown[]).slice(1).join('|')));
+    expect(rows.some(row => /^Doaç[^|]*\|75(\||$)/.test(row))).toBe(true);
+    expect(rows.some(row => /^Quota[^|]*\|25(\||$)/.test(row))).toBe(true);
+  });
+
   it('says so when it is a draft', async () => {
     const data = month();
     const bytes = await buildAccountantWorkbook(data, evaluateClose(data, '2026-11'), { generatedAt: '2026-11-07T18:00:00Z', draft: true });

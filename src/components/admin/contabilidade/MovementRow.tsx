@@ -53,18 +53,22 @@ export default function MovementRow({
           {movement.description}
         </p>
       </div>
-      <div className="hidden min-w-0 md:block"><CategoryPill code={code} tentative={tentative} /></div>
+      <div className="hidden min-w-0 md:block">{movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}</div>
       <div className="hidden min-w-0 md:block"><RowBadge movement={movement} /></div>
       <Amount value={movement.amount} className="text-right text-[15px]" />
       <div className="col-span-3 flex items-center justify-between gap-2 pl-[56px] md:col-span-1 md:justify-end md:pl-0">
         <div className="flex min-w-0 items-center gap-3 md:hidden">
-          <CategoryPill code={code} tentative={tentative} />
+          {movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}
           <RowBadge movement={movement} />
         </div>
         {action ?? <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-[transform,color] duration-150 ease-out group-hover/row:translate-x-0.5 group-hover/row:text-zinc-400" aria-hidden />}
       </div>
     </div>
   );
+}
+
+function SplitPill() {
+  return <span className="block truncate text-[13.5px] text-zinc-500">Doação + Quota</span>;
 }
 
 /**
@@ -75,6 +79,7 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
   const open = movement.status === 'unreviewed' || movement.status === 'suggested';
   const good = cx(BADGE, 'bg-emerald-500/10 text-emerald-700');
   const info = cx(BADGE, 'bg-sky-500/10 text-sky-700');
+  if (movement.split) return <StatePill movement={movement} />;
   if (open && movement.appInvoiceRef) {
     return <span className={good} title="Ligada ao pagamento registado no site; a FR já foi emitida pela app.">{movement.appInvoiceRef} · app</span>;
   }

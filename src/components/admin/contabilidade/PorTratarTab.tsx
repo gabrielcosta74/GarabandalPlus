@@ -49,6 +49,8 @@ const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Sec
 ];
 
 export function groupFor(movement: LedgerMovement): Section {
+  // A split closes with its own two FRs, never through the bulk approval.
+  if (movement.split) return 'income';
   if (movement.linkedPaymentId && movement.appInvoiceRef) return 'linked';
   if (movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) return 'manual';
   return inboxGroup({

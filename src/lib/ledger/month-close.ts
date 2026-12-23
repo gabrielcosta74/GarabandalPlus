@@ -1,6 +1,7 @@
 import { addDays } from './invoice-safety';
 import { nextPeriodStart, type CloseInvoice, type CloseMovement, type MonthData } from './month-close-rules';
 import { db } from './server';
+import { splitPartsOf } from './split';
 import { documentsByMovement } from './files';
 
 const REFUNDED = /refund|cancel|anul/i;
@@ -20,7 +21,7 @@ export async function loadMonthData(period: string): Promise<MonthData> {
   const ids = movements.map(movement => movement.id);
 
   const [links, files, allLinks, connection, later] = await Promise.all([
-    ids.length ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id').in('bank_transaction_id', ids) : Promise.resolve({ data: [], error: null }),
+    ids.length ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, amount').in('bank_transaction_id', ids) : Promise.resolve({ data: [], error: null }),
     documentsByMovement(ids).then(data => ({ data, error: null })),
     db().from('bank_transaction_links').select('target_id').eq('target_type', 'factpt_document'),
     db().from('bank_connections').select('last_balance, last_synced_at').limit(1).maybeSingle(),
@@ -32,6 +33,11 @@ export async function loadMonthData(period: string): Promise<MonthData> {
   for (const link of links.data || []) {
     if (link.target_type !== 'factpt_document' || !link.target_id) continue;
     (invoiceRefs[link.bank_transaction_id] ||= []).push(String(link.target_id));
+  }
+  const parts: NonNullable<MonthData['parts']> = {};
+  for (const id of ids) {
+    const split = splitPartsOf((links.data || []).filter(link => link.bank_transaction_id === id));
+    if (split) parts[id] = split;
   }
   // Every file linked to the movement, wherever it lives (folder, email, upload).
   const documents: Record<string, string[]> = files.data || {};
@@ -83,7 +89,7 @@ export async function loadMonthData(period: string): Promise<MonthData> {
     : (cents(closing) - movements.reduce((sum, movement) => sum + cents(movement.amount), 0)) / 100;
 
   return {
-    period, movements, invoiceRefs, documents, invoices: [...invoices.values()],
+    period, movements, invoiceRefs, parts, documents, invoices: [...invoices.values()],
     linkedAnywhere: (allLinks.data || []).map(link => String(link.target_id)),
     opening, closing, bankReadAt: connection.data?.last_synced_at ?? null,
   };

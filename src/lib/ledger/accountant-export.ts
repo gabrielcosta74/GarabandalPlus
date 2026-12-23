@@ -1,7 +1,8 @@
 import ExcelJS from 'exceljs';
 
-import { formatPeriod } from './format';
+import { formatEur, formatPeriod } from './format';
 import { categoryName, missingDocumentIds, runningBalances, type CloseCheck, type CloseInvoice, type MonthData } from './month-close-rules';
+import { categoryShares } from './split';
 
 /*
  * The month for Factor M, in the sheets the admin already sends today, plus a
@@ -29,6 +30,14 @@ function sheet(workbook: ExcelJS.Workbook, name: string, headers: { header: stri
   top.font = { bold: true };
   top.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F4F5' } };
   return worksheet;
+}
+
+/** "Doação 75,00 € + Quota 25,00 €" when one transfer paid two things. */
+function movementType(movement: MonthData['movements'][number], data: MonthData): string {
+  const shares = categoryShares(movement, data.parts?.[movement.id]);
+  return shares.length > 1
+    ? shares.map(share => `${categoryName(share.category)} ${formatEur(share.amount)}`).join(' + ')
+    : categoryName(movement.category_code);
 }
 
 function invoiceRows(invoices: CloseInvoice[], series: string, period: string) {
@@ -68,10 +77,12 @@ export async function buildAccountantWorkbook(data: MonthData, checks: CloseChec
   summary.addRow(['Por categoria', 'Entradas', 'Saídas']).font = { bold: true };
   const byCategory = new Map<string, { in: number; out: number }>();
   for (const movement of live) {
-    const name = categoryName(movement.category_code);
-    const entry = byCategory.get(name) || { in: 0, out: 0 };
-    if (movement.amount > 0) entry.in += Math.round(movement.amount * 100); else entry.out += Math.round(movement.amount * 100);
-    byCategory.set(name, entry);
+    for (const share of categoryShares(movement, data.parts?.[movement.id])) {
+      const name = categoryName(share.category);
+      const entry = byCategory.get(name) || { in: 0, out: 0 };
+      if (share.amount > 0) entry.in += Math.round(share.amount * 100); else entry.out += Math.round(share.amount * 100);
+      byCategory.set(name, entry);
+    }
   }
   for (const [name, entry] of [...byCategory.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt'))) {
     const row = summary.addRow([name, entry.in / 100 || null, entry.out / 100 || null]);
@@ -102,7 +113,7 @@ export async function buildAccountantWorkbook(data: MonthData, checks: CloseChec
         : movement.paper_document ? 'Fatura em papel (dossier)' : '';
     statement.addRow({
       date: day(movement.booking_date), valueDate: day(movement.value_date), description: movement.description_raw,
-      amount: movement.amount, balance: balances[index], type: categoryName(movement.category_code),
+      amount: movement.amount, balance: balances[index], type: movementType(movement, data),
       proof, state: STATUS[movement.status] || movement.status, note: movement.notes || '',
     });
   });

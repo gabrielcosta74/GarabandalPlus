@@ -10,6 +10,7 @@ import {
   type HistoryDay,
 } from './analysis';
 import { db, getMontepioAccount, isMissingTableError } from './server';
+import { categoryShares, splitPartsOf } from './split';
 import { costTotalOf, getPilgrimageAccounts, stayCostOf } from '../logistics-accounts';
 
 const PAGE = 1000;
@@ -28,13 +29,23 @@ async function readAll<T>(fetchPage: (from: number, to: number) => PromiseLike<{
 }
 
 async function loadMovements(): Promise<AnalysisMovement[]> {
-  const rows = await readAll<{ booking_date: string; amount: number | string; category_code: string | null }>((from, to) =>
+  const rows = await readAll<{ id: string; booking_date: string; amount: number | string; category_code: string | null }>((from, to) =>
     db().from('bank_transactions')
       .select('id, booking_date, amount, category_code')
       .order('booking_date', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to));
-  return rows.map(row => ({ date: row.booking_date, amount: Number(row.amount), category: row.category_code }));
+  // A transfer that paid a donation and a fee counts in both, each with its part.
+  const links = await readAll<{ bank_transaction_id: string; target_type: string; target_id: string | null; amount: number | string }>((from, to) =>
+    db().from('bank_transaction_links')
+      .select('bank_transaction_id, target_type, target_id, amount')
+      .in('target_type', ['donation', 'quota'])
+      .order('id', { ascending: true })
+      .range(from, to));
+  const byMovement = new Map<string, typeof links>();
+  for (const link of links) byMovement.set(link.bank_transaction_id, [...(byMovement.get(link.bank_transaction_id) || []), link]);
+  return rows.flatMap(row => categoryShares({ amount: Number(row.amount), category_code: row.category_code }, splitPartsOf(byMovement.get(row.id) || []))
+    .map(share => ({ date: row.booking_date, amount: share.amount, category: share.category })));
 }
 
 /** Spreadsheet history is optional: without it the page simply starts at the first bank day. */
