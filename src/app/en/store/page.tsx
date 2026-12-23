@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { APP_URL } from '../../../lib/config';
 import { StorePageServer } from '../../loja/page';
 
+// Sem isto a lista fica congelada no build e os produtos novos não aparecem.
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: 'Books on Garabandal | Garabandal Apostolate Bookstore',
   description: 'Official Garabandal Apostolate bookstore. Books on the apparitions of Our Lady of Garabandal, the visionaries (Conchita, Mari Loli, Jacinta, Mari Cruz) and the message of Garabandal.',
