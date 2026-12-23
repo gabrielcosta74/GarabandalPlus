@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import ImageUpload from '../../../../../components/admin/ImageUpload';
 import PdfCategoryPicker from '../../../../../components/admin/PdfCategoryPicker';
+import EnglishVersionCard from '../../../../../components/admin/EnglishVersionCard';
 
 type MemberContentCategory = {
     id: string;
@@ -33,6 +34,10 @@ type MemberContent = {
     category_id: string | null;
     category: MemberContentCategory | null;
     is_published: boolean;
+    title_en: string | null;
+    description_en: string | null;
+    file_url_en: string | null;
+    is_published_en: boolean;
     member_gallery_images?: MemberGalleryImage[];
 };
 
@@ -422,6 +427,8 @@ export default function MemberContentDetailPage({ params }: { params: Promise<{ 
                         </div>
                     )}
                     
+                    <EnglishVersionCard key={content.id} content={content} />
+
                     {/* Gallery Manager */}
                     {content.type === 'gallery' && (
                         <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">

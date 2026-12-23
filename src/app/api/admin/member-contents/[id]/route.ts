@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
+import { englishVersionProblem } from '../../../../../lib/member-contents';
 
 // GET a specific member content
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -52,6 +53,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         if ('file_url' in body) updatePayload.file_url = body.file_url || null;
         if ('category_id' in body) updatePayload.category_id = body.category_id || null;
         if ('cover_image_url' in body) updatePayload.cover_image_url = body.cover_image_url || null;
+        if ('title_en' in body) updatePayload.title_en = body.title_en?.trim() || null;
+        if ('description_en' in body) updatePayload.description_en = body.description_en?.trim() || null;
+        if ('file_url_en' in body) updatePayload.file_url_en = body.file_url_en || null;
+        if ('is_published_en' in body) updatePayload.is_published_en = body.is_published_en === true;
+
+        const touchesEnglish = ['title_en', 'file_url_en', 'is_published_en'].some((field) => field in updatePayload);
+        if (touchesEnglish) {
+            const { data: current, error: currentError } = await supabaseServer!
+                .from('member_contents')
+                .select('type, title_en, file_url_en, is_published_en')
+                .eq('id', resolvedParams.id)
+                .single();
+            if (currentError) throw currentError;
+
+            const next = { ...current, ...updatePayload } as typeof current;
+            const problem = next.is_published_en ? englishVersionProblem(next) : null;
+            if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+        }
 
         const { data, error } = await supabaseServer!
             .from('member_contents')
@@ -95,6 +114,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         if (content.type === 'pdf' || content.type === 'audio') {
             if (content.file_url) {
                 pathsToDelete.push(content.file_url);
+            }
+            if (content.file_url_en) {
+                pathsToDelete.push(content.file_url_en);
             }
             if (content.cover_image_url) {
                 pathsToDelete.push(content.cover_image_url);

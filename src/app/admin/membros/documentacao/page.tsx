@@ -26,6 +26,9 @@ type MemberContent = {
     category_id: string | null;
     category: MemberContentCategory | null;
     is_published: boolean;
+    title_en: string | null;
+    file_url_en: string | null;
+    is_published_en: boolean;
     created_at: string;
     member_gallery_images?: { count: number }[];
 };
@@ -174,6 +177,12 @@ export default function MemberDocumentationPage() {
                                 <p className="text-sm text-slate-600 line-clamp-3 mb-4">{content.description}</p>
                             )}
                             
+                            {(content.is_published_en || content.title_en || content.file_url_en) && (
+                                <div className={`text-xs font-bold px-2 py-1 rounded-md w-fit mb-2 ${content.is_published_en ? 'text-green-700 bg-green-50' : 'text-slate-500 bg-slate-100'}`}>
+                                    {content.is_published_en ? 'Inglês: visível' : 'Inglês: por publicar'}
+                                </div>
+                            )}
+
                             {content.type === 'gallery' && content.member_gallery_images && content.member_gallery_images.length > 0 && (
                                 <div className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-md w-fit">
                                     {content.member_gallery_images[0]?.count || 0} fotos na galeria
