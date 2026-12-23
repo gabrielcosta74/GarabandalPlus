@@ -1,5 +1,5 @@
 import type { CategoryCode, ParsedKind } from './classify';
-import { CATEGORIES_REQUIRING_DOCUMENT, CATEGORIES_REQUIRING_INVOICE } from './classify';
+import { BANK_DEBIT_CATEGORIES, CATEGORIES_REQUIRING_DOCUMENT, CATEGORIES_REQUIRING_INVOICE, classifyMovement } from './classify';
 
 /** Mirrors the ledger_categories seed. Safe to import in client components. */
 export type LedgerCategory = {
@@ -52,6 +52,17 @@ export function requiresInvoice(code: string | null | undefined): boolean {
 
 export function requiresDocument(code: string | null | undefined): boolean {
   return !!code && CATEGORIES_REQUIRING_DOCUMENT.has(code as CategoryCode);
+}
+
+/** A fee or tax the bank takes by itself, as filed (or suggested) now. */
+export function isBankDebit(amount: number, code: string | null | undefined): boolean {
+  return amount < 0 && !!code && BANK_DEBIT_CATEGORIES.has(code as CategoryCode);
+}
+
+/** Filed as an ordinary expense, but the bank's own words say it is a fee. */
+export function looksLikeBankDebit(input: { amount: number; description: string; categoryCode: string | null }): boolean {
+  if (input.amount >= 0 || !input.categoryCode || isBankDebit(input.amount, input.categoryCode)) return false;
+  return isBankDebit(input.amount, classifyMovement(input.description, input.amount).suggestedCategoryCode);
 }
 
 export const KIND_LABELS: Record<ParsedKind, string> = {

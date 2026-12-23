@@ -1,3 +1,4 @@
+import { requiresDocument } from '../../../lib/ledger/categories';
 import { classifyMovement } from '../../../lib/ledger/classify';
 import type { TerminalClose } from '../../../lib/ledger/terminal-close';
 import type { SplitGateInfo } from './SplitField';
@@ -72,6 +73,8 @@ const NOVEMBER: Seed[] = [
   { day: 12, description: 'SOLUÇÃO E.MPRESÁRIO', amount: -7.5 },
   { day: 12, description: 'I.S. COM. MAN. CTA PACOTE', amount: -0.3 },
   { day: 13, description: 'COMPRA SUPABASE', amount: -23.9 },
+  { day: 14, description: 'COMISS. EXTRATO NET24', amount: -1, done: { category: 'outra_despesa' } },
+  { day: 14, description: 'COMISSAO GARANTIA EXEMPLO', amount: -62.4 },
   { day: 13, description: 'TR-IPS-Teresa Lima', amount: 25, done: { ignored: 'Devolvido à pessoa — transferência em duplicado' } },
   { day: 3, description: 'TR-IPS-Fatima Gomes Silva', amount: 650, done: { category: 'peregrinacao', invoice: 'FR 2026D/1253' } },
   { day: 4, description: 'TRF.CRED  JOSE MANUEL OLIVEIRA', amount: 1300, done: { category: 'peregrinacao', invoice: 'FR 2026D/1255' } },
@@ -123,7 +126,7 @@ function build(period: string, unsorted: Seed[], openingBalance: number): Ledger
       categoryCode: done?.category ?? guess.categoryCode,
       suggestedCategoryCode: category ?? guess.suggestedCategoryCode,
       counterpartyName: guess.counterpartyName,
-      needsDocument: guess.needsDocument,
+      needsDocument: requiresDocument(category ?? guess.suggestedCategoryCode),
       paperDocument: !!done?.paper,
       documentCount: done?.document ? 1 : 0,
       invoiceRefs: done?.invoice ? [done.invoice] : [],

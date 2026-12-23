@@ -91,7 +91,7 @@ export async function buildAccountantWorkbook(data: MonthData, checks: CloseChec
   }
   summary.addRow([]);
   summary.addRow(['Verificações', 'Estado', '', 'Detalhe']).font = { bold: true };
-  for (const check of checks) summary.addRow([check.label, check.state === 'ok' ? 'OK' : check.state === 'warn' ? 'Aviso' : 'Falta', '', check.detail]);
+  for (const check of checks) summary.addRow([check.label, check.state === 'ok' ? 'OK' : check.state === 'warn' ? 'Aviso' : check.state === 'info' ? 'Informação' : 'Falta', '', check.detail]);
 
   const statement = sheet(workbook, 'Extrato bancário', [
     { header: 'Data mov.', key: 'date', width: 12, date: true },

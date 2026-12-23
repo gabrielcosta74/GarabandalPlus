@@ -1,4 +1,4 @@
-import { categoryLabel, requiresInvoice } from './categories';
+import { categoryLabel, isBankDebit, requiresInvoice } from './categories';
 import type { SplitKind } from './split';
 
 /*
@@ -49,9 +49,10 @@ export type MonthData = {
 };
 
 export type CloseCheck = {
-  key: 'ended' | 'open' | 'invoice' | 'document' | 'balance' | 'factpt' | 'unmatched';
+  key: 'ended' | 'open' | 'invoice' | 'document' | 'balance' | 'factpt' | 'unmatched' | 'bank';
   label: string;
-  state: 'ok' | 'fail' | 'warn';
+  /** info: nothing to do, shown so it is never hidden */
+  state: 'ok' | 'fail' | 'warn' | 'info';
   detail: string;
   goTo?: 'por-tratar' | 'movimentos';
 };
@@ -111,6 +112,9 @@ export function evaluateClose(data: MonthData, currentPeriod: string): CloseChec
   const unmatched = data.invoices.filter(invoice => invoice.fromApp && invoice.method === 'bank_transfer'
     && !invoice.refunded && invoice.date.slice(0, 7) === data.period && !linked.has(invoice.number));
 
+  const bankDebits = data.movements.filter(movement => movement.status !== 'ignored' && isBankDebit(movement.amount, movement.category_code));
+  const bankTotal = bankDebits.reduce((sum, movement) => sum - cents(movement.amount), 0) / 100;
+
   const bankCovers = !!data.bankReadAt && data.bankReadAt.slice(0, 10) >= nextPeriodStart(data.period);
 
   return [
@@ -151,6 +155,11 @@ export function evaluateClose(data: MonthData, currentPeriod: string): CloseChec
         ? `${unmatched.map(invoice => invoice.number).slice(0, 4).join(', ')}${unmatched.length > 4 ? '…' : ''}: confirme se o dinheiro entrou noutro mês`
         : 'Nenhuma',
     },
+    ...(bankDebits.length ? [{
+      key: 'bank' as const, label: 'Débitos do banco', state: 'info' as const,
+      detail: `${bankDebits.length} ${bankDebits.length === 1 ? 'comissão ou imposto' : 'comissões e impostos'}, ${euros(bankTotal)}. Não precisam de documento`,
+      goTo: 'movimentos' as const,
+    }] : []),
   ];
 }
 

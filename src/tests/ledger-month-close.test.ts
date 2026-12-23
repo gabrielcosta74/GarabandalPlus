@@ -63,6 +63,15 @@ describe('closing a month', () => {
     expect(readyToClose(checks)).toBe(true);
   });
 
+  it('shows the bank debits without asking for a document', () => {
+    const fee = move('c', -1, { category_code: 'comissao_bancaria', needs_document: false });
+    const checks = evaluateClose(month({ movements: [...month().movements, fee] }), '2026-11');
+    expect(checks.find(check => check.key === 'bank')).toMatchObject({ state: 'info', detail: '1 comissão ou imposto, 1,00 €. Não precisam de documento' });
+    expect(checks.find(check => check.key === 'document')?.state).toBe('ok');
+    expect(readyToClose(checks)).toBe(true);
+    expect(state(month(), 'bank')).toBeUndefined();
+  });
+
   it('runs the balance line by line', () => {
     expect(runningBalances(100, [move('a', 25), move('b', -10)])).toEqual([125, 115]);
     expect(nextPeriodStart('2026-12')).toBe('2027-01-01');

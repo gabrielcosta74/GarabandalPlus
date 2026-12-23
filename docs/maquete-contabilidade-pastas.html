@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquete das pastas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#18181b;--mid:#52525b;--soft:#71717a;--faint:#a1a1aa;--line:rgb(9 9 11/.08);--bg:#f6f7f9;
+--or:#c2410c;--orbg:#ffedd5;--gr:#047857;--grbg:#d9f5e8;--bl:#0369a1;--blbg:#dff1fd;--rd:#be123c;--rdbg:#ffe4e6;--nt:#3f3f46;--ntbg:#ececef}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 Geist,Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:3px solid #0369a1;outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:1240px;margin:auto;padding:0 20px}
+header.top{padding-top:36px;padding-bottom:20px}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.03em;margin:0 0 8px}
+h2{font-size:24px;letter-spacing:-.02em;line-height:1.15;margin:0 0 4px}
+p{margin:0}.lead{color:var(--mid);max-width:66ch}
+.band{padding:34px 0 42px}.band.g{background:var(--bg)}
+.sub{color:var(--mid);max-width:70ch;margin-bottom:20px}
+.phones{display:grid;grid-template-columns:minmax(0,1fr);gap:30px 24px;align-items:start}
+@media(min-width:780px){.phones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1150px){.phones figure{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:18px}}
+figure{margin:0}figcaption{font-size:14px;color:var(--mid);margin-bottom:10px;max-width:46ch}
+figcaption b{display:block;color:var(--ink);font-size:16px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;margin-bottom:6px;background:var(--ntbg);color:var(--nt)}
+.tag.n{background:var(--ink);color:#fff}
+.phone{width:100%;max-width:375px;height:790px;border:8px solid #18181b;border-radius:44px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+.bar{height:46px;flex:none;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 16px;font-weight:600}
+.scr{padding:12px 12px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px}
+.desk{border:1px solid rgb(9 9 11/.14);border-radius:16px;background:var(--bg);overflow:hidden;min-width:940px;box-shadow:0 24px 50px -34px rgb(9 9 11/.45)}
+.scroll{overflow-x:auto;padding-bottom:14px}
+.dbody{padding:18px 22px 22px;display:flex;flex-direction:column;gap:16px}
+.pill{background:#fff;border:1px solid var(--line);border-radius:99px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;height:36px;font-size:14px;font-weight:500;white-space:nowrap}
+.seg{background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px;display:inline-flex;max-width:100%;overflow:hidden}
+.seg>*{height:32px;padding:0 14px;border-radius:99px;font-size:13.5px;font-weight:500;color:var(--soft);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
+.seg .on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgb(9 9 11/.2)}
+.new .seg>*{height:44px;color:var(--mid)}.new .seg .on{background:var(--ink);color:#fff;box-shadow:none}
+.phone .new .seg,.new.full .seg{display:flex}.phone .new .seg>*{flex:1;justify-content:center;padding:0 6px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.scr>*{flex:none}.row{display:flex;align-items:center;gap:12px;padding:11px 14px;width:100%;border-top:1px solid var(--line);min-height:60px}
+.row:first-child{border-top:0}.row .t{flex:1}.row b{display:block;font-size:15px;font-weight:550;line-height:1.3}
+.row small{display:block;font-size:13px;color:var(--soft);line-height:1.35}
+.ic{width:38px;height:38px;border-radius:50%;background:#f0f0f2;display:grid;place-items:center;color:var(--nt);flex:none}
+.b{display:inline-flex;align-items:center;gap:5px;border-radius:99px;font-size:13px;font-weight:550;padding:3px 10px;white-space:nowrap}
+.b svg{width:14px;height:14px}
+.o{background:var(--orbg);color:var(--or)}.v{background:var(--grbg);color:var(--gr)}.a{background:var(--blbg);color:var(--bl)}.r{background:var(--rdbg);color:var(--rd)}.c{background:var(--ntbg);color:var(--nt)}
+.amt{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{height:44px;border-radius:99px;padding:0 18px;background:var(--ink);color:#fff;font-weight:550;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.s{background:var(--ntbg);color:var(--ink)}
+.old b.am,.am{color:#d97706}.dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;flex:none}
+.oldb{background:#fef3c7;color:#92400e;border-radius:99px;font-size:12px;padding:3px 9px;font-weight:500;white-space:nowrap}
+.tree{display:grid;gap:1px;font-size:13.5px;color:var(--mid)}
+.tree div{display:flex;gap:7px;align-items:center;padding:5px 10px;border-radius:99px}.tree svg{width:16px;height:16px;color:#f59e0b}
+.tree .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgb(9 9 11/.16)}.tree span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cols{display:grid;grid-template-columns:225px 1fr;gap:22px}
+.need{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:18px;background:var(--orbg);color:#7c2d12;width:100%}
+.need .t{flex:1}.need b{display:block;font-size:15px}.need small{font-size:13px}
+.h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:16px}.h span{color:var(--soft);font-weight:500}
+.tb{margin-top:auto;flex:none;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px 14px}
+.tb div{display:grid;justify-items:center;gap:2px;font-size:13px;color:var(--mid);padding:6px 0;position:relative}.tb .on{color:var(--ink);font-weight:650}
+.tb i{position:absolute;top:0;left:calc(50% + 6px);background:#c2410c;color:#fff;font:600 13px/18px Geist,sans-serif;border-radius:99px;padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.area{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:10px;align-content:space-between;min-height:124px}
+.area b{font-size:15px;line-height:1.25;display:block}.area small{font-size:13px;color:var(--soft)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:10px 14px;border-top:1px solid var(--line)}th{border:0;font-size:13px;color:var(--soft);font-weight:500}td:nth-child(4),th:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px 26px}.key p{font-size:15px;margin-top:8px;color:var(--mid)}
+[hidden]{display:none!important}
+.gap{height:26px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="fo" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="fi" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4"/></symbol>
+<symbol id="bk" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></symbol>
+<symbol id="ch" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="ba" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+<symbol id="ex" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></symbol>
+<symbol id="ca" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="lk" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+<symbol id="pl" viewBox="0 0 24 24"><path d="M3 13l18-9-6 17-3-7z"/></symbol>
+<symbol id="ho" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></symbol>
+<symbol id="cl" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11-1 4.500 4.500 0 0 0 1 9z"/></symbol>
+<symbol id="us" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></symbol>
+<symbol id="cc" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></symbol>
+<symbol id="bx" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+<symbol id="un" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/></symbol>
+<symbol id="li" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol>
+<symbol id="lo" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</defs></svg>
+
+<header class="top wrap">
+<h1>Pastas da contabilidade: antes e depois</h1>
+<p class="lead">Maquete para decidir, ainda não é código. Fornecedores, valores e contagens são inventados. Nos ecrãs «depois» pode tocar em 2026 e 2027.</p>
+</header>
+
+<section class="band g"><div class="wrap">
+<h2>No telemóvel</h2>
+<p class="sub">A primeira coisa que aparece passa a ser o que falta fazer. As pastas vêm logo a seguir.</p>
+<div class="phones">
+
+<figure><figcaption><span class="tag">Antes</span><b>Uma pasta aberta</b>Três linhas de botões, a lista das pastas e só depois os ficheiros. «Fecho» fica fora do ecrã.</figcaption>
+<div class="phone old"><div class="bar"><svg><use href="#li"/></svg>Contabilidade</div><div class="scr" style="gap:9px">
+<div><span class="pill">‹ &nbsp; Dezembro 2026 &nbsp; ›</span></div>
+<div style="text-align:right"><span class="pill">● ⌄ ↻</span> <span class="pill">+</span> <span class="pill">?</span></div>
+<div class="seg"><span>Por tratar</span><span>Movimentos</span><span class="on">Documentos</span><span>Fecho</span></div>
+<div class="tree" id="ot"></div>
+<div class="card" id="of"></div>
+</div></div></figure>
+
+<figure><figcaption><span class="tag n">Depois</span><b>Documentos</b>Ano no topo, o que falta e oito pastas iguais todos os anos.</figcaption>
+<div class="phone"><div class="bar"><svg><use href="#li"/></svg><span style="flex:1">Contabilidade</span><span class="b v"><svg><use href="#ok"/></svg>Banco lido hoje</span></div><div class="scr new">
+<div class="seg yr"></div><div class="mneed"></div>
+<div class="card mareas"></div>
+</div><div class="tb"><div><svg><use href="#ex"/></svg>Por tratar<i>5</i></div><div><svg><use href="#li"/></svg>Banco</div><div class="on"><svg><use href="#fo"/></svg>Documentos</div><div><svg><use href="#lo"/></svg>Fecho</div></div></div></figure>
+
+<figure><figcaption><span class="tag n">Depois</span><b>Dentro de uma pasta</b>Uma linha por ficheiro e um só estado. A linha inteira abre o ficheiro.</figcaption>
+<div class="phone"><div class="bar"><svg><use href="#ba"/></svg><span style="flex:1">Viagens · 2026</span></div><div class="scr new">
+<div class="h">Dezembro <span>4 ficheiros</span></div>
+<div class="card" id="mf"></div>
+<div class="h">Novembro <span>1 ficheiro</span></div>
+<div class="card" id="mf2"></div>
+<button class="btn" style="margin-top:auto"><svg><use href="#ca"/></svg>Juntar documento</button>
+</div></div></figure>
+
+<figure><figcaption><span class="tag n">Depois</span><b>Por tratar</b>Os débitos do banco saem das «despesas sem documento», mas continuam à vista.</figcaption>
+<div class="phone"><div class="bar"><svg><use href="#li"/></svg><span style="flex:1">Contabilidade</span><span class="pill">Dezembro ⌄</span></div><div class="scr new">
+<div class="h">Falta documento <span>2</span></div>
+<div class="card">
+<div class="row"><div class="t"><b>Hotel Miradouro</b><small>11 dez · Viagens</small><span class="b o" style="margin-top:5px"><svg><use href="#ex"/></svg>Falta fatura</span></div><span class="amt">−420,00 €</span></div>
+<div class="row"><div class="t"><b>Papelaria Central</b><small>9 dez · Compras</small><span class="b o" style="margin-top:5px"><svg><use href="#ex"/></svg>Falta fatura</span></div><span class="amt">−18,40 €</span></div></div>
+<div class="h">Débitos do banco <span>2</span></div>
+<div class="card">
+<div class="row"><span class="ic"><svg><use href="#bk"/></svg></span><div class="t"><b>Comissão de extrato</b><small>21 dez</small><span class="b c" style="margin-top:5px">Não precisa de documento</span></div><span class="amt">−1,00 €</span></div>
+<div class="row"><span class="ic"><svg><use href="#bk"/></svg></span><div class="t"><b>Manutenção de conta</b><small>12 dez</small><span class="b c" style="margin-top:5px">Não precisa de documento</span></div><span class="amt">−12,00 €</span></div>
+</div>
+<button class="btn s">Não é do banco? Corrigir</button>
+</div><div class="tb"><div class="on"><svg><use href="#ex"/></svg>Por tratar<i>2</i></div><div><svg><use href="#li"/></svg>Banco</div><div><svg><use href="#fo"/></svg>Documentos</div><div><svg><use href="#lo"/></svg>Fecho</div></div></div></figure>
+</div></div></section>
+
+<section class="band"><div class="wrap">
+<h2>No computador</h2>
+<p class="sub">As pastas deixam de parecer avisos. O laranja fica só para o que está mesmo à espera de alguém.</p>
+<span class="tag">Antes</span>
+<div class="scroll"><div class="desk old"><div class="dbody">
+<div style="display:flex;justify-content:space-between"><span class="pill">‹ &nbsp; Dezembro 2026 &nbsp; ›</span><div class="seg"><span>Por tratar</span><span>Movimentos</span><span class="on">Documentos</span><span>Fecho</span></div><span class="pill">● Montepio ↻</span></div>
+<div class="cols"><div class="tree" id="od"></div><div class="card" id="ol"></div></div>
+</div></div></div>
+<div class="gap"></div>
+<span class="tag n">Depois</span>
+<div class="scroll"><div class="desk new"><div class="dbody">
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="seg"><span>Por tratar</span><span>Banco</span><span class="on">Documentos</span><span>Fecho</span></div><span class="b v"><svg><use href="#ok"/></svg>Banco lido hoje</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="seg yr"></div><div style="display:flex;gap:8px"><span class="pill" style="height:44px;color:var(--soft)">Procurar fornecedor ou valor</span><span class="btn"><svg><use href="#ca"/></svg>Juntar documento</span></div></div>
+<div class="mneed"></div>
+<div class="grid dareas"></div>
+<div class="card dtable"></div>
+</div></div></div>
+</div></section>
+
+<section class="band g"><div class="wrap">
+<h2>Cada cor quer dizer uma só coisa</h2>
+<p class="sub">Sempre com palavra ao lado, para nunca depender só da cor.</p>
+<div class="key">
+<div><span class="b o"><svg><use href="#ex"/></svg>Falta fatura</span><p>Laranja: está à sua espera.</p></div>
+<div><span class="b a"><svg><use href="#lk"/></svg>Confirmar ligação</span><p>Azul: o sistema tem um palpite e pede um sim.</p></div>
+<div><span class="b v"><svg><use href="#ok"/></svg>Completo</span><p>Verde: está tratado.</p></div>
+<div><span class="b c">Não precisa de documento</span><p>Cinzento: informação, sem nada para fazer.</p></div>
+<div><span class="b r"><svg><use href="#ex"/></svg>Fatura falhou</span><p>Vermelho: erro, ou botão que apaga.</p></div>
+</div></div></section>
+
+<script>
+{
+const $=(s)=>document.querySelectorAll(s),ic=n=>`<svg aria-hidden="true"><use href="#${n}"/></svg>`;
+const areas=[['pl','Viagens e peregrinações',38,2],['ho','Casa de S. Mamés',12,0],['cl','Software e comunicações',24,1],['us','Pessoas',14,0],['cc','Contabilidade e impostos',18,0],['bk','Banco e pagamentos',11,0],['bx','Compras e outros',6,2],['un','Doações e devoluções',5,0]];
+const y27=[1,0,2,0,0,0,0,0];
+const st={o:['o','ex','Falta fatura'],a:['a','lk','Confirmar ligação'],v:['v','ok','Completo'],y:['v','ok','Completo · fatura de 2026'],c:['c','fi','Só arquivo']};
+const bd=k=>{const[s,i,t]=st[k];return`<span class="b ${s}">${ic(i)}${t}</span>`};
+const old=['FT- HOTEL','FT-AÉREO','FT-CASA','FT-CONTAB','FT-INTERNET','FT-SITE','IVA','RECIBOS'];
+const tree=(n)=>`<div>${ic('fo')}<span>contabilidade-arquivo</span><i class="dot"></i></div>`+old.slice(0,n).map((x,i)=>`<div class="${i==0?'on':''}" style="padding-left:26px">${ic('fo')}<span>${x}</span><i class="dot"></i></div>`).join('');
+document.getElementById('ot').innerHTML=tree(6);
+document.getElementById('od').innerHTML=tree(8);
+document.getElementById('of').innerHTML=['1pago_hotel_ab26.pdf','CP_Hotel_out26.pdf'].map(f=>`<div class="row" style="display:block"><div style="display:flex;gap:12px;align-items:center"><span class="ic">${ic('fi')}</span><div class="t"><b style="font-size:14px">${f}</b><small style="font-size:12px">Fatura · 212 KB · arquivo antigo</small></div></div><div style="padding:8px 0 0 46px;display:flex;flex-wrap:wrap;gap:6px"><span class="oldb" style="overflow:hidden;text-overflow:ellipsis">Falta ligar a um movimento do banco</span><span class="oldb" style="background:var(--ink);color:#fff">Ligar</span><span>⋯</span></div></div>`).join('');
+document.getElementById('ol').innerHTML=old.map((x,i)=>`<div class="row"><span style="color:#f59e0b">${ic('fo')}</span><div class="t"><b style="font-size:14px">${x}</b><small>${[42,16,21,20,12,7,6,13][i]} ficheiros</small></div><span class="oldb">${[42,16,21,20,12,7,6,13][i]} por ligar</span>${ic('ch')}</div>`).join('');
+const f=(n,s,k,v)=>`<div class="row"><div class="t"><b>${n}</b><small>${s}</small><span style="display:block;margin-top:5px">${bd(k)}</span></div><span class="amt">${v}</span></div>`;
+document.getElementById('mf').innerHTML=f('Hotel Miradouro','Fatura · 11 dez','o','420,00 €')+f('Autocarros Serra','Fatura · 6 dez','a','310,00 €')+f('Companhia Aérea Sol','Bilhete · 4 dez','v','188,20 €')+f('Hotel Colina','Sinal da viagem de 2027','v','500,00 €');
+document.getElementById('mf2').innerHTML=f('Restaurante da Praça','Fatura · 28 nov','v','96,00 €');
+const rows={2026:[['Hotel Miradouro','Viagens','11 dez','420,00 €','o'],['Autocarros Serra','Viagens','6 dez','310,00 €','a'],['Alojamento do site','Software','2 dez','14,90 €','v'],['Fatura antiga de telefone','Software','março','—','c']],
+2027:[['Internet Norte','Software','5 jan','21,00 €','y'],['Alojamento do site','Software','3 jan','14,90 €','v'],['Hotel Colina','Viagens','2 jan','500,00 €','v']]};
+const draw=y=>{
+$('.yr').forEach(e=>e.innerHTML=[2026,2027].map(n=>`<button type="button" class="${n==y?'on':''}" aria-pressed="${n==y}" data-y="${n}">${n}</button>`).join(''));
+$('.mneed').forEach(e=>e.innerHTML=y==2026?`<button type="button" class="need">${ic('ex')}<span class="t"><b>5 despesas sem documento</b><small>Tratar uma a uma</small></span>${ic('ch')}</button>`:`<div class="need" style="background:var(--grbg);color:#064e3b">${ic('ok')}<span class="t"><b>Janeiro está em dia</b><small>As pastas de 2027 foram criadas sozinhas</small></span></div>`);
+const cnt=(i)=>y==2026?areas[i][2]:y27[i],mis=(i)=>y==2026?areas[i][3]:0;
+const tx=n=>n?`${n} ${n==1?'ficheiro':'ficheiros'}`:'Ainda vazia';
+$('.mareas').forEach(e=>e.innerHTML=areas.map((a,i)=>`<div class="row" style="min-height:56px;padding-block:8px"><span class="ic">${ic(a[0])}</span><div class="t"><b>${a[1]}</b><small>${tx(cnt(i))}</small></div>${mis(i)?`<span class="b o">${mis(i)} em falta</span>`:''}<span style="color:var(--faint)">${ic('ch')}</span></div>`).join(''));
+$('.dareas').forEach(e=>e.innerHTML=areas.map((a,i)=>`<div class="area"><span class="ic">${ic(a[0])}</span><div><b>${a[1]}</b><div class="foot"><small>${tx(cnt(i))}</small>${mis(i)?`<span class="b o">${mis(i)} em falta</span>`:''}</div></div></div>`).join(''));
+$('.dtable').forEach(e=>e.innerHTML=`<table><tr><th>Últimos documentos</th><th>Pasta</th><th>Pago em</th><th>Valor</th><th>Estado</th></tr>${rows[y].map(r=>`<tr><td><b style="font-weight:550">${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${bd(r[4])}</td></tr>`).join('')}</table>`);
+};
+draw(2026);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(b)draw(+b.dataset.y)});
+}
+</script>
+</body>
+</html>

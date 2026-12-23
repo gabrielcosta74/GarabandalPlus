@@ -39,6 +39,17 @@ export const CATEGORIES_REQUIRING_INVOICE: ReadonlySet<CategoryCode> = new Set<C
   'doacao', 'quota', 'peregrinacao', 'loja',
 ]);
 
+/**
+ * What the bank (or the card processor) takes by itself. Nobody issues an
+ * invoice for each of these: the statement line is all there is.
+ */
+export const BANK_DEBIT_CATEGORIES: ReadonlySet<CategoryCode> = new Set<CategoryCode>([
+  'comissao_bancaria', 'comissao_reduniq', 'imposto_selo',
+]);
+
+/** Above this the app never decides alone: a fee this big deserves a look. */
+export const BANK_DEBIT_LIMIT = 50;
+
 export type Classification = {
   kind: ParsedKind;
   /** Category the system is confident about (no decision needed). */
@@ -80,6 +91,23 @@ const TOLLS_AND_TRANSPORT = /\b(A\d{1,2}\b|BRISA|VIA VERDE|ASCENDI|CP |COMBOIOS|
 const LODGING = /\b(HOTEL|HOSTAL|HOSTARIA|POSADA|RESTAURANTE|RESTO|ALBERGUE|BOOKING\.COM)/;
 // Travel agencies and coach companies used for the pilgrimages.
 const AGENCIES = /\b(TRANSVIAGENS|OMNITUR|VIAGENS|AGENCIA|TRAVEL|TOURS?|AUTOCARROS|RIDAN)\b/;
+/*
+ * Bank fees, matched only at the start of the line. Purchases (COMPRA), direct
+ * debits (DD-) and transfers (TRF, ORD.PAG) start differently, so a supplier
+ * with "comissão" in its name never lands here.
+ */
+const FEE = String.raw`(?:COM(?:IS(?:S(?:AO|OES)?)?)?\b\.?)`;
+const FEE_OBJECT = String.raw`(?:SERV|EXTRATO|EMISSAO|MAN(?:UT(?:ENCAO)?)?\b|CTA\b|CONTA\b|PACOTE|CARTAO|TRANSF|TRF\b|SEPA\b|CHEQUE|LEVANT)`;
+const KNOWN_BANK_FEE = new RegExp([
+  String.raw`^${FEE} ?(?:(?:DE|DO|DA) )?${FEE_OBJECT}`,
+  String.raw`^SOLUCAO E\.?MPRES`,
+  String.raw`^(?:DESP(?:ESAS?)?\.? ?(?:DE )?)?MANUT(?:ENCAO)?\.? ?(?:(?:DE|DA) )?(?:CTA|CONTA|PACOTE|CARTAO)`,
+  String.raw`^ANUIDADE (?:(?:DE|DO) )?CARTAO`,
+  String.raw`^JUROS (?:DEVEDORES|DE MORA|DESCOBERTO)`,
+].join('|'));
+/** Reads like a bank fee, but not one we have seen: suggested, never decided. */
+const LIKELY_BANK_FEE = new RegExp(String.raw`^${FEE}|^MANUT|^ANUIDADE|^JUROS|^DESP(?:ESAS?)?\.? ?(?:DE )?MANUT|^ENCARGOS`);
+
 const POSTAGE = /\bCTT\b|CORREIOS/;
 const TELECOM = /\b(VODAFONE|MEO|NOS COMUNICA|NOWO|DIGI)\b/;
 
@@ -148,7 +176,7 @@ export function classifyMovement(
   const incoming = amount > 0;
   const direction: 'in' | 'out' = incoming ? 'in' : 'out';
 
-  const builtIn = classifyBuiltIn(description, text, incoming);
+  const builtIn = askAboveLimit(classifyBuiltIn(description, text, incoming), amount);
 
   // Admin-defined rules win over the built-in category, but keep the movement kind.
   const rule = [...customRules]
@@ -163,6 +191,12 @@ export function classifyMovement(
     return result(builtIn.kind, rule.categoryCode, null, builtIn.counterpartyName ?? extractCounterparty(description));
   }
   return builtIn;
+}
+
+/** A bank debit above the limit stays a suggestion until the admin confirms it. */
+function askAboveLimit(guess: Classification, amount: number): Classification {
+  if (amount >= -BANK_DEBIT_LIMIT || !guess.categoryCode || !BANK_DEBIT_CATEGORIES.has(guess.categoryCode)) return guess;
+  return { ...guess, categoryCode: null };
 }
 
 function classifyBuiltIn(description: string, text: string, incoming: boolean): Classification {
@@ -186,9 +220,9 @@ function classifyBuiltIn(description: string, text: string, incoming: boolean): 
   if (/^I\.? ?SELO|^I\.S\.|^IMP\.? ?SELO/.test(text)) {
     return result('stamp_duty', 'imposto_selo', null);
   }
-  if (/^COM\.? SERV|^COMISSAO|^COMIS\.? |^COM\.? |^SOLUCAO E\.?MPRES|^MANUT/.test(text)) {
-    return result('bank_fee', 'comissao_bancaria', null);
-  }
+  // Money in is never a fee: interest or a returned fee is left for the admin.
+  if (!incoming && KNOWN_BANK_FEE.test(text)) return result('bank_fee', 'comissao_bancaria', null);
+  if (!incoming && LIKELY_BANK_FEE.test(text)) return result('bank_fee', null, 'comissao_bancaria');
   if (/FAC?TOR M\b/.test(text)) {
     return result(incoming ? 'incoming_transfer' : 'outgoing_transfer', 'contabilidade', null, 'Factor M');
   }

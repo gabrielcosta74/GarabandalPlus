@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CheckCircle2, CircleDashed, FileText, LoaderCircle, Split, Undo2, UploadCloud, X } from 'lucide-react';
 
-import { KIND_LABELS, categoriesFor, categoryLabel, requiresDocument, requiresInvoice } from '../../../lib/ledger/categories';
+import { KIND_LABELS, categoriesFor, categoryLabel, isBankDebit, requiresDocument, requiresInvoice } from '../../../lib/ledger/categories';
+import { classifyMovement } from '../../../lib/ledger/classify';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { categoryForInvoice } from '../../../lib/ledger/factpt-mirror-rules';
 import { validateInvoiceRef } from '../../../lib/ledger/invoice-safety';
@@ -14,7 +15,7 @@ import { visualFor } from './theme';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
 import { useToast } from './Toasts';
-import { Button, StatePill, cx, isOpen, movementTitle } from './ui';
+import { Button, StatePill, bankDebitGuess, cx, isOpen, movementTitle } from './ui';
 import DonationInvoiceField, { useDonationGate } from './DonationInvoiceField';
 import AgreementField from './AgreementField';
 import CloseField from './CloseField';
@@ -149,8 +150,9 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     }
   };
 
-  const send = async (body: Record<string, unknown>, closeAfter = true) => {
-    if (!movement) return;
+  /** quiet: a step on the way to another action, which has its own toast. */
+  const send = async (body: Record<string, unknown>, closeAfter = true, quiet = false): Promise<boolean> => {
+    if (!movement) return false;
     const target = movement;
     const words = describe(body, target);
     if (onLocalChange) {
@@ -180,13 +182,13 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
       else if (body.action === 'paper_document') onLocalChange(target.id, { paperDocument: !!body.value });
       else if (body.action === 'attach') onLocalChange(target.id, { documentCount: target.documentCount + 1 });
       else if (body.action === 'note') onLocalChange(target.id, { notes: String(body.notes || '') || null });
-      toast({
+      if (!quiet) toast({
         title: words.title,
         description: words.description,
         action: words.undo ? { label: 'Desfazer', onClick: () => onLocalChange(target.id, before) } : undefined,
       });
       if (closeAfter) onClose();
-      return;
+      return true;
     }
     setBusy(true);
     setError(null);
@@ -197,7 +199,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
         body: JSON.stringify(body),
       });
       onChanged();
-      toast({
+      if (!quiet) toast({
         title: words.title,
         description: words.description,
         action: words.undo ? {
@@ -214,10 +216,12 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
         } : undefined,
       });
       if (closeAfter) onClose();
+      return true;
     } catch (sendError) {
       const message = sendError instanceof Error ? sendError.message : 'Não foi possível guardar.';
       setError(message);
       toast({ tone: 'error', title: 'Não foi possível guardar', description: message });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -275,6 +279,33 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
       {closeChosen.length > 1 ? `Confirmar e ligar ${closeChosen.length} faturas` : 'Confirmar e ligar a fatura'}
     </Button>
   );
+  // The bank's own fees: nothing to attach, and a way out when the app got it wrong.
+  const asksIfBank = !!view && bankDebitGuess(view) && (!open || category === (view.categoryCode || view.suggestedCategoryCode || ''));
+  const isBank = !!view && !asksIfBank && view.status !== 'ignored' && isBankDebit(view.amount, category);
+  const correctBankDebit = async () => {
+    setCategory('');
+    if (!open) await send({ action: 'reopen' }, false);
+  };
+  /** An expense already approved goes back and is confirmed again as a bank fee. */
+  const confirmBankDebit = async () => {
+    if (!view) return;
+    const code = view.categoryCode && isBankDebit(view.amount, view.categoryCode)
+      ? view.categoryCode : classifyMovement(view.description, view.amount).suggestedCategoryCode;
+    if (!open && !await send({ action: 'reopen' }, false, true)) return;
+    await send({ action: 'approve', categoryCode: code });
+  };
+  const bankField = asksIfBank ? (
+    <div className="rounded-xl bg-sky-50 px-4 py-3.5 text-sm text-sky-900">
+      <p className="font-semibold">Parece um débito do banco. Confirma?</p>
+      <p className="mt-1 text-sky-800">O banco cobra-o sozinho e não envia fatura. Se for uma despesa normal, escolha a categoria certa.</p>
+      <Button variant="primary" size="lg" className="mt-3 w-full" disabled={locked || busy} onClick={() => void confirmBankDebit()}>Sim, é do banco</Button>
+    </div>
+  ) : isBank ? (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
+      <span><span className="font-semibold text-zinc-900">Débito do banco.</span> Não precisa de documento.</span>
+      <Button variant="ghost" size="lg" className="-mr-2 shrink-0" disabled={locked || busy} onClick={() => void correctBankDebit()}>Corrigir</Button>
+    </div>
+  ) : null;
   const visual = visualFor(category || null);
   const Icon = visual.icon;
 
@@ -461,6 +492,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
 
                 {open && !view.split && !splitting && (
                   <div className="mt-6 space-y-6">
+                    {bankField}
                     {!isClose && <Field label="O que é este movimento?" hint={!view.categoryCode && view.suggestedCategoryCode ? `Sugestão: ${categoryLabel(view.suggestedCategoryCode)}` : undefined}>
                       <div className="grid grid-cols-2 gap-2">
                         {categoriesFor(view.amount).map(option => {
@@ -622,8 +654,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   </div>
                 )}
 
-                {!open && view.status === 'reconciled' && (agreementField || documentField) && (
-                  <div className="mt-6 space-y-6">{agreementField}{documentField}</div>
+                {!open && view.status === 'reconciled' && (bankField || agreementField || documentField) && (
+                  <div className="mt-6 space-y-6">{bankField}{!isBank && agreementField}{documentField}</div>
                 )}
 
                 {error && <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}

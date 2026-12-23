@@ -4,26 +4,27 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Camera, Check, CheckCheck, ChevronDown } from 'lucide-react';
 
-import { inboxGroup, type InboxGroup } from '../../../lib/ledger/categories';
+import { inboxGroup, isBankDebit, type InboxGroup } from '../../../lib/ledger/categories';
+import { formatEur, sumAmounts } from '../../../lib/ledger/format';
 import { closeReady } from '../../../lib/ledger/terminal-close';
 import MovementRow from './MovementRow';
 import type { LedgerMovement } from './types';
-import { Button, Card, EmptyState, Hint, SPRING, cx, isOpen, missingDocument } from './ui';
+import { Button, Card, EmptyState, Hint, SPRING, bankDebitGuess, cx, isOpen, missingDocument } from './ui';
 
 const VISIBLE_PER_GROUP = 5;
 
 /** Fine-grained group a movement falls in. */
-type Section = InboxGroup | 'linked' | 'manual';
+type Section = InboxGroup | 'linked' | 'manual' | 'bank';
 
-/** What the admin has to *do*: four jobs, in the order they are quickest to clear. */
-type Job = 'approve' | 'income' | 'review' | 'document';
+/** What the admin has to *do*, in the order it is quickest to clear. The bank's own debits come last: nothing is missing there. */
+type Job = 'approve' | 'income' | 'review' | 'document' | 'bank';
 
 const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Section[] }[] = [
   {
     key: 'approve',
     chip: 'Aprovar',
     title: 'Prontas a aprovar',
-    hint: 'Reconhecidas com certeza: FR da app ou da FACT.pt com o mesmo nome e valor, fechos MB WAY / Multibanco com todas as faturas encontradas, comissões, imposto do selo e liquidações. Aprovar não emite nada.',
+    hint: 'Reconhecidas com certeza: FR da app ou da FACT.pt com o mesmo nome e valor, fechos MB WAY / Multibanco com todas as faturas encontradas, e liquidações. Aprovar não emite nada.',
     sections: ['linked', 'manual', 'safe'],
   },
   {
@@ -47,6 +48,13 @@ const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Sec
     hint: 'Anexe a fatura ou marque que está em papel. O mês só fecha com todas justificadas.',
     sections: ['document'],
   },
+  {
+    key: 'bank',
+    chip: 'Banco',
+    title: 'Débitos do banco',
+    hint: 'Comissões e imposto do selo que o banco cobra sozinho. Não há fatura para anexar. Se algum não for do banco, abra-o e escolha «Corrigir».',
+    sections: ['bank'],
+  },
 ];
 
 export function groupFor(movement: LedgerMovement): Section {
@@ -55,6 +63,9 @@ export function groupFor(movement: LedgerMovement): Section {
   if (movement.kind === 'tpa_close' && isOpen(movement)) return closeReady(movement.close) ? 'linked' : 'review';
   if (movement.linkedPaymentId && movement.appInvoiceRef) return 'linked';
   if (movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) return 'manual';
+  if (isBankDebit(movement.amount, movement.categoryCode)) return 'bank';
+  // Filed as an expense, but it reads like a bank fee: a question, not a missing file.
+  if (bankDebitGuess(movement)) return 'review';
   return inboxGroup({
     amount: movement.amount,
     categoryCode: movement.categoryCode,
@@ -102,9 +113,12 @@ export default function PorTratarTab({
   const grouped = useMemo(() => {
     const map = new Map<Job, LedgerMovement[]>(JOBS.map(job => [job.key, []]));
     open.forEach(m => map.get(jobFor(m))!.push(m));
+    // Always visible, also after being approved, so nothing disappears without a trace.
+    map.get('bank')!.push(...movements.filter(m => !isOpen(m) && m.status !== 'ignored' && isBankDebit(m.amount, m.categoryCode)));
     return map;
-  }, [open]);
+  }, [movements, open]);
   const [focus, setFocus] = useState<Job | 'all'>('all');
+  const bankToApprove = useMemo(() => (grouped.get('bank') || []).filter(isOpen), [grouped]);
   const [expanded, setExpanded] = useState<Set<Job>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<Job>>(new Set());
 
@@ -139,7 +153,7 @@ export default function PorTratarTab({
 
       {notices}
 
-      {open.length === 0 ? (
+      {open.length === 0 && activeFocus !== 'bank' && (
         <Card>
           <EmptyState
             icon={(
@@ -157,14 +171,18 @@ export default function PorTratarTab({
             Pode avançar para o fecho do mês.
           </EmptyState>
         </Card>
-      ) : (
+      )}
+      {shown.length > 0 && (
         <div className="flex flex-col gap-9">
           {shown.map(job => {
             const rows = grouped.get(job.key) || [];
             const focused = activeFocus === job.key;
-            const isCollapsed = collapsed.has(job.key) && !focused;
+            const isBank = job.key === 'bank';
+            // Bank debits with nothing to approve start closed; the header keeps count and total.
+            const startsClosed = isBank && bankToApprove.length === 0;
+            const isCollapsed = collapsed.has(job.key) !== startsClosed && !focused;
             const visible = focused || expanded.has(job.key) ? rows : rows.slice(0, VISIBLE_PER_GROUP);
-            const approvable = job.key === 'approve';
+            const toApprove = job.key === 'approve' ? rows : isBank ? bankToApprove : [];
             return (
               <section key={job.key} aria-label={job.title}>
                 <header className="mb-3 flex min-h-9 items-center justify-between gap-3 pl-1">
@@ -176,6 +194,7 @@ export default function PorTratarTab({
                   >
                     <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-zinc-900">{job.title}</h2>
                     <span className="text-[15px] font-medium tabular-nums text-zinc-400">{rows.length}</span>
+                    {isBank && <span className="hidden text-[13px] text-zinc-500 sm:inline">{formatEur(sumAmounts(rows.map(row => row.amount)), { signed: true })} · não precisa de documento</span>}
                     <ChevronDown className={cx('h-4 w-4 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-600', isCollapsed && '-rotate-90')} aria-hidden />
                   </button>
                   <div className="flex items-center gap-2">
@@ -186,17 +205,17 @@ export default function PorTratarTab({
                         Fotografar faturas
                       </Button>
                     )}
-                    {approvable && (
+                    {toApprove.length > 0 && (
                       <Button
                         variant="primary"
                         size="sm"
                         className="shrink-0 whitespace-nowrap"
                         disabled={!!readOnlyReason}
                         title={readOnlyReason || undefined}
-                        onClick={() => onApprove(rows)}
+                        onClick={() => onApprove(toApprove)}
                       >
                         <CheckCheck className="h-3.5 w-3.5" aria-hidden />
-                        {rows.length > 1 ? `Aprovar ${rows.length}` : 'Aprovar'}
+                        {toApprove.length > 1 ? `Aprovar ${toApprove.length}` : 'Aprovar'}
                       </Button>
                     )}
                   </div>
@@ -228,7 +247,7 @@ export default function PorTratarTab({
                                 movement={m}
                                 onOpen={onOpen}
                                 active={m.id === selectedId}
-                                action={approvable ? (
+                                action={toApprove.includes(m) ? (
                                   <button
                                     type="button"
                                     disabled={!!readOnlyReason}

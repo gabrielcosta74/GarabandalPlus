@@ -4,7 +4,8 @@ import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Download, FileSpreadsheet, LoaderCircle, Lock, LockOpen } from 'lucide-react';
 
-import { formatDay, formatEur, formatPeriod } from '../../../lib/ledger/format';
+import { isBankDebit } from '../../../lib/ledger/categories';
+import { formatDay, formatEur, formatPeriod, sumAmounts } from '../../../lib/ledger/format';
 import { monthBalances } from './MovimentosTab';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
@@ -14,7 +15,7 @@ import { Button, Card, EmptyState, Hint, SPRING, cx, isOpen, missingDocument, mi
 type CheckItem = {
   key: string;
   label: string;
-  state: 'ok' | 'fail' | 'warn';
+  state: 'ok' | 'fail' | 'warn' | 'info';
   detail: string;
   goTo?: 'por-tratar' | 'movimentos';
 };
@@ -32,11 +33,13 @@ function localChecks(movements: LedgerMovement[], monthBalance?: { opening: numb
   const noInvoice = movements.filter(missingInvoice).length;
   const noDocument = movements.filter(missingDocument).length;
   const balances = monthBalances(movements, monthBalance);
+  const bank = movements.filter(movement => movement.status !== 'ignored' && isBankDebit(movement.amount, movement.categoryCode));
   return [
     { key: 'open', label: 'Todos os movimentos tratados', state: open ? 'fail' : 'ok', detail: open ? `${open} ainda por tratar` : 'Nenhum por tratar', goTo: 'por-tratar' },
     { key: 'invoice', label: 'Entradas com fatura-recibo', state: noInvoice ? 'fail' : 'ok', detail: noInvoice ? `${noInvoice} sem FR` : 'Todas têm FR', goTo: 'movimentos' },
     { key: 'document', label: 'Despesas com documento', state: noDocument ? 'fail' : 'ok', detail: noDocument ? `${noDocument} sem documento` : 'Todas justificadas', goTo: 'por-tratar' },
     { key: 'balance', label: 'Saldo confirmado pelo banco', state: balances?.matches ? 'ok' : 'fail', detail: balances ? `Saldo final ${formatEur(balances.closing)}` : 'Sem saldo' },
+    ...(bank.length ? [{ key: 'bank', label: 'Débitos do banco', state: 'info' as const, detail: `${bank.length} comissões e impostos, ${formatEur(-sumAmounts(bank.map(row => row.amount)))}. Não precisam de documento` }] : []),
   ];
 }
 
@@ -96,7 +99,7 @@ export default function FechoTab({
     return <Card><EmptyState title="Sem movimentos para fechar" /></Card>;
   }
 
-  const blocking = checks.filter(check => check.state !== 'warn');
+  const blocking = checks.filter(check => check.state === 'ok' || check.state === 'fail');
   const passed = blocking.filter(check => check.state === 'ok').length;
 
   const act = async (action: 'close' | 'reopen') => {
@@ -163,14 +166,15 @@ export default function FechoTab({
                   check.state === 'ok' && 'bg-emerald-500 text-white',
                   check.state === 'fail' && 'text-transparent ring-[1.5px] ring-inset ring-zinc-300',
                   check.state === 'warn' && 'bg-orange-500/10 text-orange-600',
+                  check.state === 'info' && 'bg-zinc-900/[0.06] text-zinc-600',
                 )}
                 aria-hidden
               >
-                {check.state === 'warn' ? '!' : <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                {check.state === 'warn' ? '!' : check.state === 'info' ? 'i' : <Check className="h-3.5 w-3.5" strokeWidth={3} />}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-medium tracking-[-0.01em] text-zinc-900">{check.label}</p>
-                <p className={cx('text-[12.5px]', check.state === 'fail' ? 'text-orange-600' : 'text-zinc-400')}>{check.detail}</p>
+                <p className={cx('text-[12.5px]', check.state === 'fail' ? 'text-orange-700' : 'text-zinc-500')}>{check.detail}</p>
               </div>
               {check.state === 'fail' && check.goTo && !closed && (
                 <Button size="sm" onClick={() => onGo(check.goTo!)}>

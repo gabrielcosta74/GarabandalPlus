@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isBankDebit, looksLikeBankDebit } from '../lib/ledger/categories';
 import { classifyMovement, extractCounterparty } from '../lib/ledger/classify';
 import {
   checkBalanceChain,
@@ -184,6 +185,49 @@ describe('classifyMovement', () => {
     expect(result.kind).toBe(kind);
     expect(result.categoryCode).toBe(category);
     expect(result.suggestedCategoryCode).toBe(suggested);
+  });
+
+  it.each([
+    // Every real family of bank debit seen since August 2026, plus the ones a bank usually adds.
+    ['COMISS. EXTRATO NET24', -1, 'comissao_bancaria'],
+    ['COMISSAO EMISSAO OPE DO 230002300000003', -30, 'comissao_bancaria'],
+    ['COM SERV ESTR 0001 230002300000004', -14.27, 'comissao_bancaria'],
+    ['SOLUCAO E.MPRESARIO 182.59.000000-6', -12, 'comissao_bancaria'],
+    ['ANUIDADE CARTAO', -15, 'comissao_bancaria'],
+    ['JUROS DEVEDORES', -2.1, 'comissao_bancaria'],
+    ['DESP. MANUTENCAO CONTA', -6, 'comissao_bancaria'],
+    ['MANUTENCAO DE CONTA', -6, 'comissao_bancaria'],
+    ['IMP.SELO S/OP.BANCARIAS', -0.04, 'imposto_selo'],
+    ['COMIS P.SERV. 202601201-43591', -2.57, 'comissao_reduniq'],
+  ])('knows the bank debit %s', (description, amount, category) => {
+    const guess = classifyMovement(description, amount);
+    expect(guess).toMatchObject({ categoryCode: category, needsDocument: false });
+  });
+
+  it.each([
+    ['COMPRA COMISSAO EXTRATO LDA', -10],
+    ['DD-COMISSAO DE FESTAS', -10],
+    ['TRF.IPS P/ COMISSAO FABRICA IGREJA', -10],
+    ['ORD.PAG. SEPA 0001 COMISSAO EXEMPLO', -10],
+    ['PAGSERV 10126 COMISSAO', -10],
+  ])('never takes %s for a bank debit', (description, amount) => {
+    const guess = classifyMovement(description, amount);
+    expect(guess.needsDocument).toBe(true);
+    expect(isBankDebit(amount, guess.suggestedCategoryCode)).toBe(false);
+  });
+
+  it('asks when the fee is large, unknown, or money coming in', () => {
+    expect(classifyMovement('COMISS. EXTRATO NET24', -50).categoryCode).toBe('comissao_bancaria');
+    expect(classifyMovement('COMISS. EXTRATO NET24', -50.01)).toMatchObject({ categoryCode: null, suggestedCategoryCode: 'comissao_bancaria' });
+    expect(classifyMovement('COMISSAO GARANTIA EXEMPLO', -8)).toMatchObject({ categoryCode: null, suggestedCategoryCode: 'comissao_bancaria' });
+    expect(classifyMovement('JUROS DEVEDORES', 3).categoryCode).toBeNull();
+    expect(isBankDebit(3, classifyMovement('JUROS DEVEDORES', 3).suggestedCategoryCode)).toBe(false);
+  });
+
+  it('spots a bank debit filed as an ordinary expense, and nothing else', () => {
+    expect(looksLikeBankDebit({ amount: -1, description: 'COMISS. EXTRATO NET24', categoryCode: 'outra_despesa' })).toBe(true);
+    expect(looksLikeBankDebit({ amount: -1, description: 'COMISS. EXTRATO NET24', categoryCode: 'comissao_bancaria' })).toBe(false);
+    expect(looksLikeBankDebit({ amount: -20, description: 'COMPRA PAPELARIA', categoryCode: 'outra_despesa' })).toBe(false);
   });
 
   it('asks for a document on expenses that need one', () => {

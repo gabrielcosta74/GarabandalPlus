@@ -3,7 +3,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Check, Info } from 'lucide-react';
 
-import { categoryLabel, requiresInvoice, KIND_LABELS } from '../../../lib/ledger/categories';
+import { categoryLabel, isBankDebit, looksLikeBankDebit, requiresInvoice, KIND_LABELS } from '../../../lib/ledger/categories';
 import { RAIL_NAME } from '../../../lib/ledger/terminal-close';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { STATE_PILL, visualFor, type RowState } from './theme';
@@ -164,7 +164,10 @@ export function rowState(movement: LedgerMovement): { state: RowState; label: st
       label: `${issued} de ${movement.split.length} FRs`,
     };
   }
+  // Before "Falta documento": a bank fee never gets one.
+  if (bankDebitGuess(movement)) return { state: 'guess', label: 'É do banco?' };
   const items = missingItems(movement);
+  if (items.length === 0 && isBankDebit(movement.amount, movement.categoryCode)) return { state: 'bank', label: 'Débito do banco' };
   if (items.length === 0) return { state: 'complete', label: 'Completo' };
   if (items.includes('fatura')) return { state: 'missing', label: 'Sem FR ligada' };
   if (items.includes('documento')) return { state: 'missing', label: 'Falta documento' };
@@ -283,6 +286,16 @@ export function effectiveCategory(movement: LedgerMovement): string | null {
 
 export function missingDocument(movement: LedgerMovement): boolean {
   return movement.amount < 0 && movement.needsDocument && movement.documentCount === 0 && !movement.paperDocument;
+}
+
+/**
+ * The words look like a bank fee but nobody confirmed it: either the app only
+ * suggests it, or it was filed as an expense and is waiting for a document.
+ */
+export function bankDebitGuess(movement: LedgerMovement): boolean {
+  if (movement.status === 'ignored') return false;
+  if (!movement.categoryCode) return isBankDebit(movement.amount, movement.suggestedCategoryCode);
+  return missingDocument(movement) && looksLikeBankDebit(movement);
 }
 
 export function missingInvoice(movement: LedgerMovement): boolean {
