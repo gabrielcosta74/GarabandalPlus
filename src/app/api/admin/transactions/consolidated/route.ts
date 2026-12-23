@@ -484,7 +484,11 @@ export async function GET(req: Request) {
             const profile = profilesMap.get(userId);
             const quotaNif = typeof profile?.nif === 'string' ? profile.nif.trim() : '';
 
-            const quotaCreatedAt = q.data_pagamento
+            // Uma quota que diz o ano que paga veio de uma transferência dividida na Contabilidade:
+            // usa a data do registo, como a doação da mesma transferência, para ficarem juntas.
+            const quotaCreatedAt = q.quota_year && q.created_at
+                ? q.created_at
+                : q.data_pagamento
                 ? `${q.data_pagamento}T12:00:00Z`
                 : new Date(0).toISOString();
 
@@ -495,6 +499,7 @@ export async function GET(req: Request) {
                 || String(q.payment_intent_id || '').startsWith('legacy_import:');
 
             const quotaProvider = resolveProvider('quota', q.metodo_pagamento, null);
+            const quotaYear = q.quota_year ? String(q.quota_year) : yearFrom(q.data_pagamento);
 
             transactions.push({
                 gateway_description: gatewayDescription(quotaProvider, 'quota', q),
@@ -514,7 +519,7 @@ export async function GET(req: Request) {
                 created_at: quotaCreatedAt,
                 invoice_sent_at: q.invoice_sent_at,
                 has_nif: hasNif(quotaNif),
-                subject: `Quota de membro${yearFrom(q.data_pagamento) ? ` ${yearFrom(q.data_pagamento)}` : ''}`,
+                subject: `Quota de membro${quotaYear ? ` ${quotaYear}` : ''}`,
                 subject_detail: isLegacyImport ? 'Importação legacy' : null,
                 date_is_approximate: isLegacyImport,
                 external_reference: clean(q.external_reference),
