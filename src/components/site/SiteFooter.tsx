@@ -103,7 +103,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h5 className="text-white font-medium uppercase tracking-widest text-sm mb-6">{t.footer.contact}</h5>
+            <h5 id="site-contact" className="text-white font-medium uppercase tracking-widest text-sm mb-6">{t.footer.contact}</h5>
             <ul className="space-y-4 text-white/50 text-sm font-light">
               <li className="flex items-center">
                 <Mail size={16} className="mr-3 text-brand-200" />

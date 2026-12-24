@@ -41,7 +41,7 @@ export default function BookingTabs({
             role="tablist"
             aria-label="Secções da inscrição"
             onKeyDown={handleKeyDown}
-            className="mx-auto grid w-full max-w-md grid-cols-3 gap-1 rounded-full bg-slate-900/90 p-1 shadow-lg shadow-black/50 ring-1 ring-white/10 backdrop-blur-xl"
+            className="mx-auto grid w-full max-w-md grid-cols-[auto_auto_auto] gap-1 sm:grid-cols-3 rounded-full bg-slate-900/90 p-1 shadow-lg shadow-black/50 ring-1 ring-white/10 backdrop-blur-xl"
         >
             {tabs.map((tab) => {
                 const Icon = tab.icon;
@@ -57,12 +57,12 @@ export default function BookingTabs({
                         aria-controls={`booking-panel-${tab.id}`}
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => onChange(tab.id)}
-                        className={`flex min-h-11 items-center justify-center gap-2 rounded-full px-2 sm:px-4 text-xs sm:text-sm font-semibold transition-colors ${isActive
+                        className={`flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-1 text-[11px] min-[360px]:px-2 min-[360px]:text-xs sm:px-4 sm:text-sm font-semibold transition-colors ${isActive
                             ? 'bg-white text-[#0b1220]'
                             : 'text-white/55 hover:bg-white/[0.06] hover:text-white'
                             }`}
                     >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
                         <span>{tab.label}</span>
                     </button>
                 );

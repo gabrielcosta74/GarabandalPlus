@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLocale } from '../../contexts/LocaleContext';
@@ -9,12 +9,11 @@ import { isActiveMember } from '../../lib/store-discounts';
 import { loadCart } from '../../app/loja-online/data';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
 import {
-  ShoppingBag, Menu, X, ChevronDown, User, LogOut, Heart, Home, MapPin, Check,
-  ShieldCheck, BookOpen, CreditCard, LayoutDashboard, Ticket, Store, Compass,
-  Scroll, MessageCircleHeart, Users, Sparkles, Info, Gavel,
+  ShoppingBag, ChevronDown, User, LogOut, Check, ShieldCheck, BookOpen, LayoutDashboard, Ticket, Scroll, MessageCircleHeart, Users, Sparkles, Info,
 } from 'lucide-react';
+import { isCinemaPath, isHomePath } from './header-surface';
 import MobileBottomNav from './MobileBottomNav';
-import MobilePilgrimagePaymentCard from './MobilePilgrimagePaymentCard';
+import { MobileNavPanel, MobileTopBar, type MobilePanel } from './MobileChrome';
 import { CATEGORIES, PUBLIC_NAV_ORDER, localePrefix as prefixFor, type CategoryKey } from '../../lib/cms/categories';
 import { getPublicLocaleFromPathname } from '../../lib/locale-routing';
 import { isAdminEmail } from '../../lib/admin-emails';
@@ -50,9 +49,6 @@ const ICONS: Record<CategoryKey, typeof Scroll> = {
 
 type NavHighlights = Record<string, { href: string; items: { title: string; href: string }[] }>;
 
-// Slugs de 1 nível dentro de /peregrinacoes e /en/pilgrimages que não são
-// páginas de detalhe de uma peregrinação.
-const CINEMA_RESERVED_SLUGS = new Set(['minhas-inscricoes', 'my-registrations', 'inscricao', 'registration']);
 
 export default function SiteHeaderV2() {
   const pathname = usePathname();
@@ -60,7 +56,7 @@ export default function SiteHeaderV2() {
   const { t, locale } = useLocale();
   const { user, isMember, memberData, loading, signOut } = useAuth();
 
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel | null>(null);
   const [openDropdown, setOpenDropdown] = useState<CategoryKey | 'content' | null>(null);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -70,7 +66,6 @@ export default function SiteHeaderV2() {
   const [pastHero, setPastHero] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [highlights, setHighlights] = useState<NavHighlights>({});
-  const [openMobileCat, setOpenMobileCat] = useState<CategoryKey | null>(null);
   const lastScrollY = useRef(0);
   const isHeaderHidden = useRef(false);
   const { scrollY } = useScroll();
@@ -131,12 +126,21 @@ export default function SiteHeaderV2() {
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = isMobileOpen ? 'hidden' : '';
+    document.body.style.overflow = mobilePanel ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
-  }, [isMobileOpen]);
+  }, [mobilePanel]);
+
+  const closeMobilePanel = useCallback(() => setMobilePanel(null), []);
+  const toggleMobilePanel = useCallback((panel: MobilePanel) => {
+    setMobilePanel((current) => (current === panel ? null : panel));
+  }, []);
+
+  useEffect(() => { closeMobilePanel(); }, [pathname, closeMobilePanel]);
 
   const hasMembership = !!memberData?.is_membro;
   const membershipHref = hasMembership ? t.urls.member : t.urls.becomeMember;
+  const accountHref = hasMembership ? t.urls.member : user ? t.urls.profile : t.urls.login;
+  const accountLabel = user || loading ? t.mobileNav.account : t.mobileNav.signIn;
   // Resolve the section from the URL, not from `locale` (which the i18n layer
   // only ever reports as 'pt' | 'en'). On /es, /fr and /it this used to fall
   // through to '/en', pointing the category menu at the wrong language.
@@ -150,19 +154,19 @@ export default function SiteHeaderV2() {
   const handleLogout = async () => {
     await signOut();
     setUserMenuOpen(false);
-    setIsMobileOpen(false);
+    setMobilePanel(null);
     router.replace('/');
     router.refresh();
   };
 
-  const isHomePage = pathname === '/' || pathname === '/en';
+  const isHomePage = isHomePath(pathname);
   // Sobre o hero preto da página inicial a barra é de vidro transparente; quando
   // se chega às secções claras passa à barra branca das outras páginas.
   const heroGlass = isHomePage && !pastHero;
   // Página de detalhe da peregrinação (PT e EN): versão escura e minimalista,
   // totalmente transparente no topo e em vidro escuro depois do scroll.
-  const cinemaMatch = pathname?.match(/^\/(?:peregrinacoes|en\/pilgrimages)\/([^/]+)\/?$/);
-  const cinema = heroGlass || (!!cinemaMatch && !CINEMA_RESERVED_SLUGS.has(cinemaMatch[1]));
+  const isCinemaPage = isCinemaPath(pathname);
+  const cinema = heroGlass || isCinemaPage;
 
   // Shared styling for the circular cart and mobile-menu action buttons.
   // Dark text/icons on every state — the bar always sits on a light (glass) fill.
@@ -319,168 +323,41 @@ export default function SiteHeaderV2() {
                   </div>
                 )
               )}
-
-              {/* Mobile Menu Toggle */}
-              <button
-                onClick={() => setIsMobileOpen(true)}
-                className={`lg:hidden flex items-center justify-center w-11 h-11 rounded-full transition-all ${circleBtn}`}
-                aria-label={t.nav.openMenu}
-              >
-                <Menu size={22} />
-              </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* MOBILE DRAWER — Refined aesthetics */}
-      <AnimatePresence>
-        {isMobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setIsMobileOpen(false)}
-              className="fixed inset-0 z-[150] bg-slate-900/40 backdrop-blur-sm lg:hidden"
-            />
-            <motion.aside
-              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 250 }}
-              className="fixed inset-y-0 right-0 z-[160] w-full max-w-sm bg-white shadow-2xl lg:hidden flex flex-col rounded-l-3xl"
-            >
-              <div className="h-20 flex items-center justify-between px-6 border-b border-slate-100/50">
-                <span className="font-sans text-2xl font-bold text-garabandal-dark">
-                  Menu
-                </span>
-                <button onClick={() => setIsMobileOpen(false)} aria-label="Close" className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-50 hover:bg-slate-100 text-slate-500 transition-colors">
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-6 py-8">
-                {/* Atalho para as inscrições: só para quem tem sessão iniciada.
-                    Sem sessão não há inscrições para mostrar, e o cartão só
-                    levava ao login. */}
-                {user && (
-                  <MobilePilgrimagePaymentCard
-                    href={t.urls.myRegistrations}
-                    isAuthenticated
-                    isEnglish={locale === 'en'}
-                    isActive={pathname === t.urls.myRegistrations}
-                    onClick={() => setIsMobileOpen(false)}
-                  />
-                )}
-
-                {/* Account / auth — kept near the highlighted registrations shortcut */}
-                <SectionLabel>{t.mobileNav.myAccount}</SectionLabel>
-                {user ? (
-                  <>
-                    <Drawer href={t.urls.profile} icon={User} onClick={() => setIsMobileOpen(false)}>{t.nav.userMenu.myProfile}</Drawer>
-                    <Drawer href={t.urls.orders} icon={ShoppingBag} onClick={() => setIsMobileOpen(false)}>{t.nav.userMenu.myPurchases}</Drawer>
-                    <Drawer href={membershipHref} icon={CreditCard} onClick={() => setIsMobileOpen(false)} active={pathname === membershipHref}>
-                      {hasMembership ? t.nav.memberArea : t.nav.becomeMember}
-                    </Drawer>
-                  </>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3 mb-8">
-                    <Link href={t.urls.login} onClick={() => setIsMobileOpen(false)} className="h-12 flex items-center justify-center rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-slate-200 transition-colors">
-                      {t.nav.signIn}
-                    </Link>
-                    <Link href={t.urls.register} onClick={() => setIsMobileOpen(false)} className="h-12 flex items-center justify-center rounded-xl bg-brand text-white font-bold text-sm shadow-md transition-all hover:bg-brand-700 hover:shadow-lg">
-                      {t.nav.createAccount}
-                    </Link>
-                  </div>
-                )}
-
-                {/* Content categories */}
-                <SectionLabel className="mt-8">{locale === 'pt' ? 'História' : 'The Message'}</SectionLabel>
-                <Drawer href={aboutHref} icon={Compass} onClick={() => setIsMobileOpen(false)} active={pathname === aboutHref}>
-                  {locale === 'pt' ? 'Sobre o Apostolado' : 'About the Apostolate'}
-                </Drawer>
-                {PUBLIC_NAV_ORDER.map((key) => {
-                  const meta = CATEGORIES[key][navLocale];
-                  const href = `${localePrefix}/${meta.slug}`;
-                  const Icon = ICONS[key];
-                  const expanded = openMobileCat === key;
-                  return (
-                    <div key={key} className="mb-1">
-                      <button
-                        onClick={() => setOpenMobileCat(expanded ? null : key)}
-                        className={`w-full h-14 px-4 rounded-2xl flex items-center gap-3 transition-colors ${expanded ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-50'}`}
-                      >
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${expanded ? 'bg-white shadow-sm text-garabandal-dark' : 'bg-slate-100 text-slate-500'}`}>
-                          <Icon size={16} />
-                        </div>
-                        <span className="flex-1 text-left font-bold text-sm">{meta.label}</span>
-                        <ChevronDown size={18} className={`transition-transform duration-300 opacity-50 ${expanded ? 'rotate-180' : ''}`} />
-                      </button>
-                      <AnimatePresence initial={false}>
-                        {expanded && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            className="overflow-hidden"
-                          >
-                            <div className="pl-[3.25rem] pr-2 pb-2 pt-1 flex flex-col gap-1">
-                              {highlights[key]?.items?.map((it) => (
-                                <Link key={it.href} href={it.href} onClick={() => setIsMobileOpen(false)} className="py-2.5 px-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-garabandal-dark transition-colors">
-                                  {it.title}
-                                </Link>
-                              ))}
-                              <Link href={href} onClick={() => setIsMobileOpen(false)} className="py-2.5 px-3 text-sm font-bold text-brand inline-flex items-center gap-1.5 mt-1">
-                                {locale === 'pt' ? 'Ver tudo' : 'See all'} <span aria-hidden="true">&rarr;</span>
-                              </Link>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })}
-
-                {/* Participar */}
-                <SectionLabel className="mt-8">{locale === 'pt' ? 'Participar' : 'Get involved'}</SectionLabel>
-                <Drawer href={t.urls.pilgrimages} icon={MapPin} onClick={() => setIsMobileOpen(false)} active={pathname === t.urls.pilgrimages}>{t.nav.pilgrimages}</Drawer>
-                <Drawer href={t.urls.auction} icon={Gavel} onClick={() => setIsMobileOpen(false)} active={pathname === t.urls.auction}>{t.nav.auction}</Drawer>
-                <Drawer href={t.urls.donations} icon={Heart} onClick={() => setIsMobileOpen(false)} active={pathname === t.urls.donations}>{t.nav.donations}</Drawer>
-                <Drawer href={t.urls.store} icon={Store} onClick={() => setIsMobileOpen(false)} active={pathname === t.urls.store}>{t.nav.store}</Drawer>
-
-                {user && (
-                  <button onClick={handleLogout} className="w-full mt-8 h-14 rounded-2xl bg-red-50 text-red-600 font-bold text-sm flex items-center justify-center gap-2 hover:bg-red-100 transition-colors">
-                    <LogOut size={18} /> {t.nav.userMenu.signOut}
-                  </button>
-                )}
-
-                {/* Language */}
-                <div className="mt-8 flex gap-3 p-1.5 bg-slate-100 rounded-2xl">
-                  <button
-                    onClick={() => {
-                      router.push(localeSwitchHref(pathname, 'pt'));
-                      setIsMobileOpen(false);
-                    }}
-                    className={`flex-1 h-11 rounded-xl text-sm font-bold transition-all ${locale === 'pt' ? 'bg-white text-garabandal-dark shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                  >🇵🇹 PT</button>
-                  <button
-                    onClick={() => {
-                      router.push(localeSwitchHref(pathname, 'en'));
-                      setIsMobileOpen(false);
-                    }}
-                    className={`flex-1 h-11 rounded-xl text-sm font-bold transition-all ${locale === 'en' ? 'bg-white text-garabandal-dark shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                  >🇬🇧 EN</button>
-                </div>
-              </div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
-      <MobileBottomNav
-        onOpenMenu={() => setIsMobileOpen(true)}
-        hasMembership={hasMembership}
-        isAuthenticated={!!user}
-        isAuthLoading={loading}
-        isMenuOpen={isMobileOpen}
+      <MobileTopBar
+        accountHref={accountHref}
+        accountLabel={accountLabel}
+        showJoin={!hasMembership}
+        cartCount={mounted ? cartCount : 0}
+        overlay={isHomePage || isCinemaPage}
+        dark={cinema && !mobilePanel}
+        scrolled={scrolled}
+        panelOpen={!!mobilePanel}
+        onNavigate={closeMobilePanel}
       />
+
+      {mobilePanel && (
+        <MobileNavPanel
+          panel={mobilePanel}
+          onClose={closeMobilePanel}
+          navLocale={navLocale}
+          aboutHref={aboutHref}
+          pathname={pathname}
+          isAuthenticated={!!user}
+          hasMembership={hasMembership}
+          onLogout={handleLogout}
+          onLocale={(code) => {
+            closeMobilePanel();
+            if (code !== locale) router.push(localeSwitchHref(pathname, code));
+          }}
+        />
+      )}
+
+      <MobileBottomNav panel={mobilePanel} onTogglePanel={toggleMobilePanel} onNavigate={closeMobilePanel} />
     </>
   );
 }
@@ -573,28 +450,5 @@ function UserPill({
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return (
-    <p className={`text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-3 px-1 ${className}`}>
-      {children}
-    </p>
-  );
-}
-
-function Drawer({
-  href, icon: Icon, onClick, active, children,
-}: { href: string; icon: typeof Heart; onClick: () => void; active?: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      onClick={onClick}
-      className={`flex items-center gap-3 px-4 h-14 rounded-2xl text-sm transition-all mb-1 font-bold ${active ? 'bg-brand text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}
-    >
-      <Icon size={18} className={active ? 'opacity-90' : 'opacity-70'} />
-      {children}
-    </Link>
   );
 }

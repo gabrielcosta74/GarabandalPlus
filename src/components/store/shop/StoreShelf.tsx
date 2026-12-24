@@ -21,7 +21,7 @@ export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor = 
 
     return (
         <main className="home-page min-h-screen bg-white text-ink">
-            <section aria-labelledby="store-title" className="bg-paper pb-14 pt-[calc(3.5rem+env(safe-area-inset-top,0px))] md:pb-20 lg:pt-28">
+            <section aria-labelledby="store-title" className="bg-paper pb-14 pt-8 md:pb-20 lg:pt-28">
                 <div className={CONTAINER}>
                     <h1 id="store-title" className="text-[clamp(2.5rem,1.6rem+3vw,4rem)] font-semibold leading-[1.02] tracking-[-0.045em] text-balance">{copy.title}</h1>
                     <div className="mt-4 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
