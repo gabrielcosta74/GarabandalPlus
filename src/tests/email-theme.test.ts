@@ -47,4 +47,17 @@ describe('email theme (blue brand)', () => {
     const { html } = renderMarketingTemplateEmail({ templateKey: 'member_welcome', name: 'Maria', language: 'pt' } as any);
     expect(html).not.toContain('nossasenhoragarabandal.jpg');
   });
+
+  it('keeps one clean light language: no dark pages, uppercase labels, shadows or emoji', () => {
+    const emails = [
+      ...templates.map((t) => renderMarketingTemplateEmail({ templateKey: t.key as any, name: 'Maria', language: 'pt' } as any)),
+      renderMemberReceiptEmail({ memberName: 'Maria', amount: 25, paymentMethod: 'Cartão', kind: 'new', locale: 'pt' } as any),
+    ];
+    for (const { html, subject } of emails) {
+      const visible = html.replace(/href="[^"]*"/g, ''); // a mensagem pronta do WhatsApp é da pessoa
+      expect(html, subject).toContain('content="light only"');
+      expect(html, subject).not.toMatch(/text-transform:uppercase|box-shadow|Courier/);
+      expect(visible + subject, subject).not.toMatch(/\p{Extended_Pictographic}(?<![★©®™])/u);
+    }
+  });
 });

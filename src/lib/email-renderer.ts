@@ -1,5 +1,9 @@
 import { Resend } from "resend";
-import { EMAIL_BUTTON, EMAIL_FONTS, EMAIL_THEME } from './email/theme';
+import { EMAIL_THEME } from './email/theme';
+import {
+  Button, Card, Code, Feature, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, List, MediaRow,
+  Note, NotePanel, Photo, Quote, Section, Steps, Text, TitledList, WhatsAppButton, contactMail, contactWa, escapeHtml, WHATSAPP_CONTACT_URL,
+} from './email/ui';
 import { renderShowroomBookingConfirmation, renderShowroomMemberReceipt } from "./email-showroom";
 import { APP_URL, ASSETS_URL } from "./config";
 import { applyStoreBookPromo, getStoreBookPromoRemainingMs, STORE_BOOK_PROMO } from "./store-promo";
@@ -173,44 +177,13 @@ export type PaymentReceiptAdminNotificationInput = {
 /* -------------------------------------------------------------------------- */
 
 const COLORS = {
-  bg: EMAIL_THEME.paper,
-  white: EMAIL_THEME.white,
   text: EMAIL_THEME.inkSoft,
   textLight: EMAIL_THEME.muted,
   heading: EMAIL_THEME.ink,
-  primary: EMAIL_THEME.brand, // azul da marca (botão "Tornar membro")
-  onPrimary: EMAIL_THEME.white, // texto sobre o azul
-  primaryDark: EMAIL_THEME.brand700, // hover, links e realces
-  primaryLight: EMAIL_THEME.brand50,
-  primarySoft: EMAIL_THEME.brand200,
   border: EMAIL_THEME.line,
   success: EMAIL_THEME.success,
-  successBg: EMAIL_THEME.successBg,
   error: EMAIL_THEME.error,
-  errorBg: EMAIL_THEME.errorBg,
-  link: EMAIL_THEME.brand700,
 };
-
-const FONTS = EMAIL_FONTS;
-
-/* --------------------------- DIRECT CONTACT --------------------------------- */
-/* Emails are sent from no-reply@, so copy must never say "reply to this email".
-   Point recipients to WhatsApp (number shown on the site) or the staffed inbox. */
-const WHATSAPP_CONTACT_URL = "https://wa.me/351915206815";
-const CONTACT_EMAIL_ADDRESS = "geral@apostoladodegarabandal.com";
-const contactWa = `<a href="${WHATSAPP_CONTACT_URL}" style="color:${COLORS.primary};font-weight:700;text-decoration:none;">WhatsApp</a>`;
-const contactMail = `<a href="mailto:${CONTACT_EMAIL_ADDRESS}" style="color:${COLORS.primary};font-weight:700;text-decoration:none;">${CONTACT_EMAIL_ADDRESS}</a>`;
-
-const WhatsAppButton = (locale: EmailLocale = "pt") => `
-  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:18px auto 0;">
-    <tr>
-      <td align="center" bgcolor="#25D366" style="border-radius:999px;background:#25D366;">
-        <a href="${WHATSAPP_CONTACT_URL}" style="display:inline-block;color:#FFFFFF;font-weight:800;font-size:14px;line-height:1;text-decoration:none;padding:13px 24px;border-radius:999px;">
-          ${locale === "en" ? "Chat with us on WhatsApp" : "Falar pelo WhatsApp"}
-        </a>
-      </td>
-    </tr>
-  </table>`;
 
 /* -------------------------------------------------------------------------- */
 /*                                  HELPERS                                   */
@@ -226,252 +199,10 @@ export const formatDate = (value?: string | null, locale: EmailLocale = "pt") =>
   return parsed.toLocaleDateString(locale === "en" ? "en-GB" : "pt-PT");
 };
 
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-
 /* -------------------------------------------------------------------------- */
 /*                                 COMPONENTS                                 */
+/*              As peças comuns (Layout, Header, Button…) estão em ./email/ui  */
 /* -------------------------------------------------------------------------- */
-
-const Layout = ({
-  title,
-  preview,
-  children,
-  locale = "pt",
-  unsubscribeUrl,
-}: {
-  title: string;
-  preview?: string;
-  children: string;
-  locale?: EmailLocale;
-  unsubscribeUrl?: string | null;
-}) => `
-<!DOCTYPE html>
-<html lang="${locale === "en" ? "en" : "pt"}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="x-apple-disable-message-reformatting">
-  <meta name="color-scheme" content="light only">
-  <meta name="supported-color-schemes" content="light">
-  <title>${title}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    :root { color-scheme: light only; supported-color-schemes: light; }
-    html, body { margin:0 !important; padding:0 !important; height:100% !important; width:100% !important; background:${COLORS.bg} !important; }
-    * { -ms-text-size-adjust:100%; -webkit-text-size-adjust:100%; }
-    table, td { mso-table-lspace:0pt !important; mso-table-rspace:0pt !important; border-collapse:collapse !important; }
-    img { -ms-interpolation-mode:bicubic; border:0; height:auto; line-height:100%; outline:none; text-decoration:none; }
-    a { text-decoration:none; }
-    .hover-brand:hover { background:${COLORS.primaryDark} !important; }
-    @media only screen and (max-width:620px) {
-      .container { width:100% !important; }
-      .px { padding-left:24px !important; padding-right:24px !important; }
-      .h1 { font-size:26px !important; line-height:32px !important; }
-      .outer-pad { padding:24px 10px !important; }
-    }
-    @media (prefers-color-scheme: dark) {
-      body, .email-bg, .outer-wrap { background:${COLORS.bg} !important; color:${COLORS.text} !important; }
-      .email-card, .content-bg { background:${COLORS.white} !important; color:${COLORS.text} !important; }
-      .email-text { color:${COLORS.text} !important; }
-      .email-heading { color:${COLORS.heading} !important; }
-      .hero-title, .hero-title div { color:#ffffff !important; }
-      .hero-subtitle { color:#CBD5E1 !important; }
-      .brand-text, .muted-text { color:${COLORS.textLight} !important; }
-      .brand-badge, .brand-button { background:${COLORS.primary} !important; color:${COLORS.onPrimary} !important; }
-      .brand-button a { color:${COLORS.onPrimary} !important; }
-      .whatsapp-button, .whatsapp-button a { background:#25D366 !important; color:#ffffff !important; }
-    }
-    [data-ogsc] body, [data-ogsb] body, [data-ogsc] .email-bg, [data-ogsb] .email-bg, [data-ogsc] .outer-wrap, [data-ogsb] .outer-wrap { background:${COLORS.bg} !important; }
-    [data-ogsc] .email-card, [data-ogsb] .email-card, [data-ogsc] .content-bg, [data-ogsb] .content-bg { background:${COLORS.white} !important; }
-    [data-ogsc] .email-text, [data-ogsb] .email-text { color:${COLORS.text} !important; }
-    [data-ogsc] .email-heading, [data-ogsb] .email-heading { color:${COLORS.heading} !important; }
-    [data-ogsc] .hero-title, [data-ogsb] .hero-title { color:#ffffff !important; }
-    [data-ogsc] .brand-badge, [data-ogsb] .brand-badge, [data-ogsc] .brand-button, [data-ogsb] .brand-button { background:${COLORS.primary} !important; color:${COLORS.onPrimary} !important; }
-  </style>
-</head>
-<body bgcolor="${COLORS.bg}" style="margin:0;padding:0;background:${COLORS.bg};background-color:${COLORS.bg};font-family:${FONTS.sans};color:${COLORS.text};-webkit-font-smoothing:antialiased;">
-  <div style="display:none;font-size:1px;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;color:${COLORS.bg};">
-    ${preview || title}
-  </div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${COLORS.bg}" class="email-bg" style="width:100%;background:${COLORS.bg};background-color:${COLORS.bg};">
-    <tr>
-      <td align="center" bgcolor="${COLORS.bg}" class="outer-pad outer-wrap" style="padding:32px 12px;background:${COLORS.bg};background-color:${COLORS.bg};">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" class="container" style="width:600px;max-width:600px;">
-          <tr>
-            <td align="center" style="padding:0 0 18px;">
-              <span class="brand-text" style="font-size:13px;letter-spacing:2.4px;text-transform:uppercase;color:${COLORS.primaryDark};font-weight:700;">Apostolado de Garabandal</span>
-            </td>
-          </tr>
-          <tr>
-            <td bgcolor="${COLORS.white}" class="email-card" style="background:${COLORS.white};background-color:${COLORS.white};border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(15,27,51,0.06);">
-              <div style="height:4px;line-height:4px;font-size:0;background:${COLORS.primary};">&nbsp;</div>
-              ${children}
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${COLORS.white}" class="content-bg" style="background:${COLORS.white};background-color:${COLORS.white};">
-                <tr><td class="px" style="padding:0 40px;"><div style="border-top:1px solid #e7ebf3;font-size:0;line-height:0;">&nbsp;</div></td></tr>
-                <tr>
-                  <td align="center" class="px" style="padding:26px 40px 34px;text-align:center;">
-                    <p class="email-heading" style="margin:0 0 8px;font-size:15px;line-height:22px;font-weight:800;color:${COLORS.heading};">${locale === "en" ? "Need help?" : "Precisa de ajuda?"}</p>
-                    <p class="email-text" style="margin:0;font-size:13px;line-height:21px;color:${COLORS.textLight};">${locale === "en" ? `Message us on ${contactWa} or email ${contactMail}.` : `Fale conosco pelo ${contactWa} ou por ${contactMail}.`}</p>
-                    ${WhatsAppButton(locale)}
-                    ${unsubscribeUrl ? `<p class="muted-text" style="margin:18px 0 0;font-size:11px;line-height:18px;color:${COLORS.textLight};">${locale === "en" ? `If you no longer wish to receive these emails, you can <a href="${unsubscribeUrl}" style="color:${COLORS.textLight};text-decoration:underline;">unsubscribe here</a>.` : `Se você não deseja mais receber estes emails, pode <a href="${unsubscribeUrl}" style="color:${COLORS.textLight};text-decoration:underline;">cancelar a inscrição aqui</a>.`}</p>` : ""}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding:22px 24px 0;">
-              <p class="muted-text" style="margin:0;font-size:12px;line-height:18px;color:#94a3b8;">${title} &middot; Apostolado de Garabandal<br>${locale === "en" ? "Uniting faith and hope." : "Unindo fé e esperança."}${process.env.MARKETING_FOOTER_ADDRESS ? `<br>${process.env.MARKETING_FOOTER_ADDRESS}` : ""}</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`;
-
-const Header = ({
-  title,
-  subtitle,
-  image,
-  category = "Apostolado",
-}: {
-  title: string;
-  subtitle?: string;
-  // Sem imagem, o cabeçalho é limpo (rótulo, título, subtítulo). Com imagem, usa uma
-  // foto de destaque com camada azul-escura — para campanhas e emails editoriais.
-  image?: string;
-  category?: string;
-}) => {
-  if (!image) {
-    return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${COLORS.white}" class="content-bg" style="background:${COLORS.white};background-color:${COLORS.white};">
-  <tr>
-    <td class="px" style="padding:36px 40px 4px;">
-      <span class="brand-label" style="display:inline-block;padding:5px 11px;border-radius:6px;background:${COLORS.primaryLight};border:1px solid ${COLORS.primarySoft};color:${COLORS.primaryDark};font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">${category}</span>
-      <div class="h1 email-heading" style="margin:16px 0 0;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.4px;color:${COLORS.heading};">${title}</div>
-      ${subtitle ? `<div class="muted-text" style="margin:10px 0 0;font-size:16px;line-height:24px;font-weight:400;color:${COLORS.textLight};">${subtitle}</div>` : ""}
-    </td>
-  </tr>
-</table>
-`;
-  }
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-  <tr>
-    <td background="${image}" valign="bottom" style="background:${COLORS.heading} url('${image}') center/cover no-repeat;background-size:cover;">
-      <!--[if gte mso 9]>
-      <v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:600px;height:240px;">
-        <v:fill type="frame" src="${image}" color="${COLORS.heading}" />
-        <v:textbox inset="0,0,0,0">
-      <![endif]-->
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        <tr>
-          <td height="240" valign="bottom" style="background:linear-gradient(180deg, rgba(15,27,51,0.10) 0%, rgba(15,27,51,0.84) 100%);">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-              <tr>
-                <td class="px" style="padding:32px 40px 28px;">
-                  <span class="brand-badge" style="display:inline-block;padding:6px 14px;border-radius:999px;background:${COLORS.primary};color:${COLORS.onPrimary};font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">${category}</span>
-                  <div class="h1 hero-title" style="margin:16px 0 0;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-0.4px;color:#ffffff;">${title}</div>
-                  ${subtitle ? `<div class="hero-subtitle" style="margin:10px 0 0;font-size:15px;line-height:22px;font-weight:500;color:${COLORS.primarySoft};">${subtitle}</div>` : ""}
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-      <!--[if gte mso 9]></v:textbox></v:rect><![endif]-->
-    </td>
-  </tr>
-</table>
-`;
-};
-
-const Section = ({
-  children,
-  style = "",
-}: {
-  children: string;
-  style?: string;
-}) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${COLORS.white}" class="content-bg" style="background:${COLORS.white};background-color:${COLORS.white};${style}">
-  <tr>
-    <td class="px email-text" style="padding:34px 40px 30px;font-size:16px;line-height:26px;color:${COLORS.text};">
-      ${children}
-    </td>
-  </tr>
-</table>
-`;
-
-const Card = ({ children, icon }: { children: string; icon?: string }) => `
-<div style="background:${COLORS.bg};border:1px solid ${COLORS.border};border-radius:12px;padding:8px 24px;margin:24px 0;">
-    ${icon ? `<div style="font-size:24px;margin:16px 0;">${icon}</div>` : ""}
-    ${children}
-</div>
-`;
-
-// Tabela (não flex): o Outlook ignora display:flex e empilhava rótulo e valor.
-const InfoRow = ({
-  label,
-  value,
-  isLast = false,
-}: {
-  label: string;
-  value: string | number;
-  isLast?: boolean;
-}) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;">
-  <tr>
-    <td valign="top" style="padding:13px 12px 13px 0;border-bottom:${isLast ? "none" : `1px solid ${COLORS.border}`};color:${COLORS.textLight};font-size:14px;line-height:20px;font-weight:500;">${label}</td>
-    <td valign="top" align="right" style="padding:13px 0;border-bottom:${isLast ? "none" : `1px solid ${COLORS.border}`};color:${COLORS.heading};font-size:15px;line-height:20px;font-weight:600;text-align:right;">${value}</td>
-  </tr>
-</table>
-`;
-
-const Button = ({
-  label,
-  url,
-  variant = "primary",
-  size = "md",
-}: {
-  label: string;
-  url: string;
-  variant?: "primary" | "secondary" | "outline";
-  // `lg` ocupa toda a largura da coluna: alvo de toque grande no telemóvel,
-  // para emails cuja única ação é clicar.
-  size?: "md" | "lg";
-}) => {
-  const styles = {
-    primary: `background:${COLORS.primary};color:${COLORS.onPrimary};border:none;`,
-    secondary: `background:${COLORS.heading};color:${COLORS.white};border:none;`,
-    outline: `background:${COLORS.white};color:${COLORS.primaryDark};border:1px solid ${COLORS.primary};`,
-  };
-  const textColor = variant === "primary" ? COLORS.onPrimary : variant === "outline" ? COLORS.primaryDark : COLORS.white;
-  const isLarge = size === "lg";
-  const radius = EMAIL_BUTTON.radius;
-  return `
-    <table role="presentation" cellpadding="0" cellspacing="0" align="center" ${isLarge ? 'width="100%" style="width:100%;margin:30px auto;"' : 'style="margin:30px auto;"'}>
-      <tr>
-        <td align="center" bgcolor="${variant === "primary" ? COLORS.primary : variant === "secondary" ? COLORS.heading : COLORS.white}" class="${variant === "primary" ? "hover-brand brand-button" : ""}" style="${styles[variant]}border-radius:${radius}px;${variant === "primary" ? `box-shadow:${EMAIL_BUTTON.shadow};` : ''}">
-          <a href="${url}" style="display:${isLarge ? 'block' : 'inline-block'};padding:${isLarge ? EMAIL_BUTTON.paddingLg : EMAIL_BUTTON.paddingMd};border-radius:${radius}px;text-decoration:none;font-weight:700;font-size:${isLarge ? '17px' : '15px'};line-height:${isLarge ? '22px' : '18px'};color:${textColor};letter-spacing:0.1px;text-align:center;">
-            ${label}
-          </a>
-        </td>
-      </tr>
-    </table>
-    `;
-};
 
 const DirectBookingFallback = ({
   primaryUrl,
@@ -485,50 +216,22 @@ const DirectBookingFallback = ({
   if (!directUrl || directUrl === primaryUrl) return '';
 
   const safeUrl = escapeHtml(directUrl);
-  return Text(
+  return Note(
     locale === 'en'
-      ? `If the button has expired or does not work, <a href="${safeUrl}" style="color:${COLORS.heading};font-weight:700;text-decoration:underline;">open your registration directly here</a>. This alternative still lets you pay without signing in.`
-      : `Se o botão tiver expirado ou não funcionar, <a href="${safeUrl}" style="color:${COLORS.heading};font-weight:700;text-decoration:underline;">abra diretamente a sua inscrição aqui</a>. Esta alternativa continua permitindo pagar sem iniciar sessão.`,
-    `font-size:13px;color:${COLORS.textLight};text-align:center;`,
+      ? `If the button has expired or does not work, <a href="${safeUrl}" style="${LINK_STYLE}">open your registration directly here</a>. This alternative still lets you pay without signing in.`
+      : `Se o botão tiver expirado ou não funcionar, <a href="${safeUrl}" style="${LINK_STYLE}">abra diretamente a sua inscrição aqui</a>. Esta alternativa continua permitindo pagar sem iniciar sessão.`,
   );
 };
 
-const HeadingSmall = (text: string) => `
-<h3 style="color:${COLORS.heading};font-size:18px;font-weight:700;margin:0 0 16px;font-family:${FONTS.serif};">${text}</h3>
-`;
-
-const Text = (text: string, style = "") => `
-<p class="email-text" style="margin:0 0 16px;color:${COLORS.text};${style}">${text}</p>
-`;
-
-const ProductCard = ({
-  title,
-  price,
-  imageUrl,
-  url,
-  label,
-  locale = "pt",
-}: {
-  title?: string | null;
-  price?: string | null;
-  imageUrl?: string | null;
-  url?: string | null;
-  label?: string | null;
-  locale?: EmailLocale;
-}) => {
+const ProductCard = ({ title, price, imageUrl, url, locale = "pt" }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
   if (!title || !url) return "";
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:26px 0;border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;background:#ffffff;background-color:#ffffff;">
-  <tr>
-    ${imageUrl ? `<td width="150" valign="top" style="width:150px;padding:0;background:#f8fafc;"><img src="${imageUrl}" width="150" alt="" style="display:block;width:150px;max-width:150px;height:auto;border:0;" /></td>` : ""}
-    <td valign="middle" style="padding:20px 22px;">
-      <div class="brand-text" style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 6px;">${label || (locale === "en" ? "Official store" : "Loja oficial")}</div>
-      <div class="email-heading" style="font-size:18px;line-height:24px;font-weight:900;color:${COLORS.heading};margin:0 0 8px;">${title}</div>
-      ${price ? `<div class="email-text" style="font-size:15px;line-height:20px;color:${COLORS.text};font-weight:700;margin:0 0 14px;">${price}</div>` : ""}
-      <a href="${url}" style="font-size:14px;line-height:20px;font-weight:800;color:${COLORS.primary};text-decoration:none;">${locale === "en" ? "View product" : "Ver produto"} &rarr;</a>
-    </td>
-  </tr>
-</table>`;
+  return MediaRow({
+    image: imageUrl,
+    title,
+    body: price || undefined,
+    url,
+    linkLabel: locale === "en" ? "View product" : "Ver produto",
+  });
 };
 
 const parseEuroPrice = (value?: string | null) => {
@@ -554,71 +257,26 @@ const storeBookPromoCountdownBlock = (locale: EmailLocale) => {
     ? (hours > 0 ? `Only ${hours}h ${String(minutes).padStart(2, '0')}min left` : 'Less than 1 hour left')
     : (hours > 0 ? `Faltam só ${hours}h ${String(minutes).padStart(2, '0')}min` : 'Falta menos de 1 hora');
 
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0f1b33" style="margin:24px 0;border-radius:18px;background:#0f1b33;background-color:#0f1b33;overflow:hidden;">
-  <tr>
-    <td style="padding:22px 24px;text-align:center;">
-      <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 10px;">${locale === 'en' ? 'Today only' : 'Só hoje'}</div>
-      <div style="font-size:24px;line-height:30px;font-weight:900;color:#ffffff;margin:0 0 14px;">${urgency}</div>
-      <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 12px;">
-        <tr>
-          <td bgcolor="#ffffff" style="background:#ffffff;border-radius:14px;padding:12px 18px;text-align:center;">
-            <div style="font-size:30px;line-height:32px;font-weight:900;color:#0f1b33;font-family:${FONTS.sans};">${String(hours).padStart(2, '0')}</div>
-            <div style="font-size:10px;line-height:14px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#64748B;">${locale === 'en' ? 'Hours' : 'Horas'}</div>
-          </td>
-          <td width="10" style="width:10px;font-size:0;line-height:0;">&nbsp;</td>
-          <td bgcolor="#ffffff" style="background:#ffffff;border-radius:14px;padding:12px 18px;text-align:center;">
-            <div style="font-size:30px;line-height:32px;font-weight:900;color:#0f1b33;font-family:${FONTS.sans};">${String(minutes).padStart(2, '0')}</div>
-            <div style="font-size:10px;line-height:14px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#64748B;">MIN</div>
-          </td>
-        </tr>
-      </table>
-      <div style="font-size:13px;line-height:20px;color:#CBD5E1;">${label}. ${locale === 'en' ? 'After that, prices return to normal.' : 'Depois disso, os preços voltam ao normal.'}</div>
-    </td>
-  </tr>
-</table>`;
+  return Highlight({
+    value: urgency,
+    text: `${label}. ${locale === 'en' ? 'After that, prices return to normal.' : 'Depois disso, os preços voltam ao normal.'}`,
+  });
 };
 
-const PromoProductCard = ({
-  title,
-  price,
-  imageUrl,
-  url,
-  label,
-  locale = "pt",
-}: {
-  title?: string | null;
-  price?: string | null;
-  imageUrl?: string | null;
-  url?: string | null;
-  label?: string | null;
-  locale?: EmailLocale;
-}) => {
+const PromoProductCard = ({ title, price, imageUrl, url, label, locale = "pt" }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
   if (!title || !url) return "";
   const parsedPrice = parseEuroPrice(price);
   const promoPrice = parsedPrice === null ? null : applyStoreBookPromo(parsedPrice, { name: title, category: `${label || ''} livro` });
-  const hasPromo = Boolean(promoPrice?.active);
-  const originalPrice = promoPrice ? formatPromoEuro(promoPrice.originalPrice, locale) : price;
-  const discountedPrice = promoPrice ? formatPromoEuro(promoPrice.discountedPrice, locale) : price;
-
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:18px 0;border:1px solid rgba(53,99,233,0.55);border-radius:18px;overflow:hidden;background:#ffffff;background-color:#ffffff;">
-  <tr>
-    ${imageUrl ? `<td width="142" valign="top" style="width:142px;padding:0;background:#f8fafc;"><img src="${imageUrl}" width="142" alt="" style="display:block;width:142px;max-width:142px;height:auto;border:0;" /></td>` : ""}
-    <td valign="middle" style="padding:18px 20px;">
-      <div style="font-size:10px;line-height:15px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 7px;">${label || (locale === "en" ? "Official book" : "Livro oficial")}</div>
-      <div class="email-heading" style="font-size:17px;line-height:23px;font-weight:900;color:${COLORS.heading};margin:0 0 10px;">${title}</div>
-      ${hasPromo ? `
-        <div style="margin:0 0 12px;">
-          <span style="font-size:13px;line-height:18px;color:#94a3b8;text-decoration:line-through;font-weight:800;">${originalPrice}</span>
-          <span style="font-size:20px;line-height:26px;color:#047857;font-weight:900;margin-left:8px;">${discountedPrice}</span>
-          <span style="display:inline-block;margin-left:8px;padding:4px 8px;border-radius:999px;background:#dcfce7;color:#047857;font-size:10px;line-height:14px;font-weight:900;letter-spacing:0.8px;text-transform:uppercase;">-15%</span>
-        </div>
-      ` : price ? `<div class="email-text" style="font-size:15px;line-height:20px;color:${COLORS.text};font-weight:700;margin:0 0 14px;">${price}</div>` : ""}
-      <a href="${url}" style="font-size:14px;line-height:20px;font-weight:900;color:${COLORS.primary};text-decoration:none;">${locale === "en" ? "Buy today" : "Comprar hoje"} &rarr;</a>
-    </td>
-  </tr>
-</table>`;
+  const discount = `-${Math.round(STORE_BOOK_PROMO.discountRate * 100)}%`;
+  return MediaRow({
+    image: imageUrl,
+    title,
+    body: promoPrice?.active
+      ? `<span style="color:${COLORS.heading};font-weight:600;">${formatPromoEuro(promoPrice.discountedPrice, locale)}</span>&nbsp; <span style="text-decoration:line-through;">${formatPromoEuro(promoPrice.originalPrice, locale)}</span>&nbsp; ${discount}`
+      : price || undefined,
+    url,
+    linkLabel: locale === "en" ? "Buy today" : "Comprar hoje",
+  });
 };
 
 /* -------------------------------------------------------------------------- */
@@ -637,63 +295,31 @@ const BENEFIT_IMG = {
   houseAfter: `${APP_URL}/images/casaafter.webp`,
 };
 
-const benefitImageCard = ({ img, eyebrow, title, desc }: { img: string; eyebrow: string; title: string; desc: string }) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;background:${COLORS.white};">
-  <tr><td style="padding:0;line-height:0;"><img src="${img}" width="552" alt="" style="display:block;width:100%;max-width:552px;height:auto;border:0;" /></td></tr>
-  <tr><td style="padding:20px 24px;">
-    <div style="font-size:12px;font-weight:700;color:${COLORS.primary};text-transform:uppercase;letter-spacing:1.2px;margin:0 0 6px;">${eyebrow}</div>
-    <div style="font-size:18px;font-weight:700;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 8px;">${title}</div>
-    <div style="font-size:15px;line-height:1.6;color:${COLORS.text};">${desc}</div>
-  </td></tr>
-</table>`;
-
-const benefitFeaturedCard = ({ img, badge, title, desc }: { img: string; badge: string; title: string; desc: string }) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid rgba(53,99,233,0.45);border-radius:16px;overflow:hidden;background:#0f1b33;">
-  <tr><td style="padding:0;line-height:0;position:relative;"><img src="${img}" width="552" alt="" style="display:block;width:100%;max-width:552px;height:auto;border:0;opacity:0.55;" /></td></tr>
-  <tr><td style="padding:22px 24px;background:#0f1b33;">
-    <div style="display:inline-block;font-size:11px;font-weight:700;color:#c3d3fb;text-transform:uppercase;letter-spacing:1.4px;padding:5px 12px;border:1px solid rgba(195,211,251,0.45);border-radius:999px;margin:0 0 12px;">✨ ${badge}</div>
-    <div style="font-size:20px;font-weight:700;color:#ffffff;font-family:${FONTS.serif};margin:0 0 8px;">${title}</div>
-    <div style="font-size:15px;line-height:1.6;color:#e5e7eb;">${desc}</div>
-  </td></tr>
-</table>`;
-
-const benefitChecklist = (title: string, items: string[]) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:1px solid ${COLORS.border};border-radius:16px;background:${COLORS.primaryLight};">
-  <tr><td style="padding:22px 24px;">
-    <div style="font-size:16px;font-weight:700;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 14px;">${title}</div>
-    ${items.map((item) => `<div style="font-size:15px;line-height:1.5;color:${COLORS.text};padding:6px 0;"><span style="color:${COLORS.primary};font-weight:700;">✓</span>&nbsp; ${item}</div>`).join('')}
-  </td></tr>
-</table>`;
-
-const offerHighlight = ({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0;border:2px solid ${COLORS.primary};border-radius:16px;background:#eef3ff;">
-  <tr><td style="padding:24px;text-align:center;">
-    <div style="font-size:12px;font-weight:700;color:${COLORS.primary};text-transform:uppercase;letter-spacing:1.2px;margin:0 0 8px;">${eyebrow}</div>
-    <div style="font-size:21px;font-weight:800;color:${COLORS.heading};font-family:${FONTS.serif};line-height:1.3;margin:0 0 8px;">${title}</div>
-    <div style="font-size:14px;color:${COLORS.textLight};">${sub}</div>
-  </td></tr>
-</table>`;
+const benefitChecklist = List;
+const emailNotePanel = NotePanel;
+const emailSteps = Steps;
+const emailFeatureBlock = Feature;
 
 const membershipWelcomeContent = (locale: EmailLocale) => {
   const intro = locale === 'en'
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'At some point your heart drew close to Garabandal — perhaps through a pilgrimage, a prayer request, a donation, or simply through Our Lady\'s message. We believe it was not by chance.',
         'Today we would like to invite you to take one step further: to <strong>become a member of the Garabandal Apostolate</strong> — to belong, continuously, to a family that prays and works in the service of this message. Here is some of what awaits you:',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Em algum momento o seu coração aproximou-se de Garabandal — talvez por uma peregrinação, um pedido de oração, um donativo, ou simplesmente pela mensagem de Nossa Senhora. Acreditamos que não foi por acaso.',
         'Hoje queremos convidar você a dar um passo a mais: <strong>tornar-se membro do Apostolado de Garabandal</strong> — fazer parte, de forma contínua, de uma família que reza e trabalha ao serviço desta mensagem. Veja um pouco do que espera por você:',
       ];
 
   const cards = locale === 'en'
-    ? benefitFeaturedCard({ img: BENEFIT_IMG.archive, badge: 'Golden Archive', title: 'Access to the Private Documentation', desc: 'Our most precious treasure: reserved access to the private Garabandal archive — documents, testimonies and historical records not shared publicly.' })
-      + benefitImageCard({ img: BENEFIT_IMG.videos, eyebrow: 'Exclusive Content', title: 'Exclusive Videos', desc: 'Unlimited access to video content, documentaries and in-depth study materials on the Apparitions and Marian spirituality.' })
-      + benefitImageCard({ img: BENEFIT_IMG.books, eyebrow: 'Online Store', title: '5% off Books', desc: 'A permanent direct discount across the entire official bookstore, to deepen your faith.' })
-    : benefitFeaturedCard({ img: BENEFIT_IMG.archive, badge: 'Acervo de Ouro', title: 'Acesso à Documentação Privada', desc: 'O nosso tesouro mais precioso: acesso reservado ao arquivo privado de Garabandal — documentos, testemunhos e registros históricos que não são compartilhados publicamente.' })
-      + benefitImageCard({ img: BENEFIT_IMG.videos, eyebrow: 'Conteúdo Exclusivo', title: 'Vídeos Exclusivos', desc: 'Acesso ilimitado a vídeos, documentários e materiais de estudo aprofundado sobre as Aparições e a espiritualidade mariana.' })
-      + benefitImageCard({ img: BENEFIT_IMG.books, eyebrow: 'Loja Online', title: '5% nos Livros', desc: 'Desconto direto permanente em toda a livraria oficial, para aprofundar a sua fé.' });
+    ? Feature({ image: BENEFIT_IMG.archive, title: 'Access to the Private Documentation', desc: 'Our most precious treasure: reserved access to the private Garabandal archive — documents, testimonies and historical records not shared publicly.' })
+      + MediaRow({ image: BENEFIT_IMG.videos, title: 'Exclusive Videos', body: 'Unlimited access to video content, documentaries and in-depth study materials on the Apparitions and Marian spirituality.' })
+      + MediaRow({ image: BENEFIT_IMG.books, title: '5% off Books', body: 'A permanent direct discount across the entire official bookstore, to deepen your faith.' })
+    : Feature({ image: BENEFIT_IMG.archive, title: 'Acesso à Documentação Privada', desc: 'O nosso tesouro mais precioso: acesso reservado ao arquivo privado de Garabandal — documentos, testemunhos e registros históricos que não são compartilhados publicamente.' })
+      + MediaRow({ image: BENEFIT_IMG.videos, title: 'Vídeos Exclusivos', body: 'Acesso ilimitado a vídeos, documentários e materiais de estudo aprofundado sobre as Aparições e a espiritualidade mariana.' })
+      + MediaRow({ image: BENEFIT_IMG.books, title: '5% nos Livros', body: 'Desconto direto permanente em toda a livraria oficial, para aprofundar a sua fé.' });
 
   const checklist = locale === 'en'
     ? benefitChecklist('And also, as a member:', [
@@ -712,60 +338,15 @@ const membershipWelcomeContent = (locale: EmailLocale) => {
       ]);
 
   const offer = locale === 'en'
-    ? offerHighlight({ eyebrow: 'Become a member', title: 'Belong to this mission the whole year', sub: 'Annual membership is just €25/year' })
-    : offerHighlight({ eyebrow: 'Torne-se membro', title: 'Faça parte desta missão o ano inteiro', sub: 'Anuidade de apenas 25€/ano' });
+    ? NotePanel('Belong to this mission the whole year', 'Annual membership is just €25/year')
+    : NotePanel('Faça parte desta missão o ano inteiro', 'Anuidade de apenas 25€/ano');
 
   const quote = locale === 'en'
-    ? '<p style="margin:24px 0 0;font-size:15px;font-style:italic;color:#64748B;text-align:center;">"You must pray much, pray with faith and fervour." — Message of Garabandal</p>'
-    : '<p style="margin:24px 0 0;font-size:15px;font-style:italic;color:#64748B;text-align:center;">"É preciso rezar muito, rezar com fé e fervor." — Mensagem de Garabandal</p>';
+    ? Quote('You must pray much, pray with faith and fervour.', 'Message of Garabandal')
+    : Quote('É preciso rezar muito, rezar com fé e fervor.', 'Mensagem de Garabandal');
 
   return `${intro.map((p) => Text(p)).join('')}${cards}${checklist}${offer}${quote}`;
 };
-
-const emailFeatureBlock = ({
-  image,
-  eyebrow,
-  title,
-  desc,
-}: {
-  image: string;
-  eyebrow: string;
-  title: string;
-  desc: string;
-}) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:22px 0;border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;background:#ffffff;background-color:#ffffff;">
-  <tr><td style="padding:0;line-height:0;"><img src="${image}" width="552" alt="" style="display:block;width:100%;max-width:552px;height:auto;border:0;" /></td></tr>
-  <tr><td style="padding:20px 24px;">
-    <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 7px;">${eyebrow}</div>
-    <div style="font-size:20px;line-height:26px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 8px;">${title}</div>
-    <div class="email-text" style="font-size:15px;line-height:24px;color:${COLORS.text};">${desc}</div>
-  </td></tr>
-</table>`;
-
-const emailNotePanel = (title: string, body: string) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3ff" style="margin:20px 0;border:1px solid rgba(53,99,233,0.5);border-radius:14px;background:#eef3ff;background-color:#eef3ff;">
-  <tr><td style="padding:20px 22px;">
-    <div style="font-size:16px;line-height:22px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 8px;">${title}</div>
-    <div class="email-text" style="font-size:15px;line-height:24px;color:${COLORS.text};">${body}</div>
-  </td></tr>
-</table>`;
-
-const emailSteps = (title: string, steps: string[]) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fafc" style="margin:20px 0;border:1px solid ${COLORS.border};border-radius:14px;background:#f8fafc;background-color:#f8fafc;">
-  <tr><td style="padding:20px 22px;">
-    <div style="font-size:16px;line-height:22px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 12px;">${title}</div>
-    ${steps.map((step, index) => `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;">
-        <tr>
-          <td width="30" valign="top" style="width:30px;">
-            <div style="width:24px;height:24px;border-radius:999px;background:${COLORS.primary};color:${COLORS.onPrimary};font-size:13px;line-height:24px;text-align:center;font-weight:700;">${index + 1}</div>
-          </td>
-          <td class="email-text" valign="top" style="font-size:15px;line-height:24px;color:${COLORS.text};">${step}</td>
-        </tr>
-      </table>
-    `).join('')}
-  </td></tr>
-</table>`;
 
 // Real pilgrim testimonials (source: Supabase `testimonials` table). Native PT-BR + EN.
 const REAL_TESTIMONIALS: { pt: string; en: string; author: string }[] = [
@@ -791,64 +372,47 @@ const REAL_TESTIMONIALS: { pt: string; en: string; author: string }[] = [
   },
 ];
 
-// Testimonial widget — a real pilgrim quote in a warm, quotation-styled card.
 const testimonialCard = (locale: EmailLocale, index = 0) => {
   const t = REAL_TESTIMONIALS[index % REAL_TESTIMONIALS.length];
-  const quote = locale === 'en' ? t.en : t.pt;
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3ff" style="margin:20px 0;border:1px solid rgba(53,99,233,0.4);border-left:4px solid ${COLORS.primary};border-radius:14px;background:#eef3ff;background-color:#eef3ff;">
-  <tr><td style="padding:22px 24px;">
-    <div style="font-size:34px;line-height:20px;color:${COLORS.primary};font-family:${FONTS.serif};height:20px;">&ldquo;</div>
-    <div style="font-size:16px;line-height:26px;color:${COLORS.heading};font-family:${FONTS.serif};font-style:italic;margin:6px 0 12px;">${quote}</div>
-    <div style="font-size:13px;font-weight:700;color:${COLORS.primary};">— ${t.author}</div>
-  </td></tr>
-</table>`;
+  return Quote(locale === 'en' ? t.en : t.pt, t.author);
 };
 
 // Card dinâmico da peregrinação recomendada: imagem real + estado (vaga/lista de espera)
 // + nome + datas. Nome/datas/badge são placeholders resolvidos por fillMarketingVariables.
-const pilgrimageCard = (locale: EmailLocale) => {
-  const label = locale === 'en' ? 'Recommended pilgrimage' : 'Peregrinação recomendada';
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:20px 0;border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;background:#ffffff;background-color:#ffffff;">
-  <tr><td style="padding:0;line-height:0;position:relative;"><img src="{{pilgrimage_image_url}}" width="552" alt="{{pilgrimage_name}}" style="display:block;width:100%;max-width:552px;height:auto;border:0;" /></td></tr>
-  <tr><td style="padding:20px 24px;">
-    <div style="margin:0 0 10px;">{{pilgrimage_status_badge}}</div>
-    <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 6px;">${label}</div>
-    <div style="font-size:20px;line-height:26px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0;">{{pilgrimage_name}}</div>
-    {{pilgrimage_dates_row}}
-  </td></tr>
-</table>`;
-};
+const pilgrimageCard = () => Feature({
+  image: '{{pilgrimage_image_url}}',
+  title: '{{pilgrimage_name}}',
+  meta: '{{pilgrimage_facts}}',
+});
 
 const pilgrimageTestimonyContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Garabandal is a small, hidden village. And yet Our Lady\'s message here has touched millions.',
         'Those who go rarely come back the same. Here is what a few pilgrims told us:',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Garabandal é um lugarejo pequeno e escondido. E, ainda assim, a mensagem de Nossa Senhora aqui tocou milhões.',
         'Quem vai, dificilmente volta o mesmo. Veja o que alguns peregrinos nos contaram:',
       ];
   const closing = isEn
     ? 'If you feel this path may be for you, take a look at the dates below.'
     : 'Se você sente que esse caminho pode ser o seu, veja as datas logo abaixo.';
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard(locale)}${testimonialCard(locale, 0)}${testimonialCard(locale, 3)}${Text(closing)}`;
+  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${testimonialCard(locale, 0)}${testimonialCard(locale, 3)}${Text(closing)}`;
 };
 
 const pilgrimageFaqContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         '"I\'d love to go, but I\'m not sure I can..." — do you recognise this thought? It is completely normal to want everything clear before moving forward.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         '"Adoraria ir, mas não sei se consigo..." — reconhece esse pensamento? É completamente normal querer ter tudo claro antes de decidir.',
       ];
   const checklist = isEn
@@ -865,21 +429,21 @@ const pilgrimageFaqContent = (locale: EmailLocale) => {
         '<strong>Cancelamento</strong> e o que acontece se os planos mudarem',
       ]);
   const closing = isEn
-    ? 'If anything is still unclear, just reply or message us. We want you to decide with clarity, confidence and peace — no pressure of any kind.'
-    : 'Se ainda ficar alguma dúvida, é só responder ou chamar no WhatsApp. Queremos que você decida com clareza, confiança e paz — sem pressão de nenhum tipo.';
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard(locale)}${checklist}${Text(closing)}`;
+    ? `If anything is still unclear, message us on ${contactWa}. We want you to decide with clarity, confidence and peace — no pressure of any kind.`
+    : `Se ainda ficar alguma dúvida, fale com a gente pelo ${contactWa}. Queremos que você decida com clareza, confiança e paz — sem pressão de nenhum tipo.`;
+  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${checklist}${Text(closing)}`;
 };
 
 const brochureFollowupContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'You asked for the itinerary of <strong>{{pilgrimage_name}}</strong> — and that already says something.',
         'Many who travel with us today started exactly like you: with a quiet curiosity that kept growing.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Você pediu o roteiro de <strong>{{pilgrimage_name}}</strong> — e isso já diz muito.',
         'Muita gente que hoje viaja com a gente começou exatamente assim: com uma curiosidade simples que foi crescendo.',
       ];
@@ -889,19 +453,19 @@ const brochureFollowupContent = (locale: EmailLocale) => {
   const closing = isEn
     ? 'If this feels like your moment, checking the dates is the natural next step.'
     : 'Se você sente que é o seu momento, ver as datas é o próximo passo natural.';
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard(locale)}${testimonialCard(locale, 1)}${note}${Text(closing)}`;
+  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${testimonialCard(locale, 1)}${note}${Text(closing)}`;
 };
 
 const paymentSupportContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'We are following your registration for <strong>{{pilgrimage_name}}</strong> and noticed a payment may still be pending.',
         'We do not want you to lose your place over a small detail. It is simple to sort out:',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Estamos acompanhando sua inscrição em <strong>{{pilgrimage_name}}</strong> e notamos que um pagamento pode estar pendente.',
         'Não queremos que você perca a vaga por um detalhe. É simples de resolver:',
       ];
@@ -925,12 +489,12 @@ const membershipRenewalContent = (locale: EmailLocale) => {
   // zero culpa, zero contagem decrescente.
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Your membership has expired — and we want you to know that nothing was lost: your place in this mission is still yours, and you remain in our prayers.',
         'Whenever you wish to return, renewing takes less than a minute and everything becomes active again right away:',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Sua anuidade de membro venceu — e queremos que saiba que nada se perdeu: seu lugar nesta missão continua guardado, e você continua presente nas nossas orações.',
         'Quando desejar voltar, renovar leva menos de um minuto e tudo volta a ficar ativo no mesmo instante:',
       ];
@@ -957,18 +521,18 @@ const leadToMemberFollowupContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'A few days ago we invited you to join the Apostolate. Perhaps the timing was not right — we understand.',
         'But let me ask just this: <strong>think of one intention</strong> you carry in your heart — a sick loved one, a hard decision, a grace you await. As a member, that intention is taken to the <strong>candles lit in Garabandal</strong> and to our community\'s <strong>novenas</strong>. You do not walk alone.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Há poucos dias convidamos você a fazer parte do Apostolado. Talvez o momento não tenha sido o certo — a gente entende.',
         'Mas deixe eu pedir só isto: <strong>pense numa intenção</strong> que você traz no coração — um familiar doente, uma decisão difícil, uma graça que espera. Como membro, essa intenção passa a ser levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha sozinho.',
       ];
   const offer = isEn
-    ? offerHighlight({ eyebrow: 'Become a member', title: 'Belong to this mission the whole year', sub: 'Annual membership is just €25/year' })
-    : offerHighlight({ eyebrow: 'Torne-se membro', title: 'Faça parte desta missão o ano inteiro', sub: 'Anuidade de apenas 25€/ano' });
+    ? NotePanel('Belong to this mission the whole year', 'Annual membership is just €25/year')
+    : NotePanel('Faça parte desta missão o ano inteiro', 'Anuidade de apenas 25€/ano');
   const closing = isEn
     ? 'Whatever you decide, you remain in our prayers.'
     : 'Seja qual for a sua decisão, você fica na nossa oração.';
@@ -1054,8 +618,8 @@ const REGISTRATION_STEP_RECOVERY: Record<RegistrationRecoveryStep, Record<EmailL
 
 const registrationStepRecoveryContent = (locale: EmailLocale, step: RegistrationRecoveryStep) => {
   const copy = REGISTRATION_STEP_RECOVERY[step][locale === 'en' ? 'en' : 'pt'];
-  return `${Text('<strong>{{greeting}}</strong>,')}${Text(copy.intro)}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: locale === 'en' ? 'Your place is still waiting' : 'Sua vaga ainda espera por você', title: copy.title, desc: copy.desc })}
+  return `${Text('{{greeting}},')}${Text(copy.intro)}
+      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: copy.title, desc: copy.desc })}
       ${benefitChecklist(copy.checklistTitle, copy.items)}
       ${testimonialCard(locale, 2)}
       ${Text(supportSentence(locale))}`;
@@ -1068,38 +632,38 @@ const pilgrimageRecoveryContent = (locale: EmailLocale, stage: 'start' | 'faq' |
   }
   if (stage === 'faq') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('When a registration is left unfinished, it is often because of one concrete question. That is normal: a pilgrimage is a serious decision and you should move forward with peace.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Pilgrimage with support', title: 'You do not need to solve everything alone', desc: 'We can help with payment options, accommodation, travelling alone or with family, documents and any practical doubts before you confirm.' })}
+      ? `${Text('{{greeting}},')}${Text('When a registration is left unfinished, it is often because of one concrete question. That is normal: a pilgrimage is a serious decision and you should move forward with peace.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'You do not need to solve everything alone', desc: 'We can help with payment options, accommodation, travelling alone or with family, documents and any practical doubts before you confirm.' })}
         ${benefitChecklist('Common questions we can clarify', ['Payment by instalments or bank transfer', 'Single or shared room options', 'Travel details and group accompaniment', 'What happens if plans change before departure'])}
         ${Text(`${supportSentence(locale)} If you are ready, the button below takes you back to your registration.`)}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('Quando uma inscrição fica pela metade, quase sempre há uma dúvida concreta por trás. É normal: uma peregrinação é uma decisão importante e deve ser tomada com paz.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Peregrinação acompanhada', title: 'Você não precisa resolver tudo sozinho', desc: 'A gente ajuda com pagamento parcelado, hospedagem, viagem sozinho ou acompanhado, documentos e qualquer dúvida prática antes de confirmar.' })}
+      : `${Text('{{greeting}},')}${Text('Quando uma inscrição fica pela metade, quase sempre há uma dúvida concreta por trás. É normal: uma peregrinação é uma decisão importante e deve ser tomada com paz.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Você não precisa resolver tudo sozinho', desc: 'A gente ajuda com pagamento parcelado, hospedagem, viagem sozinho ou acompanhado, documentos e qualquer dúvida prática antes de confirmar.' })}
         ${benefitChecklist('Dúvidas que podemos esclarecer', ['Pagamento parcelado ou por transferência', 'Quarto individual ou compartilhado', 'Detalhes da viagem e acompanhamento do grupo', 'O que acontece se os planos mudarem antes da partida'])}
         ${Text(`${supportSentence(locale)} Se já está pronto, o botão abaixo leva você de volta à inscrição.`)}`;
   }
 
   if (stage === 'final') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('This is the last email we will send about your registration for <strong>{{pilgrimage_name}}</strong>. If this is not the right moment, we leave it here with respect.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'One last invitation', title: '{{pilgrimage_name}}', desc: 'If this pilgrimage still speaks to your heart, this may be the right time to finish. We only mention a place here when there is real availability.' })}
+      ? `${Text('{{greeting}},')}${Text('This is the last email we will send about your registration for <strong>{{pilgrimage_name}}</strong>. If this is not the right moment, we leave it here with respect.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'If this pilgrimage still speaks to your heart, this may be the right time to finish. We only mention a place here when there is real availability.' })}
         ${testimonialCard(locale, 0)}
         ${emailSteps('Before you decide', ['Review the programme and dates one final time.', 'Confirm the details that matter most to you.', 'Continue only if you feel ready and at peace.'])}
         ${Text(`${supportSentence(locale)} We will be glad to help, without pressure.`)}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('Este é o último email que enviamos sobre sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com respeito.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Um último convite', title: '{{pilgrimage_name}}', desc: 'Se essa peregrinação ainda fala ao seu coração, este pode ser o momento certo para concluir. Só mencionamos vaga aqui quando há disponibilidade real.' })}
+      : `${Text('{{greeting}},')}${Text('Este é o último email que enviamos sobre sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com respeito.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'Se essa peregrinação ainda fala ao seu coração, este pode ser o momento certo para concluir. Só mencionamos vaga aqui quando há disponibilidade real.' })}
         ${testimonialCard(locale, 0)}
         ${emailSteps('Antes de decidir', ['Reveja o programa e as datas uma última vez.', 'Confirme os detalhes que são mais importantes para você.', 'Avance apenas se sentir que está pronto e em paz.'])}
         ${Text(`${supportSentence(locale)} A gente ajuda com gosto, sem pressão.`)}`;
   }
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text('You started registering for <strong>{{pilgrimage_name}}</strong>, but did not finish. It happens — an interruption, a question, a little more time to decide.')}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Your place is still waiting', title: '{{pilgrimage_name}}', desc: 'Places are limited, but yours can still be secured. Pick up exactly where you left off — in just a few clicks.' })}
+    ? `${Text('{{greeting}},')}${Text('You started registering for <strong>{{pilgrimage_name}}</strong>, but did not finish. It happens — an interruption, a question, a little more time to decide.')}
+      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'Places are limited, but yours can still be secured. Pick up exactly where you left off — in just a few clicks.' })}
       ${emailSteps('Three quick steps', ['Resume the registration from where you stopped.', 'Confirm your details, room preference and payment method.', 'Get confirmation and guidance from the Apostolate team.'])}
       ${testimonialCard(locale, 2)}
       ${Text(supportSentence(locale))}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text('Você começou a inscrição para <strong>{{pilgrimage_name}}</strong>, mas não concluiu. Acontece — uma interrupção, uma dúvida, um tempo a mais para decidir.')}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Sua vaga ainda espera por você', title: '{{pilgrimage_name}}', desc: 'As vagas são limitadas, mas a sua ainda pode ser garantida. Retome exatamente de onde parou — em poucos cliques.' })}
+    : `${Text('{{greeting}},')}${Text('Você começou a inscrição para <strong>{{pilgrimage_name}}</strong>, mas não concluiu. Acontece — uma interrupção, uma dúvida, um tempo a mais para decidir.')}
+      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'As vagas são limitadas, mas a sua ainda pode ser garantida. Retome exatamente de onde parou — em poucos cliques.' })}
       ${emailSteps('Três passos rápidos', ['Retome a inscrição de onde parou.', 'Confirme seus dados, preferência de quarto e forma de pagamento.', 'Receba a confirmação e o acompanhamento da equipe do Apostolado.'])}
       ${testimonialCard(locale, 2)}
       ${Text(supportSentence(locale))}`;
@@ -1141,33 +705,23 @@ const ITALY_CAMPAIGN = {
 
 const italyUrl = (locale: EmailLocale) => `${APP_URL}${ITALY_CAMPAIGN.path[locale === 'en' ? 'en' : 'pt']}`;
 
-// Barra de escassez — a percentagem é a mesma que o site mostra na pill.
-// Cartão claro de propósito: o override de dark mode do Layout força
-// `div/span/td` para a cor de texto clara, pelo que um cartão escuro fica
-// ilegível nos clientes em modo escuro. Aqui as classes `email-heading` /
-// `email-text` recebem exatamente as cores certas nos dois modos.
+// Vagas — a percentagem é a mesma que o site mostra na pill.
 const italyScarcityBar = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const pct = ITALY_CAMPAIGN.scarcityPct;
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3ff" style="margin:24px 0;border:2px solid ${COLORS.primary};border-radius:18px;background:#eef3ff;background-color:#eef3ff;overflow:hidden;">
-  <tr><td style="padding:24px 26px;">
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 12px;">
-      <tr><td bgcolor="${COLORS.primary}" class="brand-badge" style="background:${COLORS.primary};background-color:${COLORS.primary};border-radius:999px;padding:5px 13px;font-size:11px;line-height:16px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:${COLORS.onPrimary};">${isEn ? 'Availability' : 'Disponibilidade'}</td></tr>
-    </table>
-    <div class="email-heading" style="font-size:27px;line-height:33px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 16px;">${isEn ? `${pct}% of the places are gone` : `${pct}% das vagas já foram`}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#c3d3fb" style="border-radius:999px;background:#c3d3fb;background-color:#c3d3fb;overflow:hidden;">
-      <tr>
-        <td width="${pct}%" bgcolor="${COLORS.primary}" height="14" style="width:${pct}%;height:14px;background:${COLORS.primary};background-color:${COLORS.primary};border-radius:999px;font-size:0;line-height:14px;">&nbsp;</td>
-        <td width="${100 - pct}%" height="14" style="width:${100 - pct}%;height:14px;font-size:0;line-height:14px;">&nbsp;</td>
-      </tr>
-    </table>
-    <div class="email-text" style="font-size:14px;line-height:22px;color:${COLORS.text};margin:14px 0 0;">${isEn
+  const bar = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 0;"><tr>
+      <td width="${pct}%" height="6" bgcolor="${COLORS.heading}" style="width:${pct}%;height:6px;background:${COLORS.heading};border-radius:3px 0 0 3px;font-size:0;line-height:6px;">&nbsp;</td>
+      <td width="${100 - pct}%" height="6" bgcolor="#d5dbe6" style="width:${100 - pct}%;height:6px;background:#d5dbe6;border-radius:0 3px 3px 0;font-size:0;line-height:6px;">&nbsp;</td>
+    </tr></table>
+    <p style="margin:16px 0 0;font-size:15px;line-height:22px;"><a href="${italyUrl(locale)}" style="${LINK_STYLE}">${isEn ? 'See the remaining places' : 'Ver as vagas que restam'}</a></p>`;
+  return Highlight({
+    value: isEn ? `${pct}% of the places are gone` : `${pct}% das vagas já foram`,
+    text: isEn
       ? 'Only a small group travels — and the remaining places are the last of this pilgrimage. There is no second departure in 2027.'
-      : 'Só um grupo pequeno viaja — e as vagas que restam são as últimas desta peregrinação. Não há uma segunda saída em 2027.'}</div>
-    <div style="margin:14px 0 0;"><a href="${italyUrl(locale)}" style="font-size:14px;line-height:20px;font-weight:900;color:${COLORS.primaryDark};text-decoration:underline;">${isEn ? 'See the remaining places' : 'Ver as vagas que restam'} &rarr;</a></div>
-  </td></tr>
-</table>`;
+      : 'Só um grupo pequeno viaja — e as vagas que restam são as últimas desta peregrinação. Não há uma segunda saída em 2027.',
+    extra: bar,
+  });
 };
 
 // Conversão de moeda para leitura: o valor cobrado é sempre o de EUR, por isso
@@ -1184,34 +738,18 @@ const italyLocalPrice = (eur: number, payload: MarketingTemplatePayload) => {
   }).format(eur * rate);
 };
 
-// Roteiro em duas colunas: cada paragem com o santuário/santo que a justifica.
+// Roteiro: cada paragem com o santuário/santo que a justifica.
 const italyRouteWidget = (locale: EmailLocale) => {
   const isEn = locale === 'en';
-  const stops = ITALY_CAMPAIGN.stops;
-  const rows: string[] = [];
-  for (let index = 0; index < stops.length; index += 2) {
-    const cell = (stop: (typeof stops)[number] | undefined) =>
-      stop
-        ? `<td width="50%" valign="top" style="width:50%;padding:7px 8px 7px 0;">
-             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="border:1px solid ${COLORS.border};border-radius:12px;background:#ffffff;background-color:#ffffff;">
-               <tr><td style="padding:12px 14px;">
-                 <div style="font-size:15px;line-height:20px;font-weight:900;color:${COLORS.heading};">${isEn ? stop.en : stop.pt}</div>
-                 <div style="font-size:12px;line-height:18px;color:${COLORS.textLight};margin:3px 0 0;">${isEn ? stop.note.en : stop.note.pt}</div>
-               </td></tr>
-             </table>
-           </td>`
-        : '<td width="50%" style="width:50%;">&nbsp;</td>';
-    rows.push(`<tr>${cell(stops[index])}${cell(stops[index + 1])}</tr>`);
-  }
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f8fafc" style="margin:24px 0;border:1px solid ${COLORS.border};border-radius:16px;background:#f8fafc;background-color:#f8fafc;">
-  <tr><td style="padding:22px 22px 16px;">
-    <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 6px;">${isEn ? '13 days · 2 countries' : '13 dias · 2 países'}</div>
-    <div style="font-size:20px;line-height:26px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 4px;">${isEn ? 'From Rome to Medjugorje' : 'De Roma a Medjugorje'}</div>
-    <div class="email-text" style="font-size:14px;line-height:22px;color:${COLORS.text};margin:0 0 12px;">${isEn ? '10 of the greatest shrines in Europe, in one single journey.' : '10 dos maiores santuários da Europa, numa só viagem.'}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join('')}</table>
-  </td></tr>
-</table>`;
+  return `${HeadingSmall(isEn ? 'From Rome to Medjugorje' : 'De Roma a Medjugorje')}
+    ${Text(isEn ? '13 days, 2 countries and 10 of the greatest shrines in Europe, in one single journey.' : '13 dias, 2 países e 10 dos maiores santuários da Europa, numa só viagem.')}
+    ${Card({
+      children: ITALY_CAMPAIGN.stops.map((stop, index) => InfoRow({
+        label: `<span style="color:${COLORS.heading};font-weight:500;">${isEn ? stop.en : stop.pt}</span>`,
+        value: `<span style="color:${COLORS.textLight};font-weight:400;">${isEn ? stop.note.en : stop.note.pt}</span>`,
+        isLast: index === ITALY_CAMPAIGN.stops.length - 1,
+      })).join(''),
+    })}`;
 };
 
 // Cartão de preço: terrestre + inscrição + parcelamento. Valores de leitura —
@@ -1231,40 +769,27 @@ const italyPriceWidget = (locale: EmailLocale, payload: MarketingTemplatePayload
     ? `€${Math.round((ITALY_CAMPAIGN.landPriceEur - ITALY_CAMPAIGN.depositEur) / ITALY_CAMPAIGN.installments)}`
     : `${Math.round((ITALY_CAMPAIGN.landPriceEur - ITALY_CAMPAIGN.depositEur) / ITALY_CAMPAIGN.installments)} €`;
   const beside = (value: string) =>
-    value ? `<span style="font-size:13px;line-height:19px;font-weight:800;color:${COLORS.textLight};">&nbsp;· ≈&nbsp;${value}</span>` : '';
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:24px 0;border:2px solid ${COLORS.primary};border-radius:18px;background:#ffffff;background-color:#ffffff;overflow:hidden;">
-  <tr><td bgcolor="#eef3ff" style="padding:22px 24px 18px;background:#eef3ff;background-color:#eef3ff;text-align:center;">
-    <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 8px;">${isEn ? 'Land package (no flight) · per person' : 'Terrestre (sem voo) · por pessoa'}</div>
-    <div class="email-heading" style="font-size:42px;line-height:46px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};">${price}</div>
-    ${localLand ? `<div class="email-text" style="font-size:15px;line-height:22px;font-weight:800;color:${COLORS.textLight};margin:4px 0 0;">≈ ${localLand}</div>` : ''}
-    <div class="email-text" style="font-size:14px;line-height:22px;color:${COLORS.text};margin:8px 0 0;">${isEn
-      ? `Hotel, all meals, drinks and coach travel included — for ${ITALY_CAMPAIGN.stops.length} shrines across 13 days.`
-      : `Hotel, alimentação completa, bebidas e transporte incluídos — para ${ITALY_CAMPAIGN.stops.length} santuários em 13 dias.`}</div>
-  </td></tr>
-  <tr><td style="padding:18px 24px 22px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <tr>
-        <td valign="top" style="padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:21px;color:${COLORS.textLight};">${isEn ? 'Registration (deposit)' : 'Inscrição (entrada)'}</td>
-        <td valign="top" align="right" style="padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:21px;font-weight:900;color:${COLORS.heading};">${deposit}${beside(localDeposit)}</td>
-      </tr>
-      <tr>
-        <td valign="top" style="padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:21px;color:${COLORS.textLight};">${isEn ? `The rest, in up to ${ITALY_CAMPAIGN.installments} instalments` : `O restante, em até ${ITALY_CAMPAIGN.installments}x`}</td>
-        <td valign="top" align="right" style="padding:8px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;line-height:21px;font-weight:900;color:#047857;">${instalmentEur}${beside(localInstalment)}<span style="font-size:12px;font-weight:800;color:${COLORS.textLight};"> ${isEn ? '· interest-free' : '· sem juros'}</span></td>
-      </tr>
-      <tr>
-        <td valign="top" style="padding:8px 0;font-size:14px;line-height:21px;color:${COLORS.textLight};">${isEn ? 'Single room (optional)' : 'Quarto individual (opcional)'}</td>
-        <td valign="top" align="right" style="padding:8px 0;font-size:14px;line-height:21px;font-weight:900;color:${COLORS.heading};">+ ${isEn ? ITALY_CAMPAIGN.single.en : ITALY_CAMPAIGN.single.pt}${beside(localSingle)}</td>
-      </tr>
-    </table>
-    <div class="email-text" style="font-size:13px;line-height:20px;color:${COLORS.textLight};margin:14px 0 0;">${isEn
+    value ? `<span style="color:${COLORS.textLight};font-weight:400;"> (≈ ${value})</span>` : '';
+  return `${Highlight({
+      value: `${price}${localLand ? `<span style="font-size:17px;font-weight:400;letter-spacing:0;color:${COLORS.textLight};">&nbsp; ≈ ${localLand}</span>` : ''}`,
+      text: isEn
+        ? `Per person, land package (no flight). Hotel, all meals, drinks and coach travel included, for ${ITALY_CAMPAIGN.stops.length} shrines across 13 days.`
+        : `Por pessoa, terrestre (sem voo). Hotel, alimentação completa, bebidas e transporte incluídos, para ${ITALY_CAMPAIGN.stops.length} santuários em 13 dias.`,
+      extra: `<div style="margin:14px 0 0;border-top:1px solid ${COLORS.border};">
+        ${InfoRow({ label: isEn ? 'Registration (deposit)' : 'Inscrição (entrada)', value: `${deposit}${beside(localDeposit)}` })}
+        ${InfoRow({
+          label: isEn ? `The rest, in up to ${ITALY_CAMPAIGN.installments} interest-free instalments` : `O restante, em até ${ITALY_CAMPAIGN.installments}x sem juros`,
+          value: `${instalmentEur}${beside(localInstalment)}`,
+        })}
+        ${InfoRow({ label: isEn ? 'Single room (optional)' : 'Quarto individual (opcional)', value: `+ ${isEn ? ITALY_CAMPAIGN.single.en : ITALY_CAMPAIGN.single.pt}${beside(localSingle)}`, isLast: true })}
+      </div>`,
+    })}
+    ${Note(isEn
       ? 'Pay by card, bank transfer, MB WAY or Multibanco (Portugal), or PIX (Brazil).'
-      : 'Pague por PIX (Brasil), cartão, MB WAY, Multibanco ou transferência bancária.'}</div>
-    ${localLand ? `<div class="email-text" style="font-size:12px;line-height:19px;color:${COLORS.textLight};margin:8px 0 0;">${isEn
+      : 'Pague por PIX (Brasil), cartão, MB WAY, Multibanco ou transferência bancária.')}
+    ${localLand ? Note(isEn
       ? 'Amounts are charged in euros; the conversion shown is indicative and follows the exchange rate of the day.'
-      : 'Os valores são cobrados em euros; a conversão indicada é aproximada e segue o câmbio do dia.'}</div>` : ''}
-  </td></tr>
-</table>`;
+      : 'Os valores são cobrados em euros; a conversão indicada é aproximada e segue o câmbio do dia.') : ''}`;
 };
 
 // Incluído / não incluído lado a lado. A honestidade sobre o voo evita a
@@ -1277,22 +802,11 @@ const italyIncludedWidget = (locale: EmailLocale) => {
   const excluded = isEn
     ? ['Flights', 'Travel insurance']
     : ['Bilhetes de avião', 'Seguro de viagem'];
-  const column = (title: string, items: string[], mark: string, markColor: string) => `
-    <td width="50%" valign="top" style="width:50%;padding:0 6px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="border:1px solid ${COLORS.border};border-radius:14px;background:#ffffff;background-color:#ffffff;height:100%;">
-        <tr><td style="padding:16px 16px 14px;">
-          <div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:${markColor};margin:0 0 10px;">${title}</div>
-          ${items.map((item) => `<div class="email-text" style="font-size:14px;line-height:22px;color:${COLORS.text};padding:3px 0;"><span style="color:${markColor};font-weight:900;">${mark}</span>&nbsp; ${item}</div>`).join('')}
-        </td></tr>
-      </table>
-    </td>`;
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0;">
-  <tr>
-    ${column(isEn ? 'Included' : 'Está incluído', included, '✓', '#047857')}
-    ${column(isEn ? 'Not included' : 'Não está incluído', excluded, '–', COLORS.textLight)}
-  </tr>
-</table>`;
+  return Card({
+    children: `
+      ${InfoRow({ label: isEn ? 'Included' : 'Incluído', value: included.join('<br>') })}
+      ${InfoRow({ label: isEn ? 'Not included' : 'Não incluído', value: excluded.join('<br>'), isLast: true })}`,
+  });
 };
 
 const italyDeadlineWidget = (locale: EmailLocale) => {
@@ -1335,14 +849,7 @@ const italyExtraSpotsBar = (locale: EmailLocale, payload: MarketingTemplatePaylo
   const essentials = isEn
     ? `${ITALY_CAMPAIGN.dates.en} · ${ITALY_CAMPAIGN.price.en} · up to ${ITALY_CAMPAIGN.installments} interest-free instalments`
     : `${ITALY_CAMPAIGN.dates.pt} · ${ITALY_CAMPAIGN.price.pt} · em até ${ITALY_CAMPAIGN.installments}x sem juros`;
-  return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3ff" style="margin:26px 0;border:2px solid ${COLORS.primary};border-radius:18px;background:#eef3ff;background-color:#eef3ff;overflow:hidden;">
-  <tr><td style="padding:26px 26px 22px;" align="center">
-    <div class="email-heading" style="font-size:46px;line-height:50px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0;">${spots}</div>
-    <div class="email-heading" style="font-size:22px;line-height:29px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:2px 0 14px;">${headline}</div>
-    <div class="email-text" style="font-size:14px;line-height:22px;color:${COLORS.text};margin:0;">${essentials}</div>
-  </td></tr>
-</table>`;
+  return Highlight({ value: `${spots} ${headline}`, text: essentials });
 };
 
 // Email curto de propósito: capa, uma frase, o número e o botão. Quem quiser
@@ -1353,7 +860,7 @@ const italyMoreSpotsContent = (locale: EmailLocale, payload: MarketingTemplatePa
   const line = isEn
     ? `We have opened <strong>${spots} special places</strong> for those on the waiting list for <strong>Italy and Medjugorje</strong>. You are hearing first.`
     : `Abrimos <strong>${spots} vagas especiais</strong> para quem está na lista de espera da <strong>Itália e Medjugorje</strong>. Você é o primeiro a saber.`;
-  return `${Text('<strong>{{greeting}}</strong>,')}${Text(line)}
+  return `${Text('{{greeting}},')}${Text(line)}
     ${italyExtraSpotsBar(locale, payload)}`;
 };
 
@@ -1364,13 +871,13 @@ const italySoldOutContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const paragraphs = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'We are writing with an important update: <strong>Italy and Medjugorje 2027 are now fully booked.</strong>',
         'We are grateful for the trust of everyone who hoped to make this pilgrimage. At this time, there are no additional confirmed places for this group.',
         'The Apostolate will share information about another pilgrimage soon. Keep an eye on our website and communications so you can be among the first to know.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Escrevemos-lhe com uma informação importante: a peregrinação a <strong>Itália e Medjugorje 2027 está esgotada.</strong>',
         'Agradecemos a confiança de todos os que desejaram fazer esta peregrinação. Neste momento, não existem vagas adicionais confirmadas para este grupo.',
         'O Apostolado partilhará em breve informação sobre uma nova peregrinação. Acompanhe o nosso site e as nossas comunicações para ser dos primeiros a saber.',
@@ -1390,12 +897,12 @@ const italyLaunchContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'In April 2027 the Garabandal Apostolate is taking a group to <strong>Italy and Medjugorje</strong> — 13 days, 10 shrines, from the tomb of Padre Pio to the hill of the apparitions in Medjugorje.',
         'We are writing to you because the places are going faster than we expected.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Em abril de 2027 o Apostolado de Garabandal leva um grupo à <strong>Itália e a Medjugorje</strong> — 13 dias, 10 santuários, do túmulo do Padre Pio à colina das aparições em Medjugorje.',
         'Estamos escrevendo porque as vagas estão saindo mais rápido do que esperávamos.',
       ];
@@ -1414,12 +921,12 @@ const italyStoryContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'There is a reason this pilgrimage goes to Italy — and it is not tourism.',
         'When Conchita went to San Giovanni Rotondo, <strong>Padre Pio</strong> had already died. And yet she was given his veil, and the message he had left for her. The story of Garabandal and the story of Italy are tied together — and Medjugorje continues the same call to prayer, fasting and conversion.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Existe um motivo para esta peregrinação passar pela Itália — e não é turismo.',
         'Quando Conchita foi a San Giovanni Rotondo, o <strong>Padre Pio</strong> já tinha morrido. Ainda assim, entregaram a ela o véu dele e a mensagem que ele havia deixado. A história de Garabandal e a história da Itália estão amarradas — e Medjugorje continua o mesmo chamado à oração, ao jejum e à conversão.',
       ];
@@ -1442,7 +949,7 @@ const italyStoryContent = (locale: EmailLocale) => {
   return `${intro.map((paragraph) => Text(paragraph)).join('')}
     ${emailFeatureBlock({
       image: '{{pilgrimage_image_url}}',
-      eyebrow: isEn ? 'Italy and Medjugorje · April 2027' : 'Itália e Medjugorje · Abril de 2027',
+      meta: isEn ? 'Italy and Medjugorje · April 2027' : 'Itália e Medjugorje · Abril de 2027',
       title: isEn ? 'Where Garabandal and Padre Pio meet' : 'Onde Garabandal e o Padre Pio se encontram',
       desc: isEn
         ? 'Thirteen days walking through the places that shaped this message — accompanied by our team, in a spirit of prayer and fellowship.'
@@ -1458,12 +965,12 @@ const italyValueContent = (locale: EmailLocale, payload: MarketingTemplatePayloa
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'The question we get most is always the same: <em>"how much is it, really?"</em>',
         'So here is everything, with nothing hidden.',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'A pergunta que mais recebemos é sempre a mesma: <em>"quanto custa, de verdade?"</em>',
         'Então aqui está tudo, sem letras miúdas.',
       ];
@@ -1500,12 +1007,12 @@ const italyLastCallContent = (locale: EmailLocale, payload: MarketingTemplatePay
   const isEn = locale === 'en';
   const intro = isEn
     ? [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'This is the last email we will send you about <strong>Italy and Medjugorje 2027</strong>. If the timing is not right, we leave it here with respect — and you stay in our prayers either way.',
         'But if this has been on your mind these past weeks, please read this one short thing:',
       ]
     : [
-        '<strong>{{greeting}}</strong>,',
+        '{{greeting}},',
         'Este é o último email que enviamos sobre a <strong>Itália e Medjugorje 2027</strong>. Se o momento não for o certo, ficamos por aqui com respeito — e você continua na nossa oração de qualquer forma.',
         'Mas se isso ficou na sua cabeça nas últimas semanas, leia só isto:',
       ];
@@ -1518,7 +1025,7 @@ const italyLastCallContent = (locale: EmailLocale, payload: MarketingTemplatePay
     ${italyDeadlineWidget(locale)}
     ${emailFeatureBlock({
       image: '{{pilgrimage_image_url}}',
-      eyebrow: isEn ? `Departure ${ITALY_CAMPAIGN.dates.en}` : `Partida ${ITALY_CAMPAIGN.dates.pt}`,
+      meta: isEn ? `Departure ${ITALY_CAMPAIGN.dates.en}` : `Partida ${ITALY_CAMPAIGN.dates.pt}`,
       title: isEn ? 'Rome · Assisi · Padre Pio · Medjugorje' : 'Roma · Assis · Padre Pio · Medjugorje',
       desc: isEn
         ? `13 days, 10 shrines, ${ITALY_CAMPAIGN.price.en}${localLand ? ` (≈ ${localLand})` : ''} for the land package with hotel, meals and travel included — payable in up to ${ITALY_CAMPAIGN.installments} interest-free instalments.`
@@ -1533,29 +1040,29 @@ const waitlistContent = (locale: EmailLocale, variant: 'welcome' | 'open_spot' |
   const isEn = locale === 'en';
   if (variant === 'more_spots') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('We have important news for you. Demand for <strong>{{pilgrimage_name}}</strong> has been so great that the places sold out — but precisely because of that demand, the Apostolate is studying the <strong>possibility of releasing a few more places</strong>.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Limited selection', title: 'Only a limited number of people can be chosen', desc: 'Imagine arriving in the mountains of Garabandal, praying with the group, living the Holy Mass and placing your intentions in the hands of Our Lady. We cannot promise a place to everyone — but those on the waiting list who show their interest now have the greatest chance of being considered.' })}
+      ? `${Text('{{greeting}},')}${Text('We have important news for you. Demand for <strong>{{pilgrimage_name}}</strong> has been so great that the places sold out — but precisely because of that demand, the Apostolate is studying the <strong>possibility of releasing a few more places</strong>.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Only a limited number of people can be chosen', desc: 'Imagine arriving in the mountains of Garabandal, praying with the group, living the Holy Mass and placing your intentions in the hands of Our Lady. We cannot promise a place to everyone — but those on the waiting list who show their interest now have the greatest chance of being considered.' })}
         ${emailNotePanel('Why act now', 'This is not a generic email. You are on the waiting list for this pilgrimage, so you have priority to be considered if more places open. The people who reply first and talk to us are the first to enter the selection.')}
         ${emailSteps('What to do now — it takes 1 minute', ['Message us on WhatsApp right now and say you want to be considered to go.', 'Tell us how many people you would like to go with (alone, as a couple, or as a family).', 'Keep an eye on our messages: if a place opens, we contact people in this order.'])}
         ${testimonialCard(locale, 2)}
-        ${Text('If you feel this call, do not leave it for later. An opportunity like this is a grace — and graces, once they pass, do not always return. We are waiting for you. 🕊️')}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('Temos uma novidade importante para você. A procura pela <strong>{{pilgrimage_name}}</strong> foi tão grande que as vagas esgotaram — mas, justamente por causa dessa procura, o Apostolado está avaliando a <strong>possibilidade de disponibilizar mais alguns lugares</strong>.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: 'Seleção limitada', title: 'Só um número limitado de pessoas poderá ser escolhido', desc: 'Imagine chegar às montanhas de Garabandal, rezar com o grupo, viver a Santa Missa e colocar as suas intenções nas mãos de Nossa Senhora. Não podemos prometer vaga a todos — mas quem está na lista de espera e mostra interesse agora tem a maior possibilidade de ser considerado.' })}
+        ${Text('If you feel this call, do not leave it for later. An opportunity like this is a grace — and graces, once they pass, do not always return. We are waiting for you.')}`
+      : `${Text('{{greeting}},')}${Text('Temos uma novidade importante para você. A procura pela <strong>{{pilgrimage_name}}</strong> foi tão grande que as vagas esgotaram — mas, justamente por causa dessa procura, o Apostolado está avaliando a <strong>possibilidade de disponibilizar mais alguns lugares</strong>.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Só um número limitado de pessoas poderá ser escolhido', desc: 'Imagine chegar às montanhas de Garabandal, rezar com o grupo, viver a Santa Missa e colocar as suas intenções nas mãos de Nossa Senhora. Não podemos prometer vaga a todos — mas quem está na lista de espera e mostra interesse agora tem a maior possibilidade de ser considerado.' })}
         ${emailNotePanel('Por que agir agora', 'Este não é um email genérico. Você está na lista de espera desta peregrinação e, por isso, tem prioridade para ser considerado se abrirem mais lugares. As pessoas que respondem primeiro e falam conosco são as primeiras a entrar na seleção.')}
         ${emailSteps('O que fazer agora — leva 1 minuto', ['Fale conosco no WhatsApp agora e diga que quer ser considerado(a) para ir.', 'Diga com quantas pessoas gostaria de ir (sozinho(a), casal ou família).', 'Fique atento(a) às nossas mensagens: se abrir um lugar, avisamos nesta ordem.'])}
         ${testimonialCard(locale, 2)}
-        ${Text('Se você sente este chamado, não deixe para depois. Uma oportunidade destas é uma graça — e as graças, quando passam, nem sempre voltam. Estamos à sua espera. 🕊️')}`;
+        ${Text('Se você sente este chamado, não deixe para depois. Uma oportunidade destas é uma graça — e as graças, quando passam, nem sempre voltam. Estamos à sua espera.')}`;
   }
   if (variant === 'open_spot') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('Right now, {{vacancies_phrase}} on the pilgrimage <strong>{{pilgrimage_name}}</strong>. You are receiving this because you were on the waiting list, and this message is only sent when the system detects real availability.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: '{{pilgrimage_vacancies}} places left', title: 'This may be the moment you were waiting for', desc: 'Imagine arriving in the mountains, praying with the group, walking the paths of Garabandal and giving God a few days that are truly set apart. If this pilgrimage is calling you, do not leave the decision for later: with so few places, they can disappear quickly.' })}
+      ? `${Text('{{greeting}},')}${Text('Right now, {{vacancies_phrase}} on the pilgrimage <strong>{{pilgrimage_name}}</strong>. You are receiving this because you were on the waiting list, and this message is only sent when the system detects real availability.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', meta: '{{pilgrimage_vacancies}} places left', title: 'This may be the moment you were waiting for', desc: 'Imagine arriving in the mountains, praying with the group, walking the paths of Garabandal and giving God a few days that are truly set apart. If this pilgrimage is calling you, do not leave the decision for later: with so few places, they can disappear quickly.' })}
         ${emailNotePanel('Why act now', 'This is not a general newsletter. It is a direct availability alert for the pilgrimage you showed interest in — {{vacancies_phrase}}. Opening the page now is the safest way to secure yours.')}
         ${emailSteps('Your next three steps', ['Open the pilgrimage page and check the programme, dates and practical details.', 'If the date fits, confirm your registration while there is still availability.', 'If you need help, message us on WhatsApp before the opportunity closes.'])}
         ${testimonialCard(locale, 3)}
         ${Text('If this is not the right moment, no problem. But if your heart moved when you saw this message, it may be worth taking the next step today.')}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('Neste momento {{vacancies_phrase}} na peregrinação <strong>{{pilgrimage_name}}</strong>. Você está recebendo este aviso porque entrou na lista de espera, e esta mensagem só é enviada quando há disponibilidade real.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', eyebrow: '{{pilgrimage_vacancies}} vagas restantes', title: 'Talvez este seja o sinal que você esperava', desc: 'Imagine chegar às montanhas, rezar com o grupo, caminhar pelos lugares de Garabandal e entregar a Deus alguns dias verdadeiramente separados para a fé. Se essa peregrinação tocou seu coração, não deixe para depois: com tão poucas vagas, elas desaparecem rápido.' })}
+      : `${Text('{{greeting}},')}${Text('Neste momento {{vacancies_phrase}} na peregrinação <strong>{{pilgrimage_name}}</strong>. Você está recebendo este aviso porque entrou na lista de espera, e esta mensagem só é enviada quando há disponibilidade real.')}
+        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', meta: '{{pilgrimage_vacancies}} vagas restantes', title: 'Talvez este seja o sinal que você esperava', desc: 'Imagine chegar às montanhas, rezar com o grupo, caminhar pelos lugares de Garabandal e entregar a Deus alguns dias verdadeiramente separados para a fé. Se essa peregrinação tocou seu coração, não deixe para depois: com tão poucas vagas, elas desaparecem rápido.' })}
         ${emailNotePanel('Por que agir agora', 'Este não é um email genérico. É um aviso direto de disponibilidade para a peregrinação pela qual você demonstrou interesse — {{vacancies_phrase}}. Abrir a página agora é a forma mais segura de garantir a sua.')}
         ${emailSteps('O que fazer agora', ['Abra a página da peregrinação e veja programa, datas e detalhes práticos.', 'Se a data fizer sentido para você, confirme a inscrição enquanto ainda há vagas.', 'Se precisar de ajuda, fale conosco pelo WhatsApp antes que a oportunidade feche.'])}
         ${testimonialCard(locale, 3)}
@@ -1563,13 +1070,13 @@ const waitlistContent = (locale: EmailLocale, variant: 'welcome' | 'open_spot' |
   }
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text('Your interest has been registered. We will only contact you about this path again when there is something relevant: a new date, a real opening, or information that helps you decide.')}
+    ? `${Text('{{greeting}},')}${Text('Your interest has been registered. We will only contact you about this path again when there is something relevant: a new date, a real opening, or information that helps you decide.')}
       ${emailNotePanel('No false urgency', 'Being on the waiting list does not mean you will receive pressure emails. It means we keep your interest organised and contact you when there is something useful.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, eyebrow: 'While you wait', title: 'You can still view open pilgrimages', desc: 'If another date or group works better for you, the pilgrimage page shows what is currently available.' })}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'You can still view open pilgrimages', desc: 'If another date or group works better for you, the pilgrimage page shows what is currently available.' })}
       ${Text(supportSentence(locale))}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text('Seu interesse ficou registrado. Só voltaremos a entrar em contato com você sobre este caminho quando houver algo relevante: uma nova data, uma vaga real, ou informação que ajude você a decidir.')}
+    : `${Text('{{greeting}},')}${Text('Seu interesse ficou registrado. Só voltaremos a entrar em contato com você sobre este caminho quando houver algo relevante: uma nova data, uma vaga real, ou informação que ajude você a decidir.')}
       ${emailNotePanel('Sem falsa urgência', 'Estar em lista de espera não significa receber pressão. Significa que guardamos seu interesse de forma organizada e só avisamos quando há algo útil.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, eyebrow: 'Enquanto espera', title: 'Veja peregrinações abertas', desc: 'Se outra data ou outro grupo fizer mais sentido para você, a página de peregrinações mostra o que está disponível neste momento.' })}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Veja peregrinações abertas', desc: 'Se outra data ou outro grupo fizer mais sentido para você, a página de peregrinações mostra o que está disponível neste momento.' })}
       ${Text(supportSentence(locale))}`;
 };
 
@@ -1577,15 +1084,15 @@ const donationContent = (locale: EmailLocale, variant: 'thank_you' | 'story') =>
   const isEn = locale === 'en';
   if (variant === 'story') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('Your support is helping a very concrete project: the House of Welcome of the Garabandal Apostolate. It is a house in the mountains, acquired by the grace of God, to serve pilgrims and the mission.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, eyebrow: 'House of Welcome', title: 'A home for prayer, service and refuge', desc: 'The house needs restoration and renovation so it can welcome the Apostolate, support pilgrims and, in the future, serve as a safe refuge according to the mission entrusted to Garabandal.' })}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, eyebrow: 'Current need', title: 'From ruins to a place of welcome', desc: 'Much of the property is still deteriorated. Every donation helps with structural works, materials, infrastructure, local labour and welcoming spaces.' })}
+      ? `${Text('{{greeting}},')}${Text('Your support is helping a very concrete project: the House of Welcome of the Garabandal Apostolate. It is a house in the mountains, acquired by the grace of God, to serve pilgrims and the mission.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, title: 'A home for prayer, service and refuge', desc: 'The house needs restoration and renovation so it can welcome the Apostolate, support pilgrims and, in the future, serve as a safe refuge according to the mission entrusted to Garabandal.' })}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, title: 'From ruins to a place of welcome', desc: 'Much of the property is still deteriorated. Every donation helps with structural works, materials, infrastructure, local labour and welcoming spaces.' })}
         ${benefitChecklist('Your donation helps rebuild', ['Foundations, walls and roof for safety', 'Water, electricity and sanitation systems', 'Rooms, kitchen and shared spaces for welcome', 'The future presence of the Apostolate in Garabandal'])}
         ${emailNotePanel('A simple way to multiply the help', 'If this project touched your heart, please share it with one family member or friend who may want to help rebuild this house. One forwarded message can become concrete help.')}
         ${Text('If you wish to continue supporting the House of Welcome, the button below gives you a simple and secure way to do it. God reward you.')}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('A sua ajuda está contribuindo para um projeto muito concreto: a Casa de Acolhimento do Apostolado de Garabandal. É uma casa nas montanhas, adquirida pela graça de Deus, para servir os peregrinos e a missão.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, eyebrow: 'Casa de Acolhimento', title: 'Uma casa para oração, serviço e acolhimento', desc: 'A casa precisa de obras e requalificação para acolher o Apostolado, apoiar peregrinos e, no futuro, servir como refúgio seguro dentro da missão confiada a Garabandal.' })}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, eyebrow: 'Necessidade real', title: 'Das ruínas a um lugar de acolhimento', desc: 'Grande parte do imóvel ainda está degradada. Cada doação ajuda em obras estruturais, materiais, infraestrutura, mão de obra local e espaços preparados para acolher.' })}
+      : `${Text('{{greeting}},')}${Text('A sua ajuda está contribuindo para um projeto muito concreto: a Casa de Acolhimento do Apostolado de Garabandal. É uma casa nas montanhas, adquirida pela graça de Deus, para servir os peregrinos e a missão.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, title: 'Uma casa para oração, serviço e acolhimento', desc: 'A casa precisa de obras e requalificação para acolher o Apostolado, apoiar peregrinos e, no futuro, servir como refúgio seguro dentro da missão confiada a Garabandal.' })}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, title: 'Das ruínas a um lugar de acolhimento', desc: 'Grande parte do imóvel ainda está degradada. Cada doação ajuda em obras estruturais, materiais, infraestrutura, mão de obra local e espaços preparados para acolher.' })}
         ${benefitChecklist('A sua doação ajuda a reconstruir', ['Fundações, paredes e telhado com segurança', 'Redes de água, eletricidade e saneamento', 'Quartos, cozinha e áreas de convivência', 'A presença futura do Apostolado em Garabandal'])}
         ${emailNotePanel('Uma forma simples de multiplicar a ajuda', 'Se este projeto tocou o seu coração, compartilhe com um familiar ou amigo que talvez queira ajudar a reconstruir esta casa. Uma mensagem encaminhada pode se transformar em ajuda concreta.')}
         ${Text('Se desejar continuar apoiando a Casa de Acolhimento, o botão abaixo oferece uma forma simples e segura de contribuir. Deus lhe pague.')}`;
@@ -1594,12 +1101,12 @@ const donationContent = (locale: EmailLocale, variant: 'thank_you' | 'story') =>
   // Gratidão intemporal: este passo pode chegar dias ou meses depois da doação
   // (o funil inscreve também doadores antigos), por isso nunca diz "chegou agora".
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text('At some point you supported the Apostolate with a donation — and we want you to know that it was not just a transaction. It was a concrete act of faith that keeps helping the message of Garabandal reach more hearts.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, eyebrow: 'Thank you', title: 'Your gesture became mission', desc: 'It helps sustain pilgrimages, prayer initiatives, spiritual content and the daily work of the Apostolate.' })}
+    ? `${Text('{{greeting}},')}${Text('At some point you supported the Apostolate with a donation — and we want you to know that it was not just a transaction. It was a concrete act of faith that keeps helping the message of Garabandal reach more hearts.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Your gesture became mission', desc: 'It helps sustain pilgrimages, prayer initiatives, spiritual content and the daily work of the Apostolate.' })}
       ${emailNotePanel('We pray for you', 'May Our Lady of Garabandal intercede for you and your family. Your generosity is remembered with gratitude.')}
       ${Text('You can learn more about the mission and the work your support makes possible through the button below.')}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text('Em algum momento você apoiou o Apostolado com uma doação — e queremos que saiba que não foi apenas uma transação. Foi um ato concreto de fé que continua ajudando a mensagem de Garabandal a chegar a mais corações.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, eyebrow: 'Obrigado', title: 'Seu gesto se transformou em missão', desc: 'Ajuda a sustentar peregrinações, iniciativas de oração, conteúdo espiritual e o trabalho diário do Apostolado.' })}
+    : `${Text('{{greeting}},')}${Text('Em algum momento você apoiou o Apostolado com uma doação — e queremos que saiba que não foi apenas uma transação. Foi um ato concreto de fé que continua ajudando a mensagem de Garabandal a chegar a mais corações.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Seu gesto se transformou em missão', desc: 'Ajuda a sustentar peregrinações, iniciativas de oração, conteúdo espiritual e o trabalho diário do Apostolado.' })}
       ${emailNotePanel('Rezamos por você', 'Que Nossa Senhora de Garabandal interceda por você e pela sua família. Sua generosidade fica lembrada com gratidão.')}
       ${Text('Você pode conhecer melhor a missão e o trabalho que seu apoio torna possível pelo botão abaixo.')}`;
 };
@@ -1615,13 +1122,13 @@ const memberInvitationContent = (locale: EmailLocale, variant: 'donor' | 'genera
       : 'Queremos convidar você a tornar-se membro do Apostolado de Garabandal: não apenas apoiar uma vez, mas fazer parte continuamente desta missão.');
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text(intro)}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Member area', title: 'Belong to the Apostolate, not only to a mailing list', desc: 'Membership opens a real spiritual area: private documentation, exclusive videos, prayer resources, intentions, discounts and a more direct participation in the life of the Apostolate.' })}
+    ? `${Text('{{greeting}},')}${Text(intro)}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Belong to the Apostolate, not only to a mailing list', desc: 'Membership opens a real spiritual area: private documentation, exclusive videos, prayer resources, intentions, discounts and a more direct participation in the life of the Apostolate.' })}
       ${benefitChecklist('What you receive as a member', ['Access to the private Garabandal documentation archive', 'Exclusive videos, documentaries and formation content', 'Altar of Intentions and annual Masses for members', '€50 discount on annual pilgrimages', '5% off books, conferences and Apostolate events', 'Community life with voice and voting rights'])}
       ${emailNotePanel('Annual membership: €25/year', 'This is a small annual commitment with immediate digital access. It sustains content production, pilgrim support, the headquarters and the spiritual life offered through the member area.')}
       ${Text(supportSentence(locale))}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text(intro)}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Área de membro', title: 'Pertencer ao Apostolado, não apenas receber emails', desc: 'A adesão abre uma área espiritual real: documentação privada, vídeos exclusivos, recursos de oração, intenções, descontos e uma participação mais próxima na vida do Apostolado.' })}
+    : `${Text('{{greeting}},')}${Text(intro)}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Pertencer ao Apostolado, não apenas receber emails', desc: 'A adesão abre uma área espiritual real: documentação privada, vídeos exclusivos, recursos de oração, intenções, descontos e uma participação mais próxima na vida do Apostolado.' })}
       ${benefitChecklist('O que você recebe como membro', ['Acesso ao arquivo privado de documentação de Garabandal', 'Vídeos exclusivos, documentários e conteúdos de formação', 'Altar de Intenções e Missas anuais pelos membros', 'Desconto de 50€ nas peregrinações anuais', '5% nos livros, conferências e eventos do Apostolado', 'Vida comunitária com voz e direito de voto'])}
       ${emailNotePanel('Anuidade: 25€/ano', 'É um compromisso anual simples, com acesso digital imediato. Ele sustenta a produção de conteúdos, o apoio aos peregrinos, a sede e a vida espiritual oferecida na área de membro.')}
       ${Text(supportSentence(locale))}`;
@@ -1631,20 +1138,20 @@ const referralContent = (locale: EmailLocale, variant: 'member' | 'general' | 's
   const isEn = locale === 'en';
   if (variant === 'share') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('Your personal invitation is active in the member area. Many people discover Garabandal because someone close to them shares a simple, thoughtful invitation.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Referral credit', title: 'Credit is only applied after a confirmed membership', desc: 'If someone becomes a member through your invitation, both of you receive {{referral_reward}} store credit. The credit can be used for books, items or donations.' })}
+      ? `${Text('{{greeting}},')}${Text('Your personal invitation is active in the member area. Many people discover Garabandal because someone close to them shares a simple, thoughtful invitation.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Credit is only applied after a confirmed membership', desc: 'If someone becomes a member through your invitation, both of you receive {{referral_reward}} store credit. The credit can be used for books, items or donations.' })}
         ${emailSteps('Share when it feels right', ['Open your member area.', 'Copy your invitation link.', 'Send it personally to someone who may need peace, faith or hope.'])}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('Seu convite pessoal está ativo na área de membro. Muitas pessoas descobrem Garabandal porque alguém próximo compartilha um convite simples, com cuidado e no momento certo.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Saldo por convite', title: 'O saldo só entra quando uma adesão é confirmada', desc: 'Se alguém se tornar membro através do seu convite, ambos recebem {{referral_reward}} de saldo na Loja. Esse saldo pode ser usado em livros, artigos ou donativos.' })}
+      : `${Text('{{greeting}},')}${Text('Seu convite pessoal está ativo na área de membro. Muitas pessoas descobrem Garabandal porque alguém próximo compartilha um convite simples, com cuidado e no momento certo.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'O saldo só entra quando uma adesão é confirmada', desc: 'Se alguém se tornar membro através do seu convite, ambos recebem {{referral_reward}} de saldo na Loja. Esse saldo pode ser usado em livros, artigos ou donativos.' })}
         ${emailSteps('Compartilhe quando fizer sentido', ['Abra sua área de membro.', 'Copie seu link de convite.', 'Envie pessoalmente a alguém que possa precisar de paz, fé ou esperança.'])}`;
   }
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text(variant === 'member' ? 'Think of one person: a family member, a friend, someone searching for peace or going through a difficult moment.' : 'If you know someone looking for something deeper, the message of Garabandal may be exactly what that person needs to discover.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, eyebrow: 'A personal invitation', title: 'A simple link can open a real path', desc: 'You do not need to explain everything. Share your invitation with care and let the person discover the Apostolate at their own pace.' })}
+    ? `${Text('{{greeting}},')}${Text(variant === 'member' ? 'Think of one person: a family member, a friend, someone searching for peace or going through a difficult moment.' : 'If you know someone looking for something deeper, the message of Garabandal may be exactly what that person needs to discover.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'A simple link can open a real path', desc: 'You do not need to explain everything. Share your invitation with care and let the person discover the Apostolate at their own pace.' })}
       ${emailSteps('How it works', ['Share your personal invitation link.', 'Your friend discovers the mission and may become a member.', 'When that happens, both receive {{referral_reward}} store credit as a thank-you.'])}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text(variant === 'member' ? 'Pense numa pessoa: um familiar, um amigo, alguém que procura paz ou atravessa um momento difícil.' : 'Se você conhece alguém que busca algo mais profundo, a mensagem de Garabandal pode ser exatamente o que essa pessoa precisa encontrar.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Convite pessoal', title: 'Um link simples pode abrir um caminho real', desc: 'Não precisa explicar tudo. Compartilhe seu convite com cuidado e deixe a pessoa conhecer o Apostolado no próprio ritmo.' })}
+    : `${Text('{{greeting}},')}${Text(variant === 'member' ? 'Pense numa pessoa: um familiar, um amigo, alguém que procura paz ou atravessa um momento difícil.' : 'Se você conhece alguém que busca algo mais profundo, a mensagem de Garabandal pode ser exatamente o que essa pessoa precisa encontrar.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Um link simples pode abrir um caminho real', desc: 'Não precisa explicar tudo. Compartilhe seu convite com cuidado e deixe a pessoa conhecer o Apostolado no próprio ritmo.' })}
       ${emailSteps('Como funciona', ['Compartilhe seu link pessoal de convite.', 'Seu amigo conhece a missão e pode se tornar membro.', 'Quando isso acontece, ambos recebem {{referral_reward}} de saldo na Loja como agradecimento.'])}`;
 };
 
@@ -1653,30 +1160,30 @@ const referralRewardContent = (locale: EmailLocale, variant: 'inviter' | 'invite
 
   if (variant === 'inviter') {
     return isEn
-      ? `${Text('<strong>{{greeting}}</strong>,')}${Text('<strong>{{invitee_name}}</strong> has become a member through your invitation. Thank you: your personal share helped someone take a real step into the Apostolate.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Confirmed invitation', title: '{{referral_reward}} has been added to your store credit', desc: 'The credit is available in your member area and can be used for official books, items or donations. {{invitee_name}} also received the same credit as a welcome gift.' })}
+      ? `${Text('{{greeting}},')}${Text('<strong>{{invitee_name}}</strong> has become a member through your invitation. Thank you: your personal share helped someone take a real step into the Apostolate.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: '{{referral_reward}} has been added to your store credit', desc: 'The credit is available in your member area and can be used for official books, items or donations. {{invitee_name}} also received the same credit as a welcome gift.' })}
         ${emailSteps('Keep the invitation alive', ['Open your member area and check your credit.', 'Copy your personal invitation link again.', 'Share it with one person who may need peace, faith or hope.'])}`
-      : `${Text('<strong>{{greeting}}</strong>,')}${Text('<strong>{{invitee_name}}</strong> se tornou membro através do seu convite. Obrigado: sua indicação pessoal ajudou alguém a dar um passo real dentro do Apostolado.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Convite confirmado', title: '{{referral_reward}} foram adicionados ao seu saldo da Loja', desc: 'O saldo está disponível na sua área de membro e pode ser usado em livros oficiais, artigos ou donativos. {{invitee_name}} também recebeu o mesmo saldo como presente de boas-vindas.' })}
+      : `${Text('{{greeting}},')}${Text('<strong>{{invitee_name}}</strong> se tornou membro através do seu convite. Obrigado: sua indicação pessoal ajudou alguém a dar um passo real dentro do Apostolado.')}
+        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: '{{referral_reward}} foram adicionados ao seu saldo da Loja', desc: 'O saldo está disponível na sua área de membro e pode ser usado em livros oficiais, artigos ou donativos. {{invitee_name}} também recebeu o mesmo saldo como presente de boas-vindas.' })}
         ${emailSteps('Mantenha o convite vivo', ['Abra sua área de membro e veja o saldo.', 'Copie novamente seu link pessoal de convite.', 'Compartilhe com uma pessoa que possa precisar de paz, fé ou esperança.'])}`;
   }
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text('You became a member through the invitation of <strong>{{inviter_name}}</strong>. As a welcome thank-you, <strong>{{referral_reward}}</strong> has been added to your store credit.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Welcome credit', title: 'Your credit is ready in the member area', desc: 'You can use it for official books, items or donations. Your own invitation link is also ready, so you can invite someone else when the time feels right.' })}
+    ? `${Text('{{greeting}},')}${Text('You became a member through the invitation of <strong>{{inviter_name}}</strong>. As a welcome thank-you, <strong>{{referral_reward}}</strong> has been added to your store credit.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Your credit is ready in the member area', desc: 'You can use it for official books, items or donations. Your own invitation link is also ready, so you can invite someone else when the time feels right.' })}
       ${emailSteps('What you can do now', ['Open your member area and check your credit.', 'Use the credit in the Online Store when you wish.', 'Share your own invitation with someone who may benefit from the mission.'])}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text('Você se tornou membro através do convite de <strong>{{inviter_name}}</strong>. Como gesto de boas-vindas, <strong>{{referral_reward}}</strong> foram adicionados ao seu saldo da Loja.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, eyebrow: 'Saldo de boas-vindas', title: 'Seu saldo está pronto na área de membro', desc: 'Você pode usá-lo em livros oficiais, artigos ou donativos. Seu próprio link de convite também já está pronto, para compartilhar com alguém quando fizer sentido.' })}
+    : `${Text('{{greeting}},')}${Text('Você se tornou membro através do convite de <strong>{{inviter_name}}</strong>. Como gesto de boas-vindas, <strong>{{referral_reward}}</strong> foram adicionados ao seu saldo da Loja.')}
+      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Seu saldo está pronto na área de membro', desc: 'Você pode usá-lo em livros oficiais, artigos ou donativos. Seu próprio link de convite também já está pronto, para compartilhar com alguém quando fizer sentido.' })}
       ${emailSteps('O que você pode fazer agora', ['Abrir a área de membro e ver o saldo.', 'Usar o saldo na Loja Online quando desejar.', 'Compartilhar seu próprio convite com alguém que possa se beneficiar da missão.'])}`;
 };
 
 const storeBookRecommendationContent = (locale: EmailLocale) => {
   const isEn = locale === 'en';
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text('If Garabandal has been speaking to your heart, one of the best next steps is to read with calm and depth. The official store has books and digital guides prepared precisely for that: to help you understand, pray and share the message at home.')}
+    ? `${Text('{{greeting}},')}${Text('If Garabandal has been speaking to your heart, one of the best next steps is to read with calm and depth. The official store has books and digital guides prepared precisely for that: to help you understand, pray and share the message at home.')}
       ${emailNotePanel('Official store recommendation', 'Below are active products from the Apostolate store. This is not a membership email: it is a direct recommendation for those who want to keep discovering Garabandal through reliable material.')}
       ${benefitChecklist('Why these books help', ['They give context to the apparitions and messages', 'They are easy to read at home or share with family', 'Digital editions are available immediately after purchase', 'Every purchase also supports the mission of the Apostolate'])}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text('Se Garabandal tem falado ao seu coração, um dos melhores próximos passos é ler com calma e profundidade. A Loja oficial reúne livros e guias digitais preparados justamente para isso: ajudar você a compreender, rezar e compartilhar a mensagem em casa.')}
+    : `${Text('{{greeting}},')}${Text('Se Garabandal tem falado ao seu coração, um dos melhores próximos passos é ler com calma e profundidade. A Loja oficial reúne livros e guias digitais preparados justamente para isso: ajudar você a compreender, rezar e compartilhar a mensagem em casa.')}
       ${emailNotePanel('Recomendação da Loja oficial', 'Abaixo estão produtos ativos da Loja do Apostolado. Este não é um email de adesão como membro: é uma recomendação direta para quem deseja continuar conhecendo Garabandal com material confiável.')}
       ${benefitChecklist('Por que estes livros ajudam', ['Dão contexto às aparições e mensagens', 'São fáceis de ler em casa ou compartilhar com a família', 'As edições digitais ficam disponíveis rapidamente após a compra', 'Cada compra também apoia a missão do Apostolado'])}`;
 };
@@ -1686,11 +1193,11 @@ const storeBookFlashSaleContent = (locale: EmailLocale) => {
   const discount = `${Math.round(STORE_BOOK_PROMO.discountRate * 100)}%`;
 
   return isEn
-    ? `${Text('<strong>{{greeting}}</strong>,')}${Text(`Today is the day of the first apparition of Our Lady in Garabandal, and we prepared a special edition campaign for the official bookstore: <strong>${discount} off all Garabandal books, today only</strong>.`)}
+    ? `${Text('{{greeting}},')}${Text(`Today is the day of the first apparition of Our Lady in Garabandal, and we prepared a special edition campaign for the official bookstore: <strong>${discount} off all Garabandal books, today only</strong>.`)}
       ${storeBookPromoCountdownBlock(locale)}
       ${emailNotePanel('A real one-day campaign', 'The discount is available only until midnight in Brazil. If there is a book you have been meaning to read, gift or keep at home for prayer, today is the right moment to get it before the price returns to normal.')}
       ${benefitChecklist('Why choose one today', ['Official material to understand the apparitions with depth', 'Digital books available quickly after purchase', 'A meaningful gift for family or friends who need faith and hope', 'Every purchase supports the mission of the Apostolate'])}`
-    : `${Text('<strong>{{greeting}}</strong>,')}${Text(`Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, abrimos uma campanha especial da Loja oficial: <strong>${discount} de desconto em todos os livros de Garabandal, só hoje</strong>.`)}
+    : `${Text('{{greeting}},')}${Text(`Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, abrimos uma campanha especial da Loja oficial: <strong>${discount} de desconto em todos os livros de Garabandal, só hoje</strong>.`)}
       ${storeBookPromoCountdownBlock(locale)}
       ${emailNotePanel('Uma campanha real de um dia', 'O desconto fica disponível apenas até a meia-noite no Brasil. Se havia um livro que você queria ler, oferecer ou ter em casa para rezar e aprofundar a mensagem, este é o momento de adquirir antes que o preço volte ao normal.')}
       ${benefitChecklist('Por que escolher hoje', ['Material oficial para compreender as aparições com profundidade', 'Livros digitais disponíveis rapidamente após a compra', 'Um presente com sentido para familiares ou amigos que precisam de fé e esperança', 'Cada compra também apoia a missão do Apostolado'])}`;
@@ -1797,11 +1304,7 @@ export const renderFactPtFiscalDocumentEmail = (
   );
   const sourceLabel = escapeHtml(sourceLabelText);
   const sandboxNotice = payload.sandbox
-    ? `
-      <div style="margin:0 0 22px;padding:14px 16px;border:1px solid #fdba74;border-radius:12px;background:#fff7ed;color:#9a3412;font-size:14px;line-height:21px;font-weight:800;text-align:center;">
-        ${isEn ? "SANDBOX — TEST WITHOUT FISCAL VALUE" : "SANDBOX — TESTE SEM VALOR FISCAL"}
-      </div>
-    `
+    ? Text(`<strong>${isEn ? "SANDBOX — TEST WITHOUT FISCAL VALUE" : "SANDBOX — TESTE SEM VALOR FISCAL"}</strong>`, `color:${COLORS.error};`)
     : "";
 
   return {
@@ -1815,7 +1318,6 @@ export const renderFactPtFiscalDocumentEmail = (
         ${Header({
           title: isEn ? `Your ${documentLabel}` : `A sua ${documentLabel}`,
           subtitle: sourceLabel,
-          category: isEn ? "Billing" : "Faturação",
         })}
         ${Section({
           children: `
@@ -1862,18 +1364,18 @@ export const renderWelcomeEmail = (payload: {
       })}
                 ${Section({
         children: `
-                        ${Text(`Olá <strong>${payload.name.split(' ')[0]}</strong>,`)}
+                        ${Text(`Olá ${payload.name.split(' ')[0]},`)}
                         ${Text("É com alegria que acolhemos você. A sua conta está ativa — e, a partir de hoje, faz parte de uma comunidade que mantém viva a mensagem que Nossa Senhora confiou às crianças de Garabandal.")}
                         ${Text("Veja o que você pode fazer a partir de agora:")}
 
-                        <div style="display:grid;gap:12px;margin:24px 0;">
-                            <div style="background:${COLORS.bg};padding:12px 16px;border-radius:8px;border-left:3px solid ${COLORS.primary};">✦ <strong>Peregrine a Garabandal</strong> — inscreva-se em minutos</div>
-                            <div style="background:${COLORS.bg};padding:12px 16px;border-radius:8px;border-left:3px solid ${COLORS.primary};">✦ <strong>Aprofunde a sua fé</strong> — loja e Biblioteca Digital</div>
-                            <div style="background:${COLORS.bg};padding:12px 16px;border-radius:8px;border-left:3px solid ${COLORS.primary};">✦ <strong>Torne-se membro</strong> — sustente a missão e receba o seu diploma</div>
-                        </div>
+                        ${TitledList([
+                          { title: "Peregrine a Garabandal", body: "Inscreva-se em minutos." },
+                          { title: "Aprofunde a sua fé", body: "Loja e Biblioteca Digital." },
+                          { title: "Torne-se membro", body: "Sustente a missão e receba o seu diploma." },
+                        ])}
 
                         ${Button({ label: "Explorar a Minha Conta", url: `${APP_URL}/login` })}
-                        ${Text("Que Nossa Senhora de Garabandal o abençoe e acompanhe neste caminho.", "text-align:center;font-style:italic;margin-top:24px;color:" + COLORS.textLight)}
+                        ${Text("Que Nossa Senhora de Garabandal o abençoe e acompanhe neste caminho.")}
                     `,
       })}
             `,
@@ -1918,10 +1420,10 @@ export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
     subject: isOverdue
       ? isEn
         ? `${namePrefix}we miss you — renew your membership`
-        : `${namePrefix}sentimos sua falta — renove sua anuidade 🕊️`
+        : `${namePrefix}sentimos sua falta — renove sua anuidade`
       : isEn
         ? `${namePrefix}your membership is due soon`
-        : `${namePrefix}sua anuidade vence em breve 🕊️`,
+        : `${namePrefix}sua anuidade vence em breve`,
     html: Layout({
       title: isEn ? 'Membership Annuity Status' : 'Estado da Anuidade',
       locale,
@@ -1936,7 +1438,7 @@ export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
       })}
                 ${Section({
         children: `
-                        ${Text(`${isEn ? 'Hello' : 'Olá'} <strong>${greetingName}</strong>,`)}
+                        ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
                         ${Text(
           isOverdue
             ? isEn
@@ -1951,7 +1453,7 @@ export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
           children: `
                                 ${InfoRow({ label: isEn ? 'Member No.' : 'Nº de Membro', value: payload.memberNumber || '-' })}
                                 ${InfoRow({ label: isEn ? 'Due date' : 'Vencimento', value: formatDate(payload.nextQuotaDate, locale) })}
-                                ${InfoRow({ label: 'Status', value: `<span style="color:${isOverdue ? COLORS.error : COLORS.primary};font-weight:bold;">${daysText}</span>`, isLast: true })}
+                                ${InfoRow({ label: 'Status', value: isOverdue ? `<span style="color:${COLORS.error};">${daysText}</span>` : daysText, isLast: true })}
                             `,
         })}
 
@@ -2072,7 +1574,7 @@ export const renderPilgrimagePaymentReminderEmail = (
       })}
                 ${Section({
         children: `
-                        ${Text(`${isEn ? 'Hello' : 'Olá'} <strong>${greetingName}</strong>,`)}
+                        ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
                         ${Text(introMap[payload.stage])}
                         ${Card({
           children: `
@@ -2082,18 +1584,12 @@ export const renderPilgrimagePaymentReminderEmail = (
                                 ${InfoRow({ label: isEn ? 'Total still outstanding' : 'Total ainda em falta', value: formatCurrency(payload.totalRemaining, 'EUR', locale), isLast: true })}
                             `,
         })}
-                        ${Card({
-          children: `
-                                <p style="margin:0;color:${effectiveIsOverdue ? COLORS.error : COLORS.heading};font-weight:700;">
-                                    ${subtitleMap[payload.stage]}
-                                </p>
-                                <p style="margin:12px 0 0;color:${COLORS.textLight};">
-                                    ${isEn
-                                      ? 'You can access your booking to pay now, or upload the receipt if you have already made the transfer.'
-                                      : 'Pode entrar na sua inscrição para pagar agora ou enviar o comprovativo, caso já tenha feito a transferência.'}
-                                </p>
-                            `,
-        })}
+                        ${NotePanel(
+                          effectiveIsOverdue ? `<span style="color:${COLORS.error};">${subtitleMap[payload.stage]}</span>` : subtitleMap[payload.stage],
+                          isEn
+                            ? 'You can access your booking to pay now, or upload the receipt if you have already made the transfer.'
+                            : 'Pode entrar na sua inscrição para pagar agora ou enviar o comprovativo, caso já tenha feito a transferência.',
+                        )}
                         ${Button({
                           label: isEn ? 'Pay Now' : 'Pagar Agora',
                           url: payload.autoLoginUrl || payload.bookingUrl,
@@ -2161,7 +1657,7 @@ export const renderBookingPaymentPlanUpdatedEmail = (
         })}
         ${Section({
           children: `
-            ${Text(`${isEn ? 'Hello' : 'Olá'} <strong>${greetingName}</strong>,`)}
+            ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
             ${Text(
               isEn
                 ? 'As requested, we have updated your registration: instead of paying in full, the amount is now split into monthly instalments.'
@@ -2195,20 +1691,14 @@ export const renderBookingPaymentPlanUpdatedEmail = (
                 .join(''),
             })}
             ${payload.depositPending
-              ? Card({
-                  children: `
-                    <p style="margin:0;color:${COLORS.error};font-weight:700;">
-                      ${isEn
-                        ? `The registration deposit of ${formatCurrency(payload.depositAmount, 'EUR', locale)} is still pending.`
-                        : `O sinal de inscrição de ${formatCurrency(payload.depositAmount, 'EUR', locale)} continua pendente.`}
-                    </p>
-                    <p style="margin:12px 0 0;color:${COLORS.textLight};">
-                      ${isEn
-                        ? 'The deposit is what confirms your spot — it is paid separately from the instalments above.'
-                        : 'É o sinal que garante sua vaga — ele é pago separadamente das parcelas acima.'}
-                    </p>
-                  `,
-                })
+              ? NotePanel(
+                  isEn
+                    ? `The registration deposit of ${formatCurrency(payload.depositAmount, 'EUR', locale)} is still pending.`
+                    : `O sinal de inscrição de ${formatCurrency(payload.depositAmount, 'EUR', locale)} continua pendente.`,
+                  isEn
+                    ? 'The deposit is what confirms your spot — it is paid separately from the instalments above.'
+                    : 'É o sinal que garante sua vaga — ele é pago separadamente das parcelas acima.',
+                )
               : ''}
             ${Text(
               isEn
@@ -2224,11 +1714,10 @@ export const renderBookingPaymentPlanUpdatedEmail = (
               directUrl: payload.bookingUrl,
               locale,
             })}
-            ${Text(
+            ${Note(
               isEn
-                ? `We will send a reminder before each due date${firstDueDate ? `, starting on ${formatDate(firstDueDate, locale)}` : ''}. If anything looks wrong, just reply to this email.`
-                : `Enviaremos um lembrete antes de cada vencimento${firstDueDate ? `, a começar em ${formatDate(firstDueDate, locale)}` : ''}. Se algo não estiver certo, é só responder a este email.`,
-              `font-size:13px;color:${COLORS.textLight};`,
+                ? `We will send a reminder before each due date${firstDueDate ? `, starting on ${formatDate(firstDueDate, locale)}` : ''}. If anything looks wrong, message us on ${contactWa}.`
+                : `Enviaremos um lembrete antes de cada vencimento${firstDueDate ? `, a começar em ${formatDate(firstDueDate, locale)}` : ''}. Se algo não estiver certo, fale com a gente pelo ${contactWa}.`,
             )}
           `,
         })}
@@ -2264,9 +1753,7 @@ export const renderPaymentReceiptAdminNotification = (
                         ${Text("Pode consultar e validar o comprovativo no painel de administração.")}
                         ${Button({ label: "Verificar nas Reservas", url: `${APP_URL}/admin/peregrinacoes` })}
                         ${Text("O comprovativo também está referenciado a este email (link direto abaixo).")}
-                        <div style="text-align: center; margin-top: 16px;">
-                            <a href="${payload.receiptUrl}" style="color:${COLORS.primary};font-weight:bold;text-decoration:none;font-size:14px;">📄 Ver Ficheiro do Comprovativo</a>
-                        </div>
+                        ${Text(`<a href="${payload.receiptUrl}" style="${LINK_STYLE}">Ver ficheiro do comprovativo</a>`)}
                     `,
       })}
             `,
@@ -2423,7 +1910,7 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
               `,
             })}
             ${Button({ label: copy.button, url: escapeHtml(payload.manageUrl), size: 'lg' })}
-            ${Text(copy.note, `font-size:14px;line-height:23px;color:${COLORS.textLight};`)}
+            ${Note(copy.note)}
           `,
         })}
       `,
@@ -2446,7 +1933,7 @@ export const renderGeneralLeadEmail = (payload: GeneralLeadInput) => {
                 ${Header({ title: isEn ? "Your interest has been noted" : "O seu interesse foi registrado", subtitle: "Apostolado de Garabandal" })}
                 ${Section({
         children: `
-                        ${Text(isEn ? `Hello <strong>${firstName}</strong>,` : `Olá <strong>${firstName}</strong>,`)}
+                        ${Text(isEn ? `Hello ${firstName},` : `Olá ${firstName},`)}
                         ${Text(isEn
           ? "Your contact has been registered. When there are new dates, places or relevant opportunities, we will reach out to you directly — before the public announcement."
           : "O seu contacto foi registrado. Quando existirem novas datas, vagas ou oportunidades relevantes, entraremos diretamente em contato com você — antes de anunciarmos ao público."
@@ -2481,8 +1968,6 @@ export const renderEarlyAccessCodeEmail = (payload: EarlyAccessCodeEmailInput) =
     ? `Hello${firstName ? ` <strong>${escapeHtml(firstName)}</strong>` : ''},`
     : `Olá${firstName ? ` <strong>${escapeHtml(firstName)}</strong>` : ''}!`;
   const code = escapeHtml(payload.accessCode);
-  const step = (n: string, label: string) =>
-    `<tr><td valign="top" style="padding:4px 12px 4px 0;font-weight:900;color:${COLORS.primary};">${n}</td><td style="padding:4px 0;">${label}</td></tr>`;
 
   return {
     subject: isEn
@@ -2499,7 +1984,6 @@ export const renderEarlyAccessCodeEmail = (payload: EarlyAccessCodeEmailInput) =
         ${Header({
           title: isEn ? 'Your early access is open' : 'Seu acesso antecipado está aberto',
           subtitle: isEn ? 'Marian Way · October 2027' : 'Caminho Mariano · Outubro 2027',
-          category: isEn ? 'Early access' : 'Acesso antecipado',
         })}
         ${Section({
           children: `
@@ -2510,21 +1994,14 @@ export const renderEarlyAccessCodeEmail = (payload: EarlyAccessCodeEmailInput) =
             ${Text(isEn
               ? '<strong>Pilgrimage to Garabandal – Marian Way</strong><br>October 11–24, 2027'
               : '<strong>Peregrinação a Garabandal – Caminho Mariano</strong><br>11 a 24 de outubro de 2027')}
-            <div style="margin:22px 0;padding:18px 20px;background:${COLORS.primaryLight};border:1px solid ${COLORS.primary};border-radius:12px;text-align:center;">
-              <div style="font-size:12px;line-height:18px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${COLORS.textLight};">${isEn ? 'Your access code' : 'Seu código de acesso'}</div>
-              <div style="margin-top:6px;font-size:30px;line-height:36px;font-weight:900;letter-spacing:0.18em;color:${COLORS.heading};font-family:'Courier New',Courier,monospace;">${code}</div>
-            </div>
+            ${Code(code, isEn ? 'Your access code' : 'Seu código de acesso')}
             ${Button({ label: isEn ? 'Access and register' : 'Acessar e me inscrever', url: payload.pilgrimageUrl, size: 'lg' })}
-            <p class="email-text" style="margin:22px 0 8px;font-weight:800;color:${COLORS.heading};">${isEn ? 'How to get in' : 'Como entrar'}</p>
-            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">
-              ${step('1', isEn ? 'Open the link above' : 'Abra o link acima')}
-              ${step('2', isEn ? 'Enter the code' : 'Digite o código')}
-              ${step('3', isEn ? 'Choose your place and start your registration' : 'Escolha o seu lugar e comece a inscrição')}
-            </table>
-            <p class="email-text" style="margin:0 0 8px;font-weight:800;color:${COLORS.heading};">${isEn ? 'Why register now' : 'Por que se inscrever agora'}</p>
-            ${Text(isEn
-              ? '&bull; Demand is high and spots can fill up quickly.<br>&bull; Those who register first are the ones who secure their place.<br>&bull; You can pay in instalments, up to August 15, 2027.'
-              : '&bull; A procura está alta e as vagas podem esgotar rápido.<br>&bull; Quem se inscreve primeiro é quem garante o seu lugar.<br>&bull; Dá para parcelar: o plano de prestações vai até 15 de agosto de 2027.')}
+            ${Steps(isEn ? 'How to get in' : 'Como entrar', isEn
+              ? ['Open the link above', 'Enter the code', 'Choose your place and start your registration']
+              : ['Abra o link acima', 'Digite o código', 'Escolha o seu lugar e comece a inscrição'])}
+            ${List(isEn ? 'Why register now' : 'Por que se inscrever agora', isEn
+              ? ['Demand is high and spots can fill up quickly.', 'Those who register first are the ones who secure their place.', 'You can pay in instalments, up to August 15, 2027.']
+              : ['A procura está alta e as vagas podem esgotar rápido.', 'Quem se inscreve primeiro é quem garante o seu lugar.', 'Dá para parcelar: o plano de prestações vai até 15 de agosto de 2027.'])}
             ${Text(isEn
               ? 'Public opening is on <strong>October 16 at 11:00 UTC</strong>. You get in ahead of everyone else.'
               : 'A abertura ao público é no dia <strong>16 de outubro, às 12h (Portugal) / 8h (Brasília)</strong>. Você entra antes de todo mundo.')}
@@ -2573,7 +2050,7 @@ export const renderStoreBuyerEmail = (payload: any) => ({
             ${Header({ title: "Recebemos a sua encomenda", subtitle: `Ref. ${payload.orderRef}` })}
             ${Section({
       children: `
-                    ${Text(`Olá <strong>${payload.buyerName || "cliente"}</strong>,`)}
+                    ${Text(`Olá ${payload.buyerName || "cliente"},`)}
                     ${Text("Obrigado pela sua compra. A encomenda foi registada com sucesso.")}
                     ${Card({
         children: `
@@ -2585,48 +2062,27 @@ export const renderStoreBuyerEmail = (payload: any) => ({
                         `,
       })}
                     ${Array.isArray(payload.items) && payload.items.length > 0
-          ? Card({
-            children: `
-                          ${HeadingSmall("Produtos comprados")}
-                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:8px;">
-                            ${payload.items
-                .map(
-                  (item: any) => `
-                              <tr>
-                                <td style="padding:10px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;color:${COLORS.heading};">
-                                  ${item.name || "Produto"}<br>
-                                  <span style="font-size:12px;color:${COLORS.textLight};">Qtd: ${item.qty || 1}</span>
-                                </td>
-                                <td style="padding:10px 0;border-bottom:1px solid ${COLORS.border};font-size:14px;color:${COLORS.heading};text-align:right;font-weight:600;">
-                                  ${formatCurrency(Number(item.unit_price || 0) * Number(item.qty || 1))}
-                                </td>
-                              </tr>
-                            `,
-                )
-                .join("")}
-                          </table>
-                        `,
-          })
+          ? `${HeadingSmall("Produtos comprados")}${Card({
+            children: payload.items.map((item: any, index: number) => InfoRow({
+              label: `<span style="color:${COLORS.heading};">${item.name || "Produto"}</span><br>Qtd: ${item.qty || 1}`,
+              value: formatCurrency(Number(item.unit_price || 0) * Number(item.qty || 1)),
+              isLast: index === payload.items.length - 1,
+            })).join(""),
+          })}`
           : ""
         }
-                    ${Card({
-          children: `
-                          ${HeadingSmall("Próximos passos")}
-                          <p style="margin:0 0 8px;font-size:14px;color:${COLORS.text};">1. Guarde a referência da encomenda: <strong>${payload.orderRef || "-"}</strong>.</p>
-                          ${Array.isArray(payload.downloadLinks) &&
-              payload.downloadLinks.length > 0
-              ? `<p style="margin:0 0 8px;font-size:14px;color:${COLORS.text};">2. Clique nos botões abaixo para descarregar os seus ficheiros digitais.</p>
-                               <p style="margin:0;font-size:14px;color:${COLORS.text};">3. Se o link expirar, aceda a <strong>Biblioteca Digital</strong> na sua área pessoal.</p>`
-              : payload.hasDigital
-                ? `<p style="margin:0 0 8px;font-size:14px;color:${COLORS.text};">2. Aceda à <strong>Biblioteca Digital</strong> na sua área pessoal para descarregar os seus produtos.</p>`
-                : ""
-            }
-                          ${payload.shipping
-              ? `<p style="margin:8px 0 0;font-size:14px;color:${COLORS.text};">${payload.hasDigital ? "4" : "2"}. Produtos físicos: receberá outro email quando a encomenda for expedida.</p>`
-              : ""
-            }
-                        `,
-        })}
+                    ${Steps("Próximos passos", [
+          `Guarde a referência da encomenda: <strong>${payload.orderRef || "-"}</strong>.`,
+          ...(Array.isArray(payload.downloadLinks) && payload.downloadLinks.length > 0
+            ? [
+                "Clique nos botões abaixo para descarregar os seus ficheiros digitais.",
+                "Se o link expirar, aceda a <strong>Biblioteca Digital</strong> na sua área pessoal.",
+              ]
+            : payload.hasDigital
+              ? ["Aceda à <strong>Biblioteca Digital</strong> na sua área pessoal para descarregar os seus produtos."]
+              : []),
+          ...(payload.shipping ? ["Produtos físicos: receberá outro email quando a encomenda for expedida."] : []),
+        ])}
                     ${Array.isArray(payload.downloadLinks) &&
           payload.downloadLinks.length > 0
           ? `
@@ -2639,11 +2095,11 @@ export const renderStoreBuyerEmail = (payload: any) => ({
               }),
             )
             .join("")}
-                      ${Text(`Também pode aceder mais tarde em <a href="${APP_URL}/biblioteca" style="color:#1f2937;font-weight:700;">Biblioteca Digital</a>.`)}
+                      ${Text(`Também pode aceder mais tarde em <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`)}
                     `
           : payload.hasDigital
             ? `
-                      ${Text(`Tem produtos digitais nesta encomenda. Pode aceder em <a href="${APP_URL}/biblioteca" style="color:#1f2937;font-weight:700;">Biblioteca Digital</a>.`)}
+                      ${Text(`Tem produtos digitais nesta encomenda. Pode aceder em <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`)}
                     `
             : ""
         }
@@ -2704,56 +2160,38 @@ export const renderStoreShippingEmail = (payload: any) => {
   const formatCurrencyInline = (amount: number) =>
     new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(amount);
 
-  const itemsHtml = items.length > 0 ? `
-    <div style="background:#f8fafc;border-radius:12px;padding:16px 20px;margin-top:16px;">
-      <p style="font-size:11px;font-weight:700;text-transform:uppercase;color:#94a3b8;letter-spacing:1.5px;margin:0 0 12px;">Itens Encomendados</p>
-      ${items.map(item => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #e2e8f0;">
-          <span style="font-size:14px;color:#334155;">${item.qty}x ${item.name}</span>
-          <span style="font-size:14px;font-weight:600;color:#1b2a4a;">${formatCurrencyInline(item.unit_price * item.qty)}</span>
-        </div>
-      `).join('')}
-      ${totalAmount !== null ? `
-        <div style="display:flex;justify-content:space-between;padding-top:12px;">
-          <span style="font-size:14px;font-weight:700;color:#1b2a4a;">Total</span>
-          <span style="font-size:16px;font-weight:800;color:#1b2a4a;">${formatCurrencyInline(totalAmount)}</span>
-        </div>
-      ` : ''}
-    </div>
-  ` : '';
+  const itemsHtml = items.length > 0 ? `${HeadingSmall('Itens encomendados')}${Card({
+    children: `
+      ${items.map((item, index) => InfoRow({
+        label: `${item.qty}x ${item.name}`,
+        value: formatCurrencyInline(item.unit_price * item.qty),
+        isLast: totalAmount === null && index === items.length - 1,
+      })).join('')}
+      ${totalAmount !== null ? InfoRow({ label: `<span style="color:${COLORS.heading};font-weight:600;">Total</span>`, value: `<strong>${formatCurrencyInline(totalAmount)}</strong>`, isLast: true }) : ''}`,
+  })}` : '';
 
-  const addressHtml = shippingAddress ? `
-    <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:16px 20px;margin-top:16px;">
-      <p style="font-size:11px;font-weight:700;text-transform:uppercase;color:#0369a1;letter-spacing:1.5px;margin:0 0 8px;">Morada de Entrega</p>
-      <p style="font-size:14px;color:#334155;white-space:pre-line;margin:0;">${shippingAddress}</p>
-    </div>
-  ` : '';
+  const addressHtml = shippingAddress
+    ? `${HeadingSmall('Morada de entrega')}${Text(shippingAddress, 'white-space:pre-line;')}`
+    : '';
 
   return {
-    subject: `📦 Encomenda enviada! — Ref. ${payload.orderRef}`,
+    subject: `Encomenda enviada — Ref. ${payload.orderRef}`,
     html: Layout({
       title: 'Encomenda Enviada',
       children: `
-        ${Header({ title: 'A sua encomenda foi enviada! 📦', subtitle: `Ref. ${payload.orderRef}` })}
+        ${Header({ title: 'A sua encomenda foi enviada', subtitle: `Ref. ${payload.orderRef}` })}
         ${Section({
         children: `
-            ${Text(`Olá <strong>${payload.buyerName || 'cliente'}</strong>,`)}
+            ${Text(`Olá ${payload.buyerName || 'cliente'},`)}
             ${Text('Ótimas notícias! A sua encomenda foi processada e está a caminho.')}
             ${Card({
           children: `
                 ${carrierName ? InfoRow({ label: 'Transportador', value: carrierName }) : ''}
-                ${InfoRow({ label: 'Código de Rastreio', value: tracking ? `<span style="font-family:monospace;font-size:15px;font-weight:700;color:#1e40af;">${tracking}</span>` : 'Disponível em breve' })}
-                ${InfoRow({ label: 'Data de Envio', value: formatDate(payload.shippedAt), isLast: !trackingUrl })}
-                ${trackingUrl ? `
-                  <div style="padding-top:16px;">
-                    <a href="${trackingUrl}" target="_blank" rel="noopener noreferrer"
-                      style="display:block;background:#1d4ed8;color:#ffffff;text-align:center;padding:14px 24px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;">
-                      🔍 Rastrear Encomenda
-                    </a>
-                  </div>
-                ` : ''}
+                ${InfoRow({ label: 'Código de Rastreio', value: tracking ? tracking : 'Disponível em breve' })}
+                ${InfoRow({ label: 'Data de Envio', value: formatDate(payload.shippedAt), isLast: true })}
               `,
         })}
+            ${trackingUrl ? Button({ label: 'Rastrear encomenda', url: trackingUrl, newTab: true }) : ''}
             ${addressHtml}
             ${itemsHtml}
           `,
@@ -2771,7 +2209,7 @@ export const renderStorePreparingEmail = (payload: any) => ({
             ${Header({ title: "Estamos preparando seu pedido", subtitle: `Ref. ${payload.orderRef}` })}
             ${Section({
       children: `
-                    ${Text(`Olá <strong>${payload.buyerName || "cliente"}</strong>,`)}
+                    ${Text(`Olá ${payload.buyerName || "cliente"},`)}
                     ${Text("Seu pedido está em preparação. Assim que for enviado, você receberá uma nova atualização por email.")}
                 `,
     })}
@@ -2792,7 +2230,7 @@ export const renderAbandonmentRecoveryEmail = (
             ${Header({ title: "Sua inscrição ficou quase pronta", subtitle: payload.pilgrimageName })}
             ${Section({
       children: `
-                    ${Text(`Olá <strong>${firstName}</strong>,`)}
+                    ${Text(`Olá ${firstName},`)}
                     ${Text(`Você iniciou a inscrição para <strong>${payload.pilgrimageName}</strong>, mas o processo ficou por concluir. As vagas são limitadas — e a sua pode ainda ser garantida.`)}
                     ${Text(`Pode retomar exatamente onde ficou com um clique. Se encontrou alguma dificuldade, fale com a gente pelo ${contactWa} ou por ${contactMail} e ajudamos.`)}
                     ${Button({ label: "Retomar e Confirmar a Minha Vaga", url: payload.recoveryLink })}
@@ -2804,10 +2242,10 @@ export const renderAbandonmentRecoveryEmail = (
 };
 
 export const renderDonationNotification = (payload: any) => ({
-  subject: `Nova doação registada(${formatCurrency(payload.amount)})`,
+  subject: `Nova doação registada (${formatCurrency(payload.amount)})`,
   html: Layout({
     title: "Nova Doação",
-    children: Section({
+    children: Header({ title: "Nova doação" }) + Section({
       children: `
                 ${Text("Foi registada uma nova doação no sistema.")}
                 ${Card({
@@ -2837,9 +2275,9 @@ export const renderBrochureEmail = (payload: BrochureEmailInput) => {
       ? `${payload.pilgrimageName} — dates, programme and how to register.`
       : `${payload.pilgrimageName} — datas, programa e como se inscrever.`,
     locale,
-    children: Section({
+    children: Header({ title: isEn ? "Your pilgrimage brochure" : "O roteiro da peregrinação", subtitle: payload.pilgrimageName }) + Section({
       children: `
-                ${Text(isEn ? `Hello <strong>${firstName}</strong>,` : `Olá <strong>${firstName}</strong>,`)}
+                ${Text(isEn ? `Hello ${firstName},` : `Olá ${firstName},`)}
                 ${Text(isEn
         ? `Here is the brochure you requested for <strong>${payload.pilgrimageName}</strong>. Take your time reviewing the programme, dates and what is included.`
         : `Segue o roteiro que pediu para <strong>${payload.pilgrimageName}</strong>. Leia com calma — o programa, as datas e o que está incluído.`
@@ -3013,7 +2451,7 @@ const WAITLIST_RECOMMENDED_PRODUCTS: MarketingTemplateProduct[] = [
   {
     title: 'Livro - Garabandal, Um Chamamento Urgente à Conversão',
     price: '16,50 EUR',
-    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/200000048/1766876268448.webp',
+    imageUrl: `${APP_URL}/images/email/livro-chamamento-urgente.jpg`,
     url: `${APP_URL}/loja/200000048-livro-garabandal-um-chamamento-urgente-a-conversao`,
     label: 'Livro físico',
   },
@@ -3066,10 +2504,10 @@ const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload
       ? (vacancies === 1 ? 'there is only 1 place left' : `there are only ${vacancies} places left`)
       : (vacancies === 1 ? 'resta apenas 1 vaga' : `restam apenas ${vacancies} vagas`)
     : (locale === 'en' ? 'there are places open' : 'há vagas abertas');
-  const statusBadge = payload.pilgrimageStatus
+  const statusLabel = payload.pilgrimageStatus
     ? isWaitlist
-      ? `<span style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:4px 12px;">${locale === 'en' ? '🕊️ Waiting list open' : '🕊️ Lista de espera aberta'}</span>`
-      : `<span style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#166534;background:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:4px 12px;">${locale === 'en' ? '🟢 Places open' : '🟢 Vagas abertas'}</span>`
+      ? (locale === 'en' ? 'Waiting list open' : 'Lista de espera aberta')
+      : (locale === 'en' ? 'Places open' : 'Vagas abertas')
     : '';
   const variables: Record<string, string> = {
     name: trimmedName || fallbackFullName,
@@ -3079,10 +2517,8 @@ const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload
     pilgrimage_url: payload.pilgrimageUrl || marketingUrl('/peregrinacoes', payload),
     pilgrimage_image_url: payload.pilgrimageImageUrl || BENEFIT_IMG.archive,
     pilgrimage_dates: payload.pilgrimageDates || '',
-    pilgrimage_dates_row: payload.pilgrimageDates
-      ? `<div style="font-size:14px;font-weight:700;color:${COLORS.primary};margin:8px 0 0;">📅 ${payload.pilgrimageDates}</div>`
-      : '',
-    pilgrimage_status_badge: statusBadge,
+    // Datas e estado numa só linha, por baixo do nome.
+    pilgrimage_facts: [payload.pilgrimageDates, statusLabel].filter(Boolean).join(' · '),
     pilgrimage_vacancies: vacancies > 0 ? String(vacancies) : '',
     vacancies_phrase: vacanciesPhrase,
     booking_resume_url: payload.bookingResumeUrl || payload.pilgrimageUrl || marketingUrl('/peregrinacoes', payload),
@@ -3127,13 +2563,9 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     ctaSize: 'lg',
     contentHtml: () => `
-      ${Text('<strong>{{greeting}}</strong>,')}
+      ${Text('{{greeting}},')}
       ${Text('Em outubro de 2027, convidamos a percorrer connosco o <strong>Caminho Mariano</strong>: uma peregrinação por lugares de oração e de encontro, com partida de Lisboa e passagem por Fátima, Garabandal, Lourdes e outros santuários europeus.')}
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0;border:1px solid #e2e7f0;background:#f4f6fa;border-radius:14px;"><tr><td style="padding:20px 22px;">
-        <div style="font-size:11px;line-height:17px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#2b51c7;">A PEREGRINAÇÃO</div>
-        <div style="font-size:22px;line-height:30px;font-weight:800;color:#0f2445;margin-top:7px;">14 dias para caminhar com Maria</div>
-        <div style="font-size:14px;line-height:23px;color:#48566a;margin-top:8px;">Acompanhamento espiritual, momentos de oração e um itinerário que atravessa Portugal, Espanha e França.</div>
-      </td></tr></table>
+      ${NotePanel('14 dias para caminhar com Maria', 'Acompanhamento espiritual, momentos de oração e um itinerário que atravessa Portugal, Espanha e França.')}
       ${Text('Na página oficial encontra o programa, as condições e todos os passos para a inscrição. Veja com calma se este é o momento certo para si.')}
     `,
     paragraphs: [],
@@ -3153,13 +2585,13 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     ctaSize: 'lg',
     contentHtml: () => `
-      ${Text('<strong>{{greeting}}</strong>,')}
+      ${Text('{{greeting}},')}
       ${Text('O Caminho Mariano 2027 reúne lugares que tantos peregrinos desejam conhecer e rezar. O percurso começa em Portugal e segue por Espanha e França, sempre com o acompanhamento espiritual previsto no programa.')}
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border-top:1px solid #e5e9ef;border-bottom:1px solid #e5e9ef;">
-        <tr><td style="padding:16px 0;border-bottom:1px solid #e5e9ef;"><span style="color:#2b51c7;font-size:12px;font-weight:900;letter-spacing:1px;">01</span><strong style="display:block;color:#0f1b33;font-size:18px;line-height:25px;margin:3px 0;">Fátima e Garabandal</strong><span style="font-size:14px;line-height:22px;color:#526174;">Do acolhimento em Fátima ao silêncio da aldeia de Garabandal.</span></td></tr>
-        <tr><td style="padding:16px 0;border-bottom:1px solid #e5e9ef;"><span style="color:#2b51c7;font-size:12px;font-weight:900;letter-spacing:1px;">02</span><strong style="display:block;color:#0f1b33;font-size:18px;line-height:25px;margin:3px 0;">Lourdes e La Salette</strong><span style="font-size:14px;line-height:22px;color:#526174;">Duas etapas centrais do itinerário mariano em França.</span></td></tr>
-        <tr><td style="padding:16px 0;"><span style="color:#2b51c7;font-size:12px;font-weight:900;letter-spacing:1px;">03</span><strong style="display:block;color:#0f1b33;font-size:18px;line-height:25px;margin:3px 0;">Até Lisieux e Paris</strong><span style="font-size:14px;line-height:22px;color:#526174;">O caminho prossegue por outros lugares de fé antes do regresso.</span></td></tr>
-      </table>
+      ${TitledList([
+        { title: 'Fátima e Garabandal', body: 'Do acolhimento em Fátima ao silêncio da aldeia de Garabandal.' },
+        { title: 'Lourdes e La Salette', body: 'Duas etapas centrais do itinerário mariano em França.' },
+        { title: 'Até Lisieux e Paris', body: 'O caminho prossegue por outros lugares de fé antes do regresso.' },
+      ])}
       ${Text('Descubra as datas de cada etapa, o que está incluído e as informações práticas no programa oficial.')}
     `,
     paragraphs: [],
@@ -3179,13 +2611,10 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     ctaSize: 'lg',
     contentHtml: () => `
-      ${Text('<strong>{{greeting}}</strong>,')}
+      ${Text('{{greeting}},')}
       ${Text('Se está a considerar o Caminho Mariano 2027, este é um bom momento para consultar o programa completo e esclarecer as questões práticas antes de se inscrever.')}
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background:#f4f7fb;border:1px solid #e1e8f0;border-radius:14px;"><tr><td style="padding:22px 24px;">
-        <div style="font-size:11px;line-height:17px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#2b51c7;">À SUA DISPOSIÇÃO</div>
-        <div style="font-size:15px;line-height:27px;color:#26384f;margin-top:10px;">✓ Datas: <strong>11 a 24 de outubro de 2027</strong><br>✓ Percurso e acompanhamento espiritual<br>✓ Condições, preços e inscrição na página oficial</div>
-      </td></tr></table>
-      ${Text('Se houver alguma dúvida que a página não esclareça, escreva-nos para <a href="mailto:geral@apostoladodegarabandal.com" style="color:#2b51c7;font-weight:700;">geral@apostoladodegarabandal.com</a>. Teremos todo o gosto em ajudar a perceber se esta peregrinação corresponde ao que procura.')}
+      ${List('À sua disposição', ['Datas: <strong>11 a 24 de outubro de 2027</strong>', 'Percurso e acompanhamento espiritual', 'Condições, preços e inscrição na página oficial'])}
+      ${Text('Se houver alguma dúvida que a página não esclareça, escreva-nos para <a href="mailto:geral@apostoladodegarabandal.com" style="${LINK_STYLE}">geral@apostoladodegarabandal.com</a>. Teremos todo o gosto em ajudar a perceber se esta peregrinação corresponde ao que procura.')}
       ${Text('Quando decidir, pode seguir os passos de inscrição diretamente na página.')}
     `,
     paragraphs: [],
@@ -3204,7 +2633,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'pilgrimage_name', 'pilgrimage_url'],
     contentHtml: (locale) => brochureFollowupContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você pediu o roteiro de <strong>{{pilgrimage_name}}</strong> — e isso já diz muito.',
       'Muita gente que hoje viaja com a gente começou exatamente assim: com uma curiosidade simples que foi crescendo. Se você sente que é o seu momento, ver as datas é o próximo passo natural.',
     ],
@@ -3223,7 +2652,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'pilgrimage_url'],
     contentHtml: (locale) => pilgrimageTestimonyContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Garabandal é um lugarejo pequeno e escondido. E, ainda assim, a mensagem de Nossa Senhora aqui tocou milhões.',
       'Quem vai, dificilmente volta o mesmo. Se você sente que esse caminho pode ser o seu, veja o programa com calma.',
     ],
@@ -3242,7 +2671,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'pilgrimage_name', 'pilgrimage_url'],
     contentHtml: (locale) => pilgrimageFaqContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       '"Adoraria ir, mas não sei se consigo..." — reconhece esse pensamento? É completamente normal querer ter tudo claro antes de decidir.',
       'As dúvidas mais frequentes — valor total, quartos individuais ou compartilhados, viagem incluída, pagamento parcelado, cancelamento, quem acompanha o grupo — têm resposta na página da peregrinação.',
       `Se algo continuar em aberto, fale com a gente pelo ${contactWa} ou por ${contactMail}. Queremos que você decida com clareza, confiança e paz. Sem pressão de nenhum tipo.`,
@@ -3263,7 +2692,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     contentHtml: (locale) => italyLaunchContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Em abril de 2027 o Apostolado de Garabandal leva um grupo à <strong>Itália e a Medjugorje</strong> — 13 dias, 10 santuários, do túmulo do Padre Pio à colina das aparições.',
       'As vagas estão saindo rápido: 75% já foram. Veja o programa completo, dia a dia, sem compromisso.',
     ],
@@ -3283,7 +2712,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     contentHtml: (locale) => italyStoryContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Quando Conchita foi a San Giovanni Rotondo, o <strong>Padre Pio</strong> já tinha morrido — e ainda assim entregaram a ela o véu dele e a mensagem que havia deixado.',
       'A história de Garabandal e a da Itália estão amarradas. E Medjugorje continua o mesmo chamado à oração e à conversão.',
     ],
@@ -3303,7 +2732,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     contentHtml: (locale, payload) => italyValueContent(locale, payload),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A pergunta que mais recebemos é sempre a mesma: "quanto custa, de verdade?"',
       'São 1.850 € no terrestre, com hotel, alimentação completa, bebidas e transporte incluídos — em até 10x sem juros.',
     ],
@@ -3324,7 +2753,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     ctaSize: 'lg',
     contentHtml: (locale, payload) => italyMoreSpotsContent(locale, payload),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você entrou na lista de espera da <strong>Itália e Medjugorje, abril de 2027</strong> porque o grupo já estava lotado.',
       'Conseguimos garantir mais alguns quartos. As vagas ainda não foram anunciadas publicamente — a lista de espera vem primeiro.',
     ],
@@ -3344,7 +2773,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     contentHtml: (locale) => italySoldOutContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A peregrinação a <strong>Itália e Medjugorje 2027 está esgotada.</strong> Em breve partilharemos informação sobre uma nova peregrinação.',
     ],
   },
@@ -3363,7 +2792,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     useHeroImage: true,
     contentHtml: (locale, payload) => italyLastCallContent(locale, payload),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Este é o último email que enviamos sobre a <strong>Itália e Medjugorje 2027</strong>. Se o momento não for o certo, ficamos por aqui com respeito.',
       'As inscrições fecham a 30 de novembro de 2026 — depois disso o grupo é fechado junto da agência e não é possível acrescentar mais ninguém.',
     ],
@@ -3382,7 +2811,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'booking_resume_url'],
     contentHtml: (locale, payload) => pilgrimageRecoveryContent(locale, 'start', payload.registrationStep),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você iniciou a inscrição para <strong>{{pilgrimage_name}}</strong>, mas o processo ficou por concluir. As vagas são limitadas — e a sua pode ainda ser garantida.',
       `Se foi uma simples interrupção, pode retomar exatamente onde ficou com um clique. Se encontrou alguma dificuldade com o pagamento, os dados ou a disponibilidade, fale com a gente pelo ${contactWa} ou por ${contactMail} e ajudamos a resolver.`,
     ],
@@ -3401,7 +2830,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'booking_resume_url'],
     contentHtml: (locale) => pilgrimageRecoveryContent(locale, 'faq'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Quando uma inscrição fica a meio, quase sempre é por uma dúvida concreta: como pagar em prestações, quarto individual ou compartilhado, viajar sozinho ou acompanhado, ou simplesmente dados em falta.',
       `Você não precisa resolver tudo sozinho. Pode falar com a gente pelo ${contactWa} ou por ${contactMail} com a sua dúvida — temos toda a disponibilidade para ajudar. Se já está pronto para continuar, o botão abaixo leva você de volta ao processo em segundos.`,
     ],
@@ -3420,7 +2849,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'booking_resume_url'],
     contentHtml: (locale) => pilgrimageRecoveryContent(locale, 'final'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Este é o último email que enviamos sobre sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com todo o respeito pela sua escolha — e estaremos sempre disponíveis quando quiser.',
       'Mas se este caminho ainda faz sentido para você — e muitas vezes é quando menos esperamos que estas portas se abrem — pode concluir a inscrição com um clique. As vagas são limitadas e a equipe fica no aguardo, com alegria, a sua confirmação.',
     ],
@@ -3439,7 +2868,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name'],
     contentHtml: (locale) => waitlistContent(locale, 'welcome'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Confirmamos que o seu interesse ficou registrado. Quando existirem novas datas, vagas ou peregrinações relacionadas, entraremos diretamente em contato com você — antes de anunciarmos ao público em geral.',
       `Entretanto, pode ver as peregrinações que estão abertas. E se tiver questões antes de qualquer vaga abrir, fale com a gente pelo ${contactWa} ou por ${contactMail}.`,
     ],
@@ -3449,7 +2878,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     name: 'Vaga disponível',
     category: 'Peregrinações',
     goal: 'Converter lista de espera quando há disponibilidade — sempre com o número real de vagas.',
-    defaultSubject: '{{first_name}}, {{vacancies_phrase}} na peregrinação a Garabandal 🕊️',
+    defaultSubject: '{{first_name}}, {{vacancies_phrase}} na peregrinação a Garabandal',
     previewText: 'Boa notícia: {{vacancies_phrase}} em {{pilgrimage_name}}.',
     ctaLabel: 'Garantir a Minha Vaga',
     ctaUrl: (payload) => payload.pilgrimageUrl || marketingUrl('/peregrinacoes', payload),
@@ -3458,7 +2887,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'pilgrimage_url'],
     contentHtml: (locale) => waitlistContent(locale, 'open_spot'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Estamos entrando em contato com você porque entrou na lista de espera — e neste momento {{vacancies_phrase}} na peregrinação <strong>{{pilgrimage_name}}</strong>.',
       'As vagas preenchem rapidamente. Se esta data faz sentido para você, recomendamos ver os detalhes agora e avançar com a inscrição. Ficamos à sua disposição para qualquer ajuda necessária.',
     ],
@@ -3468,7 +2897,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     name: 'Lista de espera — possibilidade de mais lugares (urgente)',
     category: 'Peregrinações',
     goal: 'Ativar a lista de espera com urgência honesta quando pode haver abertura de mais lugares.',
-    defaultSubject: '{{first_name}}, podem abrir mais lugares em novembro 🕊️',
+    defaultSubject: '{{first_name}}, podem abrir mais lugares em novembro',
     previewText: 'A procura foi enorme. O Apostolado pode abrir mais lugares — mas só alguns serão escolhidos.',
     ctaLabel: 'Falar já no WhatsApp',
     ctaUrl: (payload) => {
@@ -3484,7 +2913,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name'],
     contentHtml: (locale) => waitlistContent(locale, 'more_spots'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A procura pela <strong>{{pilgrimage_name}}</strong> foi tão grande que as vagas esgotaram. Justamente por isso, o Apostolado está avaliando a possibilidade de disponibilizar mais alguns lugares — e só um número limitado de pessoas poderá ser escolhido.',
       `Você está na lista de espera, por isso tem prioridade para ser considerado. Se sente este chamado, fale conosco com urgência pelo ${contactWa}: quem mostra interesse primeiro entra na frente da seleção.`,
     ],
@@ -3502,7 +2931,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Garabandal começa no coração',
     requiredVariables: ['name'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você entrou na lista de espera porque, de alguma forma, Garabandal já tocou o seu coração. Enquanto aguardamos uma vaga real, queremos que este tempo não seja vazio: pode ser um tempo de preparação, oração e descoberta.',
       'Garabandal não é apenas um lugar no mapa. É uma mensagem simples e exigente: conversão, oração, Eucaristia e confiança em Nossa Senhora. Muitos peregrinos chegam antes pelo desejo, pela leitura, por uma pergunta interior — e só depois pelo caminho físico até a aldeia.',
       `Por isso, hoje deixamos um convite simples: conheça melhor a história das aparições e reze com calma por este possível chamado. Se quiser falar conosco, estamos disponíveis pelo ${contactWa} ou por ${contactMail}.`,
@@ -3521,7 +2950,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Livros oficiais de Garabandal',
     requiredVariables: ['name'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Enquanto espera por uma vaga, há uma forma muito concreta de se aproximar de Garabandal: ler, rezar e conhecer melhor a mensagem de Nossa Senhora.',
       'Selecionamos alguns livros e guias da Loja Oficial que ajudam a entender o contexto, os testemunhos e o chamado espiritual de Garabandal. Não é uma compra por impulso; é uma preparação para viver este caminho com mais profundidade.',
       'Se algum destes títulos fizer sentido para você, pode ver os detalhes com calma. E se tiver dúvidas sobre qual escolher, fale conosco pelo WhatsApp.',
@@ -3540,7 +2969,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Casa de Acolhimento e Apostolado',
     requiredVariables: ['name', 'donation_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Nem todos conseguem ir a Garabandal no momento em que desejam. Mas a missão continua todos os dias: acolher peregrinos, preparar grupos, manter conteúdos de formação, rezar por intenções e tornar a mensagem de Nossa Senhora mais conhecida.',
       'A Casa de Acolhimento nasce precisamente para isso: ser um lugar de apoio, oração e presença concreta em Garabandal. Cada ajuda, grande ou pequena, contribui para que mais pessoas encontrem este caminho com serenidade.',
       'Se este trabalho fala ao seu coração, pode apoiar a missão de forma simples e segura. E, se este não for o momento, fique em paz: continuamos rezando por você e avisaremos quando houver vaga.',
@@ -3559,7 +2988,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Um convite do Apostolado',
     requiredVariables: ['name', 'member_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Estar na lista de espera já mostra que existe em você um desejo de se aproximar de Garabandal. Mas pertencer ao Apostolado não começa apenas quando a viagem acontece. Pode começar agora, pela oração, pela formação e pelo apoio contínuo à missão.',
       'Como membro, você passa a caminhar conosco de forma mais próxima: recebe acesso a conteúdos exclusivos, novenas, velas pelas suas intenções, transmissão da Santa Missa e a alegria de sustentar concretamente este trabalho.',
       'A anuidade é simples e acessível. Veja com calma como funciona. Se fizer sentido para você, será uma alegria acolhê-lo como membro desta família espiritual.',
@@ -3579,7 +3008,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'booking_resume_url'],
     contentHtml: (locale) => paymentSupportContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Estamos acompanhando sua inscrição e notamos que um pagamento pode estar pendente. Não queremos que você perca a vaga por um detalhe.',
       'Você gerencia tudo pela sua inscrição em um clique. Já pagou por transferência? É só enviar o comprovante e nossa equipe cuida do resto.',
     ],
@@ -3600,7 +3029,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name'],
     contentHtml: (locale) => donationContent(locale, 'thank_you'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Em algum momento você apoiou o Apostolado com uma doação — e queremos que saiba que não foi apenas um número numa conta. É o que torna possível manter este apostolado ativo: peregrinações a Garabandal, conteúdos espirituais, acolhimento e a presença viva da mensagem de Nossa Senhora na língua portuguesa.',
       'Rezamos para que Nossa Senhora de Garabandal interceda por você e pela sua família. Seu gesto é um ato de fé concreto — e faz parte desta missão.',
     ],
@@ -3619,7 +3048,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'donation_url'],
     contentHtml: (locale) => donationContent(locale, 'story'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Seu apoio ajuda a sustentar o que muitas vezes não se vê: a preparação de peregrinações, a criação de conteúdo espiritual, o acompanhamento de novos peregrinos e a manutenção desta presença digital a serviço da mensagem de Garabandal.',
       'Se desejar continuar apoiando esta missão — sabendo que cada contribuição tem um impacto real e concreto — deixamos abaixo uma forma simples e segura de fazer isso. Deus lhe pague.',
     ],
@@ -3638,7 +3067,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'member_url'],
     contentHtml: (locale) => memberInvitationContent(locale, 'donor'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você já demonstrou generosidade com o Apostolado — e isso significa muito para toda a nossa comunidade. Queremos apresentar a você um caminho ainda mais próximo: tornar-se membro.',
       'Como membro, sua ligação com a missão se torna estável e regular, com acesso a conteúdos exclusivos e ao acompanhamento espiritual do Apostolado. É uma forma concreta de dizer "estou aqui" — não uma vez, mas continuamente, ao lado de todos os que compartilham este amor por Garabandal.',
     ],
@@ -3657,7 +3086,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'member_url'],
     contentHtml: (locale) => memberInvitationContent(locale, 'general'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Queremos convidar você a tornar-se membro do Apostolado — não apenas apoiar pontualmente, mas fazer parte de forma contínua desta missão ao serviço da mensagem de Garabandal.',
       `Como membro, recebe o diploma digital, acesso a conteúdos exclusivos e a satisfação de saber que a sua contribuição sustenta concretamente este trabalho. Pode ver como funciona com calma. Se tiver dúvidas, fale com a gente pelo ${contactWa} ou por ${contactMail}.`,
     ],
@@ -3676,7 +3105,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'product_title', 'product_url'],
     contentHtml: (locale) => storeBookRecommendationContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Se deseja continuar a conhecer a mensagem de Garabandal com calma, um bom livro pode ajudar a rezar, compreender o contexto e voltar ao essencial sem pressa.',
       'Escolhemos esta recomendação para pessoas que já demonstraram interesse por Garabandal e talvez procurem um próximo passo concreto em casa.',
     ],
@@ -3695,7 +3124,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'products'],
     contentHtml: (locale) => storeBookFlashSaleContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, todos os livros da Loja oficial estão com 15% de desconto só até a meia-noite no Brasil.',
       'Escolha agora o livro que deseja ler, oferecer ou guardar em casa para aprofundar a mensagem.',
     ],
@@ -3714,10 +3143,10 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'member_url'],
     contentHtml: (locale) => membershipWelcomeContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Em algum momento o seu coração aproximou-se de Garabandal — talvez por uma peregrinação, um pedido de oração, um donativo, ou simplesmente pela mensagem de Nossa Senhora. Acreditamos que não foi por acaso. Há caminhos que se abrem quando menos esperamos.',
       'Hoje queremos convidar você a dar um passo a mais: <strong>tornar-se membro do Apostolado de Garabandal</strong>. Não é apenas apoiar pontualmente — é fazer parte, de forma contínua, de uma família que reza e trabalha ao serviço desta mensagem.',
-      '<strong>Como membro, você passa a ter:</strong><br>🕊️&nbsp; A Santa Missa <strong>ao vivo</strong> desde Garabandal<br>📿&nbsp; As novenas e as <strong>velas acesas pelas suas intenções</strong><br>📖&nbsp; Conteúdos exclusivos e a Academia espiritual<br>🎓&nbsp; Seu diploma digital de membro<br>❤️&nbsp; A certeza de que sua contribuição sustenta esta missão',
+      '<strong>Como membro, você passa a ter:</strong><br>A Santa Missa <strong>ao vivo</strong> desde Garabandal<br>As novenas e as <strong>velas acesas pelas suas intenções</strong><br>Conteúdos exclusivos e a Academia espiritual<br>Seu diploma digital de membro<br>A certeza de que sua contribuição sustenta esta missão',
       'A anuidade é de apenas <strong>25€/ano</strong> — e sustenta concretamente esta missão viva.',
       '<em>"É preciso rezar muito, rezar com fé e fervor."</em> — Mensagem de Garabandal',
       `Se tiver qualquer dúvida, fale com a gente pelo ${contactWa} ou por ${contactMail}. Estamos aqui — e rezamos por você.`,
@@ -3737,7 +3166,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'member_url'],
     contentHtml: (locale) => leadToMemberFollowupContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Há poucos dias convidamos você a fazer parte do Apostolado. Talvez o momento não tenha sido o certo — a gente entende.',
       'Mas deixe eu pedir só isto: <strong>pense numa intenção</strong> que você traz no coração — um familiar doente, uma decisão difícil, uma graça que espera. Como membro, essa intenção passa a ser levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha sozinho.',
       'Seja qual for a sua decisão, você fica na nossa oração.',
@@ -3759,7 +3188,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'member_url'],
     contentHtml: (locale) => membershipRenewalContent(locale),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Sua anuidade de membro venceu — e queremos que saiba que nada se perdeu: seu lugar nesta missão continua guardado, e você continua presente nas nossas orações.',
       'Quando desejar voltar, renovar leva menos de um minuto. A Missa ao vivo de Garabandal, as novenas, as velas pelas suas intenções e todo o conteúdo espiritual da sua área voltam a ficar ativos no mesmo instante.',
       'E se este não for o momento certo, fique em paz: você continua fazendo parte desta família espiritual, e estaremos aqui quando for a hora.',
@@ -3779,7 +3208,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'referral_url'],
     contentHtml: (locale) => referralContent(locale, 'member'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Pare um instante e pense numa pessoa — um familiar, um amigo, alguém que busca paz ou atravessa um momento difícil. Muitas vezes já sabemos exatamente quem é.',
       'Seu convite pode ser justamente o que falta para essa pessoa se aproximar de Nossa Senhora de Garabandal. E há um sinal de gratidão: quando ela se torna membro pelo seu convite, <strong>vocês dois recebem {{referral_reward}} de saldo</strong> na Loja Online.',
       'Seu código de convite já está pronto na sua área de membro. Convide hoje essa pessoa em quem você pensou — pode mudar a vida dela.',
@@ -3799,7 +3228,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'referral_url'],
     contentHtml: (locale) => referralContent(locale, 'general'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Se você conhece alguém que busca algo mais profundo — paz, fé, esperança, um caminho espiritual — a mensagem de Garabandal pode ser exatamente o que essa pessoa precisa encontrar.',
       'Quando essa pessoa se torna membro pelo seu convite, <strong>vocês dois recebem {{referral_reward}} de saldo</strong> na Loja Online. O saldo entra só depois da adesão confirmada; é a nossa forma de agradecer a quem ajuda a missão a crescer.',
       'Não precisa explicar tudo — basta compartilhar seu link de convite e deixar a missão falar por si.',
@@ -3819,7 +3248,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'referral_url'],
     contentHtml: (locale) => referralContent(locale, 'share'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Seu convite pessoal está ativo na área de membro. Se houver alguém a quem a mensagem de Garabandal possa fazer bem, você pode compartilhar esse link com calma, no momento certo.',
       'Quando alguém se torna membro pelo seu convite, <strong>vocês dois recebem {{referral_reward}} de saldo</strong> na Loja Online. O saldo entra depois da adesão confirmada, e pode ser usado em livros, artigos ou donativos.',
       'Não precisa explicar tudo nem pressionar ninguém. Uma indicação pessoal, feita com fé e respeito, já é um ato concreto de apostolado.',
@@ -3839,7 +3268,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'invitee_name', 'referral_url'],
     contentHtml: (locale) => referralRewardContent(locale, 'inviter'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       '{{invitee_name}} se tornou membro pelo seu convite. Obrigado por ajudar a missão a crescer.',
       'Como agradecimento, {{referral_reward}} foram adicionados ao seu saldo da Loja. {{invitee_name}} também recebeu o mesmo saldo como presente de boas-vindas.',
       'Seu link continua ativo. Se houver outra pessoa a quem Garabandal possa fazer bem, compartilhe quando sentir que é o momento certo.',
@@ -3859,7 +3288,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     requiredVariables: ['name', 'inviter_name', 'referral_url'],
     contentHtml: (locale) => referralRewardContent(locale, 'invitee'),
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Você se tornou membro pelo convite de {{inviter_name}}. Como gesto de boas-vindas, {{referral_reward}} foram adicionados ao seu saldo da Loja.',
       'Você pode usar esse saldo em livros oficiais, artigos ou donativos. Seu próprio link de convite também já está pronto na área de membro.',
       'Quando fizer sentido, compartilhe com alguém que possa precisar de paz, fé ou esperança.',
@@ -3878,7 +3307,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Sua área de membro está pronta',
     requiredVariables: ['name', 'member_area_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'É com alegria que acolhemos você no Apostolado de Garabandal. A partir de hoje, você faz parte de uma comunidade unida pela oração e pela mensagem de Nossa Senhora.',
       'Na sua área de membro você encontra um lugar de recolhimento: para rezar, entregar suas intenções e aprofundar sua fé — incluindo a Santa Missa transmitida ao vivo da igreja de Garabandal.',
       `Que Nossa Senhora de Garabandal acompanhe você neste caminho. Estamos aqui para o que precisar — fale com a gente pelo ${contactWa} ou por ${contactMail}.`,
@@ -3897,7 +3326,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Um momento de oração',
     requiredVariables: ['name', 'candles_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Todos carregamos intenções no coração — por quem amamos, por uma graça, por uma cura. Em Garabandal, Nossa Senhora nos pediu que rezássemos com confiança.',
       'Na sua área de membro você pode <strong>acender uma vela</strong> que fica acesa pelas suas intenções, e rezar com as orações que encontra ali. É um gesto simples, mas cheio de fé.',
       'Reserve um momento de silêncio e entregue a Nossa Senhora aquilo que você traz no coração.',
@@ -3916,7 +3345,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Comece uma novena',
     requiredVariables: ['name', 'novenas_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Uma novena são nove dias de oração perseverante — um caminho simples e poderoso para confiar suas intenções a Nossa Senhora de Garabandal.',
       'Você pode começar hoje, no seu ritmo, a partir da sua área de membro. Cada dia, uma oração; cada dia, um passo mais perto.',
       'Deixe que estes nove dias sejam um tempo de paz e de entrega. Nossa Senhora sempre escuta.',
@@ -3935,7 +3364,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name', 'articles'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Todos os meses escolhemos algumas leituras do nosso site — artigos, testemunhos e notícias da missão — para você ler com calma, rezar e, se quiser, compartilhar com quem ama.',
     ],
   },
@@ -3952,7 +3381,7 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
     subtitle: 'Aprofunde sua fé',
     requiredVariables: ['name', 'learn_url'],
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A mensagem de Garabandal é profunda e ainda pouco conhecida. Na sua área de membro você tem <strong>vídeos, cursos e a história das aparições</strong> para aprofundar tudo o que Nossa Senhora veio dizer.',
       'Você assiste no seu ritmo, um pouco de cada vez. Cada vídeo, cada testemunho, cada documento é um convite a conhecer melhor este lugar e sua mensagem.',
       'Que cada passo aproxime você mais do coração da mensagem — e de Nossa Senhora.',
@@ -4010,7 +3439,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'An experience that transforms',
     subtitle: 'What many experience in Garabandal',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Many pilgrims share that they arrive in Garabandal with a heavy heart and return with a peace that is hard to explain. It is a small and hidden village — and yet Our Lady\'s message here has touched millions of souls.',
       'People arrive carrying questions they cannot quite formulate. They find silence, prayer, sharing among brothers and sisters in faith — and a presence that so many describe as unmistakable.',
       `If you feel this path may be for you, review the programme at your own pace. And if you need to understand more before deciding, message us on ${contactWa} or email ${contactMail}.`,
@@ -4038,7 +3467,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Italy and Medjugorje',
     subtitle: '5–17 April 2027 · 13 days · 10 shrines',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'In April 2027 the Garabandal Apostolate is taking a group to <strong>Italy and Medjugorje</strong> — 13 days, 10 shrines, from the tomb of Padre Pio to the hill of the apparitions.',
       'Places are going quickly: 75% are already taken. Take a look at the full day-by-day programme, with no commitment.',
     ],
@@ -4051,7 +3480,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Where Garabandal and Padre Pio meet',
     subtitle: 'Italy and Medjugorje · April 2027',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'When Conchita reached San Giovanni Rotondo, <strong>Padre Pio</strong> had already died — and still she was given his veil and the message he had left for her.',
       'The story of Garabandal and the story of Italy are tied together. And Medjugorje carries on the same call to prayer and conversion.',
     ],
@@ -4064,7 +3493,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'What it really costs',
     subtitle: 'Italy and Medjugorje · 5–17 April 2027',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'The question we are asked most is always the same: "how much is it, really?"',
       'It is €1,850 for the land package, with hotel, all meals, drinks and travel included — payable in up to 10 interest-free instalments.',
     ],
@@ -4077,7 +3506,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Extra places have opened',
     subtitle: 'Italy and Medjugorje · 5-17 April 2027',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'You joined the waiting list for <strong>Italy and Medjugorje, April 2027</strong> because the group was already full.',
       'We managed to secure a few more rooms. These places have not been announced publicly yet — the waiting list comes first.',
     ],
@@ -4090,7 +3519,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Italy and Medjugorje are fully booked',
     subtitle: 'April 2027 · group complete',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       '<strong>Italy and Medjugorje 2027 are fully booked.</strong> We will share information about another pilgrimage soon.',
     ],
   },
@@ -4102,7 +3531,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Final places',
     subtitle: 'Italy and Medjugorje · registrations until 30 November 2026',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'This is the last email we will send you about <strong>Italy and Medjugorje 2027</strong>. If the timing is not right, we leave it here with respect.',
       'Registrations close on 30 November 2026 — after that the group is closed with the agency and no one else can be added.',
     ],
@@ -4141,7 +3570,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'A final invitation, with all respect',
     subtitle: '{{pilgrimage_name}}',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'This is the last email we will send about the registration for <strong>{{pilgrimage_name}}</strong>. If this is not the right time, we leave it here with full respect for your decision — and we will always be available whenever you wish.',
       'But if this path still makes sense to you — and it is often when we least expect it that these doors open — you can complete your registration with one click. Places are limited and the team will be glad to confirm your booking.',
     ],
@@ -4161,26 +3590,26 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
   },
   waitlist_open_spot: {
     goal: 'Convert waiting-list contacts when availability opens — always with the real number of places.',
-    defaultSubject: '{{first_name}}, {{vacancies_phrase}} on the pilgrimage to Garabandal 🕊️',
+    defaultSubject: '{{first_name}}, {{vacancies_phrase}} on the pilgrimage to Garabandal',
     previewText: 'Good news: {{vacancies_phrase}} on {{pilgrimage_name}}.',
     ctaLabel: 'Secure My Place',
     title: 'There are places on your pilgrimage',
     subtitle: '{{pilgrimage_name}}',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'We are contacting you because you joined the waiting list — and right now {{vacancies_phrase}} on the pilgrimage <strong>{{pilgrimage_name}}</strong>.',
       'Places fill quickly. If this date makes sense for you, we recommend viewing the details now and moving forward with registration. We are here for any help you may need.',
     ],
   },
   waitlist_more_spots: {
     goal: 'Activate the waiting list with honest urgency when more places may open.',
-    defaultSubject: '{{first_name}}, more places may open in November 🕊️',
+    defaultSubject: '{{first_name}}, more places may open in November',
     previewText: 'Demand was enormous. The Apostolate may open more places — but only a few will be chosen.',
     ctaLabel: 'Message us now on WhatsApp',
     title: 'There may be more places — and you are first in line',
     subtitle: '{{pilgrimage_name}}',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Demand for <strong>{{pilgrimage_name}}</strong> was so great that the places sold out. Precisely for that reason, the Apostolate is studying the possibility of releasing a few more places — and only a limited number of people can be chosen.',
       `You are on the waiting list, so you have priority to be considered. If you feel this call, contact us urgently on ${contactWa}: those who show interest first move to the front of the selection.`,
     ],
@@ -4193,7 +3622,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'While you wait, draw closer to the message',
     subtitle: 'Garabandal begins in the heart',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'You joined the waiting list because, in some way, Garabandal has already touched your heart. While we wait for real availability, we would like this time not to be empty: it can be a time of preparation, prayer and discovery.',
       'Garabandal is not only a place on the map. It is a simple and demanding message: conversion, prayer, the Eucharist and trust in Our Lady.',
       `So today we leave a simple invitation: learn more about the history of the apparitions and pray calmly about this possible call. If you would like to speak with us, message us on ${contactWa} or email ${contactMail}.`,
@@ -4207,7 +3636,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Prepare your heart with a good reading',
     subtitle: 'Official books of Garabandal',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'While you wait for a place, there is a very concrete way to draw closer to Garabandal: read, pray and understand Our Lady\'s message more deeply.',
       'We selected a few books and guides from the Official Store that help explain the context, testimonies and spiritual call of Garabandal. It is not an impulse purchase; it is preparation to live this path more deeply.',
       'If any of these titles speaks to you, you can review the details calmly. And if you have questions about which one to choose, message us on WhatsApp.',
@@ -4221,7 +3650,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'The mission continues before the journey',
     subtitle: 'House of Welcome and Apostolate',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Not everyone can go to Garabandal at the moment they wish. But the mission continues every day: welcoming pilgrims, preparing groups, maintaining formation content, praying for intentions and making Our Lady\'s message better known.',
       'The House of Welcome exists precisely for this: to be a place of support, prayer and concrete presence in Garabandal. Every gift, large or small, helps more people find this path with peace.',
       'If this work speaks to your heart, you can support the mission simply and securely. And if this is not the moment, be at peace: we continue to pray for you and will alert you when a place opens.',
@@ -4235,7 +3664,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'You do not need to wait to belong',
     subtitle: 'An invitation from the Apostolate',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Being on the waiting list already shows that there is in you a desire to draw closer to Garabandal. But belonging to the Apostolate does not begin only when the journey happens. It can begin now, through prayer, formation and ongoing support for the mission.',
       'As a member, you walk with us more closely: you receive access to exclusive content, novenas, candles for your intentions, the Holy Mass stream and the joy of sustaining this work concretely.',
       'Membership is simple and accessible. Review how it works calmly. If it makes sense for you, it will be a joy to welcome you as a member of this spiritual family.',
@@ -4314,7 +3743,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Official books of Garabandal',
     subtitle: 'Store recommendation',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'If you want to continue discovering the message of Garabandal calmly, a good book can help you pray, understand the context and return to the essentials without rushing.',
       'We selected this recommendation for people who already showed interest in Garabandal and may want a concrete next step at home.',
     ],
@@ -4327,7 +3756,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Today only: 15% off official books',
     subtitle: 'Special campaign on the day of the first apparition of Our Lady in Garabandal',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Today is the day of the first apparition of Our Lady in Garabandal. For this reason, all official bookstore books are 15% off only until midnight in Brazil.',
       'Choose now the book you want to read, gift or keep at home to deepen the message.',
     ],
@@ -4340,10 +3769,10 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'There is a place kept for you',
     subtitle: 'Garabandal Apostolate',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'At some point your heart drew close to Garabandal — perhaps through a pilgrimage, a prayer request, a donation, or simply through Our Lady\'s message. We believe it was not by chance. Some paths open when we least expect them.',
       'Today we would like to invite you to take one step further: to <strong>become a member of the Garabandal Apostolate</strong>. It is not only about giving once — it is about belonging, continuously, to a family that prays and works in the service of this message.',
-      '<strong>As a member, you receive:</strong><br>🕊️&nbsp; The <strong>live</strong> Holy Mass from Garabandal<br>📿&nbsp; The novenas and <strong>candles lit for your intentions</strong><br>📖&nbsp; Exclusive content and the spiritual Academy<br>🎓&nbsp; Your digital membership diploma<br>❤️&nbsp; The assurance that your contribution sustains this mission',
+      '<strong>As a member, you receive:</strong><br>The <strong>live</strong> Holy Mass from Garabandal<br>The novenas and <strong>candles lit for your intentions</strong><br>Exclusive content and the spiritual Academy<br>Your digital membership diploma<br>The assurance that your contribution sustains this mission',
       'Annual membership is just <strong>€25/year</strong> — and it concretely sustains this living mission.',
       '<em>"You must pray much, pray with faith and fervour."</em> — Message of Garabandal',
       `If you have any questions, message us on ${contactWa} or email ${contactMail}. We are here — and we pray for you.`,
@@ -4357,7 +3786,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Think of one intention',
     subtitle: 'An invitation that still stands',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A few days ago we invited you to become part of the Apostolate. Perhaps the timing was not right — we completely understand.',
       'But let me ask you just this: <strong>think of one intention</strong> you carry in your heart — a sick relative, a difficult decision, a grace you are hoping for. As a member, that intention is brought to the <strong>candles lit in Garabandal</strong> and the <strong>novenas</strong> prayed by our community. You do not walk alone.',
       'Whatever you decide, you remain in our prayers.',
@@ -4371,7 +3800,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Your place is still yours',
     subtitle: 'Member area',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Your membership has expired — and we want you to know that nothing was lost: your place in this mission is still yours, and you remain in our prayers.',
       'Whenever you wish to return, renewing takes less than a minute. The live Mass from Garabandal, the novenas, the candles for your intentions and all the spiritual content in your area become active again right away.',
       `And if this is not the right moment, be at peace: you remain part of this spiritual family. If you have any difficulty, message us on ${contactWa} or email ${contactMail} — we are here to help.`,
@@ -4385,7 +3814,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Think of one person',
     subtitle: 'A personal invitation',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Pause for a moment and think of just one person — a family member, a friend, someone searching for peace or going through a hard time. Often we already know exactly who it is.',
       'Your invitation may be precisely what that person needs to draw closer to Our Lady of Garabandal. And there is a token of gratitude: when they become a member through your invite, <strong>you both receive {{referral_reward}} in store credit</strong> for the Online Store.',
       'Your invite code is ready in your member area. Invite today the person you thought of — it may change their life.',
@@ -4399,7 +3828,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'A simple invitation — with a gift for both',
     subtitle: 'Bringing Garabandal to more people',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'If you know someone searching for something deeper — peace, faith, hope, a spiritual path — the message of Garabandal may be exactly what they need to find.',
       'When that person becomes a member through your invitation, <strong>you both receive {{referral_reward}} in store credit</strong> for the Online Store. Credit is applied only after the membership is confirmed; it is our way of thanking those who help the mission grow.',
       'There is no need to explain everything — just share your invite link and let the mission speak for itself.',
@@ -4413,7 +3842,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Your invitation is ready to be shared',
     subtitle: 'A simple invitation, without pressure',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Your personal invitation is active in the member area. If there is someone who may benefit from the message of Garabandal, you can share that link calmly, at the right moment.',
       'When someone becomes a member through your invitation, <strong>both of you receive {{referral_reward}} in store credit</strong> for the Online Store. Credit is applied only after the membership is confirmed, and can be used for books, items or donations.',
       'There is no need to explain everything or pressure anyone. A personal share, made with faith and respect, is already a concrete act of apostolate.',
@@ -4427,7 +3856,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Your invitation bore fruit',
     subtitle: 'Store credit confirmed',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       '{{invitee_name}} became a member through your invitation. Thank you for helping the mission grow.',
       'As a thank-you, {{referral_reward}} has been added to your store credit. {{invitee_name}} also received the same credit as a welcome gift.',
       'Your link remains active. If there is another person who may benefit from Garabandal, share it when the moment feels right.',
@@ -4441,7 +3870,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Your welcome credit is ready',
     subtitle: 'Welcome to the Apostolate',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'You became a member through {{inviter_name}}’s invitation. As a welcome thank-you, {{referral_reward}} has been added to your store credit.',
       'You can use this credit for official books, items or donations. Your own invitation link is also ready in the member area.',
       'When it feels right, share it with someone who may need peace, faith or hope.',
@@ -4455,7 +3884,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Welcome to the Apostolate of Garabandal',
     subtitle: 'Your member area is ready',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'It is with joy that we welcome you to the Apostolate of Garabandal. From today, you are part of a community united in prayer and in the message of Our Lady.',
       'In your member area you will find a place of recollection: to pray, to offer your intentions and to deepen your faith — including the Holy Mass streamed live from the church of Garabandal.',
       `May Our Lady of Garabandal accompany you on this path. We are here for whatever you need — message us on ${contactWa} or email ${contactMail}.`,
@@ -4469,7 +3898,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Your intentions in the hands of Our Lady',
     subtitle: 'A moment of prayer',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'We all carry intentions in our hearts — for those we love, for a grace, for a healing. At Garabandal, Our Lady asked us to pray with confidence.',
       'In your member area you can <strong>light a candle</strong> that burns for your intentions, and pray with the prayers you find there. It is a simple gesture, yet full of faith.',
       'Set aside a quiet moment and entrust to Our Lady what you carry in your heart.',
@@ -4483,7 +3912,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'Nine days of persevering prayer',
     subtitle: 'Begin a novena',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'A novena is nine days of persevering prayer — a simple and powerful way to entrust your intentions to Our Lady of Garabandal.',
       'You can begin today, at your own pace, from your member area. Each day, a prayer; each day, a step closer.',
       'Let these nine days be a time of peace and surrender. Our Lady always listens.',
@@ -4497,7 +3926,7 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'The message of Garabandal, closer to you',
     subtitle: 'Deepen your faith',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'The message of Garabandal is profound and still little known. In your member area you have <strong>videos, courses and the history of the apparitions</strong> to deepen everything Our Lady came to say.',
       'You can watch at your own pace, a little at a time. Each video, each testimony, each document is an invitation to know this place and its message more deeply.',
       'May each step bring you closer to the heart of the message — and to Our Lady.',
@@ -4511,25 +3940,20 @@ const MARKETING_EMAIL_TEMPLATE_EN: Partial<Record<MarketingTemplateKey, Marketin
     title: 'This month\'s readings',
     subtitle: 'Apostolate of Garabandal',
     paragraphs: [
-      '<strong>{{greeting}}</strong>,',
+      '{{greeting}},',
       'Every month we choose a few readings from our website — articles, testimonies and news of the mission — for you to read calmly, pray with, and share with those you love.',
     ],
   },
 };
 
 // Cartão de artigo da newsletter — sempre conteúdo real publicado no site.
-const NewsletterArticleCard = (article: MarketingTemplateArticle, locale: EmailLocale) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="margin:18px 0;border:1px solid ${COLORS.border};border-radius:16px;overflow:hidden;background:#ffffff;background-color:#ffffff;">
-  ${article.imageUrl ? `<tr><td style="padding:0;line-height:0;"><a href="${article.url}" style="text-decoration:none;"><img src="${article.imageUrl}" width="552" alt="" style="display:block;width:100%;max-width:552px;height:auto;border:0;" /></a></td></tr>` : ''}
-  <tr><td style="padding:18px 22px;">
-    ${article.tag ? `<div style="font-size:11px;line-height:16px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:${COLORS.primary};margin:0 0 6px;">${article.tag}</div>` : ''}
-    <div style="font-size:19px;line-height:25px;font-weight:900;color:${COLORS.heading};font-family:${FONTS.serif};margin:0 0 8px;">
-      <a href="${article.url}" style="color:${COLORS.heading};text-decoration:none;">${article.title}</a>
-    </div>
-    ${article.excerpt ? `<div class="email-text" style="font-size:15px;line-height:24px;color:${COLORS.text};margin:0 0 10px;">${article.excerpt}</div>` : ''}
-    <a href="${article.url}" style="font-size:14px;font-weight:800;color:${COLORS.primaryDark};text-decoration:underline;">${locale === 'en' ? 'Read the article →' : 'Ler o artigo →'}</a>
-  </td></tr>
-</table>`;
+const NewsletterArticleCard = (article: MarketingTemplateArticle, locale: EmailLocale) => Feature({
+  image: article.imageUrl,
+  url: article.url,
+  title: article.title,
+  meta: article.tag || '',
+  desc: `${article.excerpt ? `${article.excerpt}<br>` : ''}<a href="${article.url}" style="${LINK_STYLE}">${locale === 'en' ? 'Read the article' : 'Ler o artigo'}</a>`,
+});
 
 // Atribuição: todos os links do site em emails de marketing levam UTM
 // (utm_campaign = template_key). Links de unsubscribe ficam limpos.
@@ -4625,7 +4049,6 @@ export const renderMarketingTemplateEmail = (payload: MarketingTemplatePayload) 
         ${Header({
           title: fillMarketingVariables(template.title, payload),
           subtitle: fillMarketingVariables(template.subtitle, payload),
-          category: template.category,
           ...(baseTemplate.useHeroImage && payload.pilgrimageImageUrl ? { image: payload.pilgrimageImageUrl } : {}),
         })}
         ${Section({
@@ -4646,9 +4069,9 @@ export const renderQuotaWarningEmail = (payload: any) => ({
   subject: "Lembrete: anuidade prestes a vencer",
   html: Layout({
     title: "Lembrete de Anuidade",
-    children: Section({
+    children: Header({ title: "Sua anuidade está quase vencendo" }) + Section({
       children: `
-                ${Text(`Olá <strong>${payload.name || "membro"}</strong>,`)}
+                ${Text(`Olá ${payload.name || "membro"},`)}
                 ${Text(`A sua anuidade vence em ${payload.daysRemaining} dia(s). Para manter o acesso ativo, regularize atempadamente.`)}
                 ${Button({ label: "Regularizar Pagamento", url: payload.payLink })}
 `,
@@ -4660,9 +4083,9 @@ export const renderQuotaOverdueEmail = (payload: any) => ({
   subject: "Anuidade em atraso",
   html: Layout({
     title: "Anuidade em Atraso",
-    children: Section({
+    children: Header({ title: "Anuidade em atraso" }) + Section({
       children: `
-                ${Text(`Olá <strong>${payload.name || "membro"}</strong>,`)}
+                ${Text(`Olá ${payload.name || "membro"},`)}
                 ${Text("A sua anuidade encontra-se em atraso. Regularize para manter os benefícios de membro ativos.")}
                 ${Button({ label: "Regularizar Agora", url: payload.payLink })}
 `,
@@ -4682,17 +4105,18 @@ export const renderMembershipRevokedEmail = (payload: { name?: string | null; pa
   return {
     subject: isEn
       ? `${namePrefix}your place in the mission is still saved`
-      : `${namePrefix}sua vaga na missão ainda está guardada 🕊️`,
+      : `${namePrefix}sua vaga na missão ainda está guardada`,
     html: Layout({
       title: isEn ? 'We miss you' : 'Sentimos sua falta',
       locale,
-      children: Section({
-        children: `
+      children: `
                 ${Header({
         title: isEn ? 'We miss you' : 'Sentimos sua falta',
         subtitle: isEn ? 'Your place is still here' : 'Sua vaga continua aqui',
       })}
-                ${Text(`${isEn ? 'Hello' : 'Olá'} <strong>${greetingName}</strong>,`)}
+                ${Section({
+        children: `
+                ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
                 ${Text(
                   isEn
                     ? 'We noticed your membership was not renewed, so your member access is currently paused. But we want you to know: your place in this family is still saved. The message of Garabandal needs people like you — and it takes just one click to come back.'
@@ -4700,7 +4124,7 @@ export const renderMembershipRevokedEmail = (payload: { name?: string | null; pa
                 )}
                 ${payload.payLink ? Button({ label: isEn ? 'Reactivate My Membership' : 'Reativar Minha Anuidade', url: payload.payLink }) : ''}
 `,
-      }),
+      })}`,
     }),
   };
 };
@@ -4713,11 +4137,11 @@ export const renderMemberDiplomaEmail = (payload: MemberDiplomaInput) => {
     html: Layout({
       title: isEn ? "Member Certificate" : "Diploma de Membro",
       locale,
-      children: Section({
+      children: Header({ title: isEn ? "Your member certificate" : "O seu diploma de membro" }) + Section({
         children: `
-                ${Text(isEn ? `Hello <strong>${payload.memberName || "member"}</strong>,` : `Olá <strong>${payload.memberName || "membro"}</strong>,`)}
+                ${Text(isEn ? `Hello ${payload.memberName || "member"},` : `Olá ${payload.memberName || "membro"},`)}
                 ${Text(isEn ? "It is with honour that we send you, attached, your <strong>member certificate of the Apostolate of Garabandal</strong>. More than a document, it is a testament to your commitment to keeping Our Lady's message alive. Keep it with care." : "É com honra que enviamos, em anexo, o seu <strong>diploma de membro do Apostolado de Garabandal</strong>. Mais que um documento, ele é o testemunho do seu compromisso em manter viva a mensagem de Nossa Senhora. Guarde-o com carinho.")}
-                ${Text(isEn ? "May Our Lady bless you and keep you." : "Que Nossa Senhora o abençoe e o guarde.", "text-align:center;font-style:italic;margin-top:24px;color:" + COLORS.textLight)}
+                ${Text(isEn ? "May Our Lady bless you and keep you." : "Que Nossa Senhora o abençoe e o guarde.")}
 `,
       }),
     }),
@@ -4817,17 +4241,17 @@ export const renderAuctionAnnouncementEmail = (payload: AuctionAnnouncementInput
                     ${Text(t.greeting)}
                     ${Text(t.intro)}
                     ${payload.imageUrl
-            ? `<div style="margin:0 0 24px;border-radius:12px;overflow:hidden;border:1px solid ${COLORS.border};"><img src="${payload.imageUrl}" alt="${payload.itemTitle}" style="display:block;width:100%;height:auto;" /></div>`
+            ? Photo(payload.imageUrl, payload.itemTitle)
             : ""}
                     ${Card({
           children: `
                             ${InfoRow({ label: isEn ? "Piece" : "Peça", value: payload.itemTitle })}
-                            ${InfoRow({ label: t.startsAt, value: `<span style="color:${COLORS.primary};font-weight:bold;">${formatCurrency(priceCents / 100, "EUR", cur)}</span>` })}
+                            ${InfoRow({ label: t.startsAt, value: `<strong>${formatCurrency(priceCents / 100, "EUR", cur)}</strong>` })}
                             ${InfoRow({ label: t.ends, value: endsLabel, isLast: true })}
                         `,
         })}
                     ${Button({ label: t.cta, url: payload.itemUrl })}
-                    ${Text(t.footer, `text-align:center;font-size:12px;color:${COLORS.textLight};font-style:italic;`)}
+                    ${Note(t.footer)}
                 `,
       })}
 `,
@@ -4885,13 +4309,13 @@ export const renderAuctionOutbidEmail = (payload: AuctionOutbidInput) => {
           children: `
                             ${InfoRow({ label: t.item, value: payload.itemTitle })}
                             ${InfoRow({ label: t.yourBid, value: formatCurrency(payload.yourBid, "EUR", cur) })}
-                            ${InfoRow({ label: t.newHigh, value: `<span style="color:${COLORS.error};font-weight:bold;">${formatCurrency(payload.newBid, "EUR", cur)}</span>` })}
+                            ${InfoRow({ label: t.newHigh, value: `<strong>${formatCurrency(payload.newBid, "EUR", cur)}</strong>` })}
                             ${InfoRow({ label: t.minNow, value: formatCurrency(minNext, "EUR", cur), isLast: true })}
                         `,
         })}
                     ${Text(t.encourage)}
                     ${Button({ label: t.cta, url: payload.itemUrl })}
-                    ${Text(t.footer, `text-align:center;font-size:13px;color:${COLORS.textLight};font-style:italic;`)}
+                    ${Note(t.footer)}
                 `,
       })}
 `,
@@ -4911,23 +4335,19 @@ export const renderAuctionWinnerEmail = (payload: AuctionWinnerInput) => ({
     })}
             ${Section({
       children: `
-                    ${Text(`Olá <strong>${payload.winnerName || "vencedor"}</strong>,`)}
+                    ${Text(`Olá ${payload.winnerName || "vencedor"},`)}
                     ${Text(`O seu lance foi o vencedor no <strong>Leilão Solidário</strong>! A peça <strong>"${payload.itemTitle}"</strong> é sua.`)}
                     ${Card({
         children: `
                             ${InfoRow({ label: "Peça", value: payload.itemTitle })}
-                            ${InfoRow({ label: "Lance vencedor", value: `<span style="color:${COLORS.success};font-weight:bold;">${formatCurrency(payload.winningBid / 100)}</span>` })}
+                            ${InfoRow({ label: "Lance vencedor", value: `<strong>${formatCurrency(payload.winningBid / 100)}</strong>` })}
                             ${InfoRow({ label: "Prazo para pagamento", value: `${payload.paymentDeadlineHours}h a partir de agora`, isLast: true })}
                         `,
       })}
-                    <div style="background:${COLORS.primaryLight};border:1px solid ${COLORS.primary};border-radius:12px;padding:16px;margin-bottom:24px;">
-                        <strong style="color:${COLORS.primary};display:block;margin-bottom:4px;">Importante</strong>
-                        <span style="font-size:14px;color:${COLORS.text};">Tem <strong>${payload.paymentDeadlineHours} horas</strong> para completar o pagamento. Aceda à página do leilão para escolher o método de pagamento e fornecer a morada de envio.</span>
-                    </div>
+                    ${NotePanel(`Tem ${payload.paymentDeadlineHours} horas para pagar`, "Aceda à página do leilão para escolher o método de pagamento e fornecer a morada de envio.")}
                     ${Button({ label: "Pagar Agora", url: payload.itemUrl })}
-                    ${WhatsAppButton("pt")}
-                    ${Text(`Se precisar de ajuda com o pagamento, contacte-nos pelo ${contactWa} ou por ${contactMail}.`, `text-align:center;font-size:13px;color:${COLORS.textLight};`)}
-                    ${Text("Obrigado por participar no leilão solidário. A sua contribuição faz a diferença!", `text-align:center;font-size:13px;color:${COLORS.textLight};font-style:italic;`)}
+                    ${Note(`Se precisar de ajuda com o pagamento, contacte-nos pelo ${contactWa} ou por ${contactMail}.`)}
+                    ${Note("Obrigado por participar no leilão solidário. A sua contribuição faz a diferença!")}
                 `,
     })}
 `,
@@ -4977,18 +4397,18 @@ export const renderAuctionPaymentConfirmedEmail = (
     })}
             ${Section({
       children: `
-                    ${Text(`Olá <strong>${payload.winnerName || "vencedor"}</strong>,`)}
+                    ${Text(`Olá ${payload.winnerName || "vencedor"},`)}
                     ${Text(`Confirmamos a receção do seu pagamento para o <strong>Leilão Solidário</strong> da peça <strong>"${payload.itemTitle}"</strong>. O seu envio será preparado em breve.`)}
                     ${Card({
         children: `
                             ${InfoRow({ label: "Referência", value: payload.itemTitle })}
-                            ${InfoRow({ label: "Valor Pago", value: `<span style="color:${COLORS.success};font-weight:bold;">${formatCurrency(payload.winningBid / 100)}</span>` })}
+                            ${InfoRow({ label: "Valor Pago", value: `<strong>${formatCurrency(payload.winningBid / 100)}</strong>` })}
                             ${InfoRow({ label: "Data", value: formatDate(payload.paidAt) })}
                             ${payload.paymentReference ? InfoRow({ label: "Ref. Pagamento", value: payload.paymentReference }) : ""}
                             ${InfoRow({ label: "Método / Agente", value: payload.paymentMethod, isLast: true })}
                         `,
       })}
-                    ${Text("Em nome do Apostolado de Garabandal, agradecemos a sua generosa contribuição! Entraremos em contacto brevemente, ou receberá o tracking assim que for expedido.", `text-align:center;font-size:13px;color:${COLORS.textLight};font-style:italic;`)}
+                    ${Note("Em nome do Apostolado de Garabandal, agradecemos a sua generosa contribuição! Entraremos em contacto brevemente, ou receberá o tracking assim que for expedido.")}
                 `,
     })}
 `,
@@ -5046,7 +4466,7 @@ export const renderAuthMagicLinkEmail = (payload: { magicLink: string; locale?: 
           children: `
             ${Text(isEn ? 'Click the button below to sign in securely.' : 'Clique no botão abaixo para entrar em segurança.')}
             ${Button({ label: isEn ? 'Sign In' : 'Entrar na conta', url: payload.magicLink })}
-            ${Text(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se não solicitou este acesso, pode ignorar este email.', `font-size:13px;color:${COLORS.textLight};`)}
+            ${Note(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se não solicitou este acesso, pode ignorar este email.')}
           `,
         })}
       `,
@@ -5079,11 +4499,10 @@ export const renderMemberAreaMagicLinkEmail = (payload: {
         ${Header({
           title: isEn ? 'Your member area is ready' : 'A sua área de membro está pronta',
           subtitle: isEn ? 'A place of prayer, formation and membership' : 'Um lugar de oração, formação e vida de membro',
-          category: isEn ? 'Member Area' : 'Área de Membro',
         })}
         ${Section({
           children: `
-            ${Text(isEn ? `Hello <strong>${memberName}</strong>,` : `Olá <strong>${memberName}</strong>,`)}
+            ${Text(isEn ? `Hello ${memberName},` : `Olá ${memberName},`)}
             ${Text(isEn
               ? 'Your membership in the Apostolate of Garabandal is active. We prepared this secure access so you can enter your member area directly and begin using what is available to you.'
               : 'A sua adesão ao Apostolado de Garabandal está ativa. Preparamos este acesso seguro para que você possa entrar diretamente na sua área de membro e começar a usar o que está disponível para você.'
@@ -5100,14 +4519,14 @@ export const renderMemberAreaMagicLinkEmail = (payload: {
               : 'Pode acompanhar a Santa Missa transmitida de Garabandal, rezar novenas, acender uma vela pelas suas intenções, aceder a conteúdos e documentos exclusivos, e acompanhar os dados da sua adesão.'
             )}
             ${Button({ label: isEn ? 'Enter My Member Area' : 'Entrar na Minha Área de Membro', url: payload.magicLink })}
-            ${Text(isEn
+            ${Note(isEn
               ? 'This button is personal and secure. If it expires or does not open correctly, contact us and we will help you regain access.'
               : 'Este botão é pessoal e seguro. Se expirar ou não abrir corretamente, contacte-nos e ajudamos a recuperar o acesso.'
-            , `font-size:13px;color:${COLORS.textLight};text-align:center;`)}
+            )}
             ${Text(isEn
               ? 'May Our Lady of Garabandal accompany you in this mission of prayer.'
               : 'Que Nossa Senhora de Garabandal o acompanhe nesta missão de oração.'
-            , `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`)}
+            )}
           `,
         })}
       `,
@@ -5125,16 +4544,10 @@ export const renderAuthRecoveryEmail = (payload: {
   const isEn = locale === 'en';
   const codeBlock = payload.otpCode
     ? `
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0 0;">
-          <tr><td style="padding:0 0 14px;text-align:center;color:${COLORS.textLight};font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;">${isEn ? 'Or use the code' : 'Ou use o código'}</td></tr>
-          <tr>
-            <td style="padding:22px 16px;background:#eef3ff;border:2px solid ${COLORS.primary};border-radius:14px;text-align:center;">
-              <p style="margin:0 0 8px;font-size:13px;color:${COLORS.textLight};">${isEn ? 'Enter these 6 digits on the recovery screen' : 'Introduza estes 6 dígitos no ecrã de recuperação'}</p>
-              <p style="margin:0;font-size:34px;line-height:1.2;font-weight:900;letter-spacing:10px;color:${COLORS.text};font-family:'Courier New',monospace;">${escapeHtml(payload.otpCode)}</p>
-              ${payload.codeEntryLink ? `<p style="margin:16px 0 0;font-size:14px;"><a href="${escapeHtml(payload.codeEntryLink)}" style="color:${COLORS.primary};font-weight:800;text-decoration:underline;">${isEn ? 'Open the code screen' : 'Abrir o ecrã do código'}</a></p>` : ''}
-            </td>
-          </tr>
-        </table>
+        ${HeadingSmall(isEn ? 'Or use the code' : 'Ou use o código')}
+        ${Text(isEn ? 'Enter these 6 digits on the recovery screen.' : 'Introduza estes 6 dígitos no ecrã de recuperação.')}
+        ${Code(escapeHtml(payload.otpCode))}
+        ${payload.codeEntryLink ? Text(`<a href="${escapeHtml(payload.codeEntryLink)}" style="${LINK_STYLE}">${isEn ? 'Open the code screen' : 'Abrir o ecrã do código'}</a>`) : ''}
       `
     : '';
 
@@ -5154,7 +4567,7 @@ export const renderAuthRecoveryEmail = (payload: {
             ${Text(isEn ? 'The simplest option is the secure button below. It opens the screen where you create your new password.' : 'A opção mais simples é o botão seguro abaixo. Abre o ecrã onde cria a nova password.')}
             ${Button({ label: isEn ? 'Set New Password' : 'Definir nova password', url: payload.recoveryLink })}
             ${codeBlock}
-            ${Text(isEn ? 'The button and code are personal, work only once, and expire for your security. If you did not request this, ignore this email.' : 'O botão e o código são pessoais, funcionam apenas uma vez e expiram por segurança. Se não fez este pedido, ignore este email.', `font-size:13px;color:${COLORS.textLight};margin-top:24px;`)}
+            ${Note(isEn ? 'The button and code are personal, work only once, and expire for your security. If you did not request this, ignore this email.' : 'O botão e o código são pessoais, funcionam apenas uma vez e expiram por segurança. Se não fez este pedido, ignore este email.')}
           `,
         })}
       `,
@@ -5220,7 +4633,7 @@ export const renderBookingAccessLinkEmail = (payload: {
               directUrl: payload.directAccessLink,
               locale,
             })}
-            ${Text(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se não solicitou este acesso, pode ignorar este email.', `font-size:13px;color:${COLORS.textLight};`)}
+            ${Note(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se não solicitou este acesso, pode ignorar este email.')}
           `,
         })}
       `,
@@ -5244,7 +4657,6 @@ export const renderAdminBankTransferAlertEmail = (payload: {
       ${Header({
         title: 'Nova transferência bancária',
         subtitle: payload.pilgrimageName,
-        category: 'Admin',
       })}
       ${Section({
         children: `
@@ -5285,7 +4697,6 @@ export const renderVolunteerApplicationEmail = (payload: {
       ${Header({
         title: 'Nova candidatura de apoio ao peregrino',
         subtitle: 'Voluntariado em Garabandal',
-        category: 'Admin',
       })}
       ${Section({
         children: `
@@ -5353,7 +4764,7 @@ export const renderIntentionReportsAlertEmail = (payload: {
       title: "Denúncias no mural de intenções",
       preview: `${plural} para rever no painel de moderação.`,
       children: `
-        ${Header({ title: "Denúncias para rever", subtitle: plural, category: "Moderação" })}
+        ${Header({ title: "Denúncias para rever", subtitle: plural })}
         ${Section({
           children: `
             ${Text("Membros da app denunciaram intenções do mural. A App Store pede que as denúncias sejam revistas em 24 horas: confirme se a intenção viola as regras e decida no painel.")}
@@ -5389,14 +4800,8 @@ export const renderAuthCodeEmail = (payload: { otpCode: string; locale?: EmailLo
         })}
         ${Section({
           children: `
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 0;">
-              <tr>
-                <td style="padding:24px 16px;background:#F4F5F7;border-radius:14px;text-align:center;">
-                  <p style="margin:0;font-size:38px;line-height:1.2;font-weight:800;letter-spacing:12px;color:${COLORS.text};font-family:'Courier New',monospace;">${code}</p>
-                </td>
-              </tr>
-            </table>
-            ${Text(isEn ? 'The code works once and expires for your security. If you did not ask for it, ignore this email.' : 'O código funciona uma vez e expira por segurança. Se não o pediu, ignore este email.', `font-size:13px;color:${COLORS.textLight};margin-top:24px;`)}
+            ${Code(code)}
+            ${Note(isEn ? 'The code works once and expires for your security. If you did not ask for it, ignore this email.' : 'O código funciona uma vez e expira por segurança. Se não o pediu, ignore este email.')}
           `,
         })}
       `,
@@ -5443,14 +4848,7 @@ export type ClergyEmailInput = {
   parishName?: string | null;
 };
 
-const clergyList = (items: { title: string; body: string }[]) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;margin:8px 0 27px;">
-  ${items.map((item) => `
-  <tr><td style="padding:14px 0;border-top:1px solid ${COLORS.border};">
-    <div style="color:${COLORS.heading};font-family:${FONTS.sans};font-size:16px;line-height:23px;font-weight:700;">${item.title}</div>
-    <div style="margin-top:3px;color:${COLORS.textLight};font-family:${FONTS.sans};font-size:15px;line-height:23px;">${item.body}</div>
-  </td></tr>`).join("")}
-</table>`;
+const clergyList = TitledList;
 
 export const renderClergyEmail = (payload: ClergyEmailInput) => {
   const pt = payload.variant === "pt";
@@ -5477,7 +4875,7 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
       : { title: "Pedidos dos fiéis", body: "Os pedidos de oração da comunidade." },
     { title: "Ritual de Bênçãos", body: "Em letra grande." },
   ]);
-  const closing = Text("Que Nossa Senhora acompanhe o seu ministério.", `text-align:center;font-style:italic;margin-top:24px;color:${COLORS.textLight};`);
+  const closing = Text("Que Nossa Senhora acompanhe o seu ministério.");
   const page = (subject: string, title: string, preview: string, subtitle: string, body: string) => ({
     subject,
     html: Layout({
@@ -5506,10 +4904,10 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
             ${InfoRow({ label: "3", value: "Envie uma foto do celebret ou do cartão de clérigo.", isLast: true })}
           `,
         })}
-        ${Text(w(
+        ${Note(w(
           "Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo depois da decisão.",
           "Leva dois minutos. Confirmamos cada pedido com a diocese ou a paróquia, e a foto do documento é apagada logo a seguir à decisão.",
-        ), `font-size:14px;color:${COLORS.textLight};`)}
+        ))}
         ${doubts}`,
       );
     case "received":
@@ -5524,10 +4922,10 @@ export const renderClergyEmail = (payload: ClergyEmailInput) => {
           "Obrigado. Vamos confirmar seus dados com a diocese ou a paróquia, normalmente em até 48 horas. Assim que decidirmos, avisamos por aqui e na app.",
           "Obrigado. Vamos confirmar os seus dados com a diocese ou a paróquia, normalmente em 48 horas. Assim que decidirmos, avisamos por aqui e na app.",
         ))}
-        ${Text(w(
+        ${Note(w(
           "A foto do documento serve só para esta verificação e é apagada logo depois da decisão.",
           "A foto do documento serve só para esta verificação e é apagada logo a seguir à decisão.",
-        ), `font-size:14px;color:${COLORS.textLight};`)}`,
+        ))}`,
       );
     case "verified":
       return page(

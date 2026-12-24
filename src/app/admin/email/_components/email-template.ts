@@ -1,3 +1,4 @@
+import { EMAIL_FONT_STACK, EMAIL_THEME } from '../../../../lib/email/theme';
 import { EMAIL_FONT, inlineEmailStyles } from './email-html';
 
 /**
@@ -8,16 +9,13 @@ import { EMAIL_FONT, inlineEmailStyles } from './email-html';
  */
 
 const SITE = 'https://apostoladodegarabandal.com';
-const LOGO = `${SITE}/apple-touch-icon.png`;
+const LOGO = `${SITE}/images/app-icon-512.png`;
 const HANDWRITTEN = `${SITE}/images/assinatura-garabandal.png`;
 
-const INK = '#0f1b33';
-const TEXT = '#1b2a4a';
-const MUTED = '#5b6475';
-const GOLD = '#3563e9';
-// Azul um pouco mais escuro para texto e ligações sobre fundo branco.
-const GOLD_TEXT = '#2b51c7';
-const SERIF = "Georgia, 'Times New Roman', serif";
+const INK = EMAIL_THEME.ink;
+const TEXT = EMAIL_THEME.inkSoft;
+const MUTED = EMAIL_THEME.muted;
+const LINE = EMAIL_THEME.line;
 
 export type SignatureSettings = {
     enabled: boolean;
@@ -58,12 +56,12 @@ export function signatureHtml(sig: SignatureSettings, from: string | null, { log
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
         <tr>
           ${logo ? `<td valign="middle" style="padding:0 14px 0 0;">
-            <img src="${LOGO}" width="46" height="46" alt="Apostolado de Garabandal" style="display:block;width:46px;height:46px;border:0;border-radius:50%;" />
+            <img src="${LOGO}" width="46" height="46" alt="Apostolado de Garabandal" style="display:block;width:46px;height:46px;border:0;border-radius:10px;" />
           </td>` : ''}
-          <td valign="middle" style="padding:0 0 0 14px;border-left:2px solid ${GOLD};">
-            <div style="font-family:${SERIF};font-size:17px;line-height:1.25;color:${INK};font-weight:bold;">${esc(sig.name.trim())}</div>
-            ${sig.role.trim() ? `<div style="font-family:${EMAIL_FONT};font-size:12px;line-height:1.5;color:${GOLD_TEXT};letter-spacing:0.08em;text-transform:uppercase;font-weight:bold;padding-top:3px;">${esc(sig.role.trim())}</div>` : ''}
-            <div style="font-family:${EMAIL_FONT};font-size:12.5px;line-height:1.6;color:${MUTED};padding-top:5px;">${contacts}</div>
+          <td valign="middle" style="padding:0;">
+            <div style="font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:1.35;color:${INK};font-weight:600;">${esc(sig.name.trim())}</div>
+            ${sig.role.trim() ? `<div style="font-family:${EMAIL_FONT};font-size:13px;line-height:1.5;color:${MUTED};">${esc(sig.role.trim())}</div>` : ''}
+            <div style="font-family:${EMAIL_FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${contacts}</div>
           </td>
         </tr>
       </table>
@@ -85,7 +83,7 @@ const quoteBlock = (quote: string) =>
 
 /**
  * Junta texto + assinatura + mensagem original. Com `branded`, dentro do
- * cartão do Apostolado (logótipo, linha dourada e rodapé); sem ele, como um
+ * modelo do Apostolado (logótipo, texto e rodapé); sem ele, como um
  * email normal.
  */
 export function buildEmail({ body, quote, signature, from, branded }: {
@@ -115,22 +113,21 @@ export function buildEmail({ body, quote, signature, from, branded }: {
   }
 </style>
 </head>
-<body style="margin:0;padding:0;background:#f3f4f6;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f4f6;border-collapse:collapse;">
+<body style="margin:0;padding:0;background:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border-collapse:collapse;">
   <tr>
     <td align="center" class="mbx-outer" style="padding:28px 12px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:separate;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;">
-        <tr><td style="height:3px;line-height:3px;font-size:0;background:${GOLD};">&nbsp;</td></tr>
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:separate;">
         <tr>
-          <td class="mbx-pad" style="padding:22px 36px 18px;border-bottom:1px solid #f1f2f4;">
+          <td class="mbx-pad" style="padding:12px 32px 4px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
               <tr>
-                <td valign="middle" style="padding:0 12px 0 0;">
-                  <a href="${SITE}" style="text-decoration:none;"><img src="${LOGO}" width="38" height="38" alt="" style="display:block;width:38px;height:38px;border:0;border-radius:50%;" /></a>
+                <td valign="middle" style="padding:0 10px 0 0;">
+                  <a href="${SITE}" style="text-decoration:none;"><img src="${LOGO}" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;border-radius:8px;" /></a>
                 </td>
                 <td valign="middle" style="padding:0;">
                   <a href="${SITE}" style="text-decoration:none;">
-                    <div style="font-family:${SERIF};font-size:18px;line-height:1.2;color:${INK};font-weight:bold;">Apostolado de Garabandal</div>
+                    <div style="font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:22px;color:${INK};font-weight:600;">Apostolado de Garabandal</div>
                   </a>
                 </td>
               </tr>
@@ -138,13 +135,13 @@ export function buildEmail({ body, quote, signature, from, branded }: {
           </td>
         </tr>
         <tr>
-          <td class="mbx-pad" style="padding:30px 36px 34px;font-family:${EMAIL_FONT};font-size:15px;line-height:1.65;color:${TEXT};">
+          <td class="mbx-pad" style="padding:28px 32px 32px;font-family:${EMAIL_FONT};font-size:15px;line-height:1.65;color:${TEXT};">
             ${content}
           </td>
         </tr>
         <tr>
-          <td class="mbx-pad" style="padding:16px 36px 18px;background:#fafafa;border-top:1px solid #f1f2f4;font-family:${EMAIL_FONT};font-size:11.5px;line-height:1.6;color:#9ca3af;">
-            Apostolado de Garabandal &nbsp;·&nbsp; <a href="${SITE}" style="color:#9ca3af;text-decoration:underline;">apostoladodegarabandal.com</a>
+          <td class="mbx-pad" style="padding:0 32px 24px;">
+            <div style="border-top:1px solid ${LINE};padding-top:20px;font-family:${EMAIL_FONT_STACK};font-size:13px;line-height:21px;color:${MUTED};">Apostolado de Garabandal &nbsp;·&nbsp; <a href="${SITE}" style="color:${MUTED};text-decoration:underline;">apostoladodegarabandal.com</a></div>
           </td>
         </tr>
       </table>
