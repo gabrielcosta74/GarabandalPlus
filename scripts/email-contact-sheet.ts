@@ -15,7 +15,6 @@ async function main() {
   const out = resolve(process.argv[2] || 'emails/_contact-sheet');
   mkdirSync(out, { recursive: true });
   const r = await import('../src/lib/email-renderer');
-  const invite = await import('../src/lib/emails/early-access-invite');
   const APP = process.env.APP_URL!;
   const items: Array<{ id: string; label: string; group: string; html: string; subject: string }> = [];
 
@@ -73,12 +72,7 @@ async function main() {
   add('Transacionais', 'tx-plan', 'Pagamento parcelado', () => r.renderBookingPaymentPlanUpdatedEmail({ recipientName: 'Maria Silva', pilgrimageName: 'Caminho Mariano 2027', bookingUrl: `${APP}/b`, totalAmount: 2350, depositAmount: 500, depositPending: true, pilgrimCount: 1, installments: [{ date: '2027-02-15', amount: 925 }, { date: '2027-03-15', amount: 925 }], locale }));
   add('Transacionais', 'tx-factpt', 'Fatura', () => r.renderFactPtFiscalDocumentEmail({ recipientName: 'Maria Silva', documentLabel: 'Fatura-Recibo', documentNumber: 'FR 2026Q/12', sourceLabel: 'Quota de membro', sandbox: true, locale } as any));
   add('Transacionais', 'tx-donation-monthly', 'Doação mensal', () => r.renderDonationMonthlyEmail({ kind: 'started', donorName: 'Maria Silva', amount: 20, nextChargeOn: '2027-01-20', cardSuffix: '1234', manageUrl: `${APP}/d`, locale }));
-  add('Transacionais', 'tx-early-code', 'Acesso antecipado (código)', () => r.renderEarlyAccessCodeEmail({ name: 'Maria', pilgrimageUrl: `${APP}/p`, accessCode: 'MARIA27', unsubscribeUrl: `${APP}/cancelar-subscricao`, locale }));
-  add('Transacionais', 'tx-early-invite', 'Acesso antecipado (convite)', () => invite.renderEarlyAccessInviteEmail({ recipientName: 'Maria', unsubscribeUrl: `${APP}/cancelar-subscricao` }));
-  add('Transacionais', 'tx-member-link', 'Link da área de membro', () => r.renderMemberAreaMagicLinkEmail({ memberName: 'Maria Silva', memberNumber: 123, magicLink: `${APP}/m`, locale }));
   add('Transacionais', 'tx-diploma', 'Diploma', () => r.renderMemberDiplomaEmail({ memberName: 'Maria Silva', locale } as any));
-  add('Transacionais', 'tx-quota-warning', 'Aviso de anuidade', () => r.renderQuotaWarningEmail({ name: 'Maria', daysRemaining: 5, payLink: `${APP}/q` }));
-  add('Transacionais', 'tx-quota-overdue', 'Anuidade em atraso', () => r.renderQuotaOverdueEmail({ name: 'Maria', payLink: `${APP}/q` }));
   add('Transacionais', 'tx-abandon', 'Inscrição por concluir', () => r.renderAbandonmentRecoveryEmail({ name: 'Maria Silva', pilgrimageName: 'Caminho Mariano 2027', recoveryLink: `${APP}/r` } as any));
 
   const order = { orderRef: 'A123', buyerName: 'Maria Silva', buyerEmail: 'a@b.pt', subtotal: '30,00 €', shippingCost: '4,00 €', vat: '1,80 €', total: '34,00 €', totalAmount: 34, items: [{ name: 'Guia do Peregrino', qty: 1, unit_price: 12 }, { name: 'Diário de Conchita', qty: 1, unit_price: 18 }], hasDigital: true, downloadLinks: [{ name: 'Guia do Peregrino', url: `${APP}/x` }], shipping: true, claimUrl: `${APP}/c` };
@@ -96,7 +90,6 @@ async function main() {
   }
 
   add('Equipa', 'ad-membership', 'Novo membro', () => r.renderMembershipEmail({ kind: 'new', memberName: 'Maria Silva', memberEmail: 'a@b.pt', memberNumber: 123, amount: 25, paymentMethod: 'Cartão', paidAt: '2026-12-20', nextQuotaDate: '2027-12-20' }));
-  add('Equipa', 'ad-receipt', 'Comprovativo recebido', () => r.renderPaymentReceiptAdminNotification({ bookingId: 'abcdef123456', customerName: 'Maria Silva', customerEmail: 'a@b.pt', pilgrimageName: 'Caminho Mariano 2027', installmentLabel: 'Sinal', receiptUrl: `${APP}/c` } as any));
   add('Equipa', 'ad-booking', 'Nova inscrição', () => r.renderBookingAdminNotification({ bookingId: 'abc', pilgrimageName: 'Caminho Mariano 2027', customerName: 'Maria Silva', customerEmail: 'a@b.pt', numberOfPilgrims: 2, totalAmount: 4700, paymentMethod: 'Transferência' } as any));
   add('Equipa', 'ad-reports', 'Denúncias', () => r.renderIntentionReportsAlertEmail({ reportCount: 2, items: [{ intention: 'Texto de exemplo', hidden: true, reasons: ['spam'] }], adminUrl: `${APP}/admin` }));
   add('Equipa', 'ad-clergy', 'Pedido de padre', () => r.renderClergyTeamEmail({ stage: 'new', name: 'Pe. Pedro', clergyKind: 'priest', diocese: 'Lisboa', contact: 'a@b.pt', submittedAt: '2026-12-20T10:00:00Z', adminUrl: `${APP}/admin` }));

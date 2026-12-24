@@ -142,7 +142,6 @@ const platformNav: Array<{ view: View; label: string; href: string; icon: any }>
 
 const campaignTemplateOptions = [
   { key: 'pilgrimage_testimony', label: 'Peregrinação — testemunho' },
-  { key: 'pilgrimage_faq_objections', label: 'Peregrinação — dúvidas comuns' },
   { key: 'abandoned_registration_1', label: 'Inscrição abandonada — recuperação' },
   { key: 'abandoned_registration_faq', label: 'Inscrição abandonada — esclarecimento' },
   { key: 'abandoned_registration_final', label: 'Inscrição abandonada — último aviso' },
@@ -152,14 +151,11 @@ const campaignTemplateOptions = [
   { key: 'waitlist_book_recommendation', label: 'Lista de espera — livros oficiais' },
   { key: 'waitlist_mission_support', label: 'Lista de espera — apoiar a missão' },
   { key: 'waitlist_member_invitation', label: 'Lista de espera — convite para membro' },
-  { key: 'payment_support', label: 'Peregrinação — apoio ao pagamento' },
   { key: 'donation_thank_you', label: 'Doação — agradecimento' },
   { key: 'donation_thank_you_story', label: 'Doação — impacto' },
   { key: 'donor_to_member', label: 'Doador para membro' },
   { key: 'member_invitation', label: 'Convite para membro' },
-  { key: 'store_book_recommendation', label: 'Loja — livros oficiais' },
   { key: 'membership_renewal', label: 'Renovação de membro' },
-  { key: 'member_referral_activation', label: 'Membro — ativar partilha' },
   { key: 'referral_activation', label: 'Convites — ativar partilha' },
   { key: 'share_mission', label: 'Partilhar missão' },
   { key: 'referral_reward_inviter', label: 'Convites — recompensa para quem convidou' },
@@ -192,7 +188,7 @@ const marketingFlowPlan = [
     cadence: 'Sequência espaçada: convite inicial, testemunho/FAQ, último lembrete.',
     conditions: ['Contacto com interesse em peregrinação', 'Ainda sem reserva', 'has_availability', 'Lead score prioriza a fila'],
     conflict: 'Se a pessoa entrar em waitlist sem vagas, sai da copy de “garanta a vaga”.',
-    templates: ['pilgrimage_testimony', 'pilgrimage_faq_objections', 'abandoned_registration_1', 'abandoned_registration_faq', 'abandoned_registration_final'],
+    templates: ['pilgrimage_testimony', 'abandoned_registration_1', 'abandoned_registration_faq', 'abandoned_registration_final'],
   },
   {
     title: 'Doações e Casa de Acolhimento',
@@ -213,22 +209,13 @@ const marketingFlowPlan = [
     templates: ['donor_to_member', 'member_invitation', 'member_welcome', 'member_pray_intentions', 'member_novena_invite', 'member_learn_garabandal', 'membership_renewal'],
   },
   {
-    title: 'Loja e livros oficiais',
-    audience: 'Pessoas interessadas em Garabandal, membros, peregrinos e leads frios',
-    goal: 'Vender livros certos sem parecer publicidade genérica.',
-    cadence: 'Entra como conteúdo útil entre pedidos comerciais ou depois de interesse demonstrado.',
-    conditions: ['Produtos ativos', 'Imagem oficial do produto', 'Sem “membro” quando o objetivo é livro'],
-    conflict: 'Funciona como email de valor entre doação/membro/peregrinação para reduzir sensação de spam.',
-    templates: ['store_book_recommendation'],
-  },
-  {
     title: 'Comunidade e convites',
     audience: 'Membros e apoiantes com potencial de partilhar a missão',
     goal: 'Trazer familiares e amigos para a comunidade por convite responsável.',
     cadence: 'Depois de relação criada; nunca como primeiro contacto frio.',
     conditions: ['Membro ou apoiador envolvido', 'Tem link/contexto de partilha', 'Mensagem focada em missão, não pressão'],
     conflict: 'Não substitui emails transacionais nem emails de pagamento.',
-    templates: ['member_referral_activation', 'referral_activation', 'share_mission'],
+    templates: ['referral_activation', 'share_mission'],
   },
 ];
 

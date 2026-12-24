@@ -107,30 +107,6 @@ const samples: Array<any> = [
     pilgrimageImageUrl: octoberPilgrimage.imageUrl,
   },
   {
-    label: 'Waitlist more spots — November urgency PT-BR',
-    templateKey: 'waitlist_more_spots',
-    contact: { name: 'Mariana Oliveira', email: 'mariana@example.com', language: 'pt' },
-    pilgrimageName: 'Peregrinação a Garabandal — Caminho Ibérico — Novembro 2026',
-    pilgrimageUrl: `${APP_URL}/peregrinacoes/peregrinacao-iberico-novembro-2026`,
-    pilgrimageImageUrl: octoberPilgrimage.imageUrl,
-  },
-  {
-    label: 'Waitlist more spots — placeholder name PT-BR',
-    templateKey: 'waitlist_more_spots',
-    contact: { name: 'Peregrino (Rascunho)', email: 'placeholder@example.com', language: 'pt' },
-    pilgrimageName: 'Peregrinação a Garabandal — Caminho Ibérico — Novembro 2026',
-    pilgrimageUrl: `${APP_URL}/peregrinacoes/peregrinacao-iberico-novembro-2026`,
-    pilgrimageImageUrl: octoberPilgrimage.imageUrl,
-  },
-  {
-    label: 'EN: Waitlist more spots — November urgency',
-    templateKey: 'waitlist_more_spots',
-    contact: { name: 'Mary Thompson', email: 'mary@example.com', language: 'en' },
-    pilgrimageName: 'Garabandal Pilgrimage — Iberian Way — November 2026',
-    pilgrimageUrl: `${APP_URL}/en/pilgrimages/peregrinacao-iberico-novembro-2026`,
-    pilgrimageImageUrl: octoberPilgrimage.imageUrl,
-  },
-  {
     label: 'Waitlist nurture — story PT-BR',
     templateKey: 'waitlist_garabandal_story',
     contact: { name: 'Mariana Oliveira', email: 'mariana@example.com', language: 'pt' },
@@ -161,12 +137,6 @@ const samples: Array<any> = [
     label: 'Member invitation — no product card',
     templateKey: 'member_invitation',
     contact: { name: 'Clara Almeida', email: 'clara@example.com', language: 'pt' },
-  },
-  {
-    label: 'Store book recommendation — official products',
-    templateKey: 'store_book_recommendation',
-    contact: { name: 'Clara Almeida', email: 'clara@example.com', language: 'pt' },
-    products: officialProducts,
   },
   {
     label: 'Donation impact — richer story',
@@ -213,12 +183,6 @@ const samples: Array<any> = [
     label: 'EN: Donor to member',
     templateKey: 'donor_to_member',
     contact: { name: 'John Smith', email: 'john@example.com', language: 'en' },
-  },
-  {
-    label: 'EN: Store book recommendation',
-    templateKey: 'store_book_recommendation',
-    contact: { name: 'John Smith', email: 'john@example.com', language: 'en' },
-    products: officialProductsEn,
   },
   {
     label: 'EN: Donation impact',

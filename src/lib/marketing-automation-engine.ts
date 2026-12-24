@@ -745,7 +745,7 @@ export const processMarketingEnrollment = async (supabase: any, enrollment: any)
 // Os emails de referral levavam à página genérica /member. Com o código do próprio
 // membro, o botão abre o convite pessoal (/convite/<código>), que é o que a pessoa
 // vai partilhar.
-const REFERRAL_TEMPLATES = new Set(['referral_activation', 'share_mission', 'member_referral_activation']);
+const REFERRAL_TEMPLATES = new Set(['referral_activation', 'share_mission',]);
 
 async function getMemberReferralContext(supabase: any, email: string | null | undefined) {
   if (!email) return {};

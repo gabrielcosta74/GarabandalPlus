@@ -17,8 +17,6 @@ import {
   renderAbandonmentRecoveryEmail,
   renderBookingConfirmationEmail,
   renderDonationNotification,
-  renderQuotaWarningEmail,
-  renderQuotaOverdueEmail,
   renderMembershipRevokedEmail,
   renderWelcomeEmail,
   renderAuctionOutbidEmail,
@@ -30,7 +28,6 @@ import {
   renderAuthMagicLinkEmail,
   renderAuthRecoveryEmail,
   renderBookingAccessLinkEmail,
-  renderAdminBankTransferAlertEmail,
   renderVolunteerApplicationEmail,
   renderIntentionReportsAlertEmail,
   renderClergyEmail,
@@ -44,7 +41,6 @@ import {
   DonationMonthlyEmailInput,
   QuotaReminderInput,
   PilgrimagePaymentReminderInput,
-  FactPtFiscalDocumentRendererInput,
   StoreItem,
   GeneralLeadInput,
   AbandonmentRecoveryInput,
@@ -100,7 +96,6 @@ export {
   renderAuthMagicLinkEmail,
   renderAuthRecoveryEmail,
   renderBookingAccessLinkEmail,
-  renderAdminBankTransferAlertEmail,
   renderVolunteerApplicationEmail,
 } from './email-renderer';
 
@@ -542,18 +537,6 @@ export const sendDonationNotification = async (payload: DonationNotificationInpu
   });
 };
 
-export const sendQuotaWarningEmail = async (payload: { name: string; email: string; daysRemaining: number; payLink: string }) => {
-  if (!resendClient) return false;
-  const content = renderQuotaWarningEmail(payload);
-  return deliver({ from: notifyFrom, to: [payload.email], subject: content.subject, html: content.html });
-};
-
-export const sendQuotaOverdueEmail = async (payload: { name: string; email: string; payLink: string }) => {
-  if (!resendClient) return false;
-  const content = renderQuotaOverdueEmail(payload);
-  return deliver({ from: notifyFrom, to: [payload.email], subject: content.subject, html: content.html });
-};
-
 export const sendMembershipRevokedEmail = async (payload: { name: string; email: string; payLink: string; locale?: 'pt' | 'en' }) => {
   if (!resendClient) return false;
   const content = renderMembershipRevokedEmail(payload);
@@ -754,35 +737,6 @@ export const sendBookingAdminNotification = async (payload: BookingAdminNotifica
   }
 
   const content = renderBookingAdminNotification(payload);
-  return deliver({
-    from: notifyFrom,
-    to: [notifyTo],
-    subject: content.subject,
-    html: content.html,
-  });
-};
-
-// ─── Admin Bank Transfer Alert ────────────────────────────────────────────────
-
-export interface AdminBankTransferAlertInput {
-  bookingId: string;
-  customerName: string;
-  customerEmail: string;
-  pilgrimageName: string;
-  totalAmount: number;
-  numberOfPilgrims: number;
-  bookingDate: string;
-}
-
-export const sendAdminBankTransferAlert = async (payload: AdminBankTransferAlertInput) => {
-  if (!resendClient) {
-    console.warn('Resend nao configurado. Ignorar envio de email.');
-    return false;
-  }
-
-  const adminUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://apostoladodegarabandal.com'}/admin/peregrinacoes`;
-  const content = renderAdminBankTransferAlertEmail({ ...payload, adminUrl });
-
   return deliver({
     from: notifyFrom,
     to: [notifyTo],

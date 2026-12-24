@@ -1,7 +1,7 @@
 /** Família: acesso, códigos, faturas, leilão, padres e avisos internos. Simples, sem fotografias. */
 import { Button, Card, Code, Header, HeadingSmall, InfoRow, Layout, LINK_STYLE, Note, NotePanel, Photo, Section, Text, TitledList, WhatsAppButton, contactMail, contactWa, escapeHtml } from './ui';
 import { APP_URL } from '../config';
-import type { MembershipNotificationInput, EmailLocale, FactPtFiscalDocumentRendererInput, GeneralLeadInput, BookingAdminNotificationInput, PaymentReceiptAdminNotificationInput, AuctionOutbidInput, AuctionWinnerInput, AuctionAdminNotificationInput, AuctionPaymentConfirmedInput, AuctionAnnouncementInput, ClergyEmailInput } from './types';
+import type { MembershipNotificationInput, EmailLocale, FactPtFiscalDocumentRendererInput, GeneralLeadInput, BookingAdminNotificationInput, AuctionOutbidInput, AuctionWinnerInput, AuctionAdminNotificationInput, AuctionPaymentConfirmedInput, AuctionAnnouncementInput, ClergyEmailInput } from './types';
 import { COLORS, formatCurrency, formatDate } from './helpers';
 
 export const renderMembershipEmail = (payload: MembershipNotificationInput) => {
@@ -138,41 +138,6 @@ export const renderFactPtFiscalDocumentEmail = (
           `,
         })}
       `,
-    }),
-  };
-};
-
-export const renderPaymentReceiptAdminNotification = (
-  payload: PaymentReceiptAdminNotificationInput,
-) => {
-  return {
-    subject: `Novo Comprovativo Recebido: ${payload.pilgrimageName}`,
-    html: Layout({
-      title: "Novo Comprovativo de Pagamento",
-      preview: "Foi recebido um novo comprovativo para validação.",
-      children: `
-                ${Header({
-        title: "Comprovativo de Transferência",
-        subtitle: payload.pilgrimageName,
-      })}
-                ${Section({
-        children: `
-                        ${Text("Foi enviado um novo comprovativo de transferência bancária que necessita de validação.")}
-                        ${Card({
-          children: `
-                                ${InfoRow({ label: "Reserva", value: `Ref. ${payload.bookingId.slice(0, 8).toUpperCase()}` })}
-                                ${InfoRow({ label: "Titular", value: payload.customerName })}
-                                ${InfoRow({ label: "Email", value: payload.customerEmail })}
-                                ${InfoRow({ label: "Referente a", value: payload.installmentLabel, isLast: true })}
-                            `,
-        })}
-                        ${Text("Pode consultar e validar o comprovativo no painel de administração.")}
-                        ${Button({ label: "Verificar nas Reservas", url: `${APP_URL}/admin/peregrinacoes` })}
-                        ${Text("O comprovativo também está referenciado a este email (link direto abaixo).")}
-                        ${Text(`<a href="${payload.receiptUrl}" style="${LINK_STYLE}">Ver ficheiro do comprovativo</a>`)}
-                    `,
-      })}
-            `,
     }),
   };
 };
@@ -504,66 +469,6 @@ export const renderAuthMagicLinkEmail = (payload: { magicLink: string; locale?: 
   };
 };
 
-export const renderMemberAreaMagicLinkEmail = (payload: {
-  memberName?: string | null;
-  memberNumber?: number | string | null;
-  magicLink: string;
-  locale?: EmailLocale;
-}) => {
-  const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
-  const isEn = locale === 'en';
-  const memberName = payload.memberName?.trim() || (isEn ? 'member' : 'membro');
-  const firstName = memberName.split(/\s+/)[0] || memberName;
-
-  return {
-    subject: isEn
-      ? `${firstName}, enter your member area`
-      : `${firstName}, aceda à sua área de membro`,
-    html: Layout({
-      title: isEn ? 'Member Area Access' : 'Acesso à Área de Membro',
-      preview: isEn
-        ? 'Use this secure button to enter your member area directly.'
-        : 'Use este botão seguro para entrar diretamente na sua área de membro.',
-      locale,
-      children: `
-        ${Header({
-          title: isEn ? 'Your member area is ready' : 'A sua área de membro está pronta',
-          subtitle: isEn ? 'A place of prayer, formation and membership' : 'Um lugar de oração, formação e vida de membro',
-        })}
-        ${Section({
-          children: `
-            ${Text(isEn ? `Hello ${memberName},` : `Olá ${memberName},`)}
-            ${Text(isEn
-              ? 'Your membership in the Apostolate of Garabandal is active. We prepared this secure access so you can enter your member area directly and begin using what is available to you.'
-              : 'A sua adesão ao Apostolado de Garabandal está ativa. Preparamos este acesso seguro para que você possa entrar diretamente na sua área de membro e começar a usar o que está disponível para você.'
-            )}
-            ${Card({
-              children: `
-                ${InfoRow({ label: isEn ? 'Member' : 'Membro', value: memberName })}
-                ${InfoRow({ label: isEn ? 'Member No.' : 'Nº de Membro', value: payload.memberNumber || '-', isLast: true })}
-              `,
-            })}
-            ${HeadingSmall(isEn ? 'Inside your member area' : 'Na sua área de membro')}
-            ${Text(isEn
-              ? 'You can watch the Holy Mass streamed from Garabandal, pray novenas and share your intentions in the Garabandal+ app, access exclusive formation content and documents, and follow your membership details.'
-              : 'Pode acompanhar a Santa Missa transmitida de Garabandal, rezar novenas e entregar suas intenções no app Garabandal+, aceder a conteúdos e documentos exclusivos, e acompanhar os dados da sua adesão.'
-            )}
-            ${Button({ label: isEn ? 'Enter My Member Area' : 'Entrar na Minha Área de Membro', url: payload.magicLink })}
-            ${Note(isEn
-              ? 'This button is personal and secure. If it expires or does not open correctly, contact us and we will help you regain access.'
-              : 'Este botão é pessoal e seguro. Se expirar ou não abrir corretamente, contacte-nos e ajudamos a recuperar o acesso.'
-            )}
-            ${Text(isEn
-              ? 'May Our Lady of Garabandal accompany you in this mission of prayer.'
-              : 'Que Nossa Senhora de Garabandal o acompanhe nesta missão de oração.'
-            )}
-          `,
-        })}
-      `,
-    }),
-  };
-};
-
 export const renderAuthRecoveryEmail = (payload: {
   recoveryLink: string;
   codeEntryLink?: string | null;
@@ -615,42 +520,6 @@ export const renderAuthRecoveryEmail = (payload: {
     ].filter((line): line is string => line !== null).join('\n'),
   };
 };
-
-export const renderAdminBankTransferAlertEmail = (payload: {
-  customerName: string;
-  customerEmail: string;
-  pilgrimageName: string;
-  totalAmount: number;
-  numberOfPilgrims: number;
-  adminUrl: string;
-}) => ({
-  subject: `Nova transferência bancária — ${payload.customerName} (${payload.pilgrimageName})`,
-  html: Layout({
-    title: 'Nova Transferência Bancária',
-    preview: 'Uma inscrição foi feita por transferência bancária e precisa de validação manual.',
-    children: `
-      ${Header({
-        title: 'Nova transferência bancária',
-        subtitle: payload.pilgrimageName,
-      })}
-      ${Section({
-        children: `
-          ${Text('Um peregrino efetuou uma inscrição via <strong>transferência bancária</strong>. Verifique se o dinheiro entrou na conta e confirme o pagamento manualmente no painel.')}
-          ${Card({
-            children: `
-              ${InfoRow({ label: 'Peregrino', value: payload.customerName })}
-              ${InfoRow({ label: 'Email', value: payload.customerEmail })}
-              ${InfoRow({ label: 'Peregrinação', value: payload.pilgrimageName })}
-              ${InfoRow({ label: 'N.º Peregrinos', value: payload.numberOfPilgrims })}
-              ${InfoRow({ label: 'Valor Total', value: formatCurrency(payload.totalAmount), isLast: true })}
-            `,
-          })}
-          ${Button({ label: 'Ir para o Painel de Admin', url: payload.adminUrl })}
-        `,
-      })}
-    `,
-  }),
-});
 
 export const renderVolunteerApplicationEmail = (payload: {
   memberName?: string | null;

@@ -23,14 +23,6 @@ export const formatDate = (value?: string | null, locale: EmailLocale = "pt") =>
   return parsed.toLocaleDateString(locale === "en" ? "en-GB" : "pt-PT");
 };
 
-export const benefitChecklist = List;
-
-export const emailNotePanel = NotePanel;
-
-export const emailSteps = Steps;
-
-export const emailFeatureBlock = Feature;
-
 export const supportSentence = (locale: EmailLocale) =>
   locale === 'en'
     ? `If you need help before deciding, message us on ${contactWa} or email ${contactMail}.`

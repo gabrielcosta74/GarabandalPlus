@@ -8,7 +8,7 @@ import { marketingUrl } from './helpers';
 import { emailPhoto } from './photos';
 import { pilgrimageTemplates, pilgrimageTemplatesEn } from './pilgrimages';
 import { memberTemplates, memberTemplatesEn } from './members';
-import { ProductCard, PromoProductCard, WAITLIST_RECOMMENDED_PRODUCTS, donationStoreTemplates, donationStoreTemplatesEn } from './donations-store';
+import { ProductCard, WAITLIST_RECOMMENDED_PRODUCTS, donationStoreTemplates, donationStoreTemplatesEn } from './donations-store';
 import { NewsletterArticleCard, editorialTemplates, editorialTemplatesEn } from './editorial';
 
 const localizeMarketingUrl = (url: string, locale: EmailLocale) => {
@@ -137,7 +137,7 @@ export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) =>
   }
   // For pilgrimage-recommendation emails, adapt the main CTA to the pilgrimage state:
   // when the pilgrimage is on a waiting list, invite the reader to join the list.
-  const RECOMMENDATION_KEYS = new Set(['pilgrimage_testimony', 'pilgrimage_faq_objections']);
+  const RECOMMENDATION_KEYS = new Set(['pilgrimage_testimony',]);
   const ctaLabel =
     RECOMMENDATION_KEYS.has(baseTemplate.key) && payload.pilgrimageStatus === 'waitlist'
       ? (locale === 'en' ? 'Join the Waiting List' : 'Entrar na Lista de Espera')
@@ -149,7 +149,7 @@ export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) =>
   const productItems =
     Array.isArray(payload.products) && payload.products.length
       ? payload.products
-      : baseTemplate.key === 'waitlist_book_recommendation' || baseTemplate.key === 'store_book_flash_sale'
+      : baseTemplate.key === 'waitlist_book_recommendation'
         ? WAITLIST_RECOMMENDED_PRODUCTS
       : payload.productTitle || payload.productUrl
         ? [{
@@ -162,7 +162,7 @@ export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) =>
   const productCard =
     baseTemplate.category === 'Loja'
       ? productItems
-          .map((product) => (baseTemplate.key === 'store_book_flash_sale' ? PromoProductCard : ProductCard)({
+          .map((product) => ProductCard({
             title: product.title || null,
             price: product.price || null,
             imageUrl: product.imageUrl || null,
@@ -215,34 +215,20 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
   marian_2027_journey: pilgrimageTemplates.marian_2027_journey,
   marian_2027_practical: pilgrimageTemplates.marian_2027_practical,
   pilgrimage_testimony: pilgrimageTemplates.pilgrimage_testimony,
-  pilgrimage_faq_objections: pilgrimageTemplates.pilgrimage_faq_objections,
-  italy_medjugorje_launch: pilgrimageTemplates.italy_medjugorje_launch,
-  italy_medjugorje_story: pilgrimageTemplates.italy_medjugorje_story,
-  italy_medjugorje_value: pilgrimageTemplates.italy_medjugorje_value,
-  italy_medjugorje_more_spots: pilgrimageTemplates.italy_medjugorje_more_spots,
-  italy_medjugorje_sold_out: pilgrimageTemplates.italy_medjugorje_sold_out,
-  italy_medjugorje_last_call: pilgrimageTemplates.italy_medjugorje_last_call,
   abandoned_registration_1: pilgrimageTemplates.abandoned_registration_1,
   abandoned_registration_faq: pilgrimageTemplates.abandoned_registration_faq,
   abandoned_registration_final: pilgrimageTemplates.abandoned_registration_final,
   waitlist_welcome: pilgrimageTemplates.waitlist_welcome,
   waitlist_open_spot: pilgrimageTemplates.waitlist_open_spot,
-  waitlist_more_spots: pilgrimageTemplates.waitlist_more_spots,
   waitlist_garabandal_story: editorialTemplates.waitlist_garabandal_story,
   waitlist_book_recommendation: donationStoreTemplates.waitlist_book_recommendation,
   waitlist_mission_support: donationStoreTemplates.waitlist_mission_support,
   waitlist_member_invitation: memberTemplates.waitlist_member_invitation,
-  payment_support: pilgrimageTemplates.payment_support,
   donation_thank_you: donationStoreTemplates.donation_thank_you,
   donation_thank_you_story: donationStoreTemplates.donation_thank_you_story,
   donor_to_member: memberTemplates.donor_to_member,
   member_invitation: memberTemplates.member_invitation,
-  store_book_recommendation: donationStoreTemplates.store_book_recommendation,
-  store_book_flash_sale: donationStoreTemplates.store_book_flash_sale,
-  lead_to_member_welcome: memberTemplates.lead_to_member_welcome,
-  lead_to_member_followup: memberTemplates.lead_to_member_followup,
   membership_renewal: memberTemplates.membership_renewal,
-  member_referral_activation: memberTemplates.member_referral_activation,
   referral_activation: memberTemplates.referral_activation,
   share_mission: memberTemplates.share_mission,
   referral_reward_inviter: memberTemplates.referral_reward_inviter,

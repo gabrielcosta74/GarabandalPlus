@@ -30,7 +30,7 @@ describe('marketing UTM attribution', () => {
 
   it('does not tag external links (WhatsApp)', () => {
     const { html } = renderMarketingTemplateEmail({
-      templateKey: 'waitlist_more_spots',
+      templateKey: 'waitlist_open_spot',
       name: 'Maria Silva',
       language: 'pt',
     });

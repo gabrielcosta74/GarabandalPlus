@@ -1,8 +1,8 @@
 /** Família: doações e loja. */
-import { Button, Card, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, List, MediaRow, Note, Photo, PhotoPair, Section, SignedNote, Text, TitledList, escapeHtml } from './ui';
+import { Button, Card, Header, HeadingSmall, InfoRow, Layout, LINK_STYLE, List, MediaRow, Note, Photo, PhotoPair, Section, SignedNote, Text, TitledList, escapeHtml } from './ui';
 import { APP_URL } from '../config';
 import { buildProductPath } from '../slug';
-import { applyStoreBookPromo, getStoreBookPromoRemainingMs, STORE_BOOK_PROMO } from '../store-promo';
+import { applyStoreBookPromo, } from '../store-promo';
 import type { EmailLocale, DonationReceiptInput, DonationMonthlyEmailInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateProduct, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
 import { COLORS, formatCurrency, formatDate, marketingUrl } from './helpers';
 import { emailPhoto, type EmailPhotoName } from './photos';
@@ -96,24 +96,6 @@ const FeaturedBook = (product: MarketingTemplateProduct, locale: EmailLocale, pr
 </table>`;
 };
 
-/** Os outros livros, dois por linha, como numa estante. */
-const BookShelf = (products: MarketingTemplateProduct[], locale: EmailLocale, priceOf: PriceOf, linkLabel?: string) => {
-  const cell = (product: MarketingTemplateProduct | undefined, pad: string) => {
-    if (!product) return `<td width="50%" style="width:50%;padding:${pad};">&nbsp;</td>`;
-    const info = bookInfo(product);
-    const price = priceOf(product);
-    return `<td width="50%" valign="top" style="width:50%;padding:${pad};">
-      ${CoverFrame(product, 152, 196)}
-      <p class="ink" style="margin:14px 0 0;${FONT}font-size:16px;line-height:22px;font-weight:600;letter-spacing:-0.2px;color:${T.ink};">${info.title}</p>
-      ${price ? `<p style="margin:4px 0 0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${price}</p>` : ''}
-      <p style="margin:6px 0 0;${FONT}font-size:15px;line-height:22px;"><a href="${escapeHtml(product.url || '')}" style="${LINK_STYLE}">${linkLabel || (locale === 'en' ? 'See the book' : 'Ver o livro')}</a></p>
-    </td>`;
-  };
-  let rows = '';
-  for (let i = 0; i < products.length; i += 2) rows += `<tr>${cell(products[i], '0 8px 26px 0')}${cell(products[i + 1], '0 0 26px 8px')}</tr>`;
-  return rows ? `<table ${TABLE} style="margin:12px 0 0;">${rows}</table>` : '';
-};
-
 /** Capa pequena à esquerda, o que é o livro à direita. */
 const BookRow = (product: MarketingTemplateProduct, locale: EmailLocale, priceOf: PriceOf) => {
   const info = bookInfo(product);
@@ -169,40 +151,11 @@ const parseEuroPrice = (value?: string | null) => {
 const formatPromoEuro = (value: number, locale: EmailLocale) =>
   formatCurrency(value, 'EUR', locale).replace(/\s+/g, ' ');
 
-const storeBookPromoCountdownBlock = (locale: EmailLocale) => {
-  const remainingMs = getStoreBookPromoRemainingMs();
-  const totalMinutes = Math.max(0, Math.floor(remainingMs / 60000));
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const label = locale === 'en'
-    ? 'Offer ends at midnight in Brazil'
-    : 'A campanha termina à meia-noite no Brasil';
-  const urgency = locale === 'en'
-    ? (hours > 0 ? `Only ${hours}h ${String(minutes).padStart(2, '0')}min left` : 'Less than 1 hour left')
-    : (hours > 0 ? `Faltam só ${hours}h ${String(minutes).padStart(2, '0')}min` : 'Falta menos de 1 hora');
-
-  return Highlight({
-    value: urgency,
-    text: `${label}. ${locale === 'en' ? 'After that, prices return to normal.' : 'Depois disso, os preços voltam ao normal.'}`,
-  });
-};
-
 const promoPrice = (locale: EmailLocale): PriceOf => ({ title, price, label }) => {
   const parsedPrice = parseEuroPrice(price);
   const promo = parsedPrice === null ? null : applyStoreBookPromo(parsedPrice, { name: title, category: `${label || ''} livro` });
   if (!promo?.active) return plainPrice(locale)({ price });
   return `<span style="color:${COLORS.heading};font-weight:600;white-space:nowrap;">${formatPromoEuro(promo.discountedPrice, locale)}</span>&nbsp; <span style="color:${COLORS.textLight};font-weight:400;text-decoration:line-through;white-space:nowrap;">${formatPromoEuro(promo.originalPrice, locale)}</span>`;
-};
-
-export const PromoProductCard = ({ locale = "pt", ...product }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
-  if (!product.title || !product.url) return "";
-  return MediaRow({
-    image: product.imageUrl,
-    title: product.title,
-    body: promoPrice(locale)(product) || undefined,
-    url: product.url,
-    linkLabel: locale === "en" ? "Buy today" : "Comprar hoje",
-  });
 };
 
 type MarketingBody = NonNullable<MarketingTemplateDefinition['customHtml']>;
@@ -286,26 +239,6 @@ const waitlistMissionBody: MarketingBody = ({ locale, payload, title, ctaLabel, 
     ` })}`;
 };
 
-const bookRecommendationBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
-  const isEn = locale === 'en';
-  const name = firstNameOf(payload.name);
-  const [main, ...others] = booksFor(payload, locale);
-  const priceOf = plainPrice(locale);
-  return `
-    ${Header({ title })}
-    ${Section({ children: `
-      ${Text(isEn
-        ? withDear(name, `if Garabandal has spoken to your heart, a good book helps you go deeper, at your own pace.`)
-        : withName(name, 'se Garabandal tem falado ao seu coração, um bom livro ajuda a ir mais fundo, com calma.'))}
-      ${FeaturedBook(main, locale, priceOf)}
-      ${others.length ? `${HeadingSmall(isEn ? 'Also in the store' : 'Também na loja')}${BookShelf(others, locale, priceOf)}` : ''}
-      ${Button({ label: ctaLabel, url: ctaUrl })}
-      ${Note(isEn
-        ? 'Digital books are ready to read as soon as you pay. Every purchase also supports the mission of the Apostolate.'
-        : 'Os livros digitais ficam disponíveis logo após o pagamento. Cada compra também apoia a missão do Apostolado.')}
-    ` })}`;
-};
-
 /** Para quem espera uma vaga: o guia da viagem primeiro, os outros como lista de leitura. */
 const waitlistBooksBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
   const isEn = locale === 'en';
@@ -326,29 +259,6 @@ const waitlistBooksBody: MarketingBody = ({ locale, payload, title, ctaLabel, ct
       ${others.map((book) => BookRow(book, locale, priceOf)).join('')}` : ''}
       ${Button({ label: ctaLabel, url: ctaUrl })}
       ${Note(isEn ? 'Not sure which one to choose? Message us on WhatsApp.' : 'Não sabe qual escolher? Fale conosco pelo WhatsApp.')}
-    ` })}`;
-};
-
-const bookFlashSaleBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
-  const isEn = locale === 'en';
-  const name = firstNameOf(payload.name);
-  const discount = `${Math.round(STORE_BOOK_PROMO.discountRate * 100)}%`;
-  const [main, ...others] = booksFor(payload, locale);
-  const priceOf = promoPrice(locale);
-  const linkLabel = isEn ? 'Buy today' : 'Comprar hoje';
-  return `
-    ${Header({ title, ...photoHeader('meninas', locale) })}
-    ${Section({ children: `
-      ${Text(isEn
-        ? withDear(name, `today is the day of the first apparition of Our Lady in Garabandal. To mark it, all our Garabandal books are <strong>${discount} off, today only</strong>.`)
-        : withName(name, `hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, todos os livros de Garabandal estão com <strong>${discount} de desconto, só hoje</strong>.`))}
-      ${storeBookPromoCountdownBlock(locale)}
-      ${Button({ label: ctaLabel, url: ctaUrl, size: 'lg' })}
-      ${FeaturedBook(main, locale, priceOf, linkLabel)}
-      ${BookShelf(others, locale, priceOf, linkLabel)}
-      ${Note(isEn
-        ? 'Digital books are ready to read as soon as you pay. Every purchase also supports the mission of the Apostolate.'
-        : 'Os livros digitais ficam disponíveis logo após o pagamento. Cada compra também apoia a missão do Apostolado.')}
     ` })}`;
 };
 
@@ -942,45 +852,6 @@ export const donationStoreTemplates = {
       'Se desejar continuar apoiando esta missão — sabendo que cada contribuição tem um impacto real e concreto — deixamos abaixo uma forma simples e segura de fazer isso. Deus lhe pague.',
     ],
   },
-  store_book_recommendation: {
-    key: 'store_book_recommendation',
-    name: 'Livro recomendado',
-    category: 'Loja',
-    goal: 'Recomendar livro ou produto relevante sem misturar com convite de membro.',
-    defaultSubject: '{{first_name}}, livros oficiais para aprofundar Garabandal',
-    previewText: 'Produtos ativos da Loja oficial para ler, rezar e compartilhar em família.',
-    ctaLabel: 'Ver Loja Oficial',
-    ctaUrl: (payload) => payload.productUrl || marketingUrl('/loja', payload),
-    title: 'Livros oficiais de Garabandal',
-    subtitle: 'Recomendação da Loja',
-    requiredVariables: ['name', 'product_title', 'product_url'],
-    customHtml: bookRecommendationBody,
-    paragraphs: [
-      '{{greeting}},',
-      'Se deseja continuar a conhecer a mensagem de Garabandal com calma, um bom livro pode ajudar a rezar, compreender o contexto e voltar ao essencial sem pressa.',
-      'Escolhemos esta recomendação para pessoas que já demonstraram interesse por Garabandal e talvez procurem um próximo passo concreto em casa.',
-    ],
-  },
-  store_book_flash_sale: {
-    key: 'store_book_flash_sale',
-    name: 'Campanha livros — 15% só hoje',
-    category: 'Loja',
-    goal: 'Criar urgência para compra de livros na campanha especial de um dia.',
-    defaultSubject: '{{first_name}}, só hoje: 15% nos livros de Garabandal',
-    previewText: 'A campanha especial termina à meia-noite no Brasil. Depois os preços voltam ao normal.',
-    ctaLabel: 'Comprar com 15% Agora',
-    ctaUrl: (payload) => payload.productUrl || marketingUrl('/loja', payload),
-    title: 'Só hoje: 15% nos livros oficiais',
-    subtitle: 'Campanha especial no dia da primeira aparição de Nossa Senhora em Garabandal',
-    requiredVariables: ['name', 'products'],
-    hero: (locale) => emailPhoto('meninas', locale),
-    customHtml: bookFlashSaleBody,
-    paragraphs: [
-      '{{greeting}},',
-      'Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, todos os livros da Loja oficial estão com 15% de desconto só até a meia-noite no Brasil.',
-      'Escolha agora o livro que deseja ler, oferecer ou guardar em casa para aprofundar a mensagem.',
-    ],
-  },
 } satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateDefinition>>;
 
 export const donationStoreTemplatesEn = {
@@ -1036,32 +907,6 @@ export const donationStoreTemplatesEn = {
       'Hello <strong>{{first_name}}</strong>,',
       'Your support helps sustain what is often unseen: the preparation of pilgrimages, the creation of spiritual content, the accompaniment of new pilgrims, and the ongoing digital presence serving the message of Garabandal.',
       'If you would like to continue supporting this mission — knowing that every contribution has a real and concrete impact — below is a simple and secure way to do so. God reward you.',
-    ],
-  },
-  store_book_recommendation: {
-    goal: 'Recommend a relevant book or product without mixing it with a membership invitation.',
-    defaultSubject: '{{first_name}}, official books to deepen Garabandal',
-    previewText: 'Active products from the official store to read, pray and share with family.',
-    ctaLabel: 'View Official Store',
-    title: 'Official books of Garabandal',
-    subtitle: 'Store recommendation',
-    paragraphs: [
-      '{{greeting}},',
-      'If you want to continue discovering the message of Garabandal calmly, a good book can help you pray, understand the context and return to the essentials without rushing.',
-      'We selected this recommendation for people who already showed interest in Garabandal and may want a concrete next step at home.',
-    ],
-  },
-  store_book_flash_sale: {
-    goal: 'Create urgency for book purchases in the one-day special campaign.',
-    defaultSubject: '{{first_name}}, today only: 15% off Garabandal books',
-    previewText: 'The special campaign ends at midnight in Brazil. After that, prices return to normal.',
-    ctaLabel: 'Buy with 15% Off Now',
-    title: 'Today only: 15% off official books',
-    subtitle: 'Special campaign on the day of the first apparition of Our Lady in Garabandal',
-    paragraphs: [
-      '{{greeting}},',
-      'Today is the day of the first apparition of Our Lady in Garabandal. For this reason, all official bookstore books are 15% off only until midnight in Brazil.',
-      'Choose now the book you want to read, gift or keep at home to deepen the message.',
     ],
   },
 } satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateLocalizedContent>>;

@@ -142,15 +142,6 @@ export type BookingAdminNotificationInput = {
   paymentMethod: string;
 };
 
-export type PaymentReceiptAdminNotificationInput = {
-  bookingId: string;
-  pilgrimageName: string;
-  customerName: string;
-  customerEmail: string;
-  installmentLabel: string;
-  receiptUrl: string;
-};
-
 export type RegistrationRecoveryStep = 'dados' | 'quartos' | 'voos' | 'pagamento';
 
 export type BookingPaymentPlanUpdatedInput = {
@@ -177,45 +168,25 @@ export type DonationMonthlyEmailInput = {
   manageUrl: string;
 };
 
-export type EarlyAccessCodeEmailInput = {
-  name?: string | null;
-  locale?: EmailLocale;
-  pilgrimageUrl: string;
-  accessCode: string;
-  unsubscribeUrl?: string | null;
-};
-
 export type MarketingTemplateKey =
   | 'marian_2027_invitation'
   | 'marian_2027_journey'
   | 'marian_2027_practical'
   | 'pilgrimage_testimony'
-  | 'pilgrimage_faq_objections'
-  | 'italy_medjugorje_launch'
-  | 'italy_medjugorje_story'
-  | 'italy_medjugorje_value'
-  | 'italy_medjugorje_last_call'
-  | 'italy_medjugorje_more_spots'
-  | 'italy_medjugorje_sold_out'
   | 'abandoned_registration_1'
   | 'abandoned_registration_faq'
   | 'abandoned_registration_final'
   | 'waitlist_welcome'
   | 'waitlist_open_spot'
-  | 'waitlist_more_spots'
   | 'waitlist_garabandal_story'
   | 'waitlist_book_recommendation'
   | 'waitlist_mission_support'
   | 'waitlist_member_invitation'
-  | 'payment_support'
   | 'donation_thank_you'
   | 'donation_thank_you_story'
   | 'donor_to_member'
   | 'member_invitation'
-  | 'store_book_recommendation'
-  | 'store_book_flash_sale'
   | 'membership_renewal'
-  | 'member_referral_activation'
   | 'referral_activation'
   | 'share_mission'
   | 'referral_reward_inviter'
@@ -224,8 +195,6 @@ export type MarketingTemplateKey =
   | 'member_pray_intentions'
   | 'member_novena_invite'
   | 'member_learn_garabandal'
-  | 'lead_to_member_welcome'
-  | 'lead_to_member_followup'
   | 'newsletter_monthly';
 
 export type MarketingTemplateProduct = {
