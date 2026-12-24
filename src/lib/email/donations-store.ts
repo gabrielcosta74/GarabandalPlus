@@ -1,9 +1,151 @@
 /** Família: doações e loja. */
-import { Button, Card, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, MediaRow, Note, Section, Steps, Text, escapeHtml } from './ui';
+import { Button, Card, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, List, MediaRow, Note, Photo, PhotoPair, Section, SignedNote, Text, TitledList, escapeHtml } from './ui';
 import { APP_URL } from '../config';
+import { buildProductPath } from '../slug';
 import { applyStoreBookPromo, getStoreBookPromoRemainingMs, STORE_BOOK_PROMO } from '../store-promo';
-import type { EmailLocale, DonationReceiptInput, DonationMonthlyEmailInput, MarketingTemplateKey, MarketingTemplateProduct, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
-import { COLORS, formatCurrency, formatDate, BENEFIT_IMG, benefitChecklist, emailNotePanel, emailFeatureBlock, marketingUrl } from './helpers';
+import type { EmailLocale, DonationReceiptInput, DonationMonthlyEmailInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateProduct, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import { COLORS, formatCurrency, formatDate, marketingUrl } from './helpers';
+import { emailPhoto, type EmailPhotoName } from './photos';
+import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
+
+/* ------------------------------ Peças da família ------------------------------ */
+
+const FONT = `font-family:${EMAIL_FONT_STACK};`;
+const TABLE = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+
+/** Primeiro nome, já escapado; vazio quando não há nome. */
+const firstNameOf = (name?: string | null) => escapeHtml((name || '').trim().split(/\s+/)[0] || '');
+
+/** «Maria, sua doação…» ou, sem nome, «Sua doação…». */
+const withName = (name: string, text: string) => (name ? `${name}, ${text}` : text.charAt(0).toUpperCase() + text.slice(1));
+
+const withDear = (name: string, text: string) => (name ? `Dear ${name}, ${text}` : text.charAt(0).toUpperCase() + text.slice(1));
+
+/** Fotografia com legenda. */
+const Figure = (name: EmailPhotoName, locale: EmailLocale, caption: string) => {
+  const photo = emailPhoto(name, locale);
+  return `<table ${TABLE} style="margin:28px 0;"><tr><td>${Photo(photo.src, photo.alt)}
+    <p style="margin:10px 0 0;${FONT}font-size:14px;line-height:20px;color:${T.muted};">${caption}</p></td></tr></table>`;
+};
+
+/** A doação da pessoa: de quem é, o valor em grande e os factos por baixo. */
+const GiftPanel = ({ label, amount, rows }: { label: string; amount: string; rows: { label: string; value: string }[] }) => `
+<table ${TABLE} style="margin:0 0 26px;border-collapse:separate;">
+  <tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:24px 22px ${rows.length ? '8px' : '24px'};">
+    <p style="margin:0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${label}</p>
+    <p class="ink" style="margin:4px 0 ${rows.length ? '16px' : '0'};${FONT}font-size:44px;line-height:52px;font-weight:600;letter-spacing:-1.5px;color:${T.ink};">${amount}</p>
+    ${rows.length ? `<div style="border-top:1px solid ${T.line};font-size:0;line-height:0;">&nbsp;</div>` : ''}
+    ${rows.map((row, i) => InfoRow({ ...row, isLast: i === rows.length - 1 })).join('')}
+  </td></tr>
+</table>`;
+
+const signedByRui = (text: string, locale: EmailLocale) =>
+  SignedNote({ text, name: 'Rui Costa', role: locale === 'en' ? 'Garabandal Apostolate' : 'Apostolado de Garabandal' });
+
+/* ----------------------------------- Livros ----------------------------------- */
+
+type BookInfo = { title: string; text: string; facts: string };
+
+/** O que a página da loja diz de cada livro. Um produto que não esteja aqui mostra só o que o envio trouxer. */
+const BOOKS: Record<string, BookInfo> = {
+  '200000048': { title: 'Garabandal, um chamamento urgente à conversão', text: 'A história das aparições, as mensagens de Nossa Senhora e as profecias, num só livro.', facts: 'Livro em papel, 360 páginas' },
+  '978-989-33-8094--9': { title: 'Diário de Conchita', text: 'As aparições contadas por quem as viveu.', facts: 'Livro digital, 148 páginas' },
+  '200000057': { title: 'Guia do Peregrino de Garabandal', text: 'O mapa da aldeia e o que visitar, para preparar a viagem.', facts: 'Livro digital, em português e espanhol' },
+  '200000056': { title: 'Garabandal para crianças', text: 'A história em palavras simples, para ler em família.', facts: 'Livro digital, 22 páginas' },
+  '200000058': { title: 'Pilgrim’s Guide to Garabandal', text: 'The village map and the places to visit, to prepare your journey.', facts: 'Digital book, 44 pages' },
+  '200000059': { title: 'Conchita’s Diary', text: 'The apparitions, told by one of the girls who lived them.', facts: 'Digital book, 169 pages' },
+  '200000060': { title: 'Garabandal for children', text: 'The story in simple words, to read together as a family.', facts: 'Digital book, 36 pages' },
+};
+
+/** A única capa sem margem na imagem: mais estreita, para ficar do tamanho das outras. */
+const BARE_COVER = '978-989-33-8094--9';
+
+const bookInfo = (product: MarketingTemplateProduct): BookInfo => {
+  const id = Object.keys(BOOKS).find((key) => product.url?.includes(`/${key}`));
+  return id ? BOOKS[id] : { title: escapeHtml(product.title || ''), text: '', facts: escapeHtml(product.label || '') };
+};
+
+/** Capa centrada numa moldura clara, com altura fixa para alinhar as da mesma linha. */
+const CoverFrame = (product: MarketingTemplateProduct, width: number, height: number) => {
+  if (!product.imageUrl) return '';
+  const coverWidth = Math.round(product.imageUrl.includes(BARE_COVER) ? width * 0.7 : width);
+  return `
+<table ${TABLE} style="border-collapse:separate;"><tr>
+  <td align="center" valign="middle" height="${height}" bgcolor="${T.white}" style="height:${height}px;background:${T.white};border:1px solid ${T.line};border-radius:16px;padding:8px;">
+    <a href="${escapeHtml(product.url || '')}" style="text-decoration:none;"><img src="${escapeHtml(product.imageUrl)}" width="${coverWidth}" alt="${bookInfo(product).title}" style="display:block;width:100%;max-width:${coverWidth}px;height:auto;margin:0 auto;"></a>
+  </td>
+</tr></table>`;
+};
+
+type PriceOf = (product: MarketingTemplateProduct) => string;
+
+/** O livro em destaque: capa grande, o que é, preço e ligação. */
+const FeaturedBook = (product: MarketingTemplateProduct, locale: EmailLocale, priceOf: PriceOf, linkLabel?: string) => {
+  const info = bookInfo(product);
+  const price = priceOf(product);
+  return `
+<table ${TABLE} style="margin:26px 0 32px;">
+  <tr><td>${CoverFrame(product, 304, 396)}</td></tr>
+  <tr><td style="padding:20px 0 0;">
+    <p class="ink" style="margin:0;${FONT}font-size:24px;line-height:31px;font-weight:600;letter-spacing:-0.5px;color:${T.ink};">${info.title}</p>
+    ${info.text ? `<p style="margin:8px 0 0;${FONT}font-size:16px;line-height:26px;color:${T.inkSoft};">${info.text}</p>` : ''}
+    ${info.facts ? `<p style="margin:8px 0 0;${FONT}font-size:15px;line-height:23px;color:${T.muted};">${info.facts}</p>` : ''}
+    ${price ? `<p class="ink" style="margin:12px 0 0;${FONT}font-size:18px;line-height:26px;font-weight:600;color:${T.ink};">${price}</p>` : ''}
+    <p style="margin:8px 0 0;${FONT}font-size:16px;line-height:24px;"><a href="${escapeHtml(product.url || '')}" style="${LINK_STYLE}">${linkLabel || (locale === 'en' ? 'See the book' : 'Ver o livro')}</a></p>
+  </td></tr>
+</table>`;
+};
+
+/** Os outros livros, dois por linha, como numa estante. */
+const BookShelf = (products: MarketingTemplateProduct[], locale: EmailLocale, priceOf: PriceOf, linkLabel?: string) => {
+  const cell = (product: MarketingTemplateProduct | undefined, pad: string) => {
+    if (!product) return `<td width="50%" style="width:50%;padding:${pad};">&nbsp;</td>`;
+    const info = bookInfo(product);
+    const price = priceOf(product);
+    return `<td width="50%" valign="top" style="width:50%;padding:${pad};">
+      ${CoverFrame(product, 152, 196)}
+      <p class="ink" style="margin:14px 0 0;${FONT}font-size:16px;line-height:22px;font-weight:600;letter-spacing:-0.2px;color:${T.ink};">${info.title}</p>
+      ${price ? `<p style="margin:4px 0 0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${price}</p>` : ''}
+      <p style="margin:6px 0 0;${FONT}font-size:15px;line-height:22px;"><a href="${escapeHtml(product.url || '')}" style="${LINK_STYLE}">${linkLabel || (locale === 'en' ? 'See the book' : 'Ver o livro')}</a></p>
+    </td>`;
+  };
+  let rows = '';
+  for (let i = 0; i < products.length; i += 2) rows += `<tr>${cell(products[i], '0 8px 26px 0')}${cell(products[i + 1], '0 0 26px 8px')}</tr>`;
+  return rows ? `<table ${TABLE} style="margin:12px 0 0;">${rows}</table>` : '';
+};
+
+/** Capa pequena à esquerda, o que é o livro à direita. */
+const BookRow = (product: MarketingTemplateProduct, locale: EmailLocale, priceOf: PriceOf) => {
+  const info = bookInfo(product);
+  const price = priceOf(product);
+  const width = product.imageUrl?.includes(BARE_COVER) ? 78 : 112;
+  return `
+<table ${TABLE}><tr>
+  ${product.imageUrl ? `<td width="112" align="center" valign="middle" style="width:112px;padding:18px 20px 18px 0;border-top:1px solid ${T.line};"><img src="${escapeHtml(product.imageUrl)}" width="${width}" alt="" style="display:block;width:${width}px;max-width:${width}px;height:auto;margin:0 auto;"></td>` : ''}
+  <td valign="middle" style="padding:18px 0;border-top:1px solid ${T.line};">
+    <p class="ink" style="margin:0;${FONT}font-size:17px;line-height:24px;font-weight:600;letter-spacing:-0.2px;color:${T.ink};">${info.title}</p>
+    ${info.text ? `<p style="margin:4px 0 0;${FONT}font-size:15px;line-height:23px;color:${T.muted};">${info.text}</p>` : ''}
+    ${price ? `<p class="ink" style="margin:6px 0 0;${FONT}font-size:15px;line-height:22px;font-weight:600;color:${T.ink};">${price}</p>` : ''}
+    <p style="margin:6px 0 0;${FONT}font-size:15px;line-height:22px;"><a href="${escapeHtml(product.url || '')}" style="${LINK_STYLE}">${locale === 'en' ? 'See the book' : 'Ver o livro'}</a></p>
+  </td>
+</tr></table>`;
+};
+
+/** Os livros do envio; sem nenhum, os da loja na língua do email. */
+const booksFor = (payload: MarketingTemplatePayload, locale: EmailLocale): MarketingTemplateProduct[] => {
+  const valid = (payload.products || []).filter((product) => product.title && product.url);
+  if (valid.length) return valid;
+  if (payload.productTitle && payload.productUrl) {
+    return [{ title: payload.productTitle, price: payload.productPrice, imageUrl: payload.productImageUrl, url: payload.productUrl }];
+  }
+  return locale === 'en' ? RECOMMENDED_PRODUCTS_EN : WAITLIST_RECOMMENDED_PRODUCTS;
+};
+
+/** «16,50 EUR» passa a «16,50 €»; outro formato fica como veio. */
+const plainPrice = (locale: EmailLocale): PriceOf => ({ price }) => {
+  const match = (price || '').trim().match(/^(\d+(?:[.,]\d{1,2})?)\s*(?:EUR|€)$/i);
+  return match ? formatCurrency(Number(match[1].replace(',', '.')), 'EUR', locale) : escapeHtml(price || '');
+};
 
 export const ProductCard = ({ title, price, imageUrl, url, locale = "pt" }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
   if (!title || !url) return "";
@@ -45,104 +187,226 @@ const storeBookPromoCountdownBlock = (locale: EmailLocale) => {
   });
 };
 
-export const PromoProductCard = ({ title, price, imageUrl, url, label, locale = "pt" }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
-  if (!title || !url) return "";
+const promoPrice = (locale: EmailLocale): PriceOf => ({ title, price, label }) => {
   const parsedPrice = parseEuroPrice(price);
-  const promoPrice = parsedPrice === null ? null : applyStoreBookPromo(parsedPrice, { name: title, category: `${label || ''} livro` });
-  const discount = `-${Math.round(STORE_BOOK_PROMO.discountRate * 100)}%`;
+  const promo = parsedPrice === null ? null : applyStoreBookPromo(parsedPrice, { name: title, category: `${label || ''} livro` });
+  if (!promo?.active) return plainPrice(locale)({ price });
+  return `<span style="color:${COLORS.heading};font-weight:600;white-space:nowrap;">${formatPromoEuro(promo.discountedPrice, locale)}</span>&nbsp; <span style="color:${COLORS.textLight};font-weight:400;text-decoration:line-through;white-space:nowrap;">${formatPromoEuro(promo.originalPrice, locale)}</span>`;
+};
+
+export const PromoProductCard = ({ locale = "pt", ...product }: MarketingTemplateProduct & { locale?: EmailLocale }) => {
+  if (!product.title || !product.url) return "";
   return MediaRow({
-    image: imageUrl,
-    title,
-    body: promoPrice?.active
-      ? `<span style="color:${COLORS.heading};font-weight:600;">${formatPromoEuro(promoPrice.discountedPrice, locale)}</span>&nbsp; <span style="text-decoration:line-through;">${formatPromoEuro(promoPrice.originalPrice, locale)}</span>&nbsp; ${discount}`
-      : price || undefined,
-    url,
+    image: product.imageUrl,
+    title: product.title,
+    body: promoPrice(locale)(product) || undefined,
+    url: product.url,
     linkLabel: locale === "en" ? "Buy today" : "Comprar hoje",
   });
 };
 
-const donationContent = (locale: EmailLocale, variant: 'thank_you' | 'story') => {
-  const isEn = locale === 'en';
-  if (variant === 'story') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('Your support is helping a very concrete project: the House of Welcome of the Garabandal Apostolate. It is a house in the mountains, acquired by the grace of God, to serve pilgrims and the mission.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, title: 'A home for prayer, service and refuge', desc: 'The house needs restoration and renovation so it can welcome the Apostolate, support pilgrims and, in the future, serve as a safe refuge according to the mission entrusted to Garabandal.' })}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, title: 'From ruins to a place of welcome', desc: 'Much of the property is still deteriorated. Every donation helps with structural works, materials, infrastructure, local labour and welcoming spaces.' })}
-        ${benefitChecklist('Your donation helps rebuild', ['Foundations, walls and roof for safety', 'Water, electricity and sanitation systems', 'Rooms, kitchen and shared spaces for welcome', 'The future presence of the Apostolate in Garabandal'])}
-        ${emailNotePanel('A simple way to multiply the help', 'If this project touched your heart, please share it with one family member or friend who may want to help rebuild this house. One forwarded message can become concrete help.')}
-        ${Text('If you wish to continue supporting the House of Welcome, the button below gives you a simple and secure way to do it. God reward you.')}`
-      : `${Text('{{greeting}},')}${Text('A sua ajuda está contribuindo para um projeto muito concreto: a Casa de Acolhimento do Apostolado de Garabandal. É uma casa nas montanhas, adquirida pela graça de Deus, para servir os peregrinos e a missão.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseAfter, title: 'Uma casa para oração, serviço e acolhimento', desc: 'A casa precisa de obras e requalificação para acolher o Apostolado, apoiar peregrinos e, no futuro, servir como refúgio seguro dentro da missão confiada a Garabandal.' })}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.houseBefore, title: 'Das ruínas a um lugar de acolhimento', desc: 'Grande parte do imóvel ainda está degradada. Cada doação ajuda em obras estruturais, materiais, infraestrutura, mão de obra local e espaços preparados para acolher.' })}
-        ${benefitChecklist('A sua doação ajuda a reconstruir', ['Fundações, paredes e telhado com segurança', 'Redes de água, eletricidade e saneamento', 'Quartos, cozinha e áreas de convivência', 'A presença futura do Apostolado em Garabandal'])}
-        ${emailNotePanel('Uma forma simples de multiplicar a ajuda', 'Se este projeto tocou o seu coração, compartilhe com um familiar ou amigo que talvez queira ajudar a reconstruir esta casa. Uma mensagem encaminhada pode se transformar em ajuda concreta.')}
-        ${Text('Se desejar continuar apoiando a Casa de Acolhimento, o botão abaixo oferece uma forma simples e segura de contribuir. Deus lhe pague.')}`;
-  }
+type MarketingBody = NonNullable<MarketingTemplateDefinition['customHtml']>;
 
-  // Gratidão intemporal: este passo pode chegar dias ou meses depois da doação
-  // (o funil inscreve também doadores antigos), por isso nunca diz "chegou agora".
-  return isEn
-    ? `${Text('{{greeting}},')}${Text('At some point you supported the Apostolate with a donation — and we want you to know that it was not just a transaction. It was a concrete act of faith that keeps helping the message of Garabandal reach more hearts.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Your gesture became mission', desc: 'It helps sustain pilgrimages, prayer initiatives, spiritual content and the daily work of the Apostolate.' })}
-      ${emailNotePanel('We pray for you', 'May Our Lady of Garabandal intercede for you and your family. Your generosity is remembered with gratitude.')}
-      ${Text('You can learn more about the mission and the work your support makes possible through the button below.')}`
-    : `${Text('{{greeting}},')}${Text('Em algum momento você apoiou o Apostolado com uma doação — e queremos que saiba que não foi apenas uma transação. Foi um ato concreto de fé que continua ajudando a mensagem de Garabandal a chegar a mais corações.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Seu gesto se transformou em missão', desc: 'Ajuda a sustentar peregrinações, iniciativas de oração, conteúdo espiritual e o trabalho diário do Apostolado.' })}
-      ${emailNotePanel('Rezamos por você', 'Que Nossa Senhora de Garabandal interceda por você e pela sua família. Sua generosidade fica lembrada com gratidão.')}
-      ${Text('Você pode conhecer melhor a missão e o trabalho que seu apoio torna possível pelo botão abaixo.')}`;
+const photoHeader = (name: EmailPhotoName, locale: EmailLocale) => {
+  const photo = emailPhoto(name, locale);
+  return { image: photo.src, imageAlt: photo.alt };
 };
 
-const storeBookRecommendationContent = (locale: EmailLocale) => {
+// Gratidão intemporal: pode chegar dias ou meses depois da doação (o funil inscreve
+// também doadores antigos), por isso nunca diz "chegou agora" nem para que obra foi.
+const donationThankYouBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
   const isEn = locale === 'en';
-  return isEn
-    ? `${Text('{{greeting}},')}${Text('If Garabandal has been speaking to your heart, one of the best next steps is to read with calm and depth. The official store has books and digital guides prepared precisely for that: to help you understand, pray and share the message at home.')}
-      ${emailNotePanel('Official store recommendation', 'Below are active products from the Apostolate store. This is not a membership email: it is a direct recommendation for those who want to keep discovering Garabandal through reliable material.')}
-      ${benefitChecklist('Why these books help', ['They give context to the apparitions and messages', 'They are easy to read at home or share with family', 'Digital editions are available immediately after purchase', 'Every purchase also supports the mission of the Apostolate'])}`
-    : `${Text('{{greeting}},')}${Text('Se Garabandal tem falado ao seu coração, um dos melhores próximos passos é ler com calma e profundidade. A Loja oficial reúne livros e guias digitais preparados justamente para isso: ajudar você a compreender, rezar e compartilhar a mensagem em casa.')}
-      ${emailNotePanel('Recomendação da Loja oficial', 'Abaixo estão produtos ativos da Loja do Apostolado. Este não é um email de adesão como membro: é uma recomendação direta para quem deseja continuar conhecendo Garabandal com material confiável.')}
-      ${benefitChecklist('Por que estes livros ajudam', ['Dão contexto às aparições e mensagens', 'São fáceis de ler em casa ou compartilhar com a família', 'As edições digitais ficam disponíveis rapidamente após a compra', 'Cada compra também apoia a missão do Apostolado'])}`;
+  const name = firstNameOf(payload.name);
+  return `
+    ${Header({ title: isEn ? (name ? `${title}, ${name}` : title) : withName(name, 'seu apoio faz parte desta missão'), ...photoHeader('grupo-capela', locale) })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? 'You once supported the Apostolate with a donation. It was a concrete act of faith, and we have not forgotten it.'
+        : 'Um dia, você apoiou o Apostolado com uma doação. Foi um ato concreto de fé, e nós não esquecemos.')}
+      ${HeadingSmall(isEn ? 'What your support helps sustain' : 'O que seu apoio ajuda a sustentar')}
+      ${TitledList(isEn ? [
+        { title: 'Pilgrimages', body: 'Preparing and accompanying those who go to pray in Garabandal.' },
+        { title: 'Prayer', body: 'Prayer initiatives and the intentions entrusted to us.' },
+        { title: 'The message of Our Lady', body: 'Content that helps more people come to know Garabandal.' },
+      ] : [
+        { title: 'As peregrinações', body: 'Preparar e acompanhar quem vai rezar em Garabandal.' },
+        { title: 'A oração', body: 'Iniciativas de oração e as intenções que nos confiam.' },
+        { title: 'A mensagem de Nossa Senhora', body: 'Conteúdos que ajudam mais pessoas a conhecer Garabandal.' },
+      ])}
+      ${signedByRui(isEn
+        ? 'May Our Lady of Garabandal intercede for you and your family. We pray for you. Thank you.'
+        : 'Que Nossa Senhora de Garabandal interceda por você e pela sua família. Rezamos por você. Deus lhe pague.', locale)}
+      ${Button({ label: ctaLabel, url: ctaUrl })}
+    ` })}`;
 };
 
-const storeBookFlashSaleContent = (locale: EmailLocale) => {
+const donationStoryBody: MarketingBody = ({ locale, payload, title, subtitle, ctaLabel, ctaUrl }) => {
   const isEn = locale === 'en';
+  const name = firstNameOf(payload.name);
+  const today = emailPhoto('casa-hoje', locale);
+  const project = emailPhoto('casa-projeto', locale);
+  return `
+    ${Header({ title, subtitle })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? withDear(name, `this stone house near Garabandal needs to be rebuilt. We want it to open its doors again and welcome those who come to pray to Our Lady.`)
+        : withName(name, 'esta casa de pedra, perto de Garabandal, precisa ser reconstruída. Queremos que ela volte a abrir as portas e acolha quem vem rezar a Nossa Senhora.'))}
+      ${PhotoPair({ ...today, caption: isEn ? 'Today' : 'Hoje' }, { ...project, caption: isEn ? 'Project' : 'Projeto' })}
+      ${HeadingSmall(isEn ? 'First, we must save the roof' : 'Primeiro, é preciso salvar o telhado')}
+      ${Text(isEn ? 'It is the most urgent work. Then comes the rest of the house:' : 'É a obra mais urgente. Depois vem o resto da casa:')}
+      ${List('', isEn
+        ? ['Water, power and sanitation', 'Insulation for the mountain winters', 'Bedrooms, kitchen and shared rooms']
+        : ['Água, luz e saneamento', 'Isolamento para os invernos da montanha', 'Quartos, cozinha e espaços de convívio'])}
+      ${Button({ label: ctaLabel, url: ctaUrl })}
+      ${signedByRui(isEn
+        ? 'Give what you can, if you can. And if you know someone who may want to help, forward them this email. May God reward you.'
+        : 'Dê o que puder, se puder. E se conhece alguém que talvez queira ajudar, encaminhe este email. Deus lhe pague.', locale)}
+    ` })}`;
+};
+
+const waitlistMissionBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.name);
+  return `
+    ${Header({ title, ...photoHeader('casa-ruina', locale) })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? withDear(name, `while you wait for a place, the mission in Garabandal goes on every day.`)
+        : withName(name, 'enquanto você espera por uma vaga, a missão em Garabandal continua todos os dias.'))}
+      ${Text(isEn
+        ? 'This is the House of Welcome, near Garabandal, before the works. We want to rebuild it as a place of support and prayer for the pilgrims who arrive.'
+        : 'Esta é a Casa de Acolhimento, perto de Garabandal, antes das obras. Queremos reconstruí-la para ser um lugar de apoio e oração para os peregrinos que chegam.')}
+      ${Text(isEn
+        ? 'If this work speaks to your heart, you can help. Every gift counts, large or small.'
+        : 'Se este trabalho fala ao seu coração, você pode ajudar. Toda ajuda conta, grande ou pequena.')}
+      ${Button({ label: ctaLabel, url: ctaUrl })}
+      ${Note(isEn
+        ? 'If this is not the moment, be at peace. We keep praying for you and will let you know when a place opens.'
+        : 'Se este não for o momento, fique em paz. Continuamos rezando por você e avisaremos quando houver vaga.')}
+    ` })}`;
+};
+
+const bookRecommendationBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.name);
+  const [main, ...others] = booksFor(payload, locale);
+  const priceOf = plainPrice(locale);
+  return `
+    ${Header({ title })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? withDear(name, `if Garabandal has spoken to your heart, a good book helps you go deeper, at your own pace.`)
+        : withName(name, 'se Garabandal tem falado ao seu coração, um bom livro ajuda a ir mais fundo, com calma.'))}
+      ${FeaturedBook(main, locale, priceOf)}
+      ${others.length ? `${HeadingSmall(isEn ? 'Also in the store' : 'Também na loja')}${BookShelf(others, locale, priceOf)}` : ''}
+      ${Button({ label: ctaLabel, url: ctaUrl })}
+      ${Note(isEn
+        ? 'Digital books are ready to read as soon as you pay. Every purchase also supports the mission of the Apostolate.'
+        : 'Os livros digitais ficam disponíveis logo após o pagamento. Cada compra também apoia a missão do Apostolado.')}
+    ` })}`;
+};
+
+/** Para quem espera uma vaga: o guia da viagem primeiro, os outros como lista de leitura. */
+const waitlistBooksBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.name);
+  const books = booksFor(payload, locale);
+  const main = books.find((book) => /\/20000005[78]/.test(book.url || '')) || books[0];
+  const others = books.filter((book) => book !== main);
+  const priceOf = plainPrice(locale);
+  return `
+    ${Header({ title, ...photoHeader('aldeia-nevoeiro', locale) })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? withDear(name, `while you wait for a place, you can already draw closer to Garabandal: by reading, praying and getting to know the message of Our Lady.`)
+        : withName(name, 'enquanto espera por uma vaga, você já pode se aproximar de Garabandal: lendo, rezando e conhecendo a mensagem de Nossa Senhora.'))}
+      ${HeadingSmall(isEn ? 'To begin' : 'Para começar')}
+      ${FeaturedBook(main, locale, priceOf)}
+      ${others.length ? `${HeadingSmall(isEn ? 'To read slowly' : 'Para ler com calma')}
+      ${others.map((book) => BookRow(book, locale, priceOf)).join('')}` : ''}
+      ${Button({ label: ctaLabel, url: ctaUrl })}
+      ${Note(isEn ? 'Not sure which one to choose? Message us on WhatsApp.' : 'Não sabe qual escolher? Fale conosco pelo WhatsApp.')}
+    ` })}`;
+};
+
+const bookFlashSaleBody: MarketingBody = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.name);
   const discount = `${Math.round(STORE_BOOK_PROMO.discountRate * 100)}%`;
+  const [main, ...others] = booksFor(payload, locale);
+  const priceOf = promoPrice(locale);
+  const linkLabel = isEn ? 'Buy today' : 'Comprar hoje';
+  return `
+    ${Header({ title, ...photoHeader('meninas', locale) })}
+    ${Section({ children: `
+      ${Text(isEn
+        ? withDear(name, `today is the day of the first apparition of Our Lady in Garabandal. To mark it, all our Garabandal books are <strong>${discount} off, today only</strong>.`)
+        : withName(name, `hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, todos os livros de Garabandal estão com <strong>${discount} de desconto, só hoje</strong>.`))}
+      ${storeBookPromoCountdownBlock(locale)}
+      ${Button({ label: ctaLabel, url: ctaUrl, size: 'lg' })}
+      ${FeaturedBook(main, locale, priceOf, linkLabel)}
+      ${BookShelf(others, locale, priceOf, linkLabel)}
+      ${Note(isEn
+        ? 'Digital books are ready to read as soon as you pay. Every purchase also supports the mission of the Apostolate.'
+        : 'Os livros digitais ficam disponíveis logo após o pagamento. Cada compra também apoia a missão do Apostolado.')}
+    ` })}`;
+};
 
-  return isEn
-    ? `${Text('{{greeting}},')}${Text(`Today is the day of the first apparition of Our Lady in Garabandal, and we prepared a special edition campaign for the official bookstore: <strong>${discount} off all Garabandal books, today only</strong>.`)}
-      ${storeBookPromoCountdownBlock(locale)}
-      ${emailNotePanel('A real one-day campaign', 'The discount is available only until midnight in Brazil. If there is a book you have been meaning to read, gift or keep at home for prayer, today is the right moment to get it before the price returns to normal.')}
-      ${benefitChecklist('Why choose one today', ['Official material to understand the apparitions with depth', 'Digital books available quickly after purchase', 'A meaningful gift for family or friends who need faith and hope', 'Every purchase supports the mission of the Apostolate'])}`
-    : `${Text('{{greeting}},')}${Text(`Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, abrimos uma campanha especial da Loja oficial: <strong>${discount} de desconto em todos os livros de Garabandal, só hoje</strong>.`)}
-      ${storeBookPromoCountdownBlock(locale)}
-      ${emailNotePanel('Uma campanha real de um dia', 'O desconto fica disponível apenas até a meia-noite no Brasil. Se havia um livro que você queria ler, oferecer ou ter em casa para rezar e aprofundar a mensagem, este é o momento de adquirir antes que o preço volte ao normal.')}
-      ${benefitChecklist('Por que escolher hoje', ['Material oficial para compreender as aparições com profundidade', 'Livros digitais disponíveis rapidamente após a compra', 'Um presente com sentido para familiares ou amigos que precisam de fé e esperança', 'Cada compra também apoia a missão do Apostolado'])}`;
+/** Só métodos que a pessoa reconhece: os nomes internos (reduniq, stripe_checkout) não se mostram. */
+const donationMethodLabel = (method: string | null | undefined, locale: EmailLocale) => {
+  const value = (method || '').trim();
+  const isEn = locale === 'en';
+  const known: Record<string, string> = {
+    bank_transfer: isEn ? 'Bank transfer' : 'Transferência bancária',
+    pix: 'PIX',
+    mbway: 'MB WAY',
+    multibanco: 'Multibanco',
+    card: isEn ? 'Card' : 'Cartão',
+    stripe_card: isEn ? 'Card' : 'Cartão',
+    stripe_apple_pay: 'Apple Pay',
+  };
+  if (known[value.toLowerCase()]) return known[value.toLowerCase()];
+  return /^(reduniq|stripe|undefined$|null$)/i.test(value) ? '' : escapeHtml(value);
 };
 
 export const renderDonationReceiptEmail = (payload: DonationReceiptInput) => {
   const locale = payload.locale === "en" ? "en" : "pt";
   const isEn = locale === "en";
   const amountText = formatCurrency(payload.amount, payload.currency || "EUR", locale);
+  const name = firstNameOf(payload.donorName);
+  const fullName = escapeHtml((payload.donorName || '').trim());
+  const method = donationMethodLabel(payload.method, locale);
+  const rows = [
+    ...(payload.paidAt ? [{ label: isEn ? 'Date' : 'Data', value: formatDate(payload.paidAt, locale) }] : []),
+    ...(method ? [{ label: isEn ? 'Method' : 'Método', value: method }] : []),
+    ...(payload.paymentReference ? [{ label: isEn ? 'Reference' : 'Referência', value: `<span style="word-break:break-all;">${escapeHtml(payload.paymentReference)}</span>` }] : []),
+  ];
+  const thanks = isEn ? 'Thank you for your generosity' : 'Obrigado pela sua generosidade';
   return {
     subject: isEn ? `Donation successfully registered - ${amountText}` : `Doação registada com sucesso - ${amountText}`,
     html: Layout({
-      title: isEn ? "Donation Registered" : "Doação Registada",
+      title: isEn ? "Donation registered" : "Doação registrada",
+      preview: isEn ? `We received your donation of ${amountText}. May God reward you.` : `Recebemos sua doação de ${amountText}. Deus lhe pague.`,
       locale,
       children: `
-                ${Header({ title: isEn ? "Thank you for your generosity" : "Obrigado pela sua generosidade", subtitle: isEn ? "Donation confirmed" : "Doação confirmada" })}
-                ${Section({
-        children: `
-                        ${Text(isEn ? `Thank you, <strong>${payload.donorName || "Benefactor"}</strong>. Your support is essential to the Apostolate's mission.` : `Obrigado, <strong>${payload.donorName || "Benfeitor"}</strong>. O seu apoio é fundamental para a missão do Apostolado.`)}
-                        ${Card({
-          children: `
-                                ${InfoRow({ label: isEn ? "Amount" : "Valor", value: amountText })}
-                                ${InfoRow({ label: isEn ? "Method" : "Método", value: payload.method })}
-                                ${InfoRow({ label: isEn ? "Reference" : "Referência", value: payload.paymentReference || "-", isLast: true })}
-                            `,
-        })}
-                        ${Text(isEn ? "We will keep this record for administrative and tax purposes, when applicable." : "Guardaremos este registro para efeitos administrativos e fiscais, quando aplicável.")}
-                    `,
-      })}
-            `,
+        ${Header({ title: name ? `${thanks}, ${name}` : thanks })}
+        ${Section({ children: `
+          ${GiftPanel({
+            label: fullName ? (isEn ? `Amount donated by ${fullName}` : `Valor doado por ${fullName}`) : (isEn ? 'Amount donated' : 'Valor doado'),
+            amount: amountText,
+            rows,
+          })}
+          ${HeadingSmall(isEn ? 'What donations are used for' : 'Para que servem as doações')}
+          ${Text(isEn
+            ? 'For the works on the Welcome House and for the mission of the Apostolate: pilgrimages, evangelisation and current projects.'
+            : 'Para as obras da Casa de Acolhimento e para a missão do Apostolado: peregrinações, evangelização e projetos em curso.')}
+          ${Figure('casa-hoje', locale, isEn ? 'The Welcome House today, awaiting restoration' : 'A Casa de Acolhimento hoje, por restaurar')}
+          ${signedByRui(isEn
+            ? 'Your donation has arrived, and we receive it with gratitude. May Our Lady of Garabandal intercede for you and your family. May God reward you.'
+            : 'Sua doação chegou, e nós a recebemos com gratidão. Que Nossa Senhora de Garabandal interceda por você e pela sua família. Deus lhe pague.', locale)}
+          ${Note(isEn ? 'We keep this record for administrative and tax purposes, when applicable.' : 'Guardamos este registro para fins administrativos e fiscais, quando aplicável.')}
+        ` })}
+      `,
     }),
   };
 };
@@ -153,21 +417,21 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
   const locale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';
   const amount = formatCurrency(payload.amount, 'EUR', locale);
-  const name = escapeHtml(payload.donorName.trim().split(/\s+/)[0] || '');
+  const name = firstNameOf(payload.donorName);
   const next = payload.nextChargeOn ? formatDate(payload.nextChargeOn, locale) : null;
   const copy = {
     started: isEn
       ? {
           subject: `Your monthly donation of ${amount} has started`,
           title: 'May God reward you',
-          text: `Dear ${name}, we have received your first donation. From now on you help rebuild the Welcome House every month.`,
+          text: `We have received your first donation. From now on you help rebuild the Welcome House every month.`,
           button: 'Manage my donation',
           note: 'You do not need to do anything each month. To change the amount or cancel, use the button above, with no account needed. Your invoice comes in a separate email.',
         }
       : {
           subject: `Sua doação mensal de ${amount} começou`,
           title: 'Deus lhe pague',
-          text: `${name}, recebemos sua primeira doação. A partir de agora, você ajuda todos os meses a reerguer a Casa de Acolhimento.`,
+          text: `Recebemos sua primeira doação. A partir de agora, você ajuda todos os meses a reerguer a Casa de Acolhimento.`,
           button: 'Gerir minha doação',
           note: 'Você não precisa fazer nada a cada mês. Para mudar o valor ou cancelar, use o botão acima, sem precisar de conta. A fatura chega em outro email.',
         },
@@ -175,14 +439,14 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
       ? {
           subject: `We received your monthly donation of ${amount}`,
           title: 'Thank you for another month',
-          text: `Dear ${name}, your donation for this month has arrived. Thank you for continuing to help the Welcome House.`,
+          text: `Your donation for this month has arrived. Thank you for continuing to help the Welcome House.`,
           button: 'Manage my donation',
           note: 'To change the amount or cancel, use the button above. Your invoice comes in a separate email.',
         }
       : {
           subject: `Recebemos sua doação mensal de ${amount}`,
           title: 'Obrigado por mais um mês',
-          text: `${name}, sua doação deste mês chegou. Obrigado por continuar ajudando a Casa de Acolhimento.`,
+          text: `Sua doação deste mês chegou. Obrigado por continuar ajudando a Casa de Acolhimento.`,
           button: 'Gerir minha doação',
           note: 'Para mudar o valor ou cancelar, use o botão acima. A fatura chega em outro email.',
         },
@@ -190,14 +454,14 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
       ? {
           subject: 'This month’s donation did not go through',
           title: 'Your card was not charged',
-          text: `Dear ${name}, your bank did not accept this month’s donation. It happens when a card expires or is replaced. Nothing was charged, and we will not try again on our own.`,
+          text: withDear(name, `your bank did not accept this month’s donation. It happens when a card expires or is replaced. Nothing was charged, and we will not try again on our own.`),
           button: 'Use another card',
           note: 'If you would rather stop, you can cancel on the same page. Thank you for everything you have already given.',
         }
       : {
           subject: 'Sua doação deste mês não foi concluída',
           title: 'Seu cartão não foi cobrado',
-          text: `${name}, o banco não aceitou a doação deste mês. Acontece quando o cartão vence ou é trocado. Nada foi cobrado, e não vamos tentar de novo sozinhos.`,
+          text: withName(name, `o banco não aceitou a doação deste mês. Acontece quando o cartão vence ou é trocado. Nada foi cobrado, e não vamos tentar de novo sozinhos.`),
           button: 'Usar outro cartão',
           note: 'Se preferir parar, pode cancelar na mesma página. Obrigado por tudo o que já doou.',
         },
@@ -205,14 +469,14 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
       ? {
           subject: 'Your monthly donation has been cancelled',
           title: 'Your monthly donation is cancelled',
-          text: `Dear ${name}, we will not charge your card again. Thank you for every month you helped the Welcome House.`,
+          text: withDear(name, `we will not charge your card again. Thank you for every month you helped the Welcome House.`),
           button: 'See my donations',
           note: 'If you would like to help again one day, you will always be welcome.',
         }
       : {
           subject: 'Sua doação mensal foi cancelada',
           title: 'Sua doação mensal está cancelada',
-          text: `${name}, não vamos cobrar mais seu cartão. Obrigado por cada mês em que ajudou a Casa de Acolhimento.`,
+          text: withName(name, `não vamos cobrar mais seu cartão. Obrigado por cada mês em que ajudou a Casa de Acolhimento.`),
           button: 'Ver minhas doações',
           note: 'Se um dia quiser voltar a ajudar, será sempre bem-vindo.',
         },
@@ -220,150 +484,228 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
       ? {
           subject: 'Your link to manage your monthly donation',
           title: 'Manage your monthly donation',
-          text: `Dear ${name}, use the button below to see your donation, change the amount or cancel.`,
+          text: withDear(name, `use the button below to see your donation, change the amount or cancel.`),
           button: 'Open my donation',
           note: 'If you did not ask for this link, you can ignore this email.',
         }
       : {
           subject: 'Seu link para gerir a doação mensal',
           title: 'Gerir sua doação mensal',
-          text: `${name}, use o botão abaixo para ver sua doação, mudar o valor ou cancelar.`,
+          text: withName(name, `use o botão abaixo para ver sua doação, mudar o valor ou cancelar.`),
           button: 'Abrir minha doação',
           note: 'Se você não pediu este link, pode ignorar este email.',
         },
   }[payload.kind];
   const charged = payload.kind === 'started' || payload.kind === 'paid';
+  const card = payload.cardSuffix
+    ? [{ label: isEn ? 'Card' : 'Cartão', value: isEn ? `ending in ${escapeHtml(payload.cardSuffix)}` : `final ${escapeHtml(payload.cardSuffix)}` }]
+    : [];
   const rows = [
-    { label: isEn ? 'Monthly donation' : 'Doação mensal', value: amount },
+    ...(payload.kind === 'failed' ? [{ label: isEn ? 'This month' : 'Este mês', value: isEn ? 'Not charged' : 'Não cobrada' }] : []),
     ...(charged && next ? [{ label: isEn ? 'Next donation' : 'Próxima doação', value: next }] : []),
-    ...(charged && payload.cardSuffix ? [{ label: isEn ? 'Card' : 'Cartão', value: isEn ? `ending in ${escapeHtml(payload.cardSuffix)}` : `final ${escapeHtml(payload.cardSuffix)}` }] : []),
+    ...(charged || payload.kind === 'failed' ? card : []),
   ];
+  const gift = GiftPanel({ label: isEn ? 'Your monthly donation' : 'Sua doação mensal', amount, rows });
+  const button = Button({ label: copy.button, url: escapeHtml(payload.manageUrl), size: 'lg' });
+  const title = payload.kind === 'started' || payload.kind === 'paid' ? (name ? `${copy.title}, ${name}` : copy.title) : copy.title;
+
+  // Cada momento tem a sua composição: começar e continuar mostram a casa; o cartão
+  // recusado e o link vão direto ao que é preciso fazer; o cancelamento só agradece.
+  const body = {
+    started: () => `
+      ${Header({ title, ...photoHeader('casa-hoje', locale) })}
+      ${Section({ children: `
+        ${Text(copy.text)}
+        ${gift}
+        ${signedByRui(isEn
+          ? 'This house near Garabandal will welcome those who come to pray to Our Lady. Thank you for walking with us, month after month.'
+          : 'Esta casa, perto de Garabandal, vai acolher quem vem rezar a Nossa Senhora. Obrigado por caminhar conosco, mês após mês.', locale)}
+        ${button}
+        ${Note(copy.note)}
+      ` })}`,
+    paid: () => `
+      ${Header({ title })}
+      ${Section({ children: `
+        ${Text(copy.text)}
+        ${gift}
+        ${HeadingSmall(isEn ? 'What you are helping to build' : 'O que você está ajudando a construir')}
+        ${Figure('casa-projeto', locale, isEn ? 'Project' : 'Projeto')}
+        ${button}
+        ${Note(copy.note)}
+      ` })}`,
+    failed: () => `
+      ${Header({ title })}
+      ${Section({ children: `${Text(copy.text)}${gift}${button}${Note(copy.note)}` })}`,
+    cancelled: () => `
+      ${Header({ title, ...photoHeader('nossa-senhora', locale) })}
+      ${Section({ children: `
+        ${Text(copy.text)}
+        ${signedByRui(isEn
+          ? 'May Our Lady of Garabandal intercede for you and your family. If you would like to help again one day, you will always be welcome.'
+          : 'Que Nossa Senhora de Garabandal interceda por você e pela sua família. Se um dia quiser voltar a ajudar, as portas estarão sempre abertas.', locale)}
+        ${button}
+      ` })}`,
+    link: () => `
+      ${Header({ title })}
+      ${Section({ children: `${Text(copy.text)}${gift}${button}${Note(copy.note)}` })}`,
+  }[payload.kind]();
 
   return {
     subject: copy.subject,
+    html: Layout({ title: copy.title, preview: copy.subject, locale, children: body }),
+  };
+};
+
+/* ------------------------------------ Loja ------------------------------------ */
+/* Os textos em inglês só saem quando quem chama passa `locale: 'en'`. */
+
+type OrderItem = { name?: string | null; qty?: number | null; unit_price?: number | null; image_url?: string | null };
+type OrderAddress = { address1?: string | null; address2?: string | null; city?: string | null; postalCode?: string | null; country?: string | null };
+
+const text = (value: unknown) => escapeHtml(String(value ?? '').trim());
+
+/** Onde está o pedido: três passos, com o atual em destaque. */
+const OrderStatus = (current: 1 | 2 | 3, locale: EmailLocale) => {
+  const steps = locale === 'en' ? ['Received', 'Being prepared', 'Sent'] : ['Recebido', 'Em preparação', 'Enviado'];
+  return `
+<table ${TABLE} style="margin:4px 0 30px;"><tr>
+  ${steps.map((step, i) => {
+    const done = i < current;
+    const now = i === current - 1;
+    return `<td width="33.33%" valign="top" style="width:33.33%;padding:0 ${i === 2 ? '0' : '6px'} 0 0;">
+      <table ${TABLE}><tr><td height="6" bgcolor="${done ? T.brand : '#dbe2ee'}" style="height:6px;line-height:6px;font-size:0;background:${done ? T.brand : '#dbe2ee'};border-radius:3px;">&nbsp;</td></tr></table>
+      <p style="margin:10px 0 0;${FONT}font-size:14px;line-height:20px;font-weight:${now ? 600 : 400};color:${now ? T.ink : T.muted};">${step}</p>
+    </td>`;
+  }).join('')}
+</tr></table>`;
+};
+
+/** Os artigos do pedido, com a capa quando ela vem no artigo (`image_url`). */
+const OrderItems = (items: OrderItem[], currency: string, locale: EmailLocale) => {
+  const hasCovers = items.some((item) => item.image_url);
+  return `<table ${TABLE} style="margin:0 0 8px;">${items.map((item, i) => {
+    const line = i === 0 ? '' : `border-top:1px solid ${T.line};`;
+    const qty = Number(item.qty || 1);
+    return `<tr>
+      ${hasCovers ? `<td width="84" valign="middle" style="width:84px;padding:14px 16px 14px 0;${line}">${item.image_url ? `<img src="${text(item.image_url)}" width="84" alt="" style="display:block;width:84px;max-width:84px;height:auto;">` : '&nbsp;'}</td>` : ''}
+      <td valign="middle" style="padding:14px 16px 14px 0;${line}">
+        <p class="ink" style="margin:0;${FONT}font-size:16px;line-height:23px;font-weight:600;letter-spacing:-0.2px;color:${T.ink};">${text(item.name) || (locale === 'en' ? 'Item' : 'Produto')}</p>
+        <p style="margin:2px 0 0;${FONT}font-size:14px;line-height:21px;color:${T.muted};">${locale === 'en' ? 'Quantity' : 'Quantidade'}: ${qty}</p>
+      </td>
+      <td valign="middle" align="right" class="ink" style="padding:14px 0;${line}${FONT}font-size:16px;line-height:23px;color:${T.ink};text-align:right;white-space:nowrap;">${formatCurrency(Number(item.unit_price || 0) * qty, currency, locale)}</td>
+    </tr>`;
+  }).join('')}</table>`;
+};
+
+const InfoCard = (rows: { label: string; value: string }[]) => {
+  const filled = rows.filter((row) => row.value);
+  return filled.length ? Card({ children: filled.map((row, i) => InfoRow({ ...row, isLast: i === filled.length - 1 })).join('') }) : '';
+};
+
+const strongTotal = (value: string) => (value ? `<span style="font-size:18px;font-weight:600;">${value}</span>` : '');
+
+const addressLines = (address: unknown) => {
+  if (!address || typeof address !== 'object') return '';
+  const a = address as OrderAddress;
+  return [a.address1, a.address2, [a.postalCode, a.city].filter(Boolean).join(' '), a.country].map(text).filter(Boolean).join('<br>');
+};
+
+const paymentRows = (payload: Record<"subtotal" | "shippingCost" | "vat" | "total", unknown>, isEn: boolean) => [
+  { label: 'Subtotal', value: text(payload.subtotal) },
+  { label: isEn ? 'Delivery' : 'Envio', value: text(payload.shippingCost) },
+  { label: isEn ? 'VAT' : 'IVA', value: text(payload.vat) },
+  { label: 'Total', value: strongTotal(text(payload.total)) },
+];
+
+export const renderStoreOwnerEmail = (payload: any) => {
+  const items: OrderItem[] = Array.isArray(payload.items) ? payload.items : [];
+  const address = addressLines(payload.shipping);
+  return {
+    subject: `Nova encomenda recebida (${payload.orderRef})`,
     html: Layout({
-      title: copy.title,
-      preview: copy.subject,
-      locale,
+      title: 'Nova encomenda',
+      preview: [payload.buyerName, payload.total].filter(Boolean).map(text).join(', '),
       children: `
-        ${Header({ title: copy.title })}
-        ${Section({
-          children: `
-            ${Text(copy.text)}
-            ${payload.kind === 'cancelled' ? '' : Card({
-              children: `
-                ${rows.map((row, index) => InfoRow({ ...row, isLast: index === rows.length - 1 })).join('')}
-              `,
-            })}
-            ${Button({ label: copy.button, url: escapeHtml(payload.manageUrl), size: 'lg' })}
-            ${Note(copy.note)}
-          `,
-        })}
+        ${Header({ title: 'Nova encomenda na loja', subtitle: `Ref. ${text(payload.orderRef)}` })}
+        ${Section({ children: `
+          ${items.length ? OrderItems(items, payload.currency || 'EUR', 'pt') : ''}
+          ${InfoCard([
+            { label: 'Cliente', value: text(payload.buyerName) },
+            { label: 'Email', value: text(payload.buyerEmail) },
+            { label: 'Telefone', value: text(payload.buyerPhone) },
+            { label: 'NIF', value: text(payload.buyerNif) },
+            { label: 'Total', value: strongTotal(text(payload.total)) },
+          ])}
+          ${address ? `${HeadingSmall('Enviar para')}${Text(address)}` : ''}
+          ${Button({ label: 'Abrir Admin', url: `${APP_URL}/admin/encomendas` })}
+        ` })}
       `,
     }),
   };
 };
 
-// Default exports for backward compatibility or less critical emails
-// Using a generic wrapper for the existing logic if needed, or simple implementation
-export const renderStoreOwnerEmail = (payload: any) => ({
-  subject: `Nova encomenda recebida (${payload.orderRef})`,
-  html: Layout({
-    title: "Nova Encomenda",
-    children: `
-            ${Header({ title: "Nova encomenda na loja", subtitle: `Ref. ${payload.orderRef}` })}
-            ${Section({
-      children: `
-                    ${Text("Foi registada uma nova encomenda no site.")}
-                    ${Card({
-        children: `
-                            ${InfoRow({ label: "Referência", value: payload.orderRef || "-" })}
-                            ${InfoRow({ label: "Cliente", value: payload.buyerName || "-" })}
-                            ${InfoRow({ label: "Email", value: payload.buyerEmail || "-" })}
-                            ${InfoRow({ label: "Total", value: payload.total || "-", isLast: true })}
-                        `,
-      })}
-                    ${Button({ label: "Abrir Admin", url: `${APP_URL}/admin/encomendas` })}
-                `,
-    })}
-    `,
-  }),
-});
+/** Os livros digitais, com o botão logo no topo do email. */
+const Downloads = (links: { name?: string | null; url: string }[], locale: EmailLocale) => {
+  const isEn = locale === 'en';
+  const single = links.length === 1;
+  const row = (link: { name?: string | null; url: string }, i: number) => `
+    <div style="${i === 0 ? 'padding:14px 0 0;' : `margin:20px 0 0;padding:18px 0 0;border-top:1px solid ${T.line};`}">
+      <p class="ink" style="margin:0 0 -12px;${FONT}font-size:16px;line-height:24px;font-weight:600;color:${T.ink};">${text(link.name) || (isEn ? 'Digital book' : 'Livro digital')}</p>
+      ${Button({ label: isEn ? 'Download the PDF' : 'Baixar o PDF', url: text(link.url), variant: single ? 'primary' : 'outline', size: 'lg' }).replace('margin:26px 0;', 'margin:26px 0 0;')}
+    </div>`;
+  return `
+<table ${TABLE} style="margin:0 0 30px;border-collapse:separate;"><tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:22px;">
+  <p class="ink" style="margin:0;${FONT}font-size:20px;line-height:27px;font-weight:600;letter-spacing:-0.35px;color:${T.ink};">${isEn
+    ? (single ? 'Your digital book is ready' : 'Your digital books are ready')
+    : (single ? 'Seu livro digital está pronto' : 'Seus livros digitais estão prontos')}</p>
+  ${links.map(row).join('')}
+  <p style="margin:18px 0 0;${FONT}font-size:14px;line-height:22px;color:${T.muted};">${isEn
+    ? `If the link expires, you will find everything in your <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Digital Library</a>.`
+    : `Se o link expirar, você encontra tudo na sua <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`}</p>
+</td></tr></table>`;
+};
 
-export const renderStoreBuyerEmail = (payload: any) => ({
-  subject: `Encomenda confirmada (${payload.orderRef})`,
-  html: Layout({
-    title: "Encomenda Confirmada",
-    children: `
-            ${Header({ title: "Recebemos a sua encomenda", subtitle: `Ref. ${payload.orderRef}` })}
-            ${Section({
+export const renderStoreBuyerEmail = (payload: any) => {
+  const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.buyerName);
+  const items: OrderItem[] = Array.isArray(payload.items) ? payload.items : [];
+  const links: { name?: string | null; url: string }[] = Array.isArray(payload.downloadLinks) ? payload.downloadLinks : [];
+  const address = addressLines(payload.shipping);
+  const showClaim = (payload.showClaimCta ?? true) && payload.claimUrl;
+  const libraryOnly = !links.length && payload.hasDigital;
+  return {
+    subject: isEn ? `Order confirmed (${payload.orderRef})` : `Encomenda confirmada (${payload.orderRef})`,
+    html: Layout({
+      title: isEn ? 'Order confirmed' : 'Pedido confirmado',
+      preview: isEn ? 'Thank you for your purchase. Here is your order.' : 'Obrigado pela sua compra. Aqui está o seu pedido.',
+      locale,
       children: `
-                    ${Text(`Olá ${payload.buyerName || "cliente"},`)}
-                    ${Text("Obrigado pela sua compra. A encomenda foi registada com sucesso.")}
-                    ${Card({
-        children: `
-                            ${InfoRow({ label: "Referência", value: payload.orderRef || "-" })}
-                            ${InfoRow({ label: "Subtotal", value: payload.subtotal || "-" })}
-                            ${payload.shippingCost ? InfoRow({ label: "Envio", value: payload.shippingCost }) : ""}
-                            ${InfoRow({ label: "IVA", value: payload.vat || "-" })}
-                            ${InfoRow({ label: "Total", value: payload.total || "-", isLast: true })}
-                        `,
-      })}
-                    ${Array.isArray(payload.items) && payload.items.length > 0
-          ? `${HeadingSmall("Produtos comprados")}${Card({
-            children: payload.items.map((item: any, index: number) => InfoRow({
-              label: `<span style="color:${COLORS.heading};">${item.name || "Produto"}</span><br>Qtd: ${item.qty || 1}`,
-              value: formatCurrency(Number(item.unit_price || 0) * Number(item.qty || 1)),
-              isLast: index === payload.items.length - 1,
-            })).join(""),
-          })}`
-          : ""
-        }
-                    ${Steps("Próximos passos", [
-          `Guarde a referência da encomenda: <strong>${payload.orderRef || "-"}</strong>.`,
-          ...(Array.isArray(payload.downloadLinks) && payload.downloadLinks.length > 0
-            ? [
-                "Clique nos botões abaixo para descarregar os seus ficheiros digitais.",
-                "Se o link expirar, aceda a <strong>Biblioteca Digital</strong> na sua área pessoal.",
-              ]
-            : payload.hasDigital
-              ? ["Aceda à <strong>Biblioteca Digital</strong> na sua área pessoal para descarregar os seus produtos."]
-              : []),
-          ...(payload.shipping ? ["Produtos físicos: receberá outro email quando a encomenda for expedida."] : []),
-        ])}
-                    ${Array.isArray(payload.downloadLinks) &&
-          payload.downloadLinks.length > 0
-          ? `
-                      ${Text("Os seus produtos digitais estão disponíveis abaixo:")}
-                      ${payload.downloadLinks
-            .map((link: any) =>
-              Button({
-                label: `Descarregar: ${link.name || "Produto digital"}`,
-                url: link.url,
-              }),
-            )
-            .join("")}
-                      ${Text(`Também pode aceder mais tarde em <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`)}
-                    `
-          : payload.hasDigital
-            ? `
-                      ${Text(`Tem produtos digitais nesta encomenda. Pode aceder em <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`)}
-                    `
-            : ""
-        }
-                    ${payload.shipping ? Text("Esta encomenda inclui produtos físicos. Enviaremos novo email quando a expedição for iniciada.") : ""}
-                    ${(payload.showClaimCta ?? true) && payload.claimUrl
-          ? `
-                        ${Text("Se ainda não tem conta, clique no botão abaixo para criar acesso com este mesmo email e ligar esta encomenda ao seu perfil. Se já tem conta, basta iniciar sessão para concluir a associação.")}
-                        ${Button({ label: "Associar Encomenda à Conta", url: payload.claimUrl })}
-                      `
-          : ""
-        }
-                `,
-    })}
-`,
-  }),
-});
+        ${Header({
+          title: isEn ? (name ? `Thank you, ${name}. We received your order` : 'We received your order') : (name ? `Obrigado, ${name}. Recebemos seu pedido` : 'Recebemos seu pedido'),
+          subtitle: `Ref. ${text(payload.orderRef)}`,
+        })}
+        ${Section({ children: `
+          ${payload.shipping ? OrderStatus(1, locale) : ''}
+          ${links.length ? Downloads(links, locale) : ''}
+          ${libraryOnly ? Text(isEn
+            ? `Your digital books are in your <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Digital Library</a>.`
+            : `Seus livros digitais estão na sua <a href="${APP_URL}/biblioteca" style="${LINK_STYLE}">Biblioteca Digital</a>.`) : ''}
+          ${items.length ? `${HeadingSmall(isEn ? 'Your order' : 'Seu pedido')}${OrderItems(items, payload.currency || 'EUR', locale)}` : ''}
+          ${InfoCard(paymentRows(payload, isEn))}
+          ${payload.shipping ? `${HeadingSmall(isEn ? 'Delivery' : 'Entrega')}
+            ${address ? Text(address) : ''}
+            ${Text(isEn ? 'We will email you as soon as your order is on its way.' : 'Enviaremos outro email assim que o pedido sair para entrega.')}` : ''}
+          ${showClaim ? `${HeadingSmall(isEn ? 'Keep this order in your account' : 'Guarde este pedido na sua conta')}
+            ${Text(isEn
+              ? 'Create an account with this same email, or sign in if you already have one, and the order will appear in your profile.'
+              : 'Crie uma conta com este mesmo email, ou entre se já tiver uma, e o pedido aparece no seu perfil.')}
+            ${Button({ label: isEn ? 'Link order to my account' : 'Associar pedido à conta', url: text(payload.claimUrl), variant: links.length ? 'outline' : 'primary' })}` : ''}
+        ` })}
+      `,
+    }),
+  };
+};
 
 export const renderStoreShippingEmail = (payload: any) => {
   const tracking = payload.tracking as string | null;
@@ -400,70 +742,71 @@ export const renderStoreShippingEmail = (payload: any) => {
     ? carrierTrackingUrls[carrierId](tracking)
     : null;
 
-  const items: Array<{ name: string; qty: number; unit_price: number }> = payload.items || [];
+  const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.buyerName);
+  const items: OrderItem[] = payload.items || [];
   const currency = payload.currency || 'EUR';
   const totalAmount = payload.totalAmount ?? null;
-  const shippingAddress: string = payload.shippingAddress || '';
-
-  const formatCurrencyInline = (amount: number) =>
-    new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(amount);
-
-  const itemsHtml = items.length > 0 ? `${HeadingSmall('Itens encomendados')}${Card({
-    children: `
-      ${items.map((item, index) => InfoRow({
-        label: `${item.qty}x ${item.name}`,
-        value: formatCurrencyInline(item.unit_price * item.qty),
-        isLast: totalAmount === null && index === items.length - 1,
-      })).join('')}
-      ${totalAmount !== null ? InfoRow({ label: `<span style="color:${COLORS.heading};font-weight:600;">Total</span>`, value: `<strong>${formatCurrencyInline(totalAmount)}</strong>`, isLast: true }) : ''}`,
-  })}` : '';
-
-  const addressHtml = shippingAddress
-    ? `${HeadingSmall('Morada de entrega')}${Text(shippingAddress, 'white-space:pre-line;')}`
-    : '';
+  const shippingAddress = text(payload.shippingAddress);
 
   return {
-    subject: `Encomenda enviada — Ref. ${payload.orderRef}`,
+    subject: isEn ? `Order sent — Ref. ${payload.orderRef}` : `Encomenda enviada — Ref. ${payload.orderRef}`,
     html: Layout({
-      title: 'Encomenda Enviada',
+      title: isEn ? 'Order sent' : 'Pedido enviado',
+      preview: tracking ? `${isEn ? 'Tracking code' : 'Código de rastreio'}: ${text(tracking)}` : undefined,
+      locale,
       children: `
-        ${Header({ title: 'A sua encomenda foi enviada', subtitle: `Ref. ${payload.orderRef}` })}
-        ${Section({
-        children: `
-            ${Text(`Olá ${payload.buyerName || 'cliente'},`)}
-            ${Text('Ótimas notícias! A sua encomenda foi processada e está a caminho.')}
-            ${Card({
-          children: `
-                ${carrierName ? InfoRow({ label: 'Transportador', value: carrierName }) : ''}
-                ${InfoRow({ label: 'Código de Rastreio', value: tracking ? tracking : 'Disponível em breve' })}
-                ${InfoRow({ label: 'Data de Envio', value: formatDate(payload.shippedAt), isLast: true })}
-              `,
+        ${Header({
+          title: isEn ? (name ? `${name}, your order is on its way` : 'Your order is on its way') : withName(name, 'seu pedido está a caminho'),
+          subtitle: `Ref. ${text(payload.orderRef)}`,
         })}
-            ${trackingUrl ? Button({ label: 'Rastrear encomenda', url: trackingUrl, newTab: true }) : ''}
-            ${addressHtml}
-            ${itemsHtml}
-          `,
-      })}
+        ${Section({ children: `
+          ${OrderStatus(3, locale)}
+          <table ${TABLE} style="margin:0 0 26px;border-collapse:separate;"><tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:22px 22px 8px;">
+            <p style="margin:0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${isEn ? 'Tracking code' : 'Código de rastreio'}</p>
+            <p class="ink" style="margin:4px 0 16px;${FONT}font-size:26px;line-height:34px;font-weight:600;letter-spacing:-0.3px;word-break:break-all;color:${T.ink};">${tracking ? text(tracking) : (isEn ? 'Available soon' : 'Disponível em breve')}</p>
+            <div style="border-top:1px solid ${T.line};font-size:0;line-height:0;">&nbsp;</div>
+            ${carrierName ? InfoRow({ label: isEn ? 'Carrier' : 'Transportadora', value: text(carrierName) }) : ''}
+            ${InfoRow({ label: isEn ? 'Sent on' : 'Data de envio', value: formatDate(payload.shippedAt, locale), isLast: true })}
+          </td></tr></table>
+          ${trackingUrl ? Button({ label: isEn ? 'Track order' : 'Rastrear encomenda', url: escapeHtml(trackingUrl), newTab: true, size: 'lg' }) : ''}
+          ${shippingAddress ? `${HeadingSmall(isEn ? 'Delivery address' : 'Endereço de entrega')}${Text(shippingAddress.replace(/\r?\n/g, '<br>'))}` : ''}
+          ${items.length ? `${HeadingSmall(isEn ? 'In this order' : 'Neste pedido')}${OrderItems(items, currency, locale)}
+            ${totalAmount !== null ? InfoCard([{ label: 'Total', value: strongTotal(formatCurrency(totalAmount, currency, locale)) }]) : ''}` : ''}
+        ` })}
       `,
     }),
   };
 };
 
-export const renderStorePreparingEmail = (payload: any) => ({
-  subject: `Estamos preparando seu pedido (${payload.orderRef})`,
-  html: Layout({
-    title: "Pedido em Preparação",
-    children: `
-            ${Header({ title: "Estamos preparando seu pedido", subtitle: `Ref. ${payload.orderRef}` })}
-            ${Section({
+export const renderStorePreparingEmail = (payload: any) => {
+  const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
+  const isEn = locale === 'en';
+  const name = firstNameOf(payload.buyerName);
+  return {
+    subject: isEn ? `We are preparing your order (${payload.orderRef})` : `Estamos preparando seu pedido (${payload.orderRef})`,
+    html: Layout({
+      title: isEn ? 'Order being prepared' : 'Pedido em preparação',
+      preview: isEn ? 'We will email you when it is on its way.' : 'Avisaremos por email quando ele sair para entrega.',
+      locale,
       children: `
-                    ${Text(`Olá ${payload.buyerName || "cliente"},`)}
-                    ${Text("Seu pedido está em preparação. Assim que for enviado, você receberá uma nova atualização por email.")}
-                `,
-    })}
-`,
-  }),
-});
+        ${Header({
+          title: isEn ? (name ? `${name}, we are preparing your order` : 'We are preparing your order') : withName(name, 'estamos preparando seu pedido'),
+          subtitle: `Ref. ${text(payload.orderRef)}`,
+          ...photoHeader('biblia-van-gogh', locale),
+        })}
+        ${Section({ children: `
+          ${OrderStatus(2, locale)}
+          ${Text(isEn
+            ? 'We are getting everything ready. When it leaves, we will send you another email with the delivery details.'
+            : 'Estamos deixando tudo pronto. Quando ele sair, enviaremos outro email com os dados da entrega.')}
+          ${Text(isEn ? 'You do not need to do anything for now.' : 'Por enquanto, você não precisa fazer nada.')}
+        ` })}
+      `,
+    }),
+  };
+};
 
 export const WAITLIST_RECOMMENDED_PRODUCTS: MarketingTemplateProduct[] = [
   {
@@ -489,6 +832,31 @@ export const WAITLIST_RECOMMENDED_PRODUCTS: MarketingTemplateProduct[] = [
   },
 ];
 
+/** Para emails em inglês: as edições inglesas, com capas em JPG. */
+const RECOMMENDED_PRODUCTS_EN: MarketingTemplateProduct[] = [
+  {
+    title: 'Conchita’s Diary (English) - PDF',
+    price: '19.99 EUR',
+    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/en-2026/diary-cover-v2.jpg',
+    url: `${APP_URL}${buildProductPath('200000059', 'Conchita’s Diary (English) - PDF', 'en')}`,
+    label: 'Digital book',
+  },
+  {
+    title: 'Garabandal: A Pilgrim’s Guide (English) - PDF',
+    price: '9.99 EUR',
+    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/guia-2026/en-cover.jpg',
+    url: `${APP_URL}${buildProductPath('200000058', 'Garabandal: A Pilgrim’s Guide (English) - PDF', 'en')}`,
+    label: 'Digital book',
+  },
+  {
+    title: 'Our Lady’s Visit to Garabandal: for Children (English) - PDF',
+    price: '5.99 EUR',
+    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/en-2026/kids-cover.jpg',
+    url: `${APP_URL}${buildProductPath('200000060', 'Our Lady’s Visit to Garabandal: for Children (English) - PDF', 'en')}`,
+    label: 'Digital book',
+  },
+];
+
 export const donationStoreTemplates = {
   waitlist_book_recommendation: {
     key: 'waitlist_book_recommendation',
@@ -502,6 +870,8 @@ export const donationStoreTemplates = {
     title: 'Prepare o coração com uma boa leitura',
     subtitle: 'Livros oficiais de Garabandal',
     requiredVariables: ['name'],
+    hero: (locale) => emailPhoto('aldeia-nevoeiro', locale),
+    customHtml: waitlistBooksBody,
     paragraphs: [
       '{{greeting}},',
       'Enquanto espera por uma vaga, há uma forma muito concreta de se aproximar de Garabandal: ler, rezar e conhecer melhor a mensagem de Nossa Senhora.',
@@ -521,6 +891,8 @@ export const donationStoreTemplates = {
     title: 'A missão continua antes da viagem',
     subtitle: 'Casa de Acolhimento e Apostolado',
     requiredVariables: ['name', 'donation_url'],
+    hero: (locale) => emailPhoto('casa-ruina', locale),
+    customHtml: waitlistMissionBody,
     paragraphs: [
       '{{greeting}},',
       'Nem todos conseguem ir a Garabandal no momento em que desejam. Mas a missão continua todos os dias: acolher peregrinos, preparar grupos, manter conteúdos de formação, rezar por intenções e tornar a mensagem de Nossa Senhora mais conhecida.',
@@ -542,7 +914,8 @@ export const donationStoreTemplates = {
     title: 'Seu apoio faz parte desta missão',
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name'],
-    contentHtml: (locale) => donationContent(locale, 'thank_you'),
+    hero: (locale) => emailPhoto('grupo-capela', locale),
+    customHtml: donationThankYouBody,
     paragraphs: [
       '{{greeting}},',
       'Em algum momento você apoiou o Apostolado com uma doação — e queremos que saiba que não foi apenas um número numa conta. É o que torna possível manter este apostolado ativo: peregrinações a Garabandal, conteúdos espirituais, acolhimento e a presença viva da mensagem de Nossa Senhora na língua portuguesa.',
@@ -561,7 +934,8 @@ export const donationStoreTemplates = {
     title: 'Uma casa para acolher peregrinos',
     subtitle: 'Presente e futuro em Garabandal',
     requiredVariables: ['name', 'donation_url'],
-    contentHtml: (locale) => donationContent(locale, 'story'),
+    hero: (locale) => emailPhoto('casa-hoje', locale),
+    customHtml: donationStoryBody,
     paragraphs: [
       '{{greeting}},',
       'Seu apoio ajuda a sustentar o que muitas vezes não se vê: a preparação de peregrinações, a criação de conteúdo espiritual, o acompanhamento de novos peregrinos e a manutenção desta presença digital a serviço da mensagem de Garabandal.',
@@ -580,7 +954,7 @@ export const donationStoreTemplates = {
     title: 'Livros oficiais de Garabandal',
     subtitle: 'Recomendação da Loja',
     requiredVariables: ['name', 'product_title', 'product_url'],
-    contentHtml: (locale) => storeBookRecommendationContent(locale),
+    customHtml: bookRecommendationBody,
     paragraphs: [
       '{{greeting}},',
       'Se deseja continuar a conhecer a mensagem de Garabandal com calma, um bom livro pode ajudar a rezar, compreender o contexto e voltar ao essencial sem pressa.',
@@ -599,7 +973,8 @@ export const donationStoreTemplates = {
     title: 'Só hoje: 15% nos livros oficiais',
     subtitle: 'Campanha especial no dia da primeira aparição de Nossa Senhora em Garabandal',
     requiredVariables: ['name', 'products'],
-    contentHtml: (locale) => storeBookFlashSaleContent(locale),
+    hero: (locale) => emailPhoto('meninas', locale),
+    customHtml: bookFlashSaleBody,
     paragraphs: [
       '{{greeting}},',
       'Hoje é o dia da primeira aparição de Nossa Senhora em Garabandal. Por isso, todos os livros da Loja oficial estão com 15% de desconto só até a meia-noite no Brasil.',
