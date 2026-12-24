@@ -1,17 +1,307 @@
 /** Família: newsletter, história e oração. */
-import { Feature, LINK_STYLE, contactMail, contactWa } from './ui';
+import { Button, Feature, HeadingSmall, LINK_STYLE, Photo, PhotoPair, Text, TitledList, contactMail, contactWa, escapeHtml } from './ui';
+import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
+import { emailPhoto, type EmailPhotoName } from './photos';
 import { APP_URL } from '../config';
-import type { EmailLocale, MarketingTemplateKey, MarketingTemplateArticle, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import type { EmailLocale, MarketingTemplateKey, MarketingTemplateArticle, MarketingTemplateDefinition, MarketingTemplateLocalizedContent, MarketingTemplatePayload } from './types';
 import { marketingUrl } from './helpers';
 
-// Cartão de artigo da newsletter — sempre conteúdo real publicado no site.
-export const NewsletterArticleCard = (article: MarketingTemplateArticle, locale: EmailLocale) => Feature({
-  image: article.imageUrl,
-  url: article.url,
-  title: article.title,
-  meta: article.tag || '',
-  desc: `${article.excerpt ? `${article.excerpt}<br>` : ''}<a href="${article.url}" style="${LINK_STYLE}">${locale === 'en' ? 'Read the article' : 'Ler o artigo'}</a>`,
+/* ----------------------------- Peças da família ---------------------------- */
+
+const FONT = `font-family:${EMAIL_FONT_STACK};`;
+const table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+
+/** Faixa do email com a margem lateral comum. */
+const Band = (children: string, top = 0) =>
+  `<table ${table}><tr><td class="px" style="padding:${top}px 32px 0;${FONT}font-size:16px;line-height:26px;color:${T.inkSoft};">${children}</td></tr></table>`;
+
+const Title = (text: string) =>
+  `<h1 class="h1 ink" style="margin:0;${FONT}font-size:36px;line-height:43px;font-weight:600;letter-spacing:-1px;color:${T.ink};">${text}</h1>`;
+
+/** Texto de leitura: maior e mais aberto do que o texto comum. */
+const Reading = (text: string) => Text(text, 'font-size:18px;line-height:30px;margin-bottom:20px;');
+
+/** Fotografia ou pintura com legenda (o crédito da obra) por baixo. */
+const Plate = (name: EmailPhotoName, locale: EmailLocale) => {
+  const { src, alt } = emailPhoto(name, locale);
+  return `${Photo(src, alt)}<p style="margin:10px 0 0;${FONT}font-size:14px;line-height:21px;color:${T.muted};">${alt}</p>`;
+};
+
+const Panel = (inner: string) => `
+<table ${table} style="margin:28px 0;border-collapse:separate;"><tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:22px;">${inner}</td></tr></table>`;
+
+const PanelTitle = (text: string) =>
+  `<p class="ink" style="margin:0;${FONT}font-size:20px;line-height:27px;font-weight:600;letter-spacing:-0.35px;color:${T.ink};">${text}</p>`;
+
+const firstName = (payload: MarketingTemplatePayload) => escapeHtml((payload.name || '').trim().split(/\s+/)[0] || '');
+
+const greeting = (locale: EmailLocale, payload: MarketingTemplatePayload) =>
+  `${locale === 'en' ? 'Hello' : 'Olá'}${firstName(payload) ? ` ${firstName(payload)}` : ''},`;
+
+/* -------------------------------- Newsletter ------------------------------- */
+
+/** Dados do artigo prontos para HTML. As imagens da Webnode vão desaparecer: não se usam. */
+const cleanArticle = (article: MarketingTemplateArticle) => ({
+  title: escapeHtml(article.title),
+  url: escapeHtml(article.url),
+  excerpt: escapeHtml(article.excerpt || ''),
+  tag: escapeHtml(article.tag || ''),
+  image: article.imageUrl && !article.imageUrl.includes('clvaw-cdnwnd.com') ? escapeHtml(article.imageUrl) : null,
 });
+
+const readLabel = (locale: EmailLocale) => (locale === 'en' ? 'Read the article' : 'Ler o artigo');
+
+// Cartão de artigo no desenho comum (quando o texto do email é escrito no admin) — sempre conteúdo real publicado no site.
+export const NewsletterArticleCard = (article: MarketingTemplateArticle, locale: EmailLocale) => {
+  const a = cleanArticle(article);
+  return Feature({
+    image: a.image,
+    url: a.url,
+    title: a.title,
+    meta: a.tag,
+    desc: `${a.excerpt ? `${a.excerpt}<br>` : ''}<a href="${a.url}" style="${LINK_STYLE}">${readLabel(locale)}</a>`,
+  });
+};
+
+/** O artigo de abertura: imagem a toda a largura e título de capa. */
+const LeadArticle = (article: MarketingTemplateArticle, locale: EmailLocale) => {
+  const a = cleanArticle(article);
+  return `
+<table ${table}>
+  ${a.image ? `<tr><td style="padding:0 0 22px;"><a href="${a.url}" style="text-decoration:none;"><img src="${a.image}" width="536" alt="" class="nl-lead" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:16px;"></a></td></tr>` : ''}
+  <tr><td${a.image ? '' : ` style="border-top:1px solid ${T.line};padding:26px 0 0;"`}>
+    ${a.tag ? `<p style="margin:0 0 6px;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${a.tag}</p>` : ''}
+    <h2 class="ink" style="margin:0;${FONT}font-size:28px;line-height:35px;font-weight:600;letter-spacing:-0.7px;color:${T.ink};"><a href="${a.url}" style="color:${T.ink};text-decoration:none;">${a.title}</a></h2>
+    ${a.excerpt ? `<p style="margin:12px 0 0;${FONT}font-size:18px;line-height:29px;color:${T.inkSoft};">${a.excerpt}</p>` : ''}
+    <p style="margin:14px 0 0;${FONT}font-size:16px;line-height:24px;"><a href="${a.url}" style="${LINK_STYLE}">${readLabel(locale)}</a></p>
+  </td></tr>
+</table>`;
+};
+
+/** Os restantes: miniatura à esquerda, texto à direita, uma linha fina entre eles. */
+const ArticleRow = (article: MarketingTemplateArticle, locale: EmailLocale, first: boolean) => {
+  const a = cleanArticle(article);
+  const cell = `padding:22px 0;${first ? '' : `border-top:1px solid ${T.line};`}`;
+  return `
+<table ${table}><tr>
+  ${a.image ? `<td width="152" valign="top" class="nl-cell" style="width:152px;${cell}"><a href="${a.url}" style="text-decoration:none;"><img src="${a.image}" width="132" alt="" class="nl-thumb" style="display:block;width:132px;height:auto;border:0;border-radius:12px;"></a></td>` : ''}
+  <td valign="top" style="${cell}">
+    ${a.tag ? `<p style="margin:0 0 2px;${FONT}font-size:14px;line-height:20px;color:${T.muted};">${a.tag}</p>` : ''}
+    <p class="ink" style="margin:0;${FONT}font-size:18px;line-height:25px;font-weight:600;letter-spacing:-0.3px;color:${T.ink};"><a href="${a.url}" style="color:${T.ink};text-decoration:none;">${a.title}</a></p>
+    ${a.excerpt ? `<p style="margin:6px 0 0;${FONT}font-size:15px;line-height:23px;color:${T.muted};">${a.excerpt}</p>` : ''}
+    <p style="margin:8px 0 0;${FONT}font-size:15px;line-height:22px;"><a href="${a.url}" style="${LINK_STYLE}">${readLabel(locale)}</a></p>
+  </td>
+</tr></table>`;
+};
+
+// As capas dos artigos têm proporções diferentes. Onde o cliente aceita <style> no corpo
+// (Apple Mail, iPhone) a principal fica a 3:2 e as miniaturas quadradas, sem cortar rostos; nos outros mantêm a altura natural.
+const NEWSLETTER_STYLE = `<!--[if !mso]><!--><style>
+  .nl-lead { aspect-ratio:3/2; object-fit:cover; object-position:50% 15%; }
+  .nl-thumb { aspect-ratio:1/1; object-fit:cover; object-position:50% 15%; }
+  @media only screen and (max-width:620px) {
+    .nl-cell { width:112px !important; }
+    .nl-thumb { width:96px !important; }
+  }
+</style><!--<![endif]-->`;
+
+type CustomHtml = NonNullable<MarketingTemplateDefinition['customHtml']>;
+
+const newsletterHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const isEn = locale === 'en';
+  const [lead, ...others] = payload.articles || [];
+  // A abertura escrita para a edição (`intro`) chega em bodyOverride.
+  const intro = payload.bodyOverride
+    ? payload.bodyOverride.split('\n').filter(Boolean).map((p) => Text(p)).join('')
+    : `${Text(greeting(locale, payload))}${Text(newsletterIntro(isEn ? 'en' : 'pt', payload.articles?.length || 0))}`;
+  return `${NEWSLETTER_STYLE}
+    ${lead ? '' : Band(Plate('aldeia-nevoeiro', locale), 28)}
+    ${Band(Title(title), lead ? 40 : 32)}
+    ${Band(intro, 18)}
+    ${lead ? Band(LeadArticle(lead, locale), 16) : ''}
+    ${others.length ? Band(`${HeadingSmall(isEn ? 'Also this month' : 'Também neste mês')}${others.map((a, i) => ArticleRow(a, locale, i === 0)).join('')}`, 16) : ''}
+    ${Band(Button({ label: ctaLabel, url: ctaUrl }), lead ? 6 : 0)}`;
+};
+
+/* --------------------------------- Textos ---------------------------------- */
+/* Os mesmos textos servem o desenho próprio e o desenho comum (`paragraphs`). */
+
+const NEWSLETTER_INTRO = {
+  pt: 'Escolhemos estas leituras do nosso site para você ler com calma, rezar e, se quiser, compartilhar com quem ama.',
+  en: 'We chose these readings from our website for you to read calmly, pray with and, if you wish, share with those you love.',
+};
+
+/** Com um só artigo, ou nenhum, o texto não pode falar de «estas leituras». */
+const newsletterIntro = (locale: 'pt' | 'en', count: number) => {
+  if (count > 1) return NEWSLETTER_INTRO[locale];
+  if (count === 1) return locale === 'en'
+    ? 'We chose this reading from our website for you to read calmly, pray with and, if you wish, share with those you love.'
+    : 'Escolhemos esta leitura do nosso site para você ler com calma, rezar e, se quiser, compartilhar com quem ama.';
+  return locale === 'en'
+    ? 'On our website you will find articles, testimonies and news of the mission, to read calmly and pray with.'
+    : 'No nosso site você encontra artigos, testemunhos e notícias da missão, para ler com calma e rezar.';
+};
+
+const STORY = {
+  pt: [
+    'Você entrou na lista de espera porque, de alguma forma, Garabandal já tocou o seu coração. Enquanto aguardamos uma vaga, este tempo pode ser de preparação, oração e descoberta.',
+    'Garabandal não é apenas um lugar no mapa. É uma mensagem simples e exigente: conversão, oração, Eucaristia e confiança em Nossa Senhora.',
+    'Muitos peregrinos chegam antes pelo desejo, pela leitura, por uma pergunta interior. Só depois vem o caminho até a aldeia.',
+    `Conheça a história com calma e reze por este possível chamado. Se quiser conversar, fale conosco pelo ${contactWa} ou por ${contactMail}.`,
+  ],
+  en: [
+    'You joined the waiting list because, in some way, Garabandal has already touched your heart. While we wait for a place to open, this can be a time of preparation, prayer and discovery.',
+    'Garabandal is not only a place on the map. It is a simple and demanding message: conversion, prayer, the Eucharist and trust in Our Lady.',
+    'Many pilgrims first arrive through a desire, a book, a question within. Only later comes the road to the village.',
+    `Read the story calmly and pray about this possible call. If you would like to talk, message us on ${contactWa} or email ${contactMail}.`,
+  ],
+};
+
+// Datas e factos tal como estão no site (cronologia da história).
+const STORY_DATES = {
+  pt: [
+    { title: '18 de junho de 1961', body: 'São Miguel Arcanjo aparece pela primeira vez às quatro meninas: Conchita, Mari Loli, Jacinta e Mari Cruz.' },
+    { title: '2 de julho de 1961', body: 'Nossa Senhora do Carmo aparece às meninas.' },
+    { title: '18 de outubro de 1961', body: 'A primeira mensagem pública.' },
+    { title: '18 de junho de 1965', body: 'A segunda mensagem pública.' },
+    { title: '13 de novembro de 1965', body: 'A última aparição, nos Pinheiros.' },
+  ],
+  en: [
+    { title: '18 June 1961', body: 'Saint Michael the Archangel appears for the first time to the four girls: Conchita, Mari Loli, Jacinta and Mari Cruz.' },
+    { title: '2 July 1961', body: 'Our Lady of Mount Carmel appears to the girls.' },
+    { title: '18 October 1961', body: 'The first public message.' },
+    { title: '18 June 1965', body: 'The second public message.' },
+    { title: '13 November 1965', body: 'The last apparition, at the Pines.' },
+  ],
+};
+
+const LEARN = {
+  pt: [
+    'A mensagem de Garabandal é profunda e ainda pouco conhecida. Na sua área de membro, você pode conhecê-la melhor, um pouco de cada vez.',
+    'Que cada passo aproxime você mais do coração da mensagem e de Nossa Senhora.',
+  ],
+  en: [
+    'The message of Garabandal is profound and still little known. In your member area you can come to know it better, a little at a time.',
+    'May each step bring you closer to the heart of the message and to Our Lady.',
+  ],
+};
+
+const LEARN_ITEMS = {
+  pt: [
+    { title: 'Vídeos', body: 'Para assistir no seu ritmo, quando tiver um momento tranquilo.' },
+    { title: 'Cursos', body: 'Para aprofundar a mensagem e a vida de oração.' },
+    { title: 'A história das aparições', body: 'O que aconteceu na aldeia, entre 1961 e 1965.' },
+  ],
+  en: [
+    { title: 'Videos', body: 'To watch at your own pace, whenever you have a quiet moment.' },
+    { title: 'Courses', body: 'To go deeper into the message and the life of prayer.' },
+    { title: 'The history of the apparitions', body: 'What happened in the village between 1961 and 1965.' },
+  ],
+};
+
+const INTENTIONS = {
+  pt: [
+    'Todos carregamos intenções no coração. Hoje, reserve um momento de silêncio e entregue as suas a Nossa Senhora.',
+    'Na sua área de membro, você pode <strong>acender uma vela</strong> pelas suas intenções e rezar com as orações que encontra ali. É um gesto simples, mas cheio de fé.',
+  ],
+  en: [
+    'We all carry intentions in our hearts. Today, set aside a quiet moment and entrust yours to Our Lady.',
+    'In your member area you can <strong>light a candle</strong> for your intentions and pray with the prayers you find there. It is a simple gesture, yet full of faith.',
+  ],
+};
+
+const NOVENA = {
+  pt: [
+    'Uma novena são nove dias de oração perseverante: um caminho simples para confiar as suas intenções a Nossa Senhora.',
+    'Que estes nove dias sejam um tempo de paz e de entrega.',
+  ],
+  en: [
+    'A novena is nine days of persevering prayer: a simple way to entrust your intentions to Our Lady.',
+    'May these nine days be a time of peace and surrender.',
+  ],
+};
+
+/* --------------------------- História e formação --------------------------- */
+
+/** Um artigo: fotografia da época, leitura calma, as datas e a aldeia. */
+const storyHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const l = locale === 'en' ? 'en' : 'pt';
+  const [opening, message, road, invitation] = STORY[l];
+  return `
+    ${Band(Plate('meninas', locale), 28)}
+    ${Band(Title(title.replace('aproxime-se', '<span style="white-space:nowrap;">aproxime-se</span>')), 30)}
+    ${Band([greeting(locale, payload), opening, message].map(Reading).join(''), 22)}
+    ${Band(`${HeadingSmall(l === 'en' ? 'The story in five dates' : 'A história em cinco datas')}${TitledList(STORY_DATES[l])}`)}
+    ${Band(Plate('aldeia-nevoeiro', locale), 12)}
+    ${Band(`${Reading(road)}${Reading(invitation)}${Button({ label: ctaLabel, url: ctaUrl })}`, 28)}`;
+};
+
+/** Um convite a estudar: ontem e hoje lado a lado, e o que há para conhecer. */
+const learnHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const l = locale === 'en' ? 'en' : 'pt';
+  const [opening, closing] = LEARN[l];
+  const girls = emailPhoto('meninas', locale);
+  const village = emailPhoto('aldeia-verao', locale);
+  const name = firstName(payload);
+  const question = l === 'en' ? 'Where would you like to begin?' : 'Por onde você quer começar?';
+  const heading = name ? `${name}, ${question[0].toLowerCase()}${question.slice(1)}` : question;
+  return `
+    ${Band(Title(title), 40)}
+    ${Band(`${Text(greeting(locale, payload))}${Text(opening)}`, 18)}
+    ${Band(PhotoPair(
+      { ...girls, caption: l === 'en' ? 'The girls, in the 1960s' : 'As meninas, nos anos 60' },
+      { ...village, caption: l === 'en' ? 'The village of Garabandal' : 'A aldeia de Garabandal' },
+    ))}
+    ${Band(`${HeadingSmall(heading)}${TitledList(LEARN_ITEMS[l])}${Text(closing)}${Button({ label: ctaLabel, url: ctaUrl })}`)}`;
+};
+
+/* ---------------------------------- Oração --------------------------------- */
+
+/** Um momento de oração: a pintura primeiro, e uma folha com o nome da pessoa. */
+const intentionsHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const l = locale === 'en' ? 'en' : 'pt';
+  const [opening, candle] = INTENTIONS[l];
+  const name = firstName(payload);
+  const lines = l === 'en' ? ['For those I love', 'For a grace', 'For a healing'] : ['Por quem eu amo', 'Por uma graça', 'Por uma cura'];
+  const sheetTitle = l === 'en'
+    ? (name ? `${name}’s intentions` : 'My intentions')
+    : (name ? `As intenções de ${name}` : 'As minhas intenções');
+  return `
+    ${Band(Plate('rosario-murillo', locale), 28)}
+    ${Band(Title(title), 30)}
+    ${Band(`${Text(greeting(locale, payload))}${Text(opening)}
+      ${Panel(`${PanelTitle(sheetTitle)}<table ${table}>${lines.map((line) => `<tr><td style="padding:20px 0 10px;border-bottom:1px solid #cbd3e1;${FONT}font-size:16px;line-height:24px;color:${T.muted};">${line}</td></tr>`).join('')}</table>`)}
+      ${Text(candle)}${Button({ label: ctaLabel, url: ctaUrl })}`, 18)}`;
+};
+
+/** Os nove dias à vista, com o nome da pessoa. */
+const NineDays = (locale: EmailLocale, name: string) => {
+  const isEn = locale === 'en';
+  const title = isEn
+    ? (name ? `${name}’s nine days` : 'Your nine days')
+    : (name ? `Os nove dias de ${name}` : 'Os seus nove dias');
+  const day = (n: number) => `
+    <td width="11%" align="left" style="width:11%;padding:18px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>
+      <td width="28" height="28" align="center" valign="middle" bgcolor="${n === 1 ? T.brand : T.white}" style="width:28px;height:28px;border-radius:15px;border:1px solid ${n === 1 ? T.brand : '#cbd3e1'};background:${n === 1 ? T.brand : T.white};${FONT}font-size:14px;line-height:28px;font-weight:600;color:${n === 1 ? T.white : T.muted};text-align:center;">${n}</td>
+    </tr></table></td>`;
+  return Panel(`${PanelTitle(title)}
+    <table ${table}><tr>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(day).join('')}</tr></table>
+    <p style="margin:16px 0 0;${FONT}font-size:15px;line-height:24px;color:${T.muted};">${isEn
+      ? 'Day 1 begins whenever you wish. Your member area keeps the day you are on.'
+      : 'O dia 1 começa quando você quiser. A sua área de membro guarda o dia em que você está.'}</p>`);
+};
+
+const novenaHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
+  const [opening, closing] = NOVENA[locale === 'en' ? 'en' : 'pt'];
+  return `
+    ${Band(Title(title), 40)}
+    ${Band(Plate('novenas-restout', locale), 26)}
+    ${Band(`${Text(greeting(locale, payload))}${Text(opening)}
+      ${NineDays(locale, firstName(payload))}
+      ${Text(closing)}${Button({ label: ctaLabel, url: ctaUrl })}`, 26)}`;
+};
+
+/* -------------------------------- Templates -------------------------------- */
 
 export const editorialTemplates = {
   waitlist_garabandal_story: {
@@ -26,12 +316,8 @@ export const editorialTemplates = {
     title: 'Enquanto espera, aproxime-se da mensagem',
     subtitle: 'Garabandal começa no coração',
     requiredVariables: ['name'],
-    paragraphs: [
-      '{{greeting}},',
-      'Você entrou na lista de espera porque, de alguma forma, Garabandal já tocou o seu coração. Enquanto aguardamos uma vaga real, queremos que este tempo não seja vazio: pode ser um tempo de preparação, oração e descoberta.',
-      'Garabandal não é apenas um lugar no mapa. É uma mensagem simples e exigente: conversão, oração, Eucaristia e confiança em Nossa Senhora. Muitos peregrinos chegam antes pelo desejo, pela leitura, por uma pergunta interior — e só depois pelo caminho físico até a aldeia.',
-      `Por isso, hoje deixamos um convite simples: conheça melhor a história das aparições e reze com calma por este possível chamado. Se quiser falar conosco, estamos disponíveis pelo ${contactWa} ou por ${contactMail}.`,
-    ],
+    paragraphs: ['{{greeting}},', ...STORY.pt],
+    customHtml: storyHtml,
   },
   member_pray_intentions: {
     key: 'member_pray_intentions',
@@ -45,12 +331,8 @@ export const editorialTemplates = {
     title: 'Suas intenções nas mãos de Nossa Senhora',
     subtitle: 'Um momento de oração',
     requiredVariables: ['name', 'candles_url'],
-    paragraphs: [
-      '{{greeting}},',
-      'Todos carregamos intenções no coração — por quem amamos, por uma graça, por uma cura. Em Garabandal, Nossa Senhora nos pediu que rezássemos com confiança.',
-      'Na sua área de membro você pode <strong>acender uma vela</strong> que fica acesa pelas suas intenções, e rezar com as orações que encontra ali. É um gesto simples, mas cheio de fé.',
-      'Reserve um momento de silêncio e entregue a Nossa Senhora aquilo que você traz no coração.',
-    ],
+    paragraphs: ['{{greeting}},', ...INTENTIONS.pt],
+    customHtml: intentionsHtml,
   },
   member_novena_invite: {
     key: 'member_novena_invite',
@@ -64,12 +346,8 @@ export const editorialTemplates = {
     title: 'Nove dias de oração perseverante',
     subtitle: 'Comece uma novena',
     requiredVariables: ['name', 'novenas_url'],
-    paragraphs: [
-      '{{greeting}},',
-      'Uma novena são nove dias de oração perseverante — um caminho simples e poderoso para confiar suas intenções a Nossa Senhora de Garabandal.',
-      'Você pode começar hoje, no seu ritmo, a partir da sua área de membro. Cada dia, uma oração; cada dia, um passo mais perto.',
-      'Deixe que estes nove dias sejam um tempo de paz e de entrega. Nossa Senhora sempre escuta.',
-    ],
+    paragraphs: ['{{greeting}},', ...NOVENA.pt],
+    customHtml: novenaHtml,
   },
   newsletter_monthly: {
     key: 'newsletter_monthly',
@@ -83,10 +361,8 @@ export const editorialTemplates = {
     title: 'As leituras deste mês',
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name', 'articles'],
-    paragraphs: [
-      '{{greeting}},',
-      'Todos os meses escolhemos algumas leituras do nosso site — artigos, testemunhos e notícias da missão — para você ler com calma, rezar e, se quiser, compartilhar com quem ama.',
-    ],
+    paragraphs: ['{{greeting}},', NEWSLETTER_INTRO.pt],
+    customHtml: newsletterHtml,
   },
   member_learn_garabandal: {
     key: 'member_learn_garabandal',
@@ -100,12 +376,8 @@ export const editorialTemplates = {
     title: 'A mensagem de Garabandal, mais perto de você',
     subtitle: 'Aprofunde sua fé',
     requiredVariables: ['name', 'learn_url'],
-    paragraphs: [
-      '{{greeting}},',
-      'A mensagem de Garabandal é profunda e ainda pouco conhecida. Na sua área de membro você tem <strong>vídeos, cursos e a história das aparições</strong> para aprofundar tudo o que Nossa Senhora veio dizer.',
-      'Você assiste no seu ritmo, um pouco de cada vez. Cada vídeo, cada testemunho, cada documento é um convite a conhecer melhor este lugar e sua mensagem.',
-      'Que cada passo aproxime você mais do coração da mensagem — e de Nossa Senhora.',
-    ],
+    paragraphs: ['{{greeting}},', ...LEARN.pt],
+    customHtml: learnHtml,
   },
 } satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateDefinition>>;
 
@@ -117,12 +389,7 @@ export const editorialTemplatesEn = {
     ctaLabel: 'Discover the History of Garabandal',
     title: 'While you wait, draw closer to the message',
     subtitle: 'Garabandal begins in the heart',
-    paragraphs: [
-      '{{greeting}},',
-      'You joined the waiting list because, in some way, Garabandal has already touched your heart. While we wait for real availability, we would like this time not to be empty: it can be a time of preparation, prayer and discovery.',
-      'Garabandal is not only a place on the map. It is a simple and demanding message: conversion, prayer, the Eucharist and trust in Our Lady.',
-      `So today we leave a simple invitation: learn more about the history of the apparitions and pray calmly about this possible call. If you would like to speak with us, message us on ${contactWa} or email ${contactMail}.`,
-    ],
+    paragraphs: ['{{greeting}},', ...STORY.en],
   },
   member_pray_intentions: {
     goal: 'Invite the member to pray and offer their intentions.',
@@ -131,12 +398,7 @@ export const editorialTemplatesEn = {
     ctaLabel: 'Light a Candle and Pray',
     title: 'Your intentions in the hands of Our Lady',
     subtitle: 'A moment of prayer',
-    paragraphs: [
-      '{{greeting}},',
-      'We all carry intentions in our hearts — for those we love, for a grace, for a healing. At Garabandal, Our Lady asked us to pray with confidence.',
-      'In your member area you can <strong>light a candle</strong> that burns for your intentions, and pray with the prayers you find there. It is a simple gesture, yet full of faith.',
-      'Set aside a quiet moment and entrust to Our Lady what you carry in your heart.',
-    ],
+    paragraphs: ['{{greeting}},', ...INTENTIONS.en],
   },
   member_novena_invite: {
     goal: 'Invite the member to begin a novena.',
@@ -145,12 +407,7 @@ export const editorialTemplatesEn = {
     ctaLabel: 'Begin a Novena',
     title: 'Nine days of persevering prayer',
     subtitle: 'Begin a novena',
-    paragraphs: [
-      '{{greeting}},',
-      'A novena is nine days of persevering prayer — a simple and powerful way to entrust your intentions to Our Lady of Garabandal.',
-      'You can begin today, at your own pace, from your member area. Each day, a prayer; each day, a step closer.',
-      'Let these nine days be a time of peace and surrender. Our Lady always listens.',
-    ],
+    paragraphs: ['{{greeting}},', ...NOVENA.en],
   },
   member_learn_garabandal: {
     goal: 'Invite the member to go deeper and, if they wish, to share.',
@@ -159,12 +416,7 @@ export const editorialTemplatesEn = {
     ctaLabel: 'Learn about Garabandal',
     title: 'The message of Garabandal, closer to you',
     subtitle: 'Deepen your faith',
-    paragraphs: [
-      '{{greeting}},',
-      'The message of Garabandal is profound and still little known. In your member area you have <strong>videos, courses and the history of the apparitions</strong> to deepen everything Our Lady came to say.',
-      'You can watch at your own pace, a little at a time. Each video, each testimony, each document is an invitation to know this place and its message more deeply.',
-      'May each step bring you closer to the heart of the message — and to Our Lady.',
-    ],
+    paragraphs: ['{{greeting}},', ...LEARN.en],
   },
   newsletter_monthly: {
     goal: 'Give real site content to the newsletter list — articles, testimonies and the life of the mission.',
@@ -173,9 +425,6 @@ export const editorialTemplatesEn = {
     ctaLabel: 'Visit the Apostolate Website',
     title: 'This month\'s readings',
     subtitle: 'Apostolate of Garabandal',
-    paragraphs: [
-      '{{greeting}},',
-      'Every month we choose a few readings from our website — articles, testimonies and news of the mission — for you to read calmly, pray with, and share with those you love.',
-    ],
+    paragraphs: ['{{greeting}},', NEWSLETTER_INTRO.en],
   },
 } satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateLocalizedContent>>;
