@@ -1120,7 +1120,7 @@ export const renderBrochureEmail = (payload: BrochureEmailInput) => {
         ${Text(isEn
           ? 'Here is the brochure you asked for. Save it and read it slowly.'
           : 'Aqui está o roteiro que você pediu. Guarde e leia com calma.')}
-        ${Button({ label: isEn ? "Open and Download PDF" : "Abrir e Descarregar PDF", url: payload.pdfUrl })}
+        ${Button({ label: isEn ? "Open and Download PDF" : "Abrir e Baixar PDF", url: payload.pdfUrl })}
         ${TitledList(isEn ? [
           { title: 'The programme', body: 'What we live on each day.' },
           { title: 'The dates', body: 'When we leave and when we return.' },

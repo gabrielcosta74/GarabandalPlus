@@ -315,7 +315,7 @@ const waitlistBooksBody: MarketingBody = ({ locale, payload, title, ctaLabel, ct
   const others = books.filter((book) => book !== main);
   const priceOf = plainPrice(locale);
   return `
-    ${Header({ title, ...photoHeader('aldeia-nevoeiro', locale) })}
+    ${Header({ title, ...photoHeader('aldeia-verao', locale) })}
     ${Section({ children: `
       ${Text(isEn
         ? withDear(name, `while you wait for a place, you can already draw closer to Garabandal: by reading, praying and getting to know the message of Our Lady.`)
@@ -819,7 +819,7 @@ export const WAITLIST_RECOMMENDED_PRODUCTS: MarketingTemplateProduct[] = [
   {
     title: 'Diário de Conchita - Versão digital em Português',
     price: '19,99 EUR',
-    imageUrl: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/object/public/store-products/products/978-989-33-8094--9/1766876383807.webp',
+    imageUrl: `${APP_URL}/images/email/livro-diario-conchita.jpg`,
     url: `${APP_URL}/loja/978-989-33-8094--9-diario-de-conchita-versao-digital-em-portugues`,
     label: 'Livro digital',
   },
@@ -870,7 +870,7 @@ export const donationStoreTemplates = {
     title: 'Prepare o coração com uma boa leitura',
     subtitle: 'Livros oficiais de Garabandal',
     requiredVariables: ['name'],
-    hero: (locale) => emailPhoto('aldeia-nevoeiro', locale),
+    hero: (locale) => emailPhoto('aldeia-verao', locale),
     customHtml: waitlistBooksBody,
     paragraphs: [
       '{{greeting}},',

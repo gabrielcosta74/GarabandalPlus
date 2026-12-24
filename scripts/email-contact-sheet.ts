@@ -6,7 +6,7 @@
  * Uso: npx tsx scripts/email-contact-sheet.ts <pasta-de-saida>
  *      (depois abrir <pasta>/index.html, ou servir a pasta com um servidor estático)
  */
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 process.env.APP_URL = (process.env.APP_URL || 'https://apostoladodegarabandal.com').replace(/\/+$/, '');
@@ -36,11 +36,14 @@ async function main() {
     }
   };
 
+  const edition = (language: string) => JSON.parse(readFileSync(`scripts/newsletter-editions/2026-11-${language}.json`, 'utf8'));
   for (const language of ['pt', 'en'] as const) {
     for (const template of Object.values(r.MARKETING_EMAIL_TEMPLATES) as Array<{ key: string; name: string }>) {
       add(`Marketing ${language.toUpperCase()}`, `mk-${template.key}-${language}`, `${template.name} (${template.key})`, () =>
         r.renderMarketingTemplateEmail({
           templateKey: template.key as any,
+          // A newsletter mostra a última edição real, tal como o script de envio a monta.
+          ...(template.key === 'newsletter_monthly' ? { articles: edition(language).articles, subjectOverride: edition(language).subject, bodyOverride: edition(language).intro.join('\n') } : {}),
           name: 'Maria Silva',
           language,
           unsubscribeUrl: `${APP}/cancelar-subscricao?e=x&t=y`,

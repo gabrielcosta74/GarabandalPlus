@@ -1,10 +1,11 @@
 /** Junta os templates de marketing das famílias e desenha-os. */
-import { Button, Header, Layout, Section, Text } from './ui';
+import { Button, Header, Layout, Section, Text, escapeHtml } from './ui';
 import { APP_URL } from '../config';
 import { renderMarian2027EditorialEmail } from '../marian-2027-email-design';
 import { MARIAN_2027_STEPS } from '../marian-2027-campaign';
 import type { EmailLocale, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
-import { BENEFIT_IMG, marketingUrl } from './helpers';
+import { marketingUrl } from './helpers';
+import { emailPhoto } from './photos';
 import { pilgrimageTemplates, pilgrimageTemplatesEn } from './pilgrimages';
 import { memberTemplates, memberTemplatesEn } from './members';
 import { ProductCard, PromoProductCard, WAITLIST_RECOMMENDED_PRODUCTS, donationStoreTemplates, donationStoreTemplatesEn } from './donations-store';
@@ -21,7 +22,9 @@ const localizeMarketingUrl = (url: string, locale: EmailLocale) => {
     .replace(`${APP_URL}/member`, `${APP_URL}/en/member`);
 };
 
-const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload) => {
+/** `html`: os nomes escritos por pessoas vão escapados. No assunto (texto simples), não. */
+const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload, html = true) => {
+  const safe = (text: string) => (html ? escapeHtml(text) : text);
   const locale = payload.language === 'en' ? 'en' : 'pt';
   // When there is no real name, fall back to a respectful generic form.
   // `greeting` is the full salutation (e.g. "Olá João" / "Olá, amigo(a)")
@@ -29,7 +32,7 @@ const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload
   // subjects but takes a graceful fallback like "amigo(a)" / "friend".
   const fallbackFirstName = locale === 'en' ? 'friend' : 'amigo(a)';
   const fallbackFullName = locale === 'en' ? 'friend of Garabandal' : 'amigo(a) de Garabandal';
-  const trimmedName = (payload.name || '').trim();
+  const trimmedName = safe((payload.name || '').trim());
   const firstName = trimmedName.split(/\s+/)[0] || fallbackFirstName;
   const greeting = trimmedName
     ? (locale === 'en' ? `Hello ${firstName}` : `Olá ${firstName}`)
@@ -52,9 +55,9 @@ const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload
     name: trimmedName || fallbackFullName,
     first_name: trimmedName ? firstName : fallbackFirstName,
     greeting,
-    pilgrimage_name: payload.pilgrimageName || 'Garabandal',
+    pilgrimage_name: safe(payload.pilgrimageName || 'Garabandal'),
     pilgrimage_url: payload.pilgrimageUrl || marketingUrl('/peregrinacoes', payload),
-    pilgrimage_image_url: payload.pilgrimageImageUrl || BENEFIT_IMG.archive,
+    pilgrimage_image_url: payload.pilgrimageImageUrl || emailPhoto('aldeia-verao').src,
     pilgrimage_dates: payload.pilgrimageDates || '',
     // Datas e estado numa só linha, por baixo do nome.
     pilgrimage_facts: [payload.pilgrimageDates, statusLabel].filter(Boolean).join(' · '),
@@ -66,8 +69,8 @@ const fillMarketingVariables = (value: string, payload: MarketingTemplatePayload
     donation_url: payload.donationUrl || marketingUrl('/donations', payload),
     referral_url: payload.referralUrl || marketingUrl('/member', payload),
     referral_code: payload.referralCode || '',
-    invitee_name: payload.inviteeName || (locale === 'en' ? 'your friend' : 'a pessoa convidada'),
-    inviter_name: payload.inviterName || (locale === 'en' ? 'your inviter' : 'quem convidou você'),
+    invitee_name: safe(payload.inviteeName || '') || (locale === 'en' ? 'your friend' : 'a pessoa convidada'),
+    inviter_name: safe(payload.inviterName || '') || (locale === 'en' ? 'your inviter' : 'quem convidou você'),
     store_credit: payload.storeCredit || (locale === 'en' ? '€2.50' : '€2,50'),
     product_title: payload.productTitle || '',
     product_price: payload.productPrice || '',
@@ -98,7 +101,11 @@ const addMarketingUtm = (html: string, templateKey: string) =>
     return `href="${url}${separator}utm_source=email&utm_medium=marketing&utm_campaign=${encodeURIComponent(templateKey)}"`;
   });
 
-export const renderMarketingTemplateEmail = (payload: MarketingTemplatePayload) => {
+export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) => {
+  // O convite pessoal chega com o endereço português; em inglês abre a página inglesa.
+  const payload: MarketingTemplatePayload = input.language === 'en' && input.referralUrl
+    ? { ...input, referralUrl: input.referralUrl.replace(`${APP_URL}/convite/`, `${APP_URL}/en/invite/`) }
+    : input;
   const baseTemplate =
     MARKETING_EMAIL_TEMPLATES[payload.templateKey as MarketingTemplateKey] ||
     MARKETING_EMAIL_TEMPLATES.brochure_followup_1;
@@ -107,7 +114,7 @@ export const renderMarketingTemplateEmail = (payload: MarketingTemplatePayload) 
     locale === 'en'
       ? { ...baseTemplate, ...MARKETING_EMAIL_TEMPLATE_EN[baseTemplate.key] }
       : baseTemplate;
-  const subject = fillMarketingVariables(payload.subjectOverride || template.defaultSubject, payload);
+  const subject = fillMarketingVariables(payload.subjectOverride || template.defaultSubject, payload, false);
   const bodyParagraphs = payload.bodyOverride
     ? payload.bodyOverride.split('\n').filter(Boolean)
     : template.paragraphs;
@@ -174,7 +181,8 @@ export const renderMarketingTemplateEmail = (payload: MarketingTemplatePayload) 
   const subtitle = fillMarketingVariables(template.subtitle, payload);
   const hero = baseTemplate.hero?.(locale, payload)
     || (baseTemplate.useHeroImage && payload.pilgrimageImageUrl ? { src: payload.pilgrimageImageUrl, alt: '' } : null);
-  const customHtml = !payload.bodyOverride && baseTemplate.customHtml
+  // A newsletter leva sempre o desenho de revista: a abertura da edição vem em bodyOverride.
+  const customHtml = (!payload.bodyOverride || baseTemplate.key === 'newsletter_monthly') && baseTemplate.customHtml
     ? fillMarketingVariables(baseTemplate.customHtml({ locale, payload, title, subtitle, ctaLabel, ctaUrl }), payload)
     : null;
 

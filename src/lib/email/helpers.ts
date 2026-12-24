@@ -23,18 +23,6 @@ export const formatDate = (value?: string | null, locale: EmailLocale = "pt") =>
   return parsed.toLocaleDateString(locale === "en" ? "en-GB" : "pt-PT");
 };
 
-// Uses .png/.jpg (not .webp) so cards render in Outlook too.
-export const BENEFIT_IMG = {
-  archive: `${APP_URL}/images/igrejagarabandal.jpg`,
-  videos: `${APP_URL}/images/multimedia_background.png`,
-  books: `${APP_URL}/images/descontoslivros.png`,
-  masses: `${APP_URL}/images/padrerezar.png`,
-  association: `${APP_URL}/images/associacao.webp`,
-  houseVillage: `${APP_URL}/images/aldeiadacasa.webp`,
-  houseBefore: `${APP_URL}/images/casaantes1.webp`,
-  houseAfter: `${APP_URL}/images/casaafter.webp`,
-};
-
 export const benefitChecklist = List;
 
 export const emailNotePanel = NotePanel;

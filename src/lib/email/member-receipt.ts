@@ -70,7 +70,7 @@ export function renderShowroomMemberReceipt(p: ShowroomMemberReceiptInput) {
     member: 'Membro', number: 'Nº de membro', since: 'Membro desde', until: 'Válido até',
     diplomaTitle: 'Diploma de Membro.', diploma: 'Está em anexo neste email, pronto para guardar ou imprimir.',
     stepsLead: 'Três passos para começar:',
-    appTitle: '1. Instale a app Garabandal+', appBody: 'Comunidade dos membros, centenas de orações, novenas e o terço. E o <strong>Rezar+</strong>, assinatura exclusiva de membro: pergunte ao Catecismo e prepare sua confissão.', appAlt: 'Telas da app Garabandal+: comunidade, orações, Catecismo e terço',
+    appTitle: '1. Instale o app Garabandal+', appBody: 'Comunidade dos membros, centenas de orações, novenas e o terço. E o <strong>Rezar+</strong>, assinatura exclusiva de membro: pergunte ao Catecismo e prepare sua confissão.', appAlt: 'Telas da app Garabandal+: comunidade, orações, Catecismo e terço',
     qr: 'Está no computador? Abra o link e aponte a câmera do celular para o código QR.',
     waTitle: '2. Entre no grupo dos membros',
     areaTitle: '3. Conheça sua área de membro', areaBody: 'Arquivo privado, vídeos exclusivos, altar de intenções e Missas pelas suas intenções. E também 50€ nas peregrinações e 5% nos livros.', areaCta: 'Acessar a Área de Membro',

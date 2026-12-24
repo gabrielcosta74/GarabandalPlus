@@ -545,8 +545,8 @@ export const renderMemberAreaMagicLinkEmail = (payload: {
             })}
             ${HeadingSmall(isEn ? 'Inside your member area' : 'Na sua área de membro')}
             ${Text(isEn
-              ? 'You can watch the Holy Mass streamed from Garabandal, pray novenas, light a candle for your intentions, access exclusive formation content and documents, and follow your membership details.'
-              : 'Pode acompanhar a Santa Missa transmitida de Garabandal, rezar novenas, acender uma vela pelas suas intenções, aceder a conteúdos e documentos exclusivos, e acompanhar os dados da sua adesão.'
+              ? 'You can watch the Holy Mass streamed from Garabandal, pray novenas and share your intentions in the Garabandal+ app, access exclusive formation content and documents, and follow your membership details.'
+              : 'Pode acompanhar a Santa Missa transmitida de Garabandal, rezar novenas e entregar suas intenções no app Garabandal+, aceder a conteúdos e documentos exclusivos, e acompanhar os dados da sua adesão.'
             )}
             ${Button({ label: isEn ? 'Enter My Member Area' : 'Entrar na Minha Área de Membro', url: payload.magicLink })}
             ${Note(isEn

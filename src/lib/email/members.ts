@@ -106,11 +106,11 @@ const memberWelcome: Compose = (ctx) => {
     HeadingSmall(isEn ? 'Your place of prayer is ready' : 'Seu lugar de oração está pronto'),
     TitledList(isEn ? [
       { title: 'Join the Holy Mass', body: 'Streamed live from the church of Garabandal.' },
-      { title: 'Offer your intentions', body: 'With candles and novenas, together with the community.' },
+      { title: 'Offer your intentions', body: 'Write them in the Garabandal+ app and the community prays with you.' },
       { title: 'Deepen your faith', body: 'Exclusive content for members.' },
     ] : [
       { title: 'Acompanhe a Santa Missa', body: 'Transmitida ao vivo da igreja de Garabandal.' },
-      { title: 'Entregue suas intenções', body: 'Com velas e novenas, junto com a comunidade.' },
+      { title: 'Entregue suas intenções', body: 'Escreva no app Garabandal+ e a comunidade reza com você.' },
       { title: 'Aprofunde sua fé', body: 'Conteúdos exclusivos para membros.' },
     ]),
     Button({ label: ctaLabel, url: ctaUrl }),
@@ -138,11 +138,11 @@ const membershipRenewal: Compose = (ctx) => {
     Button({ label: ctaLabel, url: ctaUrl }),
     List(isEn ? 'What you regain' : 'O que você volta a ter', isEn ? [
       'The live Holy Mass from Garabandal',
-      'Novenas and candles lit for your intentions',
+      'Novenas and prayer intentions in the Garabandal+ app',
       'Exclusive content and the spiritual Academy',
     ] : [
       'A Santa Missa ao vivo de Garabandal',
-      'Novenas e velas acesas pelas suas intenções',
+      'Novenas e intenções de oração no app Garabandal+',
       'Conteúdos exclusivos e a Academia espiritual',
     ]),
     Text(isEn
@@ -198,8 +198,8 @@ const leadToMemberFollowup: Compose = (ctx) => {
       ? IntentionSheet(first ? `${first}’s intention` : 'Your intention', ['For a sick loved one', 'For a hard decision', 'For a grace I await'])
       : IntentionSheet(first ? `A intenção de ${first}` : 'A sua intenção', ['Por um familiar doente', 'Por uma decisão difícil', 'Por uma graça que espero']),
     Text(isEn
-      ? 'As a member, your intention is taken to the <strong>candles lit in Garabandal</strong> and to our community’s <strong>novenas</strong>. You do not walk alone.'
-      : 'Como membro, sua intenção é levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha só.'),
+      ? 'As a member, you can share your intention in the <strong>Garabandal+ app</strong>, and our community prays with you. You do not walk alone.'
+      : 'Como membro, você entrega sua intenção no <strong>app Garabandal+</strong>, e a nossa comunidade reza com você. Você não caminha só.'),
     Button({ label: ctaLabel, url: ctaUrl }),
     Note(isEn
       ? 'Annual membership is €25. Whatever you decide, you remain in our prayers.'
@@ -272,7 +272,7 @@ const waitlistMemberInvitation: Compose = (ctx) => {
   const { locale, payload, ctaLabel, ctaUrl } = ctx;
   const isEn = locale === 'en';
   const pilgrimage = fullName(payload.pilgrimageName);
-  return page(ctx, 'aldeia-nevoeiro', [
+  return page(ctx, 'nossa-senhora', [
     hello(payload.name, locale),
     Text(pilgrimage
       ? (isEn ? `You are on the waiting list for <strong>${pilgrimage}</strong>. That already shows a desire to draw closer to Garabandal.`
@@ -282,11 +282,11 @@ const waitlistMemberInvitation: Compose = (ctx) => {
     Text(isEn ? 'The journey can wait. Prayer can begin today.' : 'A viagem pode esperar. A oração pode começar hoje.'),
     Steps(isEn ? 'While you wait, as a member' : 'Enquanto espera, como membro', isEn ? [
       'Follow the Holy Mass streamed from Garabandal.',
-      'Pray the novenas and light candles for your intentions.',
+      'Pray the novenas and share your intentions in the Garabandal+ app.',
       'Get to know the message through exclusive content.',
     ] : [
       'Acompanhe a Santa Missa transmitida de Garabandal.',
-      'Reze as novenas e acenda velas pelas suas intenções.',
+      'Reze as novenas e entregue suas intenções no app Garabandal+.',
       'Conheça a mensagem com conteúdos exclusivos.',
     ]),
     Button({ label: ctaLabel, url: ctaUrl }),
@@ -624,12 +624,12 @@ export const memberTemplates = {
     title: 'Você não precisa esperar para fazer parte',
     subtitle: 'Um convite do Apostolado',
     requiredVariables: ['name', 'member_url'],
-    hero: hero('aldeia-nevoeiro'),
+    hero: hero('nossa-senhora'),
     customHtml: waitlistMemberInvitation,
     paragraphs: [
       '{{greeting}},',
       'Estar na lista de espera já mostra que existe em você um desejo de se aproximar de Garabandal. Mas pertencer ao Apostolado não começa apenas quando a viagem acontece. Pode começar agora, pela oração, pela formação e pelo apoio contínuo à missão.',
-      'Como membro, você passa a caminhar conosco de forma mais próxima: recebe acesso a conteúdos exclusivos, novenas, velas pelas suas intenções, transmissão da Santa Missa e a alegria de sustentar concretamente este trabalho.',
+      'Como membro, você passa a caminhar conosco de forma mais próxima: recebe acesso a conteúdos exclusivos, novenas e intenções no app Garabandal+, transmissão da Santa Missa e a alegria de sustentar concretamente este trabalho.',
       'A anuidade é simples e acessível. Veja com calma como funciona. Se fizer sentido para você, será uma alegria acolhê-lo como membro desta família espiritual.',
     ],
   },
@@ -691,7 +691,7 @@ export const memberTemplates = {
       '{{greeting}},',
       'Em algum momento o seu coração aproximou-se de Garabandal — talvez por uma peregrinação, um pedido de oração, um donativo, ou simplesmente pela mensagem de Nossa Senhora. Acreditamos que não foi por acaso. Há caminhos que se abrem quando menos esperamos.',
       'Hoje queremos convidar você a dar um passo a mais: <strong>tornar-se membro do Apostolado de Garabandal</strong>. Não é apenas apoiar pontualmente — é fazer parte, de forma contínua, de uma família que reza e trabalha ao serviço desta mensagem.',
-      '<strong>Como membro, você passa a ter:</strong><br>A Santa Missa <strong>ao vivo</strong> desde Garabandal<br>As novenas e as <strong>velas acesas pelas suas intenções</strong><br>Conteúdos exclusivos e a Academia espiritual<br>Seu diploma digital de membro<br>A certeza de que sua contribuição sustenta esta missão',
+      '<strong>Como membro, você passa a ter:</strong><br>A Santa Missa <strong>ao vivo</strong> desde Garabandal<br>As novenas e as intenções de oração no <strong>app Garabandal+</strong><br>Conteúdos exclusivos e a Academia espiritual<br>Seu diploma digital de membro<br>A certeza de que sua contribuição sustenta esta missão',
       'A anuidade é de apenas <strong>25€/ano</strong> — e sustenta concretamente esta missão viva.',
       '<em>"É preciso rezar muito, rezar com fé e fervor."</em> — Mensagem de Garabandal',
       `Se tiver qualquer dúvida, fale com a gente pelo ${contactWa} ou por ${contactMail}. Estamos aqui — e rezamos por você.`,
@@ -703,7 +703,7 @@ export const memberTemplates = {
     category: 'Membros',
     goal: 'Recuperar leads que não aderiram, com apelo à intenção de oração.',
     defaultSubject: '{{first_name}}, pense numa intenção que gostaria de ver rezada',
-    previewText: 'Como membro, suas intenções são levadas às velas e novenas de Garabandal.',
+    previewText: 'Como membro, você entrega suas intenções no app e a comunidade reza com você.',
     ctaLabel: 'Fazer Parte Agora',
     ctaUrl: (payload) => payload.memberUrl || marketingUrl('/tornar-membro', payload),
     title: 'Pense numa intenção',
@@ -714,7 +714,7 @@ export const memberTemplates = {
     paragraphs: [
       '{{greeting}},',
       'Há poucos dias convidamos você a fazer parte do Apostolado. Talvez o momento não tenha sido o certo — a gente entende.',
-      'Mas deixe eu pedir só isto: <strong>pense numa intenção</strong> que você traz no coração — um familiar doente, uma decisão difícil, uma graça que espera. Como membro, essa intenção passa a ser levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha sozinho.',
+      'Mas deixe eu pedir só isto: <strong>pense numa intenção</strong> que você traz no coração — um familiar doente, uma decisão difícil, uma graça que espera. Como membro, você entrega essa intenção no <strong>app Garabandal+</strong>, e a nossa comunidade reza com você. Você não caminha sozinho.',
       'Seja qual for a sua decisão, você fica na nossa oração.',
     ],
   },
@@ -737,7 +737,7 @@ export const memberTemplates = {
     paragraphs: [
       '{{greeting}},',
       'Sua anuidade de membro venceu — e queremos que saiba que nada se perdeu: seu lugar nesta missão continua guardado, e você continua presente nas nossas orações.',
-      'Quando desejar voltar, renovar leva menos de um minuto. A Missa ao vivo de Garabandal, as novenas, as velas pelas suas intenções e todo o conteúdo espiritual da sua área voltam a ficar ativos no mesmo instante.',
+      'Quando desejar voltar, renovar leva menos de um minuto. A Missa ao vivo de Garabandal, as novenas e intenções no app Garabandal+ e todo o conteúdo espiritual da sua área voltam a ficar ativos no mesmo instante.',
       'E se este não for o momento certo, fique em paz: você continua fazendo parte desta família espiritual, e estaremos aqui quando for a hora.',
     ],
   },
@@ -880,7 +880,7 @@ export const memberTemplatesEn = {
     paragraphs: [
       '{{greeting}},',
       'Being on the waiting list already shows that there is in you a desire to draw closer to Garabandal. But belonging to the Apostolate does not begin only when the journey happens. It can begin now, through prayer, formation and ongoing support for the mission.',
-      'As a member, you walk with us more closely: you receive access to exclusive content, novenas, candles for your intentions, the Holy Mass stream and the joy of sustaining this work concretely.',
+      'As a member, you walk with us more closely: you receive access to exclusive content, novenas and prayer intentions in the Garabandal+ app, the Holy Mass stream and the joy of sustaining this work concretely.',
       'Membership is simple and accessible. Review how it works calmly. If it makes sense for you, it will be a joy to welcome you as a member of this spiritual family.',
     ],
   },
@@ -921,7 +921,7 @@ export const memberTemplatesEn = {
       '{{greeting}},',
       'At some point your heart drew close to Garabandal — perhaps through a pilgrimage, a prayer request, a donation, or simply through Our Lady\'s message. We believe it was not by chance. Some paths open when we least expect them.',
       'Today we would like to invite you to take one step further: to <strong>become a member of the Garabandal Apostolate</strong>. It is not only about giving once — it is about belonging, continuously, to a family that prays and works in the service of this message.',
-      '<strong>As a member, you receive:</strong><br>The <strong>live</strong> Holy Mass from Garabandal<br>The novenas and <strong>candles lit for your intentions</strong><br>Exclusive content and the spiritual Academy<br>Your digital membership diploma<br>The assurance that your contribution sustains this mission',
+      '<strong>As a member, you receive:</strong><br>The <strong>live</strong> Holy Mass from Garabandal<br>Novenas and prayer intentions in the <strong>Garabandal+ app</strong><br>Exclusive content and the spiritual Academy<br>Your digital membership diploma<br>The assurance that your contribution sustains this mission',
       'Annual membership is just <strong>€25/year</strong> — and it concretely sustains this living mission.',
       '<em>"You must pray much, pray with faith and fervour."</em> — Message of Garabandal',
       `If you have any questions, message us on ${contactWa} or email ${contactMail}. We are here — and we pray for you.`,
@@ -930,14 +930,14 @@ export const memberTemplatesEn = {
   lead_to_member_followup: {
     goal: 'Recover leads who did not join, appealing to a prayer intention.',
     defaultSubject: '{{first_name}}, think of one intention you would like to see prayed for',
-    previewText: 'As a member, your intentions are taken to the candles and novenas of Garabandal.',
+    previewText: 'As a member, you share your intentions in the app and the community prays with you.',
     ctaLabel: 'Join Now',
     title: 'Think of one intention',
     subtitle: 'An invitation that still stands',
     paragraphs: [
       '{{greeting}},',
       'A few days ago we invited you to become part of the Apostolate. Perhaps the timing was not right — we completely understand.',
-      'But let me ask you just this: <strong>think of one intention</strong> you carry in your heart — a sick relative, a difficult decision, a grace you are hoping for. As a member, that intention is brought to the <strong>candles lit in Garabandal</strong> and the <strong>novenas</strong> prayed by our community. You do not walk alone.',
+      'But let me ask you just this: <strong>think of one intention</strong> you carry in your heart — a sick relative, a difficult decision, a grace you are hoping for. As a member, you can share that intention in the <strong>Garabandal+ app</strong>, and our community prays with you. You do not walk alone.',
       'Whatever you decide, you remain in our prayers.',
     ],
   },
@@ -951,7 +951,7 @@ export const memberTemplatesEn = {
     paragraphs: [
       '{{greeting}},',
       'Your membership has expired — and we want you to know that nothing was lost: your place in this mission is still yours, and you remain in our prayers.',
-      'Whenever you wish to return, renewing takes less than a minute. The live Mass from Garabandal, the novenas, the candles for your intentions and all the spiritual content in your area become active again right away.',
+      'Whenever you wish to return, renewing takes less than a minute. The live Mass from Garabandal, the novenas and intentions in the Garabandal+ app and all the spiritual content in your area become active again right away.',
       `And if this is not the right moment, be at peace: you remain part of this spiritual family. If you have any difficulty, message us on ${contactWa} or email ${contactMail} — we are here to help.`,
     ],
   },
