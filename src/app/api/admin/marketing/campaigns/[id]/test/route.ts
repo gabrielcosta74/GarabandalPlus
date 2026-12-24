@@ -43,7 +43,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         to_email: testEmail,
         provider_message_id: result.providerId || null,
         subject: campaign.subject || campaign.name,
-        template_key: campaign.template_key || 'brochure_followup_1',
+        template_key: campaign.template_key || 'pilgrimage_testimony',
         status: result.sent ? 'test' : 'failed',
         error_message: result.sent ? null : result.error,
         sent_at: result.sent ? new Date().toISOString() : null,

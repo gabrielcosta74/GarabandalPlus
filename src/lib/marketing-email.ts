@@ -80,7 +80,7 @@ export const listMarketingEmailTemplates = () =>
   }));
 
 export const buildMarketingTemplatePayload = (input: MarketingEmailInput): MarketingTemplatePayload => ({
-  templateKey: input.templateKey || 'brochure_followup_1',
+  templateKey: input.templateKey || 'pilgrimage_testimony',
   name: input.contact.display_name,
   email: input.contact.normalized_email,
   // Templates only exist in pt/en; es falls back to the pt base copy (held out

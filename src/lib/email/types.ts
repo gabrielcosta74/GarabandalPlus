@@ -189,7 +189,6 @@ export type MarketingTemplateKey =
   | 'marian_2027_invitation'
   | 'marian_2027_journey'
   | 'marian_2027_practical'
-  | 'brochure_followup_1'
   | 'pilgrimage_testimony'
   | 'pilgrimage_faq_objections'
   | 'italy_medjugorje_launch'

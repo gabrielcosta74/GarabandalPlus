@@ -187,27 +187,6 @@ const testimonialCard = (locale: EmailLocale, index = 0) => {
 
 /* ------------------------- Conhecer a peregrinação ------------------------- */
 
-// Depois do roteiro: a pessoa já tem o PDF, falta-lhe ver as datas.
-const brochureFollowupEmail = (ctx: ComposeContext) => {
-  const isEn = ctx.locale === 'en';
-  const status = ctx.payload.pilgrimageStatus === 'waitlist'
-    ? (isEn ? 'Waiting list open' : 'Lista de espera aberta')
-    : ctx.payload.pilgrimageStatus === 'open' ? (isEn ? 'Places open' : 'Vagas abertas') : null;
-  return Opening({ image: emailPhoto('aldeia-nevoeiro', ctx.locale), title: ctx.title }) + Section({
-    children: `
-      ${hello(ctx)}
-      ${Text(isEn
-        ? 'You asked for the itinerary — and that already says something. Many who travel with us started with the same quiet curiosity.'
-        : 'Você pediu o roteiro — e isso já diz muito. Muita gente que hoje viaja com a gente começou assim, com uma curiosidade simples.')}
-      ${personTicket(ctx, [[isEn ? 'Registration' : 'Inscrições', status]])}
-      ${Text(isEn
-        ? 'If this feels like your moment, checking the dates is the natural next step. Our team accompanies the group from beginning to end.'
-        : 'Se você sente que é o seu momento, ver as datas é o próximo passo natural. A nossa equipe acompanha o grupo do começo ao fim.')}
-      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
-      ${testimonialCard(ctx.locale, 1)}`,
-  });
-};
-
 // O email é a voz dos peregrinos: uma frase em grande, outra mais discreta.
 const pilgrimageTestimonyEmail = (ctx: ComposeContext) => {
   const isEn = ctx.locale === 'en';
@@ -1198,26 +1177,6 @@ export const pilgrimageTemplates = {
     ctaSize: 'lg',
     paragraphs: [],
   },
-  brochure_followup_1: {
-    key: 'brochure_followup_1',
-    name: 'Brochure follow-up',
-    category: 'Peregrinações',
-    goal: 'Converter pedido de roteiro em inscrição.',
-    defaultSubject: '{{first_name}}, você tem o roteiro — falta só um passo',
-    previewText: 'Muitos peregrinos começaram exatamente aqui. Veja datas e disponibilidade.',
-    ctaLabel: 'Ver Datas e Reservar',
-    ctaUrl: (payload) => payload.pilgrimageUrl || marketingUrl('/peregrinacoes', payload),
-    title: 'Uma peregrinação que pode mudar muito',
-    subtitle: '{{pilgrimage_name}} — próximas datas',
-    requiredVariables: ['name', 'pilgrimage_name', 'pilgrimage_url'],
-    hero: photo('aldeia-nevoeiro'),
-    customHtml: brochureFollowupEmail,
-    paragraphs: [
-      '{{greeting}},',
-      'Você pediu o roteiro de <strong>{{pilgrimage_name}}</strong> — e isso já diz muito.',
-      'Muita gente que hoje viaja com a gente começou exatamente assim: com uma curiosidade simples que foi crescendo. Se você sente que é o seu momento, ver as datas é o próximo passo natural.',
-    ],
-  },
   pilgrimage_testimony: {
     key: 'pilgrimage_testimony',
     name: 'Testemunho da peregrinação',
@@ -1555,20 +1514,6 @@ export const pilgrimageTemplatesEn = {
     title: 'Prepare for the journey.',
     subtitle: '11–24 October 2027 · Decide with confidence',
     paragraphs: [],
-  },
-  brochure_followup_1: {
-    goal: 'Convert brochure request into a pilgrimage registration.',
-    defaultSubject: '{{first_name}}, you have the brochure — one step left',
-    previewText: 'Many of our pilgrims started exactly here. View dates and availability.',
-    ctaLabel: 'View Dates and Book',
-    title: 'A pilgrimage that can change much',
-    subtitle: '{{pilgrimage_name}} — upcoming dates',
-    paragraphs: [
-      'Hello <strong>{{first_name}}</strong>,',
-      'You requested the brochure for <strong>{{pilgrimage_name}}</strong> — and that already says something. Many of the people who travel with us today started exactly here, with a simple curiosity that slowly grew.',
-      'Places are limited and accompanied by our team to ensure an experience of prayer, community and faith. If you feel this may be your moment, checking dates and availability is the most natural next step.',
-      `If you have any questions before deciding — about the programme, costs, accommodation, or simply whether this path is right for you — message us on ${contactWa} or email ${contactMail}. We are here.`,
-    ],
   },
   pilgrimage_testimony: {
     goal: 'Build trust and spiritual desire.',
