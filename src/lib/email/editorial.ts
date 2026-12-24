@@ -2,7 +2,8 @@
 import { Button, Feature, HeadingSmall, LINK_STYLE, Photo, PhotoPair, Text, TitledList, contactMail, contactWa, escapeHtml } from './ui';
 import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
 import { emailPhoto, type EmailPhotoName } from './photos';
-import { APP_URL } from '../config';
+import { APP_URL, ASSETS_URL } from '../config';
+import { appShortLink } from '../app-links';
 import type { EmailLocale, MarketingTemplateKey, MarketingTemplateArticle, MarketingTemplateDefinition, MarketingTemplateLocalizedContent, MarketingTemplatePayload } from './types';
 import { marketingUrl } from './helpers';
 
@@ -37,6 +38,24 @@ const firstName = (payload: MarketingTemplatePayload) => escapeHtml((payload.nam
 
 const greeting = (locale: EmailLocale, payload: MarketingTemplatePayload) =>
   `${locale === 'en' ? 'Hello' : 'Olá'}${firstName(payload) ? ` ${firstName(payload)}` : ''},`;
+
+/** O link curto da app: no telemóvel abre a loja certa; no computador, a página da app com o QR. */
+const appUrl = (payload: MarketingTemplatePayload, source: string) => appShortLink(payload.language === 'en' ? 'en' : 'pt', source);
+
+/** A app em uma linha: ícone, nome e o que se faz lá, e como entrar pela primeira vez. */
+const AppRow = (locale: EmailLocale, body: string) => `
+<table ${table} style="margin:28px 0 0;"><tr>
+  <td width="80" valign="top" style="width:80px;padding:2px 0 0;"><img src="${ASSETS_URL}/images/app-icon-512.png" width="64" height="64" alt="" style="display:block;width:64px;height:64px;border-radius:15px;"></td>
+  <td valign="top">
+    <p class="ink" style="margin:0;${FONT}font-size:18px;line-height:25px;font-weight:600;letter-spacing:-0.3px;color:${T.ink};">${locale === 'en' ? 'In the Garabandal+ app' : 'No app Garabandal+'}</p>
+    <p style="margin:4px 0 0;${FONT}font-size:16px;line-height:26px;color:${T.inkSoft};">${body}</p>
+  </td>
+</tr></table>`;
+
+const AppHint = (locale: EmailLocale) =>
+  `<p style="margin:0;${FONT}font-size:14px;line-height:22px;color:${T.muted};">${locale === 'en'
+    ? 'Do not have the app yet? The button takes you to the App Store or Google Play. Sign in with the same email you use as a member.'
+    : 'Ainda não tem o app? O botão leva você à App Store ou ao Google Play. Entre com o mesmo email que usa como membro.'}</p>`;
 
 /* -------------------------------- Newsletter ------------------------------- */
 
@@ -177,47 +196,47 @@ const STORY_DATES = {
 
 const LEARN = {
   pt: [
-    'A mensagem de Garabandal é profunda e ainda pouco conhecida. Na sua área de membro, você pode conhecê-la melhor, um pouco de cada vez.',
+    'A mensagem de Garabandal é profunda e ainda pouco conhecida. No app Garabandal+, você pode conhecê-la melhor, um pouco de cada vez, direto do celular.',
     'Que cada passo aproxime você mais do coração da mensagem e de Nossa Senhora.',
   ],
   en: [
-    'The message of Garabandal is profound and still little known. In your member area you can come to know it better, a little at a time.',
+    'The message of Garabandal is profound and still little known. In the Garabandal+ app you can come to know it better, a little at a time, right on your phone.',
     'May each step bring you closer to the heart of the message and to Our Lady.',
   ],
 };
 
 const LEARN_ITEMS = {
   pt: [
-    { title: 'Vídeos', body: 'Para assistir no seu ritmo, quando tiver um momento tranquilo.' },
-    { title: 'Cursos', body: 'Para aprofundar a mensagem e a vida de oração.' },
-    { title: 'A história das aparições', body: 'O que aconteceu na aldeia, entre 1961 e 1965.' },
+    { title: 'Sobre Garabandal', body: 'A história, as mensagens e os avisos.' },
+    { title: 'Documentos e testemunhos', body: 'Para ler com calma e guardar os que quiser reler.' },
+    { title: 'Áudios e fotografias', body: 'A história de Garabandal para ouvir, e fotografias inéditas.' },
   ],
   en: [
-    { title: 'Videos', body: 'To watch at your own pace, whenever you have a quiet moment.' },
-    { title: 'Courses', body: 'To go deeper into the message and the life of prayer.' },
-    { title: 'The history of the apparitions', body: 'What happened in the village between 1961 and 1965.' },
+    { title: 'About Garabandal', body: 'The history, the messages and the warnings.' },
+    { title: 'Documents and testimonies', body: 'To read calmly, and save the ones you want to return to.' },
+    { title: 'Audio and photographs', body: 'The story of Garabandal to listen to, and unpublished photographs.' },
   ],
 };
 
 const INTENTIONS = {
   pt: [
     'Todos carregamos intenções no coração. Hoje, reserve um momento de silêncio e entregue as suas a Nossa Senhora.',
-    'Na sua área de membro, você pode <strong>acender uma vela</strong> pelas suas intenções e rezar com as orações que encontra ali. É um gesto simples, mas cheio de fé.',
+    'Escreva a sua intenção e peça oração à comunidade. Se preferir, publique sem o seu nome. Você vê quantas pessoas rezaram e também pode rezar pelos outros.',
   ],
   en: [
     'We all carry intentions in our hearts. Today, set aside a quiet moment and entrust yours to Our Lady.',
-    'In your member area you can <strong>light a candle</strong> for your intentions and pray with the prayers you find there. It is a simple gesture, yet full of faith.',
+    'Write your intention and ask the community to pray. If you prefer, post it without your name. You can see how many people have prayed, and pray for others too.',
   ],
 };
 
 const NOVENA = {
   pt: [
     'Uma novena são nove dias de oração perseverante: um caminho simples para confiar as suas intenções a Nossa Senhora.',
-    'Que estes nove dias sejam um tempo de paz e de entrega.',
+    'Escolha a sua novena e reze um dia de cada vez, com a oração sempre no celular. Se quiser, convide a família e os amigos para rezar com você.',
   ],
   en: [
     'A novena is nine days of persevering prayer: a simple way to entrust your intentions to Our Lady.',
-    'May these nine days be a time of peace and surrender.',
+    'Choose your novena and pray one day at a time, with the prayer always on your phone. If you wish, invite family and friends to pray with you.',
   ],
 };
 
@@ -252,7 +271,7 @@ const learnHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => 
       { ...girls, caption: l === 'en' ? 'The girls, in the 1960s' : 'As meninas, nos anos 60' },
       { ...village, caption: l === 'en' ? 'The village of Garabandal' : 'A aldeia de Garabandal' },
     ))}
-    ${Band(`${HeadingSmall(heading)}${TitledList(LEARN_ITEMS[l])}${Text(closing)}${Button({ label: ctaLabel, url: ctaUrl })}`)}`;
+    ${Band(`${HeadingSmall(heading)}${TitledList(LEARN_ITEMS[l])}${Text(closing)}${Button({ label: ctaLabel, url: ctaUrl })}${AppHint(locale)}`)}`;
 };
 
 /* ---------------------------------- Oração --------------------------------- */
@@ -260,7 +279,7 @@ const learnHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => 
 /** Um momento de oração: a pintura primeiro, e uma folha com o nome da pessoa. */
 const intentionsHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
   const l = locale === 'en' ? 'en' : 'pt';
-  const [opening, candle] = INTENTIONS[l];
+  const [opening, community] = INTENTIONS[l];
   const name = firstName(payload);
   const lines = l === 'en' ? ['For those I love', 'For a grace', 'For a healing'] : ['Por quem eu amo', 'Por uma graça', 'Por uma cura'];
   const sheetTitle = l === 'en'
@@ -271,7 +290,7 @@ const intentionsHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }
     ${Band(Title(title), 30)}
     ${Band(`${Text(greeting(locale, payload))}${Text(opening)}
       ${Panel(`${PanelTitle(sheetTitle)}<table ${table}>${lines.map((line) => `<tr><td style="padding:20px 0 10px;border-bottom:1px solid #cbd3e1;${FONT}font-size:16px;line-height:24px;color:${T.muted};">${line}</td></tr>`).join('')}</table>`)}
-      ${Text(candle)}${Button({ label: ctaLabel, url: ctaUrl })}`, 18)}`;
+      ${AppRow(locale, community)}${Button({ label: ctaLabel, url: ctaUrl })}${AppHint(locale)}`, 18)}`;
 };
 
 /** Os nove dias à vista, com o nome da pessoa. */
@@ -287,18 +306,18 @@ const NineDays = (locale: EmailLocale, name: string) => {
   return Panel(`${PanelTitle(title)}
     <table ${table}><tr>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(day).join('')}</tr></table>
     <p style="margin:16px 0 0;${FONT}font-size:15px;line-height:24px;color:${T.muted};">${isEn
-      ? 'Day 1 begins whenever you wish. Your member area keeps the day you are on.'
-      : 'O dia 1 começa quando você quiser. A sua área de membro guarda o dia em que você está.'}</p>`);
+      ? 'Day 1 begins whenever you wish. The app keeps the day you are on.'
+      : 'O dia 1 começa quando você quiser. O app guarda o dia em que você está.'}</p>`);
 };
 
 const novenaHtml: CustomHtml = ({ locale, payload, title, ctaLabel, ctaUrl }) => {
-  const [opening, closing] = NOVENA[locale === 'en' ? 'en' : 'pt'];
+  const [opening, inApp] = NOVENA[locale === 'en' ? 'en' : 'pt'];
   return `
     ${Band(Title(title), 40)}
     ${Band(Plate('novenas-restout', locale), 26)}
     ${Band(`${Text(greeting(locale, payload))}${Text(opening)}
       ${NineDays(locale, firstName(payload))}
-      ${Text(closing)}${Button({ label: ctaLabel, url: ctaUrl })}`, 26)}`;
+      ${AppRow(locale, inApp)}${Button({ label: ctaLabel, url: ctaUrl })}${AppHint(locale)}`, 26)}`;
 };
 
 /* -------------------------------- Templates -------------------------------- */
@@ -323,14 +342,14 @@ export const editorialTemplates = {
     key: 'member_pray_intentions',
     name: 'Entregar intenções',
     category: 'Vida Espiritual',
-    goal: 'Convidar o membro a rezar e entregar as suas intenções.',
+    goal: 'Convidar o membro a pedir oração e a rezar pelos outros no app.',
     defaultSubject: 'Entregue suas intenções a Nossa Senhora',
-    previewText: 'Acenda uma vela e reze pelas suas intenções, na sua área.',
-    ctaLabel: 'Acender uma Vela e Rezar',
-    ctaUrl: (payload) => marketingUrl('/member/velas', payload),
+    previewText: 'Peça oração à comunidade no app Garabandal+ e reze pelos outros.',
+    ctaLabel: 'Pedir Oração no App',
+    ctaUrl: (payload) => appUrl(payload, 'intentions_email'),
     title: 'Suas intenções nas mãos de Nossa Senhora',
     subtitle: 'Um momento de oração',
-    requiredVariables: ['name', 'candles_url'],
+    requiredVariables: ['name'],
     paragraphs: ['{{greeting}},', ...INTENTIONS.pt],
     customHtml: intentionsHtml,
   },
@@ -338,14 +357,14 @@ export const editorialTemplates = {
     key: 'member_novena_invite',
     name: 'Convite a novena',
     category: 'Vida Espiritual',
-    goal: 'Convidar o membro a começar uma novena.',
+    goal: 'Convidar o membro a começar uma novena no app.',
     defaultSubject: '{{first_name}}, reze uma novena pelas suas intenções',
-    previewText: 'Nove dias de oração para confiar suas intenções a Nossa Senhora.',
-    ctaLabel: 'Começar uma Novena',
-    ctaUrl: (payload) => marketingUrl('/member/novenas', payload),
+    previewText: 'Nove dias de oração no app Garabandal+, para confiar suas intenções a Nossa Senhora.',
+    ctaLabel: 'Começar no App',
+    ctaUrl: (payload) => appUrl(payload, 'novena_email'),
     title: 'Nove dias de oração perseverante',
     subtitle: 'Comece uma novena',
-    requiredVariables: ['name', 'novenas_url'],
+    requiredVariables: ['name'],
     paragraphs: ['{{greeting}},', ...NOVENA.pt],
     customHtml: novenaHtml,
   },
@@ -368,14 +387,14 @@ export const editorialTemplates = {
     key: 'member_learn_garabandal',
     name: 'Conhecer Garabandal',
     category: 'Vida Espiritual',
-    goal: 'Convidar o membro a aprofundar a mensagem e, se quiser, compartilhar.',
+    goal: 'Convidar o membro a aprofundar a mensagem no app.',
     defaultSubject: 'Venha conhecer Garabandal mais de perto',
-    previewText: 'Vídeos, cursos e a história das aparições, na sua área de membro.',
-    ctaLabel: 'Aprender sobre Garabandal',
-    ctaUrl: (payload) => marketingUrl('/member/academy', payload),
+    previewText: 'A história, os documentos e os testemunhos, no app Garabandal+.',
+    ctaLabel: 'Abrir o App Garabandal+',
+    ctaUrl: (payload) => appUrl(payload, 'learn_email'),
     title: 'A mensagem de Garabandal, mais perto de você',
     subtitle: 'Aprofunde sua fé',
-    requiredVariables: ['name', 'learn_url'],
+    requiredVariables: ['name'],
     paragraphs: ['{{greeting}},', ...LEARN.pt],
     customHtml: learnHtml,
   },
@@ -394,8 +413,8 @@ export const editorialTemplatesEn = {
   member_pray_intentions: {
     goal: 'Invite the member to pray and offer their intentions.',
     defaultSubject: 'Offer your intentions to Our Lady',
-    previewText: 'Light a candle and pray for your intentions, from your area.',
-    ctaLabel: 'Light a Candle and Pray',
+    previewText: 'Ask the community for prayer in the Garabandal+ app, and pray for others.',
+    ctaLabel: 'Ask for Prayer in the App',
     title: 'Your intentions in the hands of Our Lady',
     subtitle: 'A moment of prayer',
     paragraphs: ['{{greeting}},', ...INTENTIONS.en],
@@ -403,8 +422,8 @@ export const editorialTemplatesEn = {
   member_novena_invite: {
     goal: 'Invite the member to begin a novena.',
     defaultSubject: '{{first_name}}, pray a novena for your intentions',
-    previewText: 'Nine days of prayer to entrust your intentions to Our Lady.',
-    ctaLabel: 'Begin a Novena',
+    previewText: 'Nine days of prayer in the Garabandal+ app, to entrust your intentions to Our Lady.',
+    ctaLabel: 'Begin in the App',
     title: 'Nine days of persevering prayer',
     subtitle: 'Begin a novena',
     paragraphs: ['{{greeting}},', ...NOVENA.en],
@@ -412,8 +431,8 @@ export const editorialTemplatesEn = {
   member_learn_garabandal: {
     goal: 'Invite the member to go deeper and, if they wish, to share.',
     defaultSubject: 'Come to know Garabandal more closely',
-    previewText: 'Videos, courses and the history of the apparitions, in your area.',
-    ctaLabel: 'Learn about Garabandal',
+    previewText: 'The history, documents and testimonies, in the Garabandal+ app.',
+    ctaLabel: 'Open the Garabandal+ App',
     title: 'The message of Garabandal, closer to you',
     subtitle: 'Deepen your faith',
     paragraphs: ['{{greeting}},', ...LEARN.en],
