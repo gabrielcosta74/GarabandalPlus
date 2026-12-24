@@ -16,7 +16,9 @@ const toUtcDate = (value: Date) =>
 
 const buildMembershipUrl = (locale: 'pt' | 'en') => {
     const siteUrl = getAppUrl();
-    return locale === 'en' ? `${siteUrl}/en/login?next=/en/member/quota` : `${siteUrl}/login?next=/member/quota`;
+    return locale === 'en'
+        ? `${siteUrl}/en/login?next=/en/member/quota`
+        : `${siteUrl}/login?next=/member/quota`;
 };
 
 const isFounderType = (value?: string | null) => (value || '').toLowerCase().includes('fundador');
