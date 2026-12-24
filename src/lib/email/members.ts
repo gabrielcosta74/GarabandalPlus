@@ -4,7 +4,7 @@ import { renderShowroomMemberReceipt } from './member-receipt';
 import { APP_URL } from '../config';
 import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
 import { emailPhoto, type EmailPhotoName } from './photos';
-import type { EmailLocale, MemberReceiptInput, MemberDiplomaInput, QuotaReminderInput, MarketingTemplateKey, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import type { EmailLocale, MemberReceiptInput, MemberDiplomaInput, QuotaReminderInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
 import { COLORS, formatDate, marketingUrl } from './helpers';
 
 /* ------------------------------ Dados da pessoa ------------------------------ */
@@ -62,9 +62,19 @@ const GiftPair = (left: string, right: string) => {
   return `<table ${table} style="margin:24px 0;"><tr>${cell(left, '0 6px 0 0')}${cell(right, '0 0 0 6px')}</tr></table>`;
 };
 
-/** O link pessoal de convite, à vista. Só quando o envio traz mesmo o código da pessoa. */
-const inviteLink = (payload: { referralCode?: string | null; referralUrl?: string | null }) =>
-  payload.referralCode && payload.referralUrl ? escapeHtml(payload.referralUrl.replace(/^https?:\/\//, '')).replace(/\//g, '/<wbr>') : '';
+/** O link pessoal de convite, à vista, na língua do email. Só quando o envio traz mesmo o código da pessoa. */
+const inviteLink = (payload: Pick<MarketingTemplatePayload, 'referralCode' | 'referralUrl' | 'language'>) => {
+  if (!payload.referralCode || !payload.referralUrl) return '';
+  const url = payload.language === 'en' ? payload.referralUrl.replace('/convite/', '/en/invite/') : payload.referralUrl;
+  return escapeHtml(url.replace(/^https?:\/\//, '')).replace(/\//g, '/<wbr>');
+};
+
+/**
+ * O botão abre a área de membro, onde se partilha. A página /convite/<código> é a que o
+ * amigo vê e só serve para aderir, por isso nunca é o destino do botão.
+ */
+const shareUrl = (payload: MarketingTemplatePayload) =>
+  payload.referralUrl && !payload.referralUrl.includes('/convite/') ? payload.referralUrl : marketingUrl('/member', payload);
 
 const InvitePanel = (payload: Parameters<typeof inviteLink>[0], locale: EmailLocale) => {
   const link = inviteLink(payload);
@@ -749,7 +759,7 @@ export const memberTemplates = {
     defaultSubject: '{{first_name}}, tem alguém que veio à sua mente agora?',
     previewText: 'Pense numa pessoa que precisa de paz e fé. Seu convite pode chegar até ela.',
     ctaLabel: 'Convidar essa Pessoa',
-    ctaUrl: (payload) => payload.referralUrl || marketingUrl('/member', payload),
+    ctaUrl: shareUrl,
     title: 'Pense numa pessoa',
     subtitle: 'Um convite pessoal',
     requiredVariables: ['name', 'referral_url'],
@@ -770,7 +780,7 @@ export const memberTemplates = {
     defaultSubject: '{{first_name}}, convide um amigo e vocês dois recebem {{referral_reward}}',
     previewText: 'Uma indicação simples pode aproximar alguém da fé — e gerar saldo para os dois.',
     ctaLabel: 'Abrir e Compartilhar o Convite',
-    ctaUrl: (payload) => payload.referralUrl || marketingUrl('/member', payload),
+    ctaUrl: shareUrl,
     title: 'Um convite simples — com um presente para os dois',
     subtitle: 'Levar Garabandal a mais pessoas',
     requiredVariables: ['name', 'referral_url'],
@@ -791,7 +801,7 @@ export const memberTemplates = {
     defaultSubject: '{{first_name}}, seu convite está ativo para levar a missão adiante',
     previewText: 'Se alguém se tornar membro pelo seu convite, vocês dois recebem {{referral_reward}} de saldo.',
     ctaLabel: 'Compartilhar Novamente',
-    ctaUrl: (payload) => payload.referralUrl || marketingUrl('/member', payload),
+    ctaUrl: shareUrl,
     title: 'Seu convite está pronto para compartilhar',
     subtitle: 'Um convite simples, sem pressão',
     requiredVariables: ['name', 'referral_url'],
@@ -812,7 +822,7 @@ export const memberTemplates = {
     defaultSubject: '{{first_name}}, {{invitee_name}} aderiu pelo seu convite',
     previewText: '{{referral_reward}} foram adicionados ao seu saldo da Loja.',
     ctaLabel: 'Ver Saldo e Compartilhar de Novo',
-    ctaUrl: (payload) => payload.referralUrl || marketingUrl('/member', payload),
+    ctaUrl: shareUrl,
     title: 'Seu convite deu fruto',
     subtitle: 'Saldo confirmado na Loja',
     requiredVariables: ['name', 'invitee_name', 'referral_url'],
@@ -833,7 +843,7 @@ export const memberTemplates = {
     defaultSubject: '{{first_name}}, seu saldo de boas-vindas está disponível',
     previewText: 'Você entrou pelo convite de {{inviter_name}} e recebeu {{referral_reward}} de saldo.',
     ctaLabel: 'Ver Meu Saldo',
-    ctaUrl: (payload) => payload.referralUrl || marketingUrl('/member', payload),
+    ctaUrl: shareUrl,
     title: 'Seu saldo de boas-vindas está pronto',
     subtitle: 'Bem-vindo ao Apostolado',
     requiredVariables: ['name', 'inviter_name', 'referral_url'],

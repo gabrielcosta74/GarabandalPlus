@@ -14,9 +14,11 @@ export const dynamic = 'force-dynamic';
 const toUtcDate = (value: Date) =>
     new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
 
-const buildMembershipUrl = () => {
+const buildMembershipUrl = (locale: 'pt' | 'en') => {
     const siteUrl = getAppUrl();
-    return `${siteUrl}/login?next=/member/quota`;
+    return locale === 'en'
+        ? `${siteUrl}/en/login?next=/en/member/quota`
+        : `${siteUrl}/login?next=/member/quota`;
 };
 
 const isFounderType = (value?: string | null) => (value || '').toLowerCase().includes('fundador');
@@ -120,7 +122,7 @@ export async function GET(request: Request) {
                 sent = await sendMembershipRevokedEmail({
                     email: member.email,
                     name: member.nome || '',
-                    payLink: buildMembershipUrl(),
+                    payLink: buildMembershipUrl(memberLocale),
                     locale: memberLocale,
                 });
             } else {
@@ -129,7 +131,7 @@ export async function GET(request: Request) {
                     memberName: member.nome ?? null,
                     memberNumber: member.numero_socio ?? null,
                     nextQuotaDate: member.proxima_quota,
-                    membershipUrl: buildMembershipUrl(),
+                    membershipUrl: buildMembershipUrl(memberLocale),
                     locale: memberLocale,
                     ...reminderPayload,
                 });
