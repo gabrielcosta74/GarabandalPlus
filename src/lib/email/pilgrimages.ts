@@ -1,9 +1,11 @@
 /** Família: peregrinações (inscrição, pagamentos, lista de espera, campanhas). */
-import { Button, Card, Code, Feature, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, List, Note, NotePanel, Quote, Section, Steps, Text, TitledList, contactMail, contactWa, escapeHtml, WHATSAPP_CONTACT_URL } from './ui';
+import { Button, Card, Code, Header, HeadingSmall, Highlight, InfoRow, Layout, LINK_STYLE, List, Note, NotePanel, Progress, Quote, Section, Steps, Text, Ticket, TitledList, contactMail, contactWa, escapeHtml, WHATSAPP_CONTACT_URL } from './ui';
+import { emailPhoto, type EmailPhotoName } from './photos';
+import { EMAIL_FONT_STACK, EMAIL_THEME } from './theme';
 import { renderShowroomBookingConfirmation } from './booking-confirmation';
 import { APP_URL } from '../config';
 import type { EmailLocale, PilgrimagePaymentReminderInput, BrochureEmailInput, AbandonmentRecoveryInput, RegistrationRecoveryStep, BookingPaymentPlanUpdatedInput, EarlyAccessCodeEmailInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
-import { COLORS, formatCurrency, formatDate, BENEFIT_IMG, benefitChecklist, emailNotePanel, emailSteps, emailFeatureBlock, supportSentence, marketingUrl } from './helpers';
+import { COLORS, formatCurrency, supportSentence, marketingUrl } from './helpers';
 
 const DirectBookingFallback = ({
   primaryUrl,
@@ -48,115 +50,239 @@ const REAL_TESTIMONIALS: { pt: string; en: string; author: string }[] = [
   },
 ];
 
+/* ------------------------- Peças só desta família ------------------------- */
+
+const FONT = `font-family:${EMAIL_FONT_STACK};`;
+const TABLE = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+type Photo = { src: string; alt: string };
+type ComposeContext = Parameters<NonNullable<MarketingTemplateDefinition['customHtml']>>[0];
+
+const photo = (name: EmailPhotoName) => (locale: EmailLocale) => emailPhoto(name, locale);
+
+/** Abertura com a fotografia própria do email e, quando ajuda, uma legenda por baixo. */
+const Opening = ({ image, caption = '', title, subtitle }: { image: Photo; caption?: string; title: string; subtitle?: string }) =>
+  caption
+    ? `<table ${TABLE}><tr><td class="px" style="padding:28px 32px 0;">
+        <img src="${image.src}" width="536" alt="${image.alt}" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:16px;">
+        <p style="margin:10px 0 0;${FONT}font-size:14px;line-height:21px;color:${COLORS.textLight};">${caption}</p>
+      </td></tr></table>${Header({ title, subtitle })}`
+    : Header({ title, subtitle, image: image.src, imageAlt: image.alt });
+
+/** Abertura curta: título à esquerda e a fotografia pequena à direita. Para pagamentos e acessos. */
+const CompactOpening = ({ image, title, subtitle = '' }: { image: Photo; title: string; subtitle?: string }) => `
+<table ${TABLE}><tr><td class="px" style="padding:40px 32px 0;">
+  <table ${TABLE}><tr>
+    <td valign="top" style="padding:0 20px 0 0;">
+      <h1 class="ink" style="margin:0;${FONT}font-size:28px;line-height:34px;font-weight:600;letter-spacing:-0.7px;color:${COLORS.heading};">${title}</h1>
+      ${subtitle ? `<p style="margin:8px 0 0;${FONT}font-size:16px;line-height:24px;color:${COLORS.textLight};">${subtitle}</p>` : ''}
+    </td>
+    <td width="120" valign="top" style="width:120px;"><img src="${image.src}" width="120" alt="${image.alt}" style="display:block;width:120px;height:auto;border:0;border-radius:12px;"></td>
+  </tr></table>
+</td></tr></table>`;
+
+/** O número que decide o email, em letra muito grande. */
+const BigFigure = ({ value, text = '', size = 52 }: { value: string; text?: string; size?: number }) => `
+<table ${TABLE} style="margin:28px 0 24px;"><tr><td>
+  <p class="ink" style="margin:0;${FONT}font-size:${size}px;line-height:${Math.round(size * 1.12)}px;font-weight:600;letter-spacing:-${(size * 0.035).toFixed(1)}px;color:${COLORS.heading};">${value}</p>
+  ${text ? `<p style="margin:8px 0 0;${FONT}font-size:16px;line-height:25px;color:${COLORS.textLight};">${text}</p>` : ''}
+</td></tr></table>`;
+
+/** O caminho, paragem a paragem: dia (ou número) à esquerda, lugar e motivo à direita. */
+const RouteList = (stops: { mark: string; place: string; note: string }[], markWidth = 76) => `
+<table ${TABLE} style="margin:8px 0 28px;">
+  ${stops.map((stop, i) => {
+    const line = i === 0 ? '' : `border-top:1px solid ${COLORS.border};`;
+    return `<tr>
+      <td width="${markWidth}" valign="top" style="width:${markWidth}px;padding:12px 12px 12px 0;${line}${FONT}font-size:15px;line-height:23px;color:${COLORS.textLight};">${stop.mark}</td>
+      <td valign="top" style="padding:12px 0;${line}${FONT}font-size:15px;line-height:23px;color:${COLORS.textLight};"><span class="ink" style="font-size:17px;font-weight:600;letter-spacing:-0.2px;color:${COLORS.heading};">${stop.place}</span><br>${stop.note}</td>
+    </tr>`;
+  }).join('')}
+</table>`;
+
+/** Pergunta e resposta, sem caixas. */
+const Questions = (items: { q: string; a: string }[]) => TitledList(items.map((item) => ({ title: item.q, body: item.a })));
+
+/** Testemunho em letra grande, para o email que vive das palavras dos peregrinos. */
+const LargeQuote = (text: string, author: string) => `
+<table ${TABLE} style="margin:34px 0;"><tr><td>
+  <p class="ink" style="margin:0;${FONT}font-size:25px;line-height:34px;font-weight:600;letter-spacing:-0.6px;color:${COLORS.heading};">&ldquo;${text}&rdquo;</p>
+  <p style="margin:12px 0 0;${FONT}font-size:15px;line-height:22px;color:${COLORS.textLight};">${author}</p>
+</td></tr></table>`;
+
+type Fact = { label: string; value: string };
+const facts = (items: [string, string | null | undefined][]): Fact[] =>
+  items.flatMap(([label, value]) => (value ? [{ label, value }] : []));
+
+/** Valor em destaque por baixo do picotado do bilhete. */
+const TicketAmount = (label: string, value: string, note = '') => `
+  <p style="margin:0;${FONT}font-size:14px;line-height:20px;color:${COLORS.textLight};">${label}</p>
+  <p class="ink" style="margin:2px 0 0;${FONT}font-size:32px;line-height:39px;font-weight:600;letter-spacing:-0.9px;color:${COLORS.heading};">${value}</p>
+  ${note ? `<p style="margin:4px 0 0;${FONT}font-size:15px;line-height:23px;color:${COLORS.textLight};">${note}</p>` : ''}`;
+
+// «15 de fevereiro de 2027»: mais fácil de ler do que 15/02/2027.
+const longDate = (value: string | null | undefined, locale: EmailLocale) => {
+  const parsed = value ? new Date(value) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return value ? escapeHtml(value) : '';
+  return parsed.toLocaleDateString(locale === 'en' ? 'en-GB' : 'pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+};
+
+const personName = (value?: string | null) => escapeHtml((value || '').trim());
+const firstNameOf = (value?: string | null) => escapeHtml((value || '').trim().split(/\s+/)[0] || '');
+
+const hello = ({ locale, payload }: Pick<ComposeContext, 'locale' | 'payload'>) => {
+  const first = firstNameOf(payload.name);
+  if (locale === 'en') return Text(first ? `Hello ${first},` : 'Hello, friend,');
+  return Text(first ? `Olá ${first},` : 'Olá, amigo(a),');
+};
+
+/**
+ * Datas e percurso das peregrinações com programa publicado, reconhecidas pelo
+ * endereço que o email já leva. Sem correspondência, essas linhas não aparecem.
+ */
+const PUBLISHED_TRIPS: { slug: string; dates: Record<EmailLocale, string>; route: Record<EmailLocale, string[]> }[] = [
+  {
+    slug: 'peregrinacao-mariana-2027',
+    dates: { pt: '11 a 24 de outubro de 2027', en: '11–24 October 2027' },
+    route: {
+      pt: ['Fátima', 'Garabandal', 'Lourdes', 'La Salette', 'Lisieux', 'Paris'],
+      en: ['Fátima', 'Garabandal', 'Lourdes', 'La Salette', 'Lisieux', 'Paris'],
+    },
+  },
+  {
+    slug: 'italia-medjugorje-abril-2027',
+    dates: { pt: '5 a 17 de abril de 2027', en: '5–17 April 2027' },
+    route: {
+      pt: ['Roma', 'Assis', 'Loreto', 'Lanciano', 'San Giovanni Rotondo', 'Medjugorje'],
+      en: ['Rome', 'Assisi', 'Loreto', 'Lanciano', 'San Giovanni Rotondo', 'Medjugorje'],
+    },
+  },
+];
+
+const publishedTrip = (...urls: (string | null | undefined)[]) =>
+  PUBLISHED_TRIPS.find((trip) => urls.some((url) => url?.includes(`/${trip.slug}`)));
+
+// «La Salette» e «San Giovanni Rotondo» não se partem ao fim da linha.
+const unbroken = (places: string[]) => places.map((place) => place.replace(/ /g, '&nbsp;'));
+
+/** Bilhete da pessoa nos emails de marketing: só com o que o envio traz. */
+const personTicket = ({ locale, payload }: ComposeContext, extra: [string, string | null | undefined][] = [], footer = '') => {
+  const isEn = locale === 'en';
+  const trip = publishedTrip(payload.bookingResumeUrl, payload.pilgrimageUrl);
+  return Ticket({
+    title: '{{pilgrimage_name}}',
+    route: trip && unbroken(trip.route[locale]),
+    facts: facts([
+      [isEn ? 'Name' : 'Nome', personName(payload.name)],
+      [isEn ? 'Dates' : 'Datas', payload.pilgrimageDates ? escapeHtml(payload.pilgrimageDates) : trip?.dates[locale]],
+      ...extra,
+    ]),
+    footer,
+  });
+};
+
 const testimonialCard = (locale: EmailLocale, index = 0) => {
   const t = REAL_TESTIMONIALS[index % REAL_TESTIMONIALS.length];
   return Quote(locale === 'en' ? t.en : t.pt, t.author);
 };
 
-// Card dinâmico da peregrinação recomendada: imagem real + estado (vaga/lista de espera)
-// + nome + datas. Nome/datas/badge são placeholders resolvidos por fillMarketingVariables.
-const pilgrimageCard = () => Feature({
-  image: '{{pilgrimage_image_url}}',
-  title: '{{pilgrimage_name}}',
-  meta: '{{pilgrimage_facts}}',
-});
+/* ------------------------- Conhecer a peregrinação ------------------------- */
 
-const pilgrimageTestimonyContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'Garabandal is a small, hidden village. And yet Our Lady\'s message here has touched millions.',
-        'Those who go rarely come back the same. Here is what a few pilgrims told us:',
-      ]
-    : [
-        '{{greeting}},',
-        'Garabandal é um lugarejo pequeno e escondido. E, ainda assim, a mensagem de Nossa Senhora aqui tocou milhões.',
-        'Quem vai, dificilmente volta o mesmo. Veja o que alguns peregrinos nos contaram:',
-      ];
-  const closing = isEn
-    ? 'If you feel this path may be for you, take a look at the dates below.'
-    : 'Se você sente que esse caminho pode ser o seu, veja as datas logo abaixo.';
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${testimonialCard(locale, 0)}${testimonialCard(locale, 3)}${Text(closing)}`;
+// Depois do roteiro: a pessoa já tem o PDF, falta-lhe ver as datas.
+const brochureFollowupEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  const status = ctx.payload.pilgrimageStatus === 'waitlist'
+    ? (isEn ? 'Waiting list open' : 'Lista de espera aberta')
+    : ctx.payload.pilgrimageStatus === 'open' ? (isEn ? 'Places open' : 'Vagas abertas') : null;
+  return Opening({ image: emailPhoto('aldeia-nevoeiro', ctx.locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'You asked for the itinerary — and that already says something. Many who travel with us started with the same quiet curiosity.'
+        : 'Você pediu o roteiro — e isso já diz muito. Muita gente que hoje viaja com a gente começou assim, com uma curiosidade simples.')}
+      ${personTicket(ctx, [[isEn ? 'Registration' : 'Inscrições', status]])}
+      ${Text(isEn
+        ? 'If this feels like your moment, checking the dates is the natural next step. Our team accompanies the group from beginning to end.'
+        : 'Se você sente que é o seu momento, ver as datas é o próximo passo natural. A nossa equipe acompanha o grupo do começo ao fim.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${testimonialCard(ctx.locale, 1)}`,
+  });
 };
 
-const pilgrimageFaqContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        '"I\'d love to go, but I\'m not sure I can..." — do you recognise this thought? It is completely normal to want everything clear before moving forward.',
-      ]
-    : [
-        '{{greeting}},',
-        '"Adoraria ir, mas não sei se consigo..." — reconhece esse pensamento? É completamente normal querer ter tudo claro antes de decidir.',
-      ];
-  const checklist = isEn
-    ? benefitChecklist('The most common questions — all answered', [
-        '<strong>Total cost</strong> and payment by instalments',
-        '<strong>Single or shared</strong> room options',
-        '<strong>Travel</strong> included and who accompanies the group',
-        '<strong>Cancellation</strong> and what happens if plans change',
-      ])
-    : benefitChecklist('As dúvidas mais comuns — todas respondidas', [
-        '<strong>Valor total</strong> e pagamento parcelado',
-        'Quarto <strong>individual ou compartilhado</strong>',
-        '<strong>Viagem</strong> incluída e quem acompanha o grupo',
-        '<strong>Cancelamento</strong> e o que acontece se os planos mudarem',
-      ]);
-  const closing = isEn
-    ? `If anything is still unclear, message us on ${contactWa}. We want you to decide with clarity, confidence and peace — no pressure of any kind.`
-    : `Se ainda ficar alguma dúvida, fale com a gente pelo ${contactWa}. Queremos que você decida com clareza, confiança e paz — sem pressão de nenhum tipo.`;
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${checklist}${Text(closing)}`;
+// O email é a voz dos peregrinos: uma frase em grande, outra mais discreta.
+const pilgrimageTestimonyEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  const main = REAL_TESTIMONIALS[3];
+  return Opening({
+    image: emailPhoto('grupo-pinheiros-brasil', ctx.locale),
+    caption: isEn ? 'One of our groups at the Pines of Garabandal.' : 'Um dos nossos grupos nos Pinheiros de Garabandal.',
+    title: ctx.title,
+    subtitle: ctx.subtitle,
+  }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'Garabandal is a small, hidden village in the mountains. This is what two pilgrims told us:'
+        : 'Garabandal é uma aldeia pequena, escondida nas montanhas. Veja o que dois peregrinos nos contaram:')}
+      ${LargeQuote(isEn ? main.en : main.pt, main.author)}
+      ${testimonialCard(ctx.locale, 0)}
+      ${Text(isEn
+        ? 'If you feel this path may be yours, take your time with the programme.'
+        : 'Se você sente que esse caminho pode ser o seu, veja o programa com calma.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}`,
+  });
 };
 
-const brochureFollowupContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'You asked for the itinerary of <strong>{{pilgrimage_name}}</strong> — and that already says something.',
-        'Many who travel with us today started exactly like you: with a quiet curiosity that kept growing.',
-      ]
-    : [
-        '{{greeting}},',
-        'Você pediu o roteiro de <strong>{{pilgrimage_name}}</strong> — e isso já diz muito.',
-        'Muita gente que hoje viaja com a gente começou exatamente assim: com uma curiosidade simples que foi crescendo.',
-      ];
-  const note = isEn
-    ? emailNotePanel('Small groups, limited places', 'Each pilgrimage is guided by our team, in a spirit of prayer and fellowship. Places fill quickly.')
-    : emailNotePanel('Grupos pequenos, vagas limitadas', 'Cada peregrinação é acompanhada pela nossa equipe, com espírito de oração e comunhão. As vagas se preenchem rápido.');
-  const closing = isEn
-    ? 'If this feels like your moment, checking the dates is the natural next step.'
-    : 'Se você sente que é o seu momento, ver as datas é o próximo passo natural.';
-  return `${intro.map((p) => Text(p)).join('')}${pilgrimageCard()}${testimonialCard(locale, 1)}${note}${Text(closing)}`;
+// Perguntas com resposta curta. As condições de cada viagem estão na página.
+const pilgrimageFaqEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: emailPhoto('grupo-burgos', ctx.locale), title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? '“I’d love to go, but…” It is normal to want everything clear before deciding. Here are the questions we hear most:'
+        : '“Adoraria ir, mas…” É normal querer ter tudo claro antes de decidir. Estas são as dúvidas que mais ouvimos:')}
+      ${Questions(isEn ? [
+        { q: 'Can I pay in instalments?', a: 'Yes. The full price and the payment plan are on the pilgrimage page.' },
+        { q: 'I would be travelling alone. Is that all right?', a: 'Yes. You can share a room with another pilgrim in the group or ask about a single room.' },
+        { q: 'Are flights included?', a: 'It depends on the country you depart from. We explain your case before you confirm.' },
+        { q: 'Who accompanies the group?', a: 'The Apostolate team travels with you.' },
+        { q: 'What if my plans change?', a: 'The cancellation conditions are on the page. Read them before registering.' },
+      ] : [
+        { q: 'Posso pagar em parcelas?', a: 'Sim. O valor total e o parcelamento estão na página da peregrinação.' },
+        { q: 'Vou sozinho(a). Tem problema?', a: 'Nenhum. Você pode dividir o quarto com outro peregrino do grupo ou perguntar pelo quarto individual.' },
+        { q: 'Os voos estão incluídos?', a: 'Depende do país de onde você parte. Explicamos o seu caso antes de você confirmar.' },
+        { q: 'Quem acompanha o grupo?', a: 'A equipe do Apostolado viaja com você.' },
+        { q: 'E se os meus planos mudarem?', a: 'As condições de cancelamento estão na página. Leia antes de se inscrever.' },
+      ])}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Text(isEn
+        ? `Is your question not here? Message us on ${contactWa}. No pressure of any kind.`
+        : `Sua dúvida não está aqui? Fale com a gente pelo ${contactWa}. Sem pressão nenhuma.`)}`,
+  });
 };
 
-const paymentSupportContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'We are following your registration for <strong>{{pilgrimage_name}}</strong> and noticed a payment may still be pending.',
-        'We do not want you to lose your place over a small detail. It is simple to sort out:',
-      ]
-    : [
-        '{{greeting}},',
-        'Estamos acompanhando sua inscrição em <strong>{{pilgrimage_name}}</strong> e notamos que um pagamento pode estar pendente.',
-        'Não queremos que você perca a vaga por um detalhe. É simples de resolver:',
-      ];
-  const steps = isEn
-    ? emailSteps('How to complete it', [
-        'Open your registration using the button below.',
-        'Already paid by bank transfer? Just upload the receipt.',
-        'Our team confirms everything and secures your place.',
-      ])
-    : emailSteps('Como concluir', [
-        'Abra sua inscrição no botão abaixo.',
-        'Já pagou por transferência? É só enviar o comprovante.',
-        'Nossa equipe confirma tudo e garante sua vaga.',
-      ]);
-  return `${intro.map((p) => Text(p)).join('')}${steps}`;
+/* ------------------------------- Pagamento ------------------------------- */
+
+const paymentSupportEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return CompactOpening({ image: emailPhoto('lourdes-gruta', ctx.locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'There may be a payment pending on your registration. We do not want you to lose your place over a small detail.'
+        : 'Pode haver um pagamento pendente na sua inscrição. Não queremos que você perca a vaga por um detalhe.')}
+      ${personTicket(ctx)}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Questions(isEn ? [
+        { q: 'Not paid yet?', a: 'Open your registration and choose how you want to pay.' },
+        { q: 'Already paid by bank transfer?', a: 'Upload the receipt in the same place and our team will confirm it.' },
+        { q: 'Something not working?', a: `Message us on ${contactWa} and we will sort it out together.` },
+      ] : [
+        { q: 'Ainda não pagou?', a: 'Abra a sua inscrição e escolha como quer pagar.' },
+        { q: 'Já pagou por transferência?', a: 'Envie o comprovante no mesmo lugar e a nossa equipe confirma.' },
+        { q: 'Algo não funcionou?', a: `Fale com a gente pelo ${contactWa} e resolvemos juntos.` },
+      ])}`,
+  });
 };
 
 // Primeiro email de recuperação adaptado ao passo onde a pessoa parou. Cada
@@ -167,9 +293,9 @@ const REGISTRATION_STEP_RECOVERY: Record<RegistrationRecoveryStep, Record<EmailL
     pt: {
       intro: 'Você começou a inscrição para <strong>{{pilgrimage_name}}</strong> e já deu o primeiro passo. Faltam só os dados de cada peregrino — leva poucos minutos.',
       title: 'Faltam só os seus dados',
-      desc: 'Nome, data de nascimento e morada de cada pessoa. Pode retomar exatamente onde parou.',
+      desc: 'Nome, data de nascimento e endereço de cada pessoa. Pode retomar exatamente onde parou.',
       checklistTitle: 'Tenha em mãos',
-      items: ['Nome completo de cada peregrino', 'Data de nascimento', 'Morada completa', 'CPF ou NIF, se quiser a fatura no seu nome'],
+      items: ['Nome completo de cada peregrino', 'Data de nascimento', 'Endereço completo', 'CPF ou NIF, se quiser a nota no seu nome'],
     },
     en: {
       intro: 'You started registering for <strong>{{pilgrimage_name}}</strong> and already took the first step. Only each pilgrim’s details are missing — it takes a few minutes.',
@@ -183,9 +309,9 @@ const REGISTRATION_STEP_RECOVERY: Record<RegistrationRecoveryStep, Record<EmailL
     pt: {
       intro: 'Sua inscrição para <strong>{{pilgrimage_name}}</strong> ficou na escolha do quarto. Os seus dados já estão preenchidos — falta pouco.',
       title: 'Falta só escolher o quarto',
-      desc: 'Pode escolher cama de casal ou camas separadas e indicar com quem quer ficar. Se viaja sozinho, pode partilhar com outro peregrino do grupo.',
+      desc: 'Pode escolher cama de casal ou camas separadas e indicar com quem quer ficar. Se viaja sozinho, pode dividir o quarto com outro peregrino do grupo.',
       checklistTitle: 'Opções de quarto',
-      items: ['Cama de casal ou camas separadas', 'Ficar com um amigo ou familiar do grupo', 'Partilhar com outro peregrino, se viaja sozinho'],
+      items: ['Cama de casal ou camas separadas', 'Ficar com um amigo ou familiar do grupo', 'Dividir com outro peregrino, se viaja sozinho'],
     },
     en: {
       intro: 'Your registration for <strong>{{pilgrimage_name}}</strong> stopped at the room choice. Your details are already filled in — you are almost there.',
@@ -201,7 +327,7 @@ const REGISTRATION_STEP_RECOVERY: Record<RegistrationRecoveryStep, Record<EmailL
       title: 'Dúvidas sobre os voos?',
       desc: 'Conte pra gente de onde vai partir e explicamos o seu caso antes de confirmar.',
       checklistTitle: 'A gente ajuda com',
-      items: ['O que está incluído para o seu país', 'Como chegar ao ponto de encontro do grupo', 'Datas e horários de chegada e regresso'],
+      items: ['O que está incluído para o seu país', 'Como chegar ao ponto de encontro do grupo', 'Datas e horários de chegada e volta'],
     },
     en: {
       intro: 'Your registration for <strong>{{pilgrimage_name}}</strong> stopped at the flights section. Questions here are normal: what is included depends on the country you depart from.',
@@ -229,58 +355,110 @@ const REGISTRATION_STEP_RECOVERY: Record<RegistrationRecoveryStep, Record<EmailL
   },
 };
 
-const registrationStepRecoveryContent = (locale: EmailLocale, step: RegistrationRecoveryStep) => {
-  const copy = REGISTRATION_STEP_RECOVERY[step][locale === 'en' ? 'en' : 'pt'];
-  return `${Text('{{greeting}},')}${Text(copy.intro)}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: copy.title, desc: copy.desc })}
-      ${benefitChecklist(copy.checklistTitle, copy.items)}
-      ${testimonialCard(locale, 2)}
-      ${Text(supportSentence(locale))}`;
-};
-
-const pilgrimageRecoveryContent = (locale: EmailLocale, stage: 'start' | 'faq' | 'final', step?: RegistrationRecoveryStep | null) => {
+// Onde a pessoa parou, passo a passo. O passo dos voos só existe em algumas inscrições.
+const registrationProgress = (locale: EmailLocale, step: RegistrationRecoveryStep) => {
   const isEn = locale === 'en';
-  if (stage === 'start' && step && REGISTRATION_STEP_RECOVERY[step]) {
-    return registrationStepRecoveryContent(locale, step);
-  }
-  if (stage === 'faq') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('When a registration is left unfinished, it is often because of one concrete question. That is normal: a pilgrimage is a serious decision and you should move forward with peace.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'You do not need to solve everything alone', desc: 'We can help with payment options, accommodation, travelling alone or with family, documents and any practical doubts before you confirm.' })}
-        ${benefitChecklist('Common questions we can clarify', ['Payment by instalments or bank transfer', 'Single or shared room options', 'Travel details and group accompaniment', 'What happens if plans change before departure'])}
-        ${Text(`${supportSentence(locale)} If you are ready, the button below takes you back to your registration.`)}`
-      : `${Text('{{greeting}},')}${Text('Quando uma inscrição fica pela metade, quase sempre há uma dúvida concreta por trás. É normal: uma peregrinação é uma decisão importante e deve ser tomada com paz.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Você não precisa resolver tudo sozinho', desc: 'A gente ajuda com pagamento parcelado, hospedagem, viagem sozinho ou acompanhado, documentos e qualquer dúvida prática antes de confirmar.' })}
-        ${benefitChecklist('Dúvidas que podemos esclarecer', ['Pagamento parcelado ou por transferência', 'Quarto individual ou compartilhado', 'Detalhes da viagem e acompanhamento do grupo', 'O que acontece se os planos mudarem antes da partida'])}
-        ${Text(`${supportSentence(locale)} Se já está pronto, o botão abaixo leva você de volta à inscrição.`)}`;
-  }
-
-  if (stage === 'final') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('This is the last email we will send about your registration for <strong>{{pilgrimage_name}}</strong>. If this is not the right moment, we leave it here with respect.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'If this pilgrimage still speaks to your heart, this may be the right time to finish. We only mention a place here when there is real availability.' })}
-        ${testimonialCard(locale, 0)}
-        ${emailSteps('Before you decide', ['Review the programme and dates one final time.', 'Confirm the details that matter most to you.', 'Continue only if you feel ready and at peace.'])}
-        ${Text(`${supportSentence(locale)} We will be glad to help, without pressure.`)}`
-      : `${Text('{{greeting}},')}${Text('Este é o último email que enviamos sobre sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com respeito.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'Se essa peregrinação ainda fala ao seu coração, este pode ser o momento certo para concluir. Só mencionamos vaga aqui quando há disponibilidade real.' })}
-        ${testimonialCard(locale, 0)}
-        ${emailSteps('Antes de decidir', ['Reveja o programa e as datas uma última vez.', 'Confirme os detalhes que são mais importantes para você.', 'Avance apenas se sentir que está pronto e em paz.'])}
-        ${Text(`${supportSentence(locale)} A gente ajuda com gosto, sem pressão.`)}`;
-  }
-
-  return isEn
-    ? `${Text('{{greeting}},')}${Text('You started registering for <strong>{{pilgrimage_name}}</strong>, but did not finish. It happens — an interruption, a question, a little more time to decide.')}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'Places are limited, but yours can still be secured. Pick up exactly where you left off — in just a few clicks.' })}
-      ${emailSteps('Three quick steps', ['Resume the registration from where you stopped.', 'Confirm your details, room preference and payment method.', 'Get confirmation and guidance from the Apostolate team.'])}
-      ${testimonialCard(locale, 2)}
-      ${Text(supportSentence(locale))}`
-    : `${Text('{{greeting}},')}${Text('Você começou a inscrição para <strong>{{pilgrimage_name}}</strong>, mas não concluiu. Acontece — uma interrupção, uma dúvida, um tempo a mais para decidir.')}
-      ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: '{{pilgrimage_name}}', desc: 'As vagas são limitadas, mas a sua ainda pode ser garantida. Retome exatamente de onde parou — em poucos cliques.' })}
-      ${emailSteps('Três passos rápidos', ['Retome a inscrição de onde parou.', 'Confirme seus dados, preferência de quarto e forma de pagamento.', 'Receba a confirmação e o acompanhamento da equipe do Apostolado.'])}
-      ${testimonialCard(locale, 2)}
-      ${Text(supportSentence(locale))}`;
+  const labels: Record<RegistrationRecoveryStep, string> = isEn
+    ? { dados: 'Details', quartos: 'Room', voos: 'Flights', pagamento: 'Payment' }
+    : { dados: 'Dados', quartos: 'Quarto', voos: 'Voos', pagamento: 'Pagamento' };
+  const order: RegistrationRecoveryStep[] = step === 'voos' ? ['dados', 'quartos', 'voos', 'pagamento'] : ['dados', 'quartos', 'pagamento'];
+  const current = order.indexOf(step);
+  return `<table ${TABLE}><tr>${order.map((key, i) => {
+    const color = i < current ? EMAIL_THEME.brand : i === current ? COLORS.heading : '#dbe2ee';
+    const state = i < current ? (isEn ? 'Done' : 'Feito') : i === current ? (isEn ? 'You are here' : 'Você está aqui') : '&nbsp;';
+    return `<td width="${Math.floor(100 / order.length)}%" valign="top" style="width:${Math.floor(100 / order.length)}%;padding:0 ${i === order.length - 1 ? 0 : 6}px 0 0;">
+      <table ${TABLE}><tr><td height="6" bgcolor="${color}" style="height:6px;line-height:6px;font-size:0;background:${color};border-radius:3px;">&nbsp;</td></tr></table>
+      <p class="ink" style="margin:9px 0 0;${FONT}font-size:14px;line-height:20px;font-weight:600;letter-spacing:-0.2px;color:${i > current ? COLORS.textLight : COLORS.heading};">${labels[key]}</p>
+      <p style="margin:1px 0 0;${FONT}font-size:13px;line-height:18px;color:${COLORS.textLight};">${state}</p>
+    </td>`;
+  }).join('')}</tr></table>`;
 };
+
+/* --------------------------- Inscrição por acabar --------------------------- */
+
+// 1.º email: o bilhete da pessoa, ainda por concluir, e o caminho de volta.
+const abandonedStartEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  const step = ctx.payload.registrationStep;
+  const copy = step ? REGISTRATION_STEP_RECOVERY[step]?.[ctx.locale] : undefined;
+  const opening = Opening({ image: emailPhoto('aldeia-por-do-sol', ctx.locale), title: ctx.title });
+  if (step && copy) {
+    return opening + Section({
+      children: `
+        ${hello(ctx)}
+        ${Text(copy.intro)}
+        ${personTicket(ctx, [], registrationProgress(ctx.locale, step))}
+        ${HeadingSmall(copy.title)}
+        ${Text(copy.desc)}
+        ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+        ${List(copy.checklistTitle, copy.items)}
+        ${Text(supportSentence(ctx.locale))}`,
+    });
+  }
+  return opening + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'You started registering but did not finish. It happens — an interruption, a question, a little more time to decide.'
+        : 'Você começou a inscrição, mas não concluiu. Acontece — uma interrupção, uma dúvida, um tempo a mais para decidir.')}
+      ${personTicket(ctx, [[isEn ? 'Registration' : 'Inscrição', isEn ? 'Not finished yet' : 'Por concluir']])}
+      ${Text(isEn
+        ? 'Places are limited, but yours can still be secured. Pick up where you left off.'
+        : 'As vagas são limitadas, mas a sua ainda pode ser garantida. Retome de onde parou.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Steps(isEn ? 'Three quick steps' : 'Três passos rápidos', isEn
+        ? ['Resume the registration.', 'Confirm your details, room and payment method.', 'Our team confirms everything with you.']
+        : ['Retome a inscrição.', 'Confirme seus dados, o quarto e a forma de pagamento.', 'A nossa equipe confirma tudo com você.'])}
+      ${Text(supportSentence(ctx.locale))}`,
+  });
+};
+
+// 2.º email: só respostas, para quem parou numa dúvida.
+const abandonedFaqEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: emailPhoto('grupo-capela', ctx.locale), title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'When a registration for <strong>{{pilgrimage_name}}</strong> is left unfinished, there is often one concrete question behind it. Is yours here?'
+        : 'Quando uma inscrição para <strong>{{pilgrimage_name}}</strong> fica pela metade, quase sempre há uma dúvida concreta por trás. A sua está aqui?')}
+      ${Questions(isEn ? [
+        { q: 'How can I pay?', a: 'In full or in instalments. You see every option before you confirm.' },
+        { q: 'Who will I share a room with?', a: 'With whoever you choose. If you travel alone, you can share with another pilgrim in the group.' },
+        { q: 'How do I get there?', a: 'Tell us where you depart from and we explain your case, flights included.' },
+        { q: 'And if my plans change?', a: 'Ask us about the conditions before confirming. We prefer you to decide in peace.' },
+      ] : [
+        { q: 'Como posso pagar?', a: 'De uma vez ou em parcelas. Você vê todas as opções antes de confirmar.' },
+        { q: 'Com quem vou dividir o quarto?', a: 'Com quem você escolher. Se viaja sozinho(a), pode dividir com outro peregrino do grupo.' },
+        { q: 'Como chego até lá?', a: 'Conte de onde você parte e explicamos o seu caso, incluindo os voos.' },
+        { q: 'E se os meus planos mudarem?', a: 'Pergunte pelas condições antes de confirmar. Preferimos que você decida em paz.' },
+      ])}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Text(supportSentence(ctx.locale))}`,
+  });
+};
+
+// 3.º email: uma carta curta, sem listas nem insistência.
+const abandonedFinalEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: emailPhoto('nossa-senhora', ctx.locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'This is the last email we will send about your registration for <strong>{{pilgrimage_name}}</strong>. If this is not the right moment, we leave it here with respect.'
+        : 'Este é o último email que enviamos sobre a sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com respeito.')}
+      ${Text(isEn
+        ? 'If this pilgrimage still speaks to your heart, your registration is waiting where you left it.'
+        : 'Se essa peregrinação ainda fala ao seu coração, a sua inscrição está esperando onde você a deixou.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${testimonialCard(ctx.locale, 0)}
+      ${Text(isEn
+        ? `Would you rather talk first? We are on ${contactWa}, without pressure.`
+        : `Prefere conversar antes? Estamos no ${contactWa}, sem pressão.`)}`,
+  });
+};
+
+/* ---------------------------- Itália e Medjugorje ---------------------------- */
 
 // Números reais da peregrinação (tabela `pilgrimages`, slug abaixo). O
 // `pricing_config.scarcity_fill_pct` do site está alinhado com `scarcityPct`
@@ -314,25 +492,6 @@ const ITALY_CAMPAIGN = {
 
 const italyUrl = (locale: EmailLocale) => `${APP_URL}${ITALY_CAMPAIGN.path[locale === 'en' ? 'en' : 'pt']}`;
 
-// Vagas — a percentagem é a mesma que o site mostra na pill.
-const italyScarcityBar = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const pct = ITALY_CAMPAIGN.scarcityPct;
-  const bar = `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 0;"><tr>
-      <td width="${pct}%" height="6" bgcolor="${COLORS.heading}" style="width:${pct}%;height:6px;background:${COLORS.heading};border-radius:3px 0 0 3px;font-size:0;line-height:6px;">&nbsp;</td>
-      <td width="${100 - pct}%" height="6" bgcolor="#d5dbe6" style="width:${100 - pct}%;height:6px;background:#d5dbe6;border-radius:0 3px 3px 0;font-size:0;line-height:6px;">&nbsp;</td>
-    </tr></table>
-    <p style="margin:16px 0 0;font-size:15px;line-height:22px;"><a href="${italyUrl(locale)}" style="${LINK_STYLE}">${isEn ? 'See the remaining places' : 'Ver as vagas que restam'}</a></p>`;
-  return Highlight({
-    value: isEn ? `${pct}% of the places are gone` : `${pct}% das vagas já foram`,
-    text: isEn
-      ? 'Only a small group travels — and the remaining places are the last of this pilgrimage. There is no second departure in 2027.'
-      : 'Só um grupo pequeno viaja — e as vagas que restam são as últimas desta peregrinação. Não há uma segunda saída em 2027.',
-    extra: bar,
-  });
-};
-
 // Conversão de moeda para leitura: o valor cobrado é sempre o de EUR, por isso
 // a conversão aparece sempre ao lado e marcada como aproximada.
 const italyLocalPrice = (eur: number, payload: MarketingTemplatePayload) => {
@@ -347,346 +506,308 @@ const italyLocalPrice = (eur: number, payload: MarketingTemplatePayload) => {
   }).format(eur * rate);
 };
 
-// Roteiro: cada paragem com o santuário/santo que a justifica.
-const italyRouteWidget = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  return `${HeadingSmall(isEn ? 'From Rome to Medjugorje' : 'De Roma a Medjugorje')}
-    ${Text(isEn ? '13 days, 2 countries and 10 of the greatest shrines in Europe, in one single journey.' : '13 dias, 2 países e 10 dos maiores santuários da Europa, numa só viagem.')}
-    ${Card({
-      children: ITALY_CAMPAIGN.stops.map((stop, index) => InfoRow({
-        label: `<span style="color:${COLORS.heading};font-weight:500;">${isEn ? stop.en : stop.pt}</span>`,
-        value: `<span style="color:${COLORS.textLight};font-weight:400;">${isEn ? stop.note.en : stop.note.pt}</span>`,
-        isLast: index === ITALY_CAMPAIGN.stops.length - 1,
-      })).join(''),
-    })}`;
-};
+// A única fotografia de Itália que temos (Roma), reduzida pelo nosso Supabase.
+const italyRomePhoto = (locale: EmailLocale): Photo => ({
+  src: 'https://pntzzuxzjnzksubbjfvj.supabase.co/storage/v1/render/image/public/site-content/pilgrimages/itinerary/1784892781055_6huve4m.jpg?width=1072&quality=75',
+  alt: locale === 'en' ? 'The Trevi Fountain in Rome' : 'A Fontana di Trevi, em Roma',
+});
 
-// Cartão de preço: terrestre + inscrição + parcelamento. Valores de leitura —
-// nenhum cálculo de pagamento vive aqui.
-const italyPriceWidget = (locale: EmailLocale, payload: MarketingTemplatePayload) => {
+// Vagas — a percentagem é a mesma que o site mostra na pill.
+const italyScarcityBar = (locale: EmailLocale) => {
   const isEn = locale === 'en';
-  const price = isEn ? ITALY_CAMPAIGN.price.en : ITALY_CAMPAIGN.price.pt;
-  const deposit = isEn ? ITALY_CAMPAIGN.deposit.en : ITALY_CAMPAIGN.deposit.pt;
-  const localLand = italyLocalPrice(ITALY_CAMPAIGN.landPriceEur, payload);
-  const localDeposit = italyLocalPrice(ITALY_CAMPAIGN.depositEur, payload);
-  const localSingle = italyLocalPrice(ITALY_CAMPAIGN.singleSupplementEur, payload);
-  const localInstalment = italyLocalPrice(
-    (ITALY_CAMPAIGN.landPriceEur - ITALY_CAMPAIGN.depositEur) / ITALY_CAMPAIGN.installments,
-    payload,
-  );
-  const instalmentEur = isEn
-    ? `€${Math.round((ITALY_CAMPAIGN.landPriceEur - ITALY_CAMPAIGN.depositEur) / ITALY_CAMPAIGN.installments)}`
-    : `${Math.round((ITALY_CAMPAIGN.landPriceEur - ITALY_CAMPAIGN.depositEur) / ITALY_CAMPAIGN.installments)} €`;
-  const beside = (value: string) =>
-    value ? `<span style="color:${COLORS.textLight};font-weight:400;"> (≈ ${value})</span>` : '';
-  return `${Highlight({
-      value: `${price}${localLand ? `<span style="font-size:17px;font-weight:400;letter-spacing:0;color:${COLORS.textLight};">&nbsp; ≈ ${localLand}</span>` : ''}`,
-      text: isEn
-        ? `Per person, land package (no flight). Hotel, all meals, drinks and coach travel included, for ${ITALY_CAMPAIGN.stops.length} shrines across 13 days.`
-        : `Por pessoa, terrestre (sem voo). Hotel, alimentação completa, bebidas e transporte incluídos, para ${ITALY_CAMPAIGN.stops.length} santuários em 13 dias.`,
-      extra: `<div style="margin:14px 0 0;border-top:1px solid ${COLORS.border};">
-        ${InfoRow({ label: isEn ? 'Registration (deposit)' : 'Inscrição (entrada)', value: `${deposit}${beside(localDeposit)}` })}
-        ${InfoRow({
-          label: isEn ? `The rest, in up to ${ITALY_CAMPAIGN.installments} interest-free instalments` : `O restante, em até ${ITALY_CAMPAIGN.installments}x sem juros`,
-          value: `${instalmentEur}${beside(localInstalment)}`,
-        })}
-        ${InfoRow({ label: isEn ? 'Single room (optional)' : 'Quarto individual (opcional)', value: `+ ${isEn ? ITALY_CAMPAIGN.single.en : ITALY_CAMPAIGN.single.pt}${beside(localSingle)}`, isLast: true })}
-      </div>`,
-    })}
-    ${Note(isEn
-      ? 'Pay by card, bank transfer, MB WAY or Multibanco (Portugal), or PIX (Brazil).'
-      : 'Pague por PIX (Brasil), cartão, MB WAY, Multibanco ou transferência bancária.')}
-    ${localLand ? Note(isEn
-      ? 'Amounts are charged in euros; the conversion shown is indicative and follows the exchange rate of the day.'
-      : 'Os valores são cobrados em euros; a conversão indicada é aproximada e segue o câmbio do dia.') : ''}`;
-};
-
-// Incluído / não incluído lado a lado. A honestidade sobre o voo evita a
-// objeção surgir depois, já dentro do formulário de inscrição.
-const italyIncludedWidget = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const included = isEn
-    ? ['4★ hotels', 'All meals', 'Drinks with meals', 'Coach travel throughout', 'Airport transfers']
-    : ['Hotéis 4★', 'Alimentação completa', 'Bebidas às refeições', 'Transporte em autocarro', 'Transferes de aeroporto'];
-  const excluded = isEn
-    ? ['Flights', 'Travel insurance']
-    : ['Bilhetes de avião', 'Seguro de viagem'];
-  return Card({
-    children: `
-      ${InfoRow({ label: isEn ? 'Included' : 'Incluído', value: included.join('<br>') })}
-      ${InfoRow({ label: isEn ? 'Not included' : 'Não incluído', value: excluded.join('<br>'), isLast: true })}`,
+  const pct = ITALY_CAMPAIGN.scarcityPct;
+  return Highlight({
+    value: isEn ? `${pct}% of the places are gone` : `${pct}% das vagas já foram`,
+    text: isEn
+      ? 'The remaining places are the last of this pilgrimage. There is no second departure in 2027.'
+      : 'As vagas que restam são as últimas desta peregrinação. Não há uma segunda saída em 2027.',
+    extra: `<div style="margin:18px 0 0;">${Progress({ percent: pct })}</div>
+      <p style="margin:14px 0 0;${FONT}font-size:15px;line-height:22px;"><a href="${italyUrl(locale)}" style="${LINK_STYLE}">${isEn ? 'See the remaining places' : 'Ver as vagas que restam'}</a></p>`,
   });
 };
 
-const italyDeadlineWidget = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  return emailNotePanel(
-    isEn ? `Registrations close on ${ITALY_CAMPAIGN.deadline.en}` : `As inscrições fecham a ${ITALY_CAMPAIGN.deadline.pt}`,
-    isEn
-      ? 'After that date the group is closed with the travel agency and no further places can be added — not even if someone cancels. Departure is on 5 April 2027.'
-      : 'Depois dessa data o grupo é fechado junto da agência e não é possível acrescentar mais ninguém — nem se alguém desistir. A partida é a 5 de abril de 2027.',
-  );
+const italyTicket = (ctx: ComposeContext, extra: [string, string | null | undefined][] = [], footer = '') => {
+  const isEn = ctx.locale === 'en';
+  return Ticket({
+    title: isEn ? 'Italy and Medjugorje' : 'Itália e Medjugorje',
+    route: unbroken(PUBLISHED_TRIPS[1].route[ctx.locale]),
+    facts: facts([
+      [isEn ? 'Name' : 'Nome', personName(ctx.payload.name)],
+      [isEn ? 'Dates' : 'Datas', ITALY_CAMPAIGN.dates[ctx.locale]],
+      ...extra,
+    ]),
+    footer,
+  });
 };
-
-const italyFlightNote = (locale: EmailLocale) =>
-  locale === 'en'
-    ? emailNotePanel(
-        'About the flights',
-        'Pilgrims living in Portugal or Brazil travel on the flight package arranged by our travel agency (paid directly to the agency, never added to the land price). From any other country you book your own flights — you only need to be in Rome by 10:00 on 5 April 2027. We tell you exactly what to book.',
-      )
-    : emailNotePanel(
-        'Sobre os voos',
-        'Quem mora em Portugal ou no Brasil viaja no pacote aéreo da nossa agência (pago direto à agência, nunca somado ao terrestre). De qualquer outro país, você compra a própria passagem — só precisa estar em Roma até às 10:00 do dia 5 de abril de 2027. A gente diz exatamente o que reservar.',
-      );
 
 // CTA secundário: quem tem dúvida raramente clica no botão principal, mas fala
 // no WhatsApp. Os emails saem de no-reply@, por isso nunca pedimos resposta.
-const italyTalkToUs = (locale: EmailLocale) =>
-  locale === 'en'
-    ? `${Text(`Any question at all — flights, rooms, travelling alone, paying in instalments — message us on ${contactWa} or email ${contactMail}. A real person answers.`)}`
-    : `${Text(`Qualquer dúvida — voos, quarto, viajar sozinho(a), parcelamento — fale com a gente pelo ${contactWa} ou por ${contactMail}. Quem responde é uma pessoa de verdade.`)}`;
+const italyTalkToUs = (locale: EmailLocale) => Text(locale === 'en'
+  ? `Any question — flights, rooms, travelling alone, instalments — message us on ${contactWa} or email ${contactMail}. A real person answers.`
+  : `Qualquer dúvida — voos, quarto, viajar sozinho(a), parcelamento — fale com a gente pelo ${contactWa} ou por ${contactMail}. Quem responde é uma pessoa de verdade.`);
 
-// Vagas extra: um único bloco, com o número grande e a data/preço numa linha.
-// Deliberadamente curto — este email vive da capa da peregrinação e do botão,
-// não de widgets. Quem quiser o detalhe todo clica e lê na página.
-const italyExtraSpotsBar = (locale: EmailLocale, payload: MarketingTemplatePayload) => {
+// 1. O roteiro é o email: dez paragens, numeradas.
+const italyLaunchEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: italyRomePhoto(ctx.locale), title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'In April 2027 the Garabandal Apostolate is taking a group from Rome to Medjugorje, passing by the tomb of Padre Pio.'
+        : 'Em abril de 2027 o Apostolado de Garabandal leva um grupo de Roma a Medjugorje, passando pelo túmulo do Padre Pio.')}
+      ${italyScarcityBar(ctx.locale)}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${HeadingSmall(isEn ? 'From Rome to Medjugorje' : 'De Roma a Medjugorje')}
+      ${RouteList(ITALY_CAMPAIGN.stops.map((stop, i) => ({ mark: String(i + 1), place: stop[ctx.locale], note: stop.note[ctx.locale].replace(/^./, (letter) => letter.toUpperCase()) })), 32)}
+      ${testimonialCard(ctx.locale, 1)}`,
+  });
+};
+
+// 2. A ligação a Garabandal: as meninas, Conchita e o Padre Pio.
+const italyStoryEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({
+    image: emailPhoto('meninas', ctx.locale),
+    caption: isEn ? 'The girls of Garabandal in the 1960s.' : 'As meninas de Garabandal nos anos 60.',
+    title: ctx.title,
+    subtitle: ctx.subtitle,
+  }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'There is a reason this pilgrimage goes to Italy — and it is not tourism.'
+        : 'Existe um motivo para esta peregrinação passar pela Itália — e não é turismo.')}
+      ${Text(isEn
+        ? 'When Conchita went to San Giovanni Rotondo, <strong>Padre Pio</strong> had already died. Even so, she was given his veil and the message he had left for her.'
+        : 'Quando Conchita foi a San Giovanni Rotondo, o <strong>Padre Pio</strong> já tinha morrido. Ainda assim, entregaram a ela o véu dele e a mensagem que ele havia deixado.')}
+      ${Text(isEn
+        ? 'The two stories are tied together. Medjugorje continues the same call to prayer, fasting and conversion.'
+        : 'As duas histórias estão ligadas. E Medjugorje continua o mesmo chamado à oração, ao jejum e à conversão.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${HeadingSmall(isEn ? 'Four moments of this journey' : 'Quatro momentos deste caminho')}
+      ${TitledList(isEn ? [
+        { title: 'San Giovanni Rotondo', body: 'Mass at the tomb of Padre Pio.' },
+        { title: 'Lanciano', body: 'The Eucharistic miracle, still visible today.' },
+        { title: 'Assisi', body: 'The tombs of Saint Francis and Saint Clare.' },
+        { title: 'Medjugorje', body: 'Apparition Hill and the evening prayer programme.' },
+      ] : [
+        { title: 'San Giovanni Rotondo', body: 'Missa junto ao túmulo do Padre Pio.' },
+        { title: 'Lanciano', body: 'O milagre eucarístico, visível até hoje.' },
+        { title: 'Assis', body: 'Os túmulos de São Francisco e de Santa Clara.' },
+        { title: 'Medjugorje', body: 'A Colina das Aparições e o programa de oração da noite.' },
+      ])}`,
+  });
+};
+
+// 3. O preço é a imagem deste email. Valores de leitura: nenhum cálculo de pagamento vive aqui.
+const italyValueEmail = (ctx: ComposeContext) => {
+  const { locale, payload } = ctx;
+  const isEn = locale === 'en';
+  const { landPriceEur, depositEur, singleSupplementEur, installments } = ITALY_CAMPAIGN;
+  const instalment = (landPriceEur - depositEur) / installments;
+  const localLand = italyLocalPrice(landPriceEur, payload);
+  const beside = (eur: number) => {
+    const value = italyLocalPrice(eur, payload);
+    return value ? `<br><span style="color:${COLORS.textLight};font-weight:400;white-space:nowrap;">≈ ${value}</span>` : '';
+  };
+  return Header({ title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn ? 'Here is everything, with nothing hidden.' : 'Aqui está tudo, sem letras miúdas.')}
+      ${BigFigure({
+        value: ITALY_CAMPAIGN.price[locale],
+        size: 64,
+        text: `${localLand ? `≈ ${localLand}. ` : ''}${isEn
+          ? `Per person, for ${ITALY_CAMPAIGN.stops.length} shrines in 13 days. Flights not included.`
+          : `Por pessoa, para ${ITALY_CAMPAIGN.stops.length} santuários em 13 dias. Sem o voo.`}`,
+      })}
+      ${Card({
+        children: `
+          ${InfoRow({ label: isEn ? 'Registration (deposit)' : 'Inscrição (entrada)', value: `${ITALY_CAMPAIGN.deposit[locale]}${beside(depositEur)}` })}
+          ${InfoRow({
+            label: isEn ? `The rest, in up to ${installments} interest-free instalments` : `O restante, em até ${installments}x sem juros`,
+            value: `${isEn ? `€${Math.round(instalment)}` : `${Math.round(instalment)} €`}${beside(instalment)}`,
+          })}
+          ${InfoRow({ label: isEn ? 'Single room (optional)' : 'Quarto individual (opcional)', value: `+ ${ITALY_CAMPAIGN.single[locale]}${beside(singleSupplementEur)}`, isLast: true })}`,
+      })}
+      ${Note(`${isEn
+        ? 'Pay by card, bank transfer, MB WAY or Multibanco (Portugal), or PIX (Brazil).'
+        : 'Pague por PIX (Brasil), cartão, MB WAY, Multibanco ou transferência bancária.'}${localLand ? (isEn
+        ? ' Amounts are charged in euros; the conversion is approximate.'
+        : ' Os valores são cobrados em euros; a conversão é aproximada.') : ''}`)}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${List(isEn ? 'Included' : 'Está incluído', isEn
+        ? ['4★ hotels', 'All meals, with drinks', 'Coach travel throughout', 'Airport transfers']
+        : ['Hotéis 4★', 'Todas as refeições, com bebidas', 'Transporte de ônibus em todo o percurso', 'Traslados do aeroporto'])}
+      ${List(isEn ? 'Not included' : 'Não está incluído', isEn
+        ? ['Travel insurance', 'Flights. From Portugal or Brazil you travel on our agency’s flight package, paid directly to the agency. From any other country you book your own: you need to be in Rome by 10:00 on 5 April 2027.']
+        : ['Seguro de viagem', 'Voos. De Portugal ou do Brasil, você viaja no pacote aéreo da nossa agência, pago direto à agência. De outro país, compra a própria passagem: precisa estar em Roma até as 10h do dia 5 de abril de 2027.'])}
+      ${NotePanel(
+        isEn ? 'Your place also builds something' : 'A sua vaga também constrói algo',
+        isEn
+          ? 'Part of what this pilgrimage raises goes to the Apostolate’s mission house project in Garabandal.'
+          : 'Parte do que esta peregrinação arrecada vai para o projeto da casa de missão do Apostolado em Garabandal.',
+      )}
+      ${italyTalkToUs(locale)}`,
+  });
+};
+
+// 4. A data-limite manda; o resto cabe no bilhete.
+const italyLastCallEmail = (ctx: ComposeContext) => {
+  const { locale, payload } = ctx;
+  const isEn = locale === 'en';
+  const localLand = italyLocalPrice(ITALY_CAMPAIGN.landPriceEur, payload);
+  return Opening({
+    image: emailPhoto('rosario-murillo', locale),
+    caption: isEn
+      ? 'Our Lady of the Rosary, by Murillo. Her shrine in Pompeii is one of the stops.'
+      : 'Nossa Senhora do Rosário, de Murillo. O santuário dela em Pompeia é uma das paradas.',
+    title: ctx.title,
+    subtitle: isEn ? 'Italy and Medjugorje' : 'Itália e Medjugorje',
+  }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'This is the last email we will send you about this pilgrimage. If the timing is not right, we leave it here with respect.'
+        : 'Este é o último email que enviamos sobre esta peregrinação. Se o momento não for o certo, ficamos por aqui com respeito.')}
+      ${BigFigure({
+        value: isEn ? '30 November' : '30 de novembro',
+        size: 42,
+        text: isEn
+          ? 'Registrations close. After that the group is closed with the travel agency and no one else can be added.'
+          : 'As inscrições fecham. Depois disso o grupo é fechado com a agência e não é possível acrescentar mais ninguém.',
+      })}
+      ${italyTicket(ctx, [
+        [isEn ? 'Price, without flights' : 'Valor, sem o voo', `${ITALY_CAMPAIGN.price[locale]}${localLand ? `<br><span style="font-weight:400;color:${COLORS.textLight};">≈ ${localLand}</span>` : ''}`],
+        [isEn ? 'Payment' : 'Pagamento', isEn ? `Up to ${ITALY_CAMPAIGN.installments} interest-free instalments` : `Em até ${ITALY_CAMPAIGN.installments}x sem juros`],
+      ], Progress({
+        percent: ITALY_CAMPAIGN.scarcityPct,
+        left: isEn ? `${ITALY_CAMPAIGN.scarcityPct}% of the places are gone` : `${ITALY_CAMPAIGN.scarcityPct}% das vagas já foram`,
+      }))}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${testimonialCard(locale, 2)}
+      ${italyTalkToUs(locale)}`,
+  });
+};
+
+// Email curto de propósito: o número de vagas e o botão. Quem quiser datas,
+// roteiro e preço detalhado clica e lê na página da peregrinação.
+const italyMoreSpotsEmail = (ctx: ComposeContext) => {
+  const { locale, payload } = ctx;
   const isEn = locale === 'en';
   const spots = Math.max(0, Number(payload.pilgrimageVacancies ?? 0));
   const headline = isEn
-    ? spots === 1 ? 'special place' : 'special places'
-    : spots === 1 ? 'vaga especial' : 'vagas especiais';
-  const essentials = isEn
-    ? `${ITALY_CAMPAIGN.dates.en} · ${ITALY_CAMPAIGN.price.en} · up to ${ITALY_CAMPAIGN.installments} interest-free instalments`
-    : `${ITALY_CAMPAIGN.dates.pt} · ${ITALY_CAMPAIGN.price.pt} · em até ${ITALY_CAMPAIGN.installments}x sem juros`;
-  return Highlight({ value: `${spots} ${headline}`, text: essentials });
-};
-
-// Email curto de propósito: capa, uma frase, o número e o botão. Quem quiser
-// datas, roteiro e preço detalhado clica e lê na página da peregrinação.
-const italyMoreSpotsContent = (locale: EmailLocale, payload: MarketingTemplatePayload) => {
-  const isEn = locale === 'en';
-  const spots = Math.max(0, Number(payload.pilgrimageVacancies ?? 0));
-  const line = isEn
-    ? `We have opened <strong>${spots} special places</strong> for those on the waiting list for <strong>Italy and Medjugorje</strong>. You are hearing first.`
-    : `Abrimos <strong>${spots} vagas especiais</strong> para quem está na lista de espera da <strong>Itália e Medjugorje</strong>. Você é o primeiro a saber.`;
-  return `${Text('{{greeting}},')}${Text(line)}
-    ${italyExtraSpotsBar(locale, payload)}`;
+    ? `${spots} special ${spots === 1 ? 'place' : 'places'}`
+    : `${spots} ${spots === 1 ? 'vaga especial' : 'vagas especiais'}`;
+  return Opening({ image: italyRomePhoto(locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'You are on the waiting list, so you are hearing first. We have opened:'
+        : 'Você está na lista de espera, por isso fica sabendo primeiro. Abrimos:')}
+      ${spots > 0 ? BigFigure({ value: headline, size: 40 }) : ''}
+      ${italyTicket(ctx, [
+        [isEn ? 'Price, without flights' : 'Valor, sem o voo', ITALY_CAMPAIGN.price[locale]],
+        [isEn ? 'Payment' : 'Pagamento', isEn ? `Up to ${ITALY_CAMPAIGN.installments} interest-free instalments` : `Em até ${ITALY_CAMPAIGN.installments}x sem juros`],
+      ])}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl, size: 'lg' })}`,
+  });
 };
 
 // Aviso factual de encerramento. Não reutiliza a barra de escassez nem qualquer
 // percentagem manual: esta comunicação só afirma que o grupo está completo e
 // não promete vagas adicionais.
-const italySoldOutContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const paragraphs = isEn
-    ? [
-        '{{greeting}},',
-        'We are writing with an important update: <strong>Italy and Medjugorje 2027 are now fully booked.</strong>',
-        'We are grateful for the trust of everyone who hoped to make this pilgrimage. At this time, there are no additional confirmed places for this group.',
-        'The Apostolate will share information about another pilgrimage soon. Keep an eye on our website and communications so you can be among the first to know.',
-      ]
-    : [
-        '{{greeting}},',
-        'Escrevemos-lhe com uma informação importante: a peregrinação a <strong>Itália e Medjugorje 2027 está esgotada.</strong>',
-        'Agradecemos a confiança de todos os que desejaram fazer esta peregrinação. Neste momento, não existem vagas adicionais confirmadas para este grupo.',
-        'O Apostolado partilhará em breve informação sobre uma nova peregrinação. Acompanhe o nosso site e as nossas comunicações para ser dos primeiros a saber.',
-      ];
-
-  return `${paragraphs.map((paragraph) => Text(paragraph)).join('')}
-    ${emailNotePanel(
-      isEn ? 'What happens next' : 'O que acontece agora',
-      isEn
-        ? 'We will announce the next pilgrimage as soon as its programme and registration details are ready.'
-        : 'Anunciaremos a próxima peregrinação assim que o programa e as condições de inscrição estiverem prontos.',
-    )}
-    ${Text(isEn ? 'Thank you for walking with the Apostolate. You remain in our prayers.' : 'Obrigado por caminhar com o Apostolado. Continua nas nossas orações.')}`;
+const italySoldOutEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: emailPhoto('nossa-senhora', ctx.locale), title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'The group for <strong>Italy and Medjugorje 2027</strong> is complete, and there are no additional confirmed places at this time.'
+        : 'O grupo da <strong>Itália e Medjugorje 2027</strong> está completo e, neste momento, não há vagas adicionais confirmadas.')}
+      ${Text(isEn
+        ? 'We are grateful for the trust of everyone who hoped to go. We will announce the next pilgrimage as soon as its programme and registration details are ready.'
+        : 'Agradecemos a confiança de todos os que desejaram ir. Anunciaremos a próxima peregrinação assim que o programa e as condições de inscrição estiverem prontos.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Text(isEn ? 'Thank you for walking with the Apostolate. You remain in our prayers.' : 'Obrigado por caminhar com o Apostolado. Você continua nas nossas orações.')}`,
+  });
 };
 
-const italyLaunchContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'In April 2027 the Garabandal Apostolate is taking a group to <strong>Italy and Medjugorje</strong> — 13 days, 10 shrines, from the tomb of Padre Pio to the hill of the apparitions in Medjugorje.',
-        'We are writing to you because the places are going faster than we expected.',
-      ]
-    : [
-        '{{greeting}},',
-        'Em abril de 2027 o Apostolado de Garabandal leva um grupo à <strong>Itália e a Medjugorje</strong> — 13 dias, 10 santuários, do túmulo do Padre Pio à colina das aparições em Medjugorje.',
-        'Estamos escrevendo porque as vagas estão saindo mais rápido do que esperávamos.',
-      ];
-  const closing = isEn
-    ? 'Take a look at the full programme, day by day, with no commitment. If it speaks to your heart, the place is secured on the same page.'
-    : 'Veja o programa completo, dia a dia, sem compromisso nenhum. Se falar ao seu coração, a vaga é garantida na mesma página.';
-  return `${intro.map((paragraph) => Text(paragraph)).join('')}
-    ${italyScarcityBar(locale)}
-    ${italyRouteWidget(locale)}
-    ${testimonialCard(locale, 1)}
-    ${italyIncludedWidget(locale)}
-    ${Text(closing)}`;
+/* ------------------------------ Lista de espera ------------------------------ */
+
+// Confirmação tranquila: o que ficou guardado e o que acontece a seguir.
+const waitlistWelcomeEmail = (ctx: ComposeContext) => {
+  const { payload } = ctx;
+  const isEn = ctx.locale === 'en';
+  const saved = facts([
+    [isEn ? 'Name' : 'Nome', personName(payload.name)],
+    [isEn ? 'We will write to' : 'Avisamos em', payload.email ? `<span style="word-break:break-word;">${escapeHtml(payload.email).replace('@', '<wbr>@')}</span>` : ''],
+    [isEn ? 'Dates' : 'Datas', payload.pilgrimageDates ? escapeHtml(payload.pilgrimageDates) : ''],
+  ]);
+  return Opening({ image: emailPhoto('irmas-pinheiros', ctx.locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'Your interest has been registered. You do not need to do anything else.'
+        : 'Seu interesse ficou registrado. Você não precisa fazer mais nada.')}
+      ${Ticket({
+        title: payload.pilgrimageName ? '{{pilgrimage_name}}' : (isEn ? 'Waiting list' : 'Lista de espera'),
+        route: payload.pilgrimageName ? [isEn ? 'Waiting list' : 'Lista de espera'] : undefined,
+        facts: saved,
+      })}
+      ${Steps(isEn ? 'What happens now' : 'O que acontece agora', isEn
+        ? ['We keep your interest on the list.', 'If a place or a new date opens, we write to you.', 'You decide calmly whether it is the right moment.']
+        : ['Guardamos o seu interesse na lista.', 'Se abrir uma vaga ou uma nova data, escrevemos para você.', 'Você decide com calma se é o momento certo.'])}
+      ${Text(isEn
+        ? 'Meanwhile, another date or group may suit you.'
+        : 'Enquanto isso, talvez outra data ou outro grupo sirva para você.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Text(supportSentence(ctx.locale))}`,
+  });
 };
 
-const italyStoryContent = (locale: EmailLocale) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'There is a reason this pilgrimage goes to Italy — and it is not tourism.',
-        'When Conchita went to San Giovanni Rotondo, <strong>Padre Pio</strong> had already died. And yet she was given his veil, and the message he had left for her. The story of Garabandal and the story of Italy are tied together — and Medjugorje continues the same call to prayer, fasting and conversion.',
-      ]
-    : [
-        '{{greeting}},',
-        'Existe um motivo para esta peregrinação passar pela Itália — e não é turismo.',
-        'Quando Conchita foi a San Giovanni Rotondo, o <strong>Padre Pio</strong> já tinha morrido. Ainda assim, entregaram a ela o véu dele e a mensagem que ele havia deixado. A história de Garabandal e a história da Itália estão amarradas — e Medjugorje continua o mesmo chamado à oração, ao jejum e à conversão.',
-      ];
-  const highlights = isEn
-    ? benefitChecklist('Four moments people never forget', [
-        '<strong>San Giovanni Rotondo</strong> — Mass at the tomb of Padre Pio',
-        '<strong>Lanciano</strong> — the oldest Eucharistic miracle in the Church, still visible today',
-        '<strong>Assisi</strong> — the tombs of Saint Francis and Saint Clare',
-        '<strong>Medjugorje</strong> — Apparition Hill and the evening prayer programme',
-      ])
-    : benefitChecklist('Quatro momentos que ninguém esquece', [
-        '<strong>San Giovanni Rotondo</strong> — Missa junto ao túmulo do Padre Pio',
-        '<strong>Lanciano</strong> — o milagre eucarístico mais antigo da Igreja, visível até hoje',
-        '<strong>Assis</strong> — os túmulos de São Francisco e de Santa Clara',
-        '<strong>Medjugorje</strong> — a Colina das Aparições e o programa de oração da noite',
-      ]);
-  const closing = isEn
-    ? 'This is what we mean when we say this is not a trip. You come back different.'
-    : 'É isso que queremos dizer quando falamos que não é uma viagem. Você volta diferente.';
-  return `${intro.map((paragraph) => Text(paragraph)).join('')}
-    ${emailFeatureBlock({
-      image: '{{pilgrimage_image_url}}',
-      meta: isEn ? 'Italy and Medjugorje · April 2027' : 'Itália e Medjugorje · Abril de 2027',
-      title: isEn ? 'Where Garabandal and Padre Pio meet' : 'Onde Garabandal e o Padre Pio se encontram',
-      desc: isEn
-        ? 'Thirteen days walking through the places that shaped this message — accompanied by our team, in a spirit of prayer and fellowship.'
-        : 'Treze dias percorrendo os lugares que formaram esta mensagem — acompanhado pela nossa equipe, com espírito de oração e comunhão.',
-    })}
-    ${highlights}
-    ${testimonialCard(locale, 3)}
-    ${italyScarcityBar(locale)}
-    ${Text(closing)}`;
+// Alerta: o número real de vagas dentro do bilhete da pessoa e o botão logo a seguir.
+const waitlistOpenSpotEmail = (ctx: ComposeContext) => {
+  const { payload } = ctx;
+  const isEn = ctx.locale === 'en';
+  const spots = Math.max(0, Number(payload.pilgrimageVacancies || 0));
+  const count = isEn
+    ? `${spots} ${spots === 1 ? 'place' : 'places'} left`
+    : `${spots} ${spots === 1 ? 'vaga restante' : 'vagas restantes'}`;
+  return Opening({ image: emailPhoto('grupo-pinheiros', ctx.locale), title: ctx.title }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'You asked us to let you know. Right now, <strong>{{vacancies_phrase}}</strong>.'
+        : 'Você pediu para ser avisado(a). Neste momento, <strong>{{vacancies_phrase}}</strong>.')}
+      ${personTicket(ctx, [], spots > 0 ? TicketAmount(isEn ? 'Available now' : 'Disponível agora', count) : '')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Steps(isEn ? 'How to secure yours' : 'Como garantir a sua', isEn
+        ? ['Open the page and check the programme and dates.', 'If it suits you, register while there are places.', `Any question, message us on ${contactWa}.`]
+        : ['Abra a página e veja o programa e as datas.', 'Se fizer sentido para você, inscreva-se enquanto há vagas.', `Qualquer dúvida, fale com a gente pelo ${contactWa}.`])}
+      ${testimonialCard(ctx.locale, 3)}
+      ${Text(isEn ? 'If this is not the right moment, that is all right.' : 'Se este não for o momento certo, tudo bem.')}`,
+  });
 };
 
-const italyValueContent = (locale: EmailLocale, payload: MarketingTemplatePayload) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'The question we get most is always the same: <em>"how much is it, really?"</em>',
-        'So here is everything, with nothing hidden.',
-      ]
-    : [
-        '{{greeting}},',
-        'A pergunta que mais recebemos é sempre a mesma: <em>"quanto custa, de verdade?"</em>',
-        'Então aqui está tudo, sem letras miúdas.',
-      ];
-  const steps = isEn
-    ? emailSteps('How registration works', [
-        'Open the pilgrimage page and choose your room.',
-        'Complete the registration form and confirm your details.',
-        `Settle the amount in up to ${ITALY_CAMPAIGN.installments} interest-free instalments, until April 2027.`,
-      ])
-    : emailSteps('Como funciona a inscrição', [
-        'Abra a página da peregrinação e escolha o seu quarto.',
-        'Preencha a inscrição e confirme os seus dados.',
-        `Pague em até ${ITALY_CAMPAIGN.installments}x sem juros, até abril de 2027.`,
-      ]);
-  const mission = isEn
-    ? emailNotePanel(
-        'Your place also builds something',
-        'Part of what this pilgrimage raises goes to the Apostolate\'s mission house project in Garabandal. You travel — and you leave something standing behind you.',
-      )
-    : emailNotePanel(
-        'A sua vaga também constrói algo',
-        'Parte do que esta peregrinação arrecada vai para o projeto da casa de missão do Apostolado em Garabandal. Você viaja — e deixa algo de pé atrás de si.',
-      );
-  return `${intro.map((paragraph) => Text(paragraph)).join('')}
-    ${italyPriceWidget(locale, payload)}
-    ${italyIncludedWidget(locale)}
-    ${italyFlightNote(locale)}
-    ${steps}
-    ${mission}
-    ${italyTalkToUs(locale)}`;
-};
-
-const italyLastCallContent = (locale: EmailLocale, payload: MarketingTemplatePayload) => {
-  const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'This is the last email we will send you about <strong>Italy and Medjugorje 2027</strong>. If the timing is not right, we leave it here with respect — and you stay in our prayers either way.',
-        'But if this has been on your mind these past weeks, please read this one short thing:',
-      ]
-    : [
-        '{{greeting}},',
-        'Este é o último email que enviamos sobre a <strong>Itália e Medjugorje 2027</strong>. Se o momento não for o certo, ficamos por aqui com respeito — e você continua na nossa oração de qualquer forma.',
-        'Mas se isso ficou na sua cabeça nas últimas semanas, leia só isto:',
-      ];
-  const closing = isEn
-    ? 'Most people who go tell us the same sentence afterwards: <em>"I almost didn\'t come."</em> If your heart is saying yes, this is the week to answer it.'
-    : 'Quase todo mundo que vai nos diz a mesma frase depois: <em>"eu quase não vim."</em> Se o seu coração está dizendo sim, esta é a semana de responder.';
-  const localLand = italyLocalPrice(ITALY_CAMPAIGN.landPriceEur, payload);
-  return `${intro.map((paragraph) => Text(paragraph)).join('')}
-    ${italyScarcityBar(locale)}
-    ${italyDeadlineWidget(locale)}
-    ${emailFeatureBlock({
-      image: '{{pilgrimage_image_url}}',
-      meta: isEn ? `Departure ${ITALY_CAMPAIGN.dates.en}` : `Partida ${ITALY_CAMPAIGN.dates.pt}`,
-      title: isEn ? 'Rome · Assisi · Padre Pio · Medjugorje' : 'Roma · Assis · Padre Pio · Medjugorje',
-      desc: isEn
-        ? `13 days, 10 shrines, ${ITALY_CAMPAIGN.price.en}${localLand ? ` (≈ ${localLand})` : ''} for the land package with hotel, meals and travel included — payable in up to ${ITALY_CAMPAIGN.installments} interest-free instalments.`
-        : `13 dias, 10 santuários, ${ITALY_CAMPAIGN.price.pt}${localLand ? ` (≈ ${localLand})` : ''} no terrestre com hotel, alimentação e transporte incluídos — em até ${ITALY_CAMPAIGN.installments}x sem juros.`,
-    })}
-    ${testimonialCard(locale, 2)}
-    ${italyTalkToUs(locale)}
-    ${Text(closing)}`;
-};
-
-const waitlistContent = (locale: EmailLocale, variant: 'welcome' | 'open_spot' | 'more_spots') => {
-  const isEn = locale === 'en';
-  if (variant === 'more_spots') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('We have important news for you. Demand for <strong>{{pilgrimage_name}}</strong> has been so great that the places sold out — but precisely because of that demand, the Apostolate is studying the <strong>possibility of releasing a few more places</strong>.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Only a limited number of people can be chosen', desc: 'Imagine arriving in the mountains of Garabandal, praying with the group, living the Holy Mass and placing your intentions in the hands of Our Lady. We cannot promise a place to everyone — but those on the waiting list who show their interest now have the greatest chance of being considered.' })}
-        ${emailNotePanel('Why act now', 'This is not a generic email. You are on the waiting list for this pilgrimage, so you have priority to be considered if more places open. The people who reply first and talk to us are the first to enter the selection.')}
-        ${emailSteps('What to do now — it takes 1 minute', ['Message us on WhatsApp right now and say you want to be considered to go.', 'Tell us how many people you would like to go with (alone, as a couple, or as a family).', 'Keep an eye on our messages: if a place opens, we contact people in this order.'])}
-        ${testimonialCard(locale, 2)}
-        ${Text('If you feel this call, do not leave it for later. An opportunity like this is a grace — and graces, once they pass, do not always return. We are waiting for you.')}`
-      : `${Text('{{greeting}},')}${Text('Temos uma novidade importante para você. A procura pela <strong>{{pilgrimage_name}}</strong> foi tão grande que as vagas esgotaram — mas, justamente por causa dessa procura, o Apostolado está avaliando a <strong>possibilidade de disponibilizar mais alguns lugares</strong>.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', title: 'Só um número limitado de pessoas poderá ser escolhido', desc: 'Imagine chegar às montanhas de Garabandal, rezar com o grupo, viver a Santa Missa e colocar as suas intenções nas mãos de Nossa Senhora. Não podemos prometer vaga a todos — mas quem está na lista de espera e mostra interesse agora tem a maior possibilidade de ser considerado.' })}
-        ${emailNotePanel('Por que agir agora', 'Este não é um email genérico. Você está na lista de espera desta peregrinação e, por isso, tem prioridade para ser considerado se abrirem mais lugares. As pessoas que respondem primeiro e falam conosco são as primeiras a entrar na seleção.')}
-        ${emailSteps('O que fazer agora — leva 1 minuto', ['Fale conosco no WhatsApp agora e diga que quer ser considerado(a) para ir.', 'Diga com quantas pessoas gostaria de ir (sozinho(a), casal ou família).', 'Fique atento(a) às nossas mensagens: se abrir um lugar, avisamos nesta ordem.'])}
-        ${testimonialCard(locale, 2)}
-        ${Text('Se você sente este chamado, não deixe para depois. Uma oportunidade destas é uma graça — e as graças, quando passam, nem sempre voltam. Estamos à sua espera.')}`;
-  }
-  if (variant === 'open_spot') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('Right now, {{vacancies_phrase}} on the pilgrimage <strong>{{pilgrimage_name}}</strong>. You are receiving this because you were on the waiting list, and this message is only sent when the system detects real availability.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', meta: '{{pilgrimage_vacancies}} places left', title: 'This may be the moment you were waiting for', desc: 'Imagine arriving in the mountains, praying with the group, walking the paths of Garabandal and giving God a few days that are truly set apart. If this pilgrimage is calling you, do not leave the decision for later: with so few places, they can disappear quickly.' })}
-        ${emailNotePanel('Why act now', 'This is not a general newsletter. It is a direct availability alert for the pilgrimage you showed interest in — {{vacancies_phrase}}. Opening the page now is the safest way to secure yours.')}
-        ${emailSteps('Your next three steps', ['Open the pilgrimage page and check the programme, dates and practical details.', 'If the date fits, confirm your registration while there is still availability.', 'If you need help, message us on WhatsApp before the opportunity closes.'])}
-        ${testimonialCard(locale, 3)}
-        ${Text('If this is not the right moment, no problem. But if your heart moved when you saw this message, it may be worth taking the next step today.')}`
-      : `${Text('{{greeting}},')}${Text('Neste momento {{vacancies_phrase}} na peregrinação <strong>{{pilgrimage_name}}</strong>. Você está recebendo este aviso porque entrou na lista de espera, e esta mensagem só é enviada quando há disponibilidade real.')}
-        ${emailFeatureBlock({ image: '{{pilgrimage_image_url}}', meta: '{{pilgrimage_vacancies}} vagas restantes', title: 'Talvez este seja o sinal que você esperava', desc: 'Imagine chegar às montanhas, rezar com o grupo, caminhar pelos lugares de Garabandal e entregar a Deus alguns dias verdadeiramente separados para a fé. Se essa peregrinação tocou seu coração, não deixe para depois: com tão poucas vagas, elas desaparecem rápido.' })}
-        ${emailNotePanel('Por que agir agora', 'Este não é um email genérico. É um aviso direto de disponibilidade para a peregrinação pela qual você demonstrou interesse — {{vacancies_phrase}}. Abrir a página agora é a forma mais segura de garantir a sua.')}
-        ${emailSteps('O que fazer agora', ['Abra a página da peregrinação e veja programa, datas e detalhes práticos.', 'Se a data fizer sentido para você, confirme a inscrição enquanto ainda há vagas.', 'Se precisar de ajuda, fale conosco pelo WhatsApp antes que a oportunidade feche.'])}
-        ${testimonialCard(locale, 3)}
-        ${Text('Se este não for o momento certo, tudo bem. Mas se seu coração se moveu ao ler este aviso, talvez valha a pena dar o passo hoje.')}`;
-  }
-
-  return isEn
-    ? `${Text('{{greeting}},')}${Text('Your interest has been registered. We will only contact you about this path again when there is something relevant: a new date, a real opening, or information that helps you decide.')}
-      ${emailNotePanel('No false urgency', 'Being on the waiting list does not mean you will receive pressure emails. It means we keep your interest organised and contact you when there is something useful.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'You can still view open pilgrimages', desc: 'If another date or group works better for you, the pilgrimage page shows what is currently available.' })}
-      ${Text(supportSentence(locale))}`
-    : `${Text('{{greeting}},')}${Text('Seu interesse ficou registrado. Só voltaremos a entrar em contato com você sobre este caminho quando houver algo relevante: uma nova data, uma vaga real, ou informação que ajude você a decidir.')}
-      ${emailNotePanel('Sem falsa urgência', 'Estar em lista de espera não significa receber pressão. Significa que guardamos seu interesse de forma organizada e só avisamos quando há algo útil.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'Veja peregrinações abertas', desc: 'Se outra data ou outro grupo fizer mais sentido para você, a página de peregrinações mostra o que está disponível neste momento.' })}
-      ${Text(supportSentence(locale))}`;
+// Uma conversa: ainda não há vaga, por isso o email só pede um contacto.
+const waitlistMoreSpotsEmail = (ctx: ComposeContext) => {
+  const isEn = ctx.locale === 'en';
+  return Opening({ image: emailPhoto('aldeia-por-do-sol', ctx.locale), title: ctx.title, subtitle: ctx.subtitle }) + Section({
+    children: `
+      ${hello(ctx)}
+      ${Text(isEn
+        ? 'The places sold out, but because of the demand the Apostolate is studying the <strong>possibility of releasing a few more</strong>.'
+        : 'As vagas esgotaram, mas, por causa da procura, o Apostolado está avaliando a <strong>possibilidade de abrir mais alguns lugares</strong>.')}
+      ${Text(isEn
+        ? 'We cannot promise a place to everyone. You are on the waiting list, so you have priority. Tell us that you would like to go.'
+        : 'Não podemos prometer vaga a todos. Você está na lista de espera e, por isso, tem prioridade. Conte para a gente que quer ir.')}
+      ${Button({ label: ctx.ctaLabel, url: ctx.ctaUrl })}
+      ${Steps(isEn ? 'It takes one minute' : 'Leva um minuto', isEn
+        ? ['Tap the button. The message is already written.', 'Tell us how many of you would like to go.', 'If a place opens, we contact people in order.']
+        : ['Toque no botão. A mensagem já vai escrita.', 'Diga quantas pessoas gostariam de ir.', 'Se abrir um lugar, avisamos por ordem.'])}
+      ${testimonialCard(ctx.locale, 2)}`,
+  });
 };
 
 export const renderBookingConfirmationEmail = (payload: {
@@ -706,94 +827,44 @@ export const renderPilgrimagePaymentReminderEmail = (
 ) => {
   const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';
-  const isShortDeadline =
-    payload.stage === 'upcoming_3d' ||
-    payload.stage === 'upcoming_1d' ||
-    payload.stage === 'overdue_2d' ||
-    payload.stage === 'overdue_5d';
 
-  const subtitleMap: Record<PilgrimagePaymentReminderInput['stage'], string> = isEn
+  // O título diz logo quanto tempo falta; uma frase explica; o bilhete tem os números.
+  const copy: Record<PilgrimagePaymentReminderInput['stage'], { title: string; intro: string }> = isEn
     ? {
-        upcoming_3d: '3 days left to pay the registration deposit',
-        upcoming_1d: '1 day left to pay the registration deposit',
-        upcoming_7d: '7 days until the due date',
-        upcoming_2d: '2 days until the due date',
-        due_today: 'Payment is due today',
-        overdue_2d: 'The registration deposit is overdue',
-        overdue_5d: 'The registration deposit is still pending',
-        overdue_3d: 'The payment is overdue',
-        overdue_10d: 'This amount remains pending',
+        upcoming_7d: { title: 'Your payment is due in 7 days', intro: 'An early reminder, so you can organise it calmly.' },
+        upcoming_3d: { title: 'Your deposit is due in 3 days', intro: 'The registration deposit is due 5 days after booking.' },
+        upcoming_2d: { title: 'Your payment is due in 2 days', intro: 'If you have not paid yet, this is a good moment to do it.' },
+        upcoming_1d: { title: 'Your deposit is due tomorrow', intro: 'If you have not paid the registration deposit yet, we recommend doing it today.' },
+        due_today: { title: 'Your payment is due today', intro: 'This payment is still pending on your registration.' },
+        overdue_2d: { title: 'Your deposit is overdue', intro: 'The 5-day deadline for the registration deposit has passed.' },
+        overdue_3d: { title: 'Your payment is overdue', intro: 'We have not recorded this payment yet.' },
+        overdue_5d: { title: 'Your deposit is still pending', intro: 'Please pay the registration deposit so your place is not at risk.' },
+        overdue_10d: { title: 'This payment is still pending', intro: 'Please pay as soon as you can to keep your registration in good standing.' },
       }
     : {
-        upcoming_3d: 'Faltam 3 dias para pagar o sinal de inscrição',
-        upcoming_1d: 'Falta 1 dia para pagar o sinal de inscrição',
-        upcoming_7d: 'Faltam 7 dias para o vencimento',
-        upcoming_2d: 'Faltam 2 dias para o vencimento',
-        due_today: 'O pagamento vence hoje',
-        overdue_2d: 'O sinal de inscrição está em atraso',
-        overdue_5d: 'O sinal de inscrição continua por regularizar',
-        overdue_3d: 'O pagamento está em atraso',
-        overdue_10d: 'Continua pendente regularizar este valor',
+        upcoming_7d: { title: 'Seu pagamento vence em 7 dias', intro: 'Avisamos com antecedência para você se organizar com calma.' },
+        upcoming_3d: { title: 'Seu sinal vence em 3 dias', intro: 'O sinal de inscrição tem prazo de 5 dias após a reserva.' },
+        upcoming_2d: { title: 'Seu pagamento vence em 2 dias', intro: 'Se ainda não pagou, este é um bom momento.' },
+        upcoming_1d: { title: 'Seu sinal vence amanhã', intro: 'Se ainda não pagou o sinal de inscrição, recomendamos fazer isso hoje.' },
+        due_today: { title: 'Seu pagamento vence hoje', intro: 'Este pagamento continua pendente na sua inscrição.' },
+        overdue_2d: { title: 'Seu sinal está em atraso', intro: 'O prazo de 5 dias para pagar o sinal de inscrição já passou.' },
+        overdue_3d: { title: 'Seu pagamento está em atraso', intro: 'Este pagamento ainda não foi registrado.' },
+        overdue_5d: { title: 'Seu sinal continua pendente', intro: 'Pedimos que pague o sinal de inscrição para não comprometer a sua vaga.' },
+        overdue_10d: { title: 'Este pagamento continua pendente', intro: 'Pedimos que pague assim que possível para manter a sua inscrição em dia.' },
       };
 
-  const introMap: Record<PilgrimagePaymentReminderInput['stage'], string> = isEn
-    ? {
-        upcoming_3d:
-          'The registration deposit has a 5-day deadline after booking. 3 days remain until the due date.',
-        upcoming_1d:
-          'The deadline for the registration deposit ends tomorrow. If you have not yet regularised it, we recommend completing it today.',
-        upcoming_7d:
-          'We are sending an early reminder so you can organise the payment without last-minute pressure.',
-        upcoming_2d:
-          'The due date is very close. If you have not yet regularised, this is a good moment to complete the payment.',
-        due_today:
-          'Just a reminder that this payment is due today and remains pending.',
-        overdue_2d:
-          'The 5-day deadline for the registration deposit has passed. If you have already made the transfer, you can upload the receipt in your booking.',
-        overdue_5d:
-          'The registration deposit remains pending after the initial deadline. Please regularise this amount so your spot is not compromised.',
-        overdue_3d:
-          'We have noticed that this amount has not yet been recorded. If you have already paid, you can access your booking and upload the receipt.',
-        overdue_10d:
-          'This amount remains open. Please regularise it as soon as possible to keep your booking in good standing.',
-      }
-    : {
-        upcoming_3d:
-          'O sinal de inscrição tem prazo de 5 dias após a reserva. Faltam 3 dias para o vencimento.',
-        upcoming_1d:
-          'O prazo do sinal de inscrição termina amanhã. Se ainda não regularizou, recomendamos concluir hoje.',
-        upcoming_7d:
-          'Queremos lembrar com antecedência para que consiga organizar o pagamento sem pressão de última hora.',
-        upcoming_2d:
-          'O vencimento está muito próximo. Se ainda não regularizou, este é um bom momento para concluir o pagamento.',
-        due_today:
-          'Passamos só para recordar que este pagamento vence hoje e continua pendente.',
-        overdue_2d:
-          'O prazo de 5 dias para pagamento do sinal já passou. Se já efetuou a transferência, pode enviar o comprovativo na sua inscrição.',
-        overdue_5d:
-          'O sinal de inscrição continua pendente após o prazo inicial. Pedimos, por favor, que regularize este valor para não comprometer a sua vaga.',
-        overdue_3d:
-          'Verificámos que este valor ainda não foi registrado. Se já efetuou o pagamento, pode entrar na sua inscrição e enviar o comprovativo.',
-        overdue_10d:
-          'Este valor continua em aberto. Pedimos, por favor, que regularize a situação assim que possível para manter a sua inscrição sem pendências.',
-      };
-
-  const overdueStages: PilgrimagePaymentReminderInput['stage'][] = [
-    'overdue_2d',
-    'overdue_5d',
-    'overdue_3d',
-    'overdue_10d',
-  ];
-  const effectiveIsOverdue = overdueStages.includes(payload.stage);
-  const heading = effectiveIsOverdue
+  const isOverdue = payload.stage.startsWith('overdue');
+  const heading = isOverdue
     ? isEn ? 'Outstanding Payment' : 'Pagamento em Falta'
     : isEn ? 'Payment Reminder' : 'Lembrete de Pagamento';
-
-  const greetingName = payload.recipientName
-    || (isEn ? 'pilgrim' : 'peregrino(a)');
+  const { title, intro } = copy[payload.stage];
+  const firstName = firstNameOf(payload.recipientName) || (isEn ? 'pilgrim' : 'peregrino(a)');
+  const dueDate = longDate(payload.dueDate, locale);
+  const amountDue = Number(payload.amountDue) || 0;
+  const totalRemaining = Number(payload.totalRemaining) || 0;
 
   return {
-    subject: effectiveIsOverdue
+    subject: isOverdue
       ? isEn
         ? `Pilgrimage payment pending: ${payload.pilgrimageName}`
         : `Pagamento pendente da peregrinação: ${payload.pilgrimageName}`
@@ -802,51 +873,41 @@ export const renderPilgrimagePaymentReminderEmail = (
         : `Lembrete de pagamento da peregrinação: ${payload.pilgrimageName}`,
     html: Layout({
       title: heading,
+      preview: `${title}: ${formatCurrency(amountDue, 'EUR', locale)}.`,
       locale,
-      children: `
-                ${Header({
-        title: heading,
-        subtitle: payload.pilgrimageName,
-      })}
-                ${Section({
+      children: CompactOpening({ image: emailPhoto('nossa-senhora', locale), title }) + Section({
         children: `
-                        ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
-                        ${Text(introMap[payload.stage])}
-                        ${Card({
-          children: `
-                                ${InfoRow({ label: isEn ? 'Concerning' : 'Referente a', value: payload.obligationLabel })}
-                                ${InfoRow({ label: isEn ? 'Due date' : 'Vencimento', value: formatDate(payload.dueDate, locale) })}
-                                ${InfoRow({ label: isEn ? 'Amount for this stage' : 'Valor desta fase', value: formatCurrency(payload.amountDue, 'EUR', locale) })}
-                                ${InfoRow({ label: isEn ? 'Total still outstanding' : 'Total ainda em falta', value: formatCurrency(payload.totalRemaining, 'EUR', locale), isLast: true })}
-                            `,
-        })}
-                        ${NotePanel(
-                          effectiveIsOverdue ? `<span style="color:${COLORS.error};">${subtitleMap[payload.stage]}</span>` : subtitleMap[payload.stage],
-                          isEn
-                            ? 'You can access your booking to pay now, or upload the receipt if you have already made the transfer.'
-                            : 'Pode entrar na sua inscrição para pagar agora ou enviar o comprovativo, caso já tenha feito a transferência.',
-                        )}
-                        ${Button({
-                          label: isEn ? 'Pay Now' : 'Pagar Agora',
-                          url: payload.autoLoginUrl || payload.bookingUrl,
-                        })}
-                        ${DirectBookingFallback({
-                          primaryUrl: payload.autoLoginUrl || payload.bookingUrl,
-                          directUrl: payload.bookingUrl,
-                          locale,
-                        })}
-                        ${Text(
-                          isShortDeadline
-                            ? isEn
-                              ? 'This notice refers to the short deadline of the registration deposit. If you have recently regularised this amount, you may disregard this email.'
-                              : 'Este aviso refere-se ao prazo curto do sinal de inscrição. Se já regularizou este valor recentemente, pode desconsiderar este email.'
-                            : isEn
-                              ? 'If you have recently regularised this amount, you may disregard this notice.'
-                              : 'Se já regularizou este valor recentemente, pode desconsiderar este aviso.',
-                        )}
-                    `,
-      })}
-            `,
+          ${Text(`${isEn ? 'Hello' : 'Olá'} ${firstName},`)}
+          ${Text(intro)}
+          ${Ticket({
+            title: escapeHtml(payload.pilgrimageName),
+            facts: facts([
+              [isEn ? 'Name' : 'Nome', personName(payload.recipientName)],
+              [isEn ? 'Concerning' : 'Referente a', escapeHtml(payload.obligationLabel)],
+              [isEn ? 'Due date' : 'Vencimento', isOverdue && dueDate ? `<span style="color:${COLORS.error};">${dueDate}</span>` : dueDate],
+            ]),
+            footer: TicketAmount(
+              isEn ? 'To pay now' : 'A pagar agora',
+              formatCurrency(amountDue, 'EUR', locale),
+              totalRemaining > amountDue
+                ? `${isEn ? 'Total still outstanding' : 'Total ainda em falta'}: ${formatCurrency(totalRemaining, 'EUR', locale)}`
+                : '',
+            ),
+          })}
+          ${Button({
+            label: isEn ? 'Pay Now' : 'Pagar Agora',
+            url: payload.autoLoginUrl || payload.bookingUrl,
+          })}
+          ${Text(isEn
+            ? 'Paid by bank transfer? Upload the receipt in the same place. If you have already sorted this out, you can disregard this notice.'
+            : 'Pagou por transferência? Envie o comprovante no mesmo lugar. Se já resolveu, pode desconsiderar este aviso.')}
+          ${DirectBookingFallback({
+            primaryUrl: payload.autoLoginUrl || payload.bookingUrl,
+            directUrl: payload.bookingUrl,
+            locale,
+          })}
+        `,
+      }),
     }),
   };
 };
@@ -860,8 +921,12 @@ export const renderBookingPaymentPlanUpdatedEmail = (
   const installmentsTotal = installments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const firstDueDate = installments[0]?.date;
   const heading = isEn ? 'Instalment Plan Activated' : 'Pagamento Parcelado Ativado';
-  const greetingName = (payload.recipientName || '').trim().split(' ')[0]
-    || (isEn ? 'pilgrim' : 'peregrino(a)');
+  const firstName = firstNameOf(payload.recipientName) || (isEn ? 'pilgrim' : 'peregrino(a)');
+  const total = Number(payload.totalAmount) || 0;
+  const deposit = Number(payload.depositAmount) || 0;
+  const money = (value: number) => formatCurrency(value, 'EUR', locale);
+  // A barra só aparece com o pago e o total certos: sinal confirmado e contas que batem.
+  const paidKnown = payload.depositPending === false && deposit > 0 && Math.abs(deposit + installmentsTotal - total) < 1;
 
   return {
     subject: isEn
@@ -873,78 +938,67 @@ export const renderBookingPaymentPlanUpdatedEmail = (
         ? 'Your registration was updated to monthly instalments.'
         : 'Sua inscrição foi atualizada para parcelas mensais.',
       locale,
-      children: `
-        ${Header({
-          title: heading,
-          subtitle: payload.pilgrimageName,
-        })}
-        ${Section({
-          children: `
-            ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
-            ${Text(
-              isEn
-                ? 'As requested, we have updated your registration: instead of paying in full, the amount is now split into monthly instalments.'
-                : 'Conforme o seu pedido, atualizamos sua inscrição: em vez do pagamento integral, o valor passa a ser dividido em parcelas mensais.',
-            )}
-            ${Card({
-              children: `
-                ${InfoRow({ label: isEn ? 'Pilgrimage' : 'Peregrinação', value: payload.pilgrimageName })}
-                ${payload.pilgrimCount ? InfoRow({ label: isEn ? 'Pilgrims' : 'Peregrinos', value: payload.pilgrimCount }) : ''}
-                ${InfoRow({ label: isEn ? 'Total amount' : 'Valor total', value: formatCurrency(payload.totalAmount, 'EUR', locale) })}
-                ${InfoRow({ label: isEn ? 'Registration deposit' : 'Sinal de inscrição', value: formatCurrency(payload.depositAmount, 'EUR', locale) })}
-                ${InfoRow({
-                  label: isEn ? 'Split into instalments' : 'Dividido em parcelas',
-                  value: isEn
-                    ? `${formatCurrency(installmentsTotal, 'EUR', locale)} in ${installments.length}x`
-                    : `${formatCurrency(installmentsTotal, 'EUR', locale)} em ${installments.length}x`,
-                  isLast: true,
-                })}
-              `,
-            })}
-            ${HeadingSmall(isEn ? 'Instalment schedule' : 'Calendário das parcelas')}
-            ${Card({
-              children: installments
-                .map((item, index) =>
-                  InfoRow({
-                    label: `${index + 1}ª ${isEn ? 'instalment' : 'parcela'} — ${formatDate(item.date, locale)}`,
-                    value: formatCurrency(Number(item.amount) || 0, 'EUR', locale),
-                    isLast: index === installments.length - 1,
-                  }),
-                )
-                .join(''),
-            })}
-            ${payload.depositPending
-              ? NotePanel(
-                  isEn
-                    ? `The registration deposit of ${formatCurrency(payload.depositAmount, 'EUR', locale)} is still pending.`
-                    : `O sinal de inscrição de ${formatCurrency(payload.depositAmount, 'EUR', locale)} continua pendente.`,
-                  isEn
-                    ? 'The deposit is what confirms your spot — it is paid separately from the instalments above.'
-                    : 'É o sinal que garante sua vaga — ele é pago separadamente das parcelas acima.',
-                )
-              : ''}
-            ${Text(
-              isEn
-                ? 'Use the button below to open your registration, pay and upload receipts.'
-                : 'Use o botão abaixo para abrir sua inscrição, pagar e enviar comprovantes.',
-            )}
-            ${Button({
-              label: isEn ? 'Pay My Registration' : 'Pagar a Minha Inscrição',
-              url: payload.autoLoginUrl || payload.bookingUrl,
-            })}
-            ${DirectBookingFallback({
-              primaryUrl: payload.autoLoginUrl || payload.bookingUrl,
-              directUrl: payload.bookingUrl,
-              locale,
-            })}
-            ${Note(
-              isEn
-                ? `We will send a reminder before each due date${firstDueDate ? `, starting on ${formatDate(firstDueDate, locale)}` : ''}. If anything looks wrong, message us on ${contactWa}.`
-                : `Enviaremos um lembrete antes de cada vencimento${firstDueDate ? `, a começar em ${formatDate(firstDueDate, locale)}` : ''}. Se algo não estiver certo, fale com a gente pelo ${contactWa}.`,
-            )}
-          `,
-        })}
-      `,
+      children: CompactOpening({ image: emailPhoto('rosario-murillo', locale), title: heading }) + Section({
+        children: `
+          ${Text(`${isEn ? 'Hello' : 'Olá'} ${firstName},`)}
+          ${Text(
+            isEn
+              ? 'As you asked, the amount of your registration is now split into monthly instalments.'
+              : 'Conforme o seu pedido, o valor da sua inscrição agora está dividido em parcelas mensais.',
+          )}
+          ${Ticket({
+            title: escapeHtml(payload.pilgrimageName),
+            facts: facts([
+              [isEn ? 'Name' : 'Nome', personName(payload.recipientName)],
+              [isEn ? 'Pilgrims' : 'Peregrinos', payload.pilgrimCount ? String(payload.pilgrimCount) : ''],
+              [isEn ? 'Total amount' : 'Valor total', money(total)],
+              [isEn ? 'Registration deposit' : 'Sinal de inscrição', money(deposit)],
+            ]),
+            footer: paidKnown
+              ? Progress({
+                  percent: (deposit / total) * 100,
+                  left: isEn ? `${money(deposit)} paid` : `${money(deposit)} já pagos`,
+                  right: isEn ? `${money(installmentsTotal)} to go` : `Faltam ${money(installmentsTotal)}`,
+                })
+              : TicketAmount(
+                  isEn ? 'Split into instalments' : 'Dividido em parcelas',
+                  isEn ? `${money(installmentsTotal)} in ${installments.length}x` : `${money(installmentsTotal)} em ${installments.length}x`,
+                ),
+          })}
+          ${payload.depositPending
+            ? Text(
+                isEn
+                  ? `<strong>The registration deposit of ${money(deposit)} is still pending.</strong> It is what confirms your place, and it is paid separately from the instalments.`
+                  : `<strong>O sinal de inscrição de ${money(deposit)} continua pendente.</strong> É ele que garante a sua vaga, e é pago separadamente das parcelas.`,
+              )
+            : ''}
+          ${Button({
+            label: isEn ? 'Pay My Registration' : 'Pagar a Minha Inscrição',
+            url: payload.autoLoginUrl || payload.bookingUrl,
+          })}
+          ${HeadingSmall(isEn ? 'Instalment schedule' : 'Calendário das parcelas')}
+          ${installments
+            .map((item, index) =>
+              InfoRow({
+                label: `<span style="color:${COLORS.heading};font-weight:600;">${isEn ? `Instalment ${index + 1}` : `${index + 1}ª parcela`}</span><br>${longDate(item.date, locale)}`,
+                value: money(Number(item.amount) || 0),
+                isLast: index === installments.length - 1,
+              }),
+            )
+            .join('')}
+          <div style="height:20px;line-height:20px;font-size:0;">&nbsp;</div>
+          ${Text(
+            isEn
+              ? `We will send a reminder before each due date${firstDueDate ? `, starting with ${longDate(firstDueDate, locale)}` : ''}. If anything looks wrong, message us on ${contactWa}.`
+              : `Enviaremos um lembrete antes de cada vencimento${firstDueDate ? `, a começar pelo de ${longDate(firstDueDate, locale)}` : ''}. Se algo não estiver certo, fale com a gente pelo ${contactWa}.`,
+          )}
+          ${DirectBookingFallback({
+            primaryUrl: payload.autoLoginUrl || payload.bookingUrl,
+            directUrl: payload.bookingUrl,
+            locale,
+          })}
+        `,
+      }),
     }),
   };
 };
@@ -972,30 +1026,34 @@ export const renderEarlyAccessCodeEmail = (payload: EarlyAccessCodeEmailInput) =
       locale,
       unsubscribeUrl: payload.unsubscribeUrl,
       children: `
-        ${Header({
+        ${Opening({
+          image: emailPhoto('irmas-pinheiros', locale),
           title: isEn ? 'Your early access is open' : 'Seu acesso antecipado está aberto',
-          subtitle: isEn ? 'Marian Way · October 2027' : 'Caminho Mariano · Outubro 2027',
         })}
         ${Section({
           children: `
             ${Text(greeting)}
             ${Text(isEn
-              ? 'You asked for early access to the <strong>Marian Way 2027</strong> pilgrimage, and it is now open to you. Before it opens to the public, you can see the pilgrimage and register.'
-              : 'Você pediu acesso antecipado ao <strong>Caminho Mariano 2027</strong>, e ele já está liberado para você. Antes de abrir ao público, você pode ver a peregrinação e fazer a sua inscrição.')}
-            ${Text(isEn
-              ? '<strong>Pilgrimage to Garabandal – Marian Way</strong><br>October 11–24, 2027'
-              : '<strong>Peregrinação a Garabandal – Caminho Mariano</strong><br>11 a 24 de outubro de 2027')}
+              ? 'You asked for early access to the <strong>Marian Way 2027</strong>. You can see the pilgrimage and register before it opens to the public.'
+              : 'Você pediu acesso antecipado ao <strong>Caminho Mariano 2027</strong>. Já pode ver a peregrinação e se inscrever, antes de abrir ao público.')}
             ${Code(code, isEn ? 'Your access code' : 'Seu código de acesso')}
             ${Button({ label: isEn ? 'Access and register' : 'Acessar e me inscrever', url: payload.pilgrimageUrl, size: 'lg' })}
             ${Steps(isEn ? 'How to get in' : 'Como entrar', isEn
-              ? ['Open the link above', 'Enter the code', 'Choose your place and start your registration']
-              : ['Abra o link acima', 'Digite o código', 'Escolha o seu lugar e comece a inscrição'])}
-            ${List(isEn ? 'Why register now' : 'Por que se inscrever agora', isEn
-              ? ['Demand is high and spots can fill up quickly.', 'Those who register first are the ones who secure their place.', 'You can pay in instalments, up to August 15, 2027.']
-              : ['A procura está alta e as vagas podem esgotar rápido.', 'Quem se inscreve primeiro é quem garante o seu lugar.', 'Dá para parcelar: o plano de prestações vai até 15 de agosto de 2027.'])}
+              ? ['Tap the button above', 'Enter the code', 'Choose your place and start your registration']
+              : ['Toque no botão acima', 'Digite o código', 'Escolha o seu lugar e comece a inscrição'])}
+            ${Ticket({
+              title: isEn ? 'Pilgrimage to Garabandal – Marian Way' : 'Peregrinação a Garabandal – Caminho Mariano',
+              route: unbroken(PUBLISHED_TRIPS[0].route[locale]),
+              facts: facts([
+                [isEn ? 'Name' : 'Nome', personName(payload.name)],
+                [isEn ? 'Dates' : 'Datas', isEn ? 'October 11–24, 2027' : '11 a 24 de outubro de 2027'],
+                [isEn ? 'Instalments' : 'Parcelamento', isEn ? 'Up to August 15, 2027' : 'Até 15 de agosto de 2027'],
+                [isEn ? 'Opens to the public' : 'Abre ao público', isEn ? 'October 16, 11:00 UTC' : '16 de outubro, 12h (Portugal) / 8h (Brasília)'],
+              ]),
+            })}
             ${Text(isEn
-              ? 'Public opening is on <strong>October 16 at 11:00 UTC</strong>. You get in ahead of everyone else.'
-              : 'A abertura ao público é no dia <strong>16 de outubro, às 12h (Portugal) / 8h (Brasília)</strong>. Você entra antes de todo mundo.')}
+              ? 'Demand is high and places can fill up quickly. Those who register first secure their place.'
+              : 'A procura está alta e as vagas podem esgotar rápido. Quem se inscreve primeiro garante o seu lugar.')}
             ${Text(isEn
               ? `Questions? Message us on ${contactWa} or email ${contactMail}.`
               : `Alguma dúvida? Fale com a gente pelo ${contactWa} ou por ${contactMail}.`)}
@@ -1011,22 +1069,29 @@ export const renderAbandonmentRecoveryEmail = (
   payload: AbandonmentRecoveryInput,
 ) => {
   const firstName = (payload.name || '').split(' ')[0] || 'peregrino';
+  const trip = publishedTrip(payload.recoveryLink);
   return {
   subject: `${firstName}, a sua vaga em ${payload.pilgrimageName} ficou por confirmar`,
   html: Layout({
     title: "Inscrição por Concluir",
-    preview: "As vagas são limitadas — pode retomar onde ficou com um clique.",
-    children: `
-            ${Header({ title: "Sua inscrição ficou quase pronta", subtitle: payload.pilgrimageName })}
-            ${Section({
+    preview: "As vagas são limitadas — você pode retomar de onde parou com um clique.",
+    children: Opening({ image: emailPhoto('aldeia-nevoeiro'), title: "Sua inscrição ficou quase pronta" }) + Section({
       children: `
-                    ${Text(`Olá ${firstName},`)}
-                    ${Text(`Você iniciou a inscrição para <strong>${payload.pilgrimageName}</strong>, mas o processo ficou por concluir. As vagas são limitadas — e a sua pode ainda ser garantida.`)}
-                    ${Text(`Pode retomar exatamente onde ficou com um clique. Se encontrou alguma dificuldade, fale com a gente pelo ${contactWa} ou por ${contactMail} e ajudamos.`)}
-                    ${Button({ label: "Retomar e Confirmar a Minha Vaga", url: payload.recoveryLink })}
-                `,
-    })}
-`,
+        ${Text(`Olá ${escapeHtml(firstName)},`)}
+        ${Text('Você começou a inscrição, mas ela ficou por concluir. As vagas são limitadas — e a sua ainda pode ser garantida.')}
+        ${Ticket({
+          title: escapeHtml(payload.pilgrimageName),
+          route: trip && unbroken(trip.route.pt),
+          facts: facts([
+            ['Nome', personName(payload.name)],
+            ['Datas', trip?.dates.pt],
+            ['Inscrição', 'Por concluir'],
+          ]),
+        })}
+        ${Button({ label: "Retomar e Confirmar a Minha Vaga", url: payload.recoveryLink })}
+        ${Text(`Encontrou alguma dificuldade? Fale com a gente pelo ${contactWa} ou por ${contactMail} e ajudamos.`)}
+      `,
+    }),
   }),
 };
 };
@@ -1045,19 +1110,30 @@ export const renderBrochureEmail = (payload: BrochureEmailInput) => {
       ? `${payload.pilgrimageName} — dates, programme and how to register.`
       : `${payload.pilgrimageName} — datas, programa e como se inscrever.`,
     locale,
-    children: Header({ title: isEn ? "Your pilgrimage brochure" : "O roteiro da peregrinação", subtitle: payload.pilgrimageName }) + Section({
+    children: Opening({
+      image: emailPhoto('aldeia-verao', locale),
+      title: isEn ? "Your pilgrimage brochure" : "O roteiro da peregrinação",
+      subtitle: escapeHtml(payload.pilgrimageName),
+    }) + Section({
       children: `
-                ${Text(isEn ? `Hello ${firstName},` : `Olá ${firstName},`)}
-                ${Text(isEn
-        ? `Here is the brochure you requested for <strong>${payload.pilgrimageName}</strong>. Take your time reviewing the programme, dates and what is included.`
-        : `Segue o roteiro que pediu para <strong>${payload.pilgrimageName}</strong>. Leia com calma — o programa, as datas e o que está incluído.`
-      )}
-                ${Text(isEn
-        ? `If you have any questions or feel ready to take the next step, message us on ${contactWa} or email ${contactMail}. We are here.`
-        : `Se tiver dúvidas ou sentir que está pronto para dar o próximo passo, fale com a gente pelo ${contactWa} ou por ${contactMail}. Estamos aqui.`
-      )}
-                ${Button({ label: isEn ? "Open and Download PDF" : "Abrir e Descarregar PDF", url: payload.pdfUrl })}
-`,
+        ${Text(isEn ? `Hello ${escapeHtml(firstName)},` : `Olá ${escapeHtml(firstName)},`)}
+        ${Text(isEn
+          ? 'Here is the brochure you asked for. Save it and read it slowly.'
+          : 'Aqui está o roteiro que você pediu. Guarde e leia com calma.')}
+        ${Button({ label: isEn ? "Open and Download PDF" : "Abrir e Descarregar PDF", url: payload.pdfUrl })}
+        ${TitledList(isEn ? [
+          { title: 'The programme', body: 'What we live on each day.' },
+          { title: 'The dates', body: 'When we leave and when we return.' },
+          { title: 'What is included', body: 'So you can decide with everything clear.' },
+        ] : [
+          { title: 'O programa', body: 'O que vivemos em cada dia.' },
+          { title: 'As datas', body: 'Quando partimos e quando voltamos.' },
+          { title: 'O que está incluído', body: 'Para você decidir com tudo claro.' },
+        ])}
+        ${Text(isEn
+          ? `Questions, or ready for the next step? Message us on ${contactWa} or email ${contactMail}.`
+          : `Ficou com dúvidas ou quer dar o próximo passo? Fale com a gente pelo ${contactWa} ou por ${contactMail}.`)}
+      `,
     }),
   }),
 };
@@ -1089,9 +1165,10 @@ export const renderBookingAccessLinkEmail = (payload: {
       preview: isEn ? 'Open your pilgrimage registration securely.' : 'Abra a sua inscrição de peregrinação em segurança.',
       locale,
       children: `
-        ${Header({
-          title: isEn ? 'Your registration link' : 'O seu link de inscrição',
-          subtitle: payload.pilgrimageName || (isEn ? 'Pilgrimage registration' : 'Inscrição de peregrinação'),
+        ${CompactOpening({
+          image: emailPhoto('aldeia-verao', locale),
+          title: isEn ? 'Your registration link' : 'O link da sua inscrição',
+          subtitle: payload.pilgrimageName ? escapeHtml(payload.pilgrimageName) : (isEn ? 'Pilgrimage registration' : 'Inscrição de peregrinação'),
         })}
         ${Section({
           children: `
@@ -1099,7 +1176,7 @@ export const renderBookingAccessLinkEmail = (payload: {
               hasAutoLogin
                 ? isEn
                   ? 'Use the button below to sign in automatically and open your registration.'
-                  : 'Use o botão abaixo para iniciar sessão automaticamente e abrir a sua inscrição.'
+                  : 'Toque no botão abaixo para entrar automaticamente e abrir a sua inscrição.'
                 : isEn
                   ? 'Use the secure button below to open your registration.'
                   : 'Use o botão seguro abaixo para abrir a sua inscrição.',
@@ -1110,7 +1187,7 @@ export const renderBookingAccessLinkEmail = (payload: {
               directUrl: payload.directAccessLink,
               locale,
             })}
-            ${Note(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se não solicitou este acesso, pode ignorar este email.')}
+            ${Note(isEn ? 'If you did not request this access, you can ignore this email.' : 'Se você não pediu este acesso, pode ignorar este email.')}
           `,
         })}
       `,
@@ -1131,14 +1208,7 @@ export const pilgrimageTemplates = {
     title: 'Há viagens que se tornam caminho',
     subtitle: 'Caminho Mariano · 11 a 24 de outubro de 2027',
     requiredVariables: ['pilgrimage_url'],
-    useHeroImage: true,
     ctaSize: 'lg',
-    contentHtml: () => `
-      ${Text('{{greeting}},')}
-      ${Text('Em outubro de 2027, convidamos a percorrer connosco o <strong>Caminho Mariano</strong>: uma peregrinação por lugares de oração e de encontro, com partida de Lisboa e passagem por Fátima, Garabandal, Lourdes e outros santuários europeus.')}
-      ${NotePanel('14 dias para caminhar com Maria', 'Acompanhamento espiritual, momentos de oração e um itinerário que atravessa Portugal, Espanha e França.')}
-      ${Text('Na página oficial encontra o programa, as condições e todos os passos para a inscrição. Veja com calma se este é o momento certo para si.')}
-    `,
     paragraphs: [],
   },
   marian_2027_journey: {
@@ -1153,18 +1223,7 @@ export const pilgrimageTemplates = {
     title: 'Cada lugar tem uma história',
     subtitle: '11 a 24 de outubro de 2027 · Um percurso para viver com sentido',
     requiredVariables: ['pilgrimage_url'],
-    useHeroImage: true,
     ctaSize: 'lg',
-    contentHtml: () => `
-      ${Text('{{greeting}},')}
-      ${Text('O Caminho Mariano 2027 reúne lugares que tantos peregrinos desejam conhecer e rezar. O percurso começa em Portugal e segue por Espanha e França, sempre com o acompanhamento espiritual previsto no programa.')}
-      ${TitledList([
-        { title: 'Fátima e Garabandal', body: 'Do acolhimento em Fátima ao silêncio da aldeia de Garabandal.' },
-        { title: 'Lourdes e La Salette', body: 'Duas etapas centrais do itinerário mariano em França.' },
-        { title: 'Até Lisieux e Paris', body: 'O caminho prossegue por outros lugares de fé antes do regresso.' },
-      ])}
-      ${Text('Descubra as datas de cada etapa, o que está incluído e as informações práticas no programa oficial.')}
-    `,
     paragraphs: [],
   },
   marian_2027_practical: {
@@ -1179,15 +1238,7 @@ export const pilgrimageTemplates = {
     title: 'Prepare o seu caminho',
     subtitle: 'Os detalhes para decidir com tranquilidade',
     requiredVariables: ['pilgrimage_url'],
-    useHeroImage: true,
     ctaSize: 'lg',
-    contentHtml: () => `
-      ${Text('{{greeting}},')}
-      ${Text('Se está a considerar o Caminho Mariano 2027, este é um bom momento para consultar o programa completo e esclarecer as questões práticas antes de se inscrever.')}
-      ${List('À sua disposição', ['Datas: <strong>11 a 24 de outubro de 2027</strong>', 'Percurso e acompanhamento espiritual', 'Condições, preços e inscrição na página oficial'])}
-      ${Text('Se houver alguma dúvida que a página não esclareça, escreva-nos para <a href="mailto:geral@apostoladodegarabandal.com" style="${LINK_STYLE}">geral@apostoladodegarabandal.com</a>. Teremos todo o gosto em ajudar a perceber se esta peregrinação corresponde ao que procura.')}
-      ${Text('Quando decidir, pode seguir os passos de inscrição diretamente na página.')}
-    `,
     paragraphs: [],
   },
   brochure_followup_1: {
@@ -1202,7 +1253,8 @@ export const pilgrimageTemplates = {
     title: 'Uma peregrinação que pode mudar muito',
     subtitle: '{{pilgrimage_name}} — próximas datas',
     requiredVariables: ['name', 'pilgrimage_name', 'pilgrimage_url'],
-    contentHtml: (locale) => brochureFollowupContent(locale),
+    hero: photo('aldeia-nevoeiro'),
+    customHtml: brochureFollowupEmail,
     paragraphs: [
       '{{greeting}},',
       'Você pediu o roteiro de <strong>{{pilgrimage_name}}</strong> — e isso já diz muito.',
@@ -1221,7 +1273,8 @@ export const pilgrimageTemplates = {
     title: 'Uma experiência que transforma',
     subtitle: 'O que peregrinos viveram em Garabandal',
     requiredVariables: ['name', 'pilgrimage_url'],
-    contentHtml: (locale) => pilgrimageTestimonyContent(locale),
+    hero: photo('grupo-pinheiros-brasil'),
+    customHtml: pilgrimageTestimonyEmail,
     paragraphs: [
       '{{greeting}},',
       'Garabandal é um lugarejo pequeno e escondido. E, ainda assim, a mensagem de Nossa Senhora aqui tocou milhões.',
@@ -1240,7 +1293,8 @@ export const pilgrimageTemplates = {
     title: 'As dúvidas mais comuns antes de partir',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name', 'pilgrimage_name', 'pilgrimage_url'],
-    contentHtml: (locale) => pilgrimageFaqContent(locale),
+    hero: photo('grupo-burgos'),
+    customHtml: pilgrimageFaqEmail,
     paragraphs: [
       '{{greeting}},',
       '"Adoraria ir, mas não sei se consigo..." — reconhece esse pensamento? É completamente normal querer ter tudo claro antes de decidir.',
@@ -1260,8 +1314,8 @@ export const pilgrimageTemplates = {
     title: 'Itália e Medjugorje',
     subtitle: '5 a 17 de abril de 2027 · 13 dias · 10 santuários',
     requiredVariables: ['name', 'pilgrimage_url'],
-    useHeroImage: true,
-    contentHtml: (locale) => italyLaunchContent(locale),
+    hero: italyRomePhoto,
+    customHtml: italyLaunchEmail,
     paragraphs: [
       '{{greeting}},',
       'Em abril de 2027 o Apostolado de Garabandal leva um grupo à <strong>Itália e a Medjugorje</strong> — 13 dias, 10 santuários, do túmulo do Padre Pio à colina das aparições.',
@@ -1280,8 +1334,8 @@ export const pilgrimageTemplates = {
     title: 'Onde Garabandal e o Padre Pio se encontram',
     subtitle: 'Itália e Medjugorje · abril de 2027',
     requiredVariables: ['name', 'pilgrimage_url'],
-    useHeroImage: true,
-    contentHtml: (locale) => italyStoryContent(locale),
+    hero: photo('meninas'),
+    customHtml: italyStoryEmail,
     paragraphs: [
       '{{greeting}},',
       'Quando Conchita foi a San Giovanni Rotondo, o <strong>Padre Pio</strong> já tinha morrido — e ainda assim entregaram a ela o véu dele e a mensagem que havia deixado.',
@@ -1300,8 +1354,8 @@ export const pilgrimageTemplates = {
     title: 'Quanto custa, de verdade',
     subtitle: 'Itália e Medjugorje · 5 a 17 de abril de 2027',
     requiredVariables: ['name', 'pilgrimage_url'],
-    useHeroImage: true,
-    contentHtml: (locale, payload) => italyValueContent(locale, payload),
+    hero: italyRomePhoto,
+    customHtml: italyValueEmail,
     paragraphs: [
       '{{greeting}},',
       'A pergunta que mais recebemos é sempre a mesma: "quanto custa, de verdade?"',
@@ -1320,9 +1374,9 @@ export const pilgrimageTemplates = {
     title: 'Abriram vagas extra',
     subtitle: 'Itália e Medjugorje · 5 a 17 de abril de 2027',
     requiredVariables: ['name', 'pilgrimage_url'],
-    useHeroImage: true,
     ctaSize: 'lg',
-    contentHtml: (locale, payload) => italyMoreSpotsContent(locale, payload),
+    hero: italyRomePhoto,
+    customHtml: italyMoreSpotsEmail,
     paragraphs: [
       '{{greeting}},',
       'Você entrou na lista de espera da <strong>Itália e Medjugorje, abril de 2027</strong> porque o grupo já estava lotado.',
@@ -1335,17 +1389,17 @@ export const pilgrimageTemplates = {
     category: 'Peregrinações',
     goal: 'Comunicar de forma transparente que a peregrinação esgotou e preparar interesse pela próxima saída.',
     defaultSubject: 'Informação importante: Itália e Medjugorje 2027 estão esgotadas',
-    previewText: 'O grupo está completo. Em breve partilharemos informação sobre uma nova peregrinação.',
+    previewText: 'O grupo está completo. Em breve compartilharemos informação sobre uma nova peregrinação.',
     ctaLabel: 'Ver peregrinações e novidades',
     ctaUrl: (payload) => marketingUrl('/peregrinacoes', payload),
     title: 'Itália e Medjugorje estão esgotadas',
     subtitle: 'Abril de 2027 · grupo completo',
     requiredVariables: ['name'],
-    useHeroImage: true,
-    contentHtml: (locale) => italySoldOutContent(locale),
+    hero: photo('nossa-senhora'),
+    customHtml: italySoldOutEmail,
     paragraphs: [
       '{{greeting}},',
-      'A peregrinação a <strong>Itália e Medjugorje 2027 está esgotada.</strong> Em breve partilharemos informação sobre uma nova peregrinação.',
+      'A peregrinação a <strong>Itália e Medjugorje 2027 está esgotada.</strong> Em breve compartilharemos informação sobre uma nova peregrinação.',
     ],
   },
   italy_medjugorje_last_call: {
@@ -1360,8 +1414,8 @@ export const pilgrimageTemplates = {
     title: 'Últimas vagas',
     subtitle: 'Itália e Medjugorje · inscrições até 30 de novembro de 2026',
     requiredVariables: ['name', 'pilgrimage_url'],
-    useHeroImage: true,
-    contentHtml: (locale, payload) => italyLastCallContent(locale, payload),
+    hero: photo('rosario-murillo'),
+    customHtml: italyLastCallEmail,
     paragraphs: [
       '{{greeting}},',
       'Este é o último email que enviamos sobre a <strong>Itália e Medjugorje 2027</strong>. Se o momento não for o certo, ficamos por aqui com respeito.',
@@ -1380,7 +1434,8 @@ export const pilgrimageTemplates = {
     title: 'Sua inscrição ficou quase pronta',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name', 'booking_resume_url'],
-    contentHtml: (locale, payload) => pilgrimageRecoveryContent(locale, 'start', payload.registrationStep),
+    hero: photo('aldeia-por-do-sol'),
+    customHtml: abandonedStartEmail,
     paragraphs: [
       '{{greeting}},',
       'Você iniciou a inscrição para <strong>{{pilgrimage_name}}</strong>, mas o processo ficou por concluir. As vagas são limitadas — e a sua pode ainda ser garantida.',
@@ -1399,7 +1454,8 @@ export const pilgrimageTemplates = {
     title: 'Pode ser mais simples do que parece',
     subtitle: 'Estamos aqui para ajudar',
     requiredVariables: ['name', 'booking_resume_url'],
-    contentHtml: (locale) => pilgrimageRecoveryContent(locale, 'faq'),
+    hero: photo('grupo-capela'),
+    customHtml: abandonedFaqEmail,
     paragraphs: [
       '{{greeting}},',
       'Quando uma inscrição fica a meio, quase sempre é por uma dúvida concreta: como pagar em prestações, quarto individual ou compartilhado, viajar sozinho ou acompanhado, ou simplesmente dados em falta.',
@@ -1418,7 +1474,8 @@ export const pilgrimageTemplates = {
     title: 'Um último convite, com todo o respeito',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name', 'booking_resume_url'],
-    contentHtml: (locale) => pilgrimageRecoveryContent(locale, 'final'),
+    hero: photo('nossa-senhora'),
+    customHtml: abandonedFinalEmail,
     paragraphs: [
       '{{greeting}},',
       'Este é o último email que enviamos sobre sua inscrição em <strong>{{pilgrimage_name}}</strong>. Se este não for o momento certo, ficamos por aqui com todo o respeito pela sua escolha — e estaremos sempre disponíveis quando quiser.',
@@ -1434,10 +1491,11 @@ export const pilgrimageTemplates = {
     previewText: 'Você será um dos primeiros a saber quando abrir data ou vaga.',
     ctaLabel: 'Ver Peregrinações Disponíveis',
     ctaUrl: (payload) => marketingUrl('/peregrinacoes', payload),
-    title: 'Está na lista — avisamos quando houver vagas',
+    title: 'Você está na lista — avisamos quando houver vagas',
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name'],
-    contentHtml: (locale) => waitlistContent(locale, 'welcome'),
+    hero: photo('irmas-pinheiros'),
+    customHtml: waitlistWelcomeEmail,
     paragraphs: [
       '{{greeting}},',
       'Confirmamos que o seu interesse ficou registrado. Quando existirem novas datas, vagas ou peregrinações relacionadas, entraremos diretamente em contato com você — antes de anunciarmos ao público em geral.',
@@ -1456,7 +1514,8 @@ export const pilgrimageTemplates = {
     title: 'Há vagas na sua peregrinação',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name', 'pilgrimage_url'],
-    contentHtml: (locale) => waitlistContent(locale, 'open_spot'),
+    hero: photo('grupo-pinheiros'),
+    customHtml: waitlistOpenSpotEmail,
     paragraphs: [
       '{{greeting}},',
       'Estamos entrando em contato com você porque entrou na lista de espera — e neste momento {{vacancies_phrase}} na peregrinação <strong>{{pilgrimage_name}}</strong>.',
@@ -1482,7 +1541,8 @@ export const pilgrimageTemplates = {
     title: 'Pode haver mais lugares — e você está na frente',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name'],
-    contentHtml: (locale) => waitlistContent(locale, 'more_spots'),
+    hero: photo('aldeia-por-do-sol'),
+    customHtml: waitlistMoreSpotsEmail,
     paragraphs: [
       '{{greeting}},',
       'A procura pela <strong>{{pilgrimage_name}}</strong> foi tão grande que as vagas esgotaram. Justamente por isso, o Apostolado está avaliando a possibilidade de disponibilizar mais alguns lugares — e só um número limitado de pessoas poderá ser escolhido.',
@@ -1501,7 +1561,8 @@ export const pilgrimageTemplates = {
     title: 'Falta pouco para garantir sua vaga',
     subtitle: '{{pilgrimage_name}}',
     requiredVariables: ['name', 'booking_resume_url'],
-    contentHtml: (locale) => paymentSupportContent(locale),
+    hero: photo('lourdes-gruta'),
+    customHtml: paymentSupportEmail,
     paragraphs: [
       '{{greeting}},',
       'Estamos acompanhando sua inscrição e notamos que um pagamento pode estar pendente. Não queremos que você perca a vaga por um detalhe.',

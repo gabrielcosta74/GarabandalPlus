@@ -7,8 +7,8 @@ export const MARIAN_2027_SLUG = 'peregrinacao-mariana-2027';
 export const MARIAN_2027_URL = `${APP_URL}/peregrinacoes/${MARIAN_2027_SLUG}`;
 
 export const MARIAN_2027_STEPS = [
-  // Fotografias que constam do itinerário publicado desta peregrinação.
-  { key: 'marian_2027_invitation', label: '01 · O convite', day: 0, image: emailPhoto('irmas-pinheiros').src },
+  // Uma etapa do percurso por email: Fátima, Garabandal e Lourdes.
+  { key: 'marian_2027_invitation', label: '01 · O convite', day: 0, image: emailPhoto('fatima-velas').src },
   { key: 'marian_2027_journey', label: '02 · O itinerário', day: 7, image: emailPhoto('aldeia-nevoeiro').src },
   { key: 'marian_2027_practical', label: '03 · Preparar a inscrição', day: 14, image: emailPhoto('lourdes-gruta').src },
 ] as const;
