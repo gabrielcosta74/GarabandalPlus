@@ -1,3 +1,4 @@
+import { emailPhoto } from './email/photos';
 import type { MarketingContact } from './marketing-core';
 import { isDeliverableMarketingEmail, normalizeEmail } from './marketing-core';
 import { APP_URL } from './config';
@@ -7,9 +8,9 @@ export const MARIAN_2027_URL = `${APP_URL}/peregrinacoes/${MARIAN_2027_SLUG}`;
 
 export const MARIAN_2027_STEPS = [
   // Fotografias que constam do itinerário publicado desta peregrinação.
-  { key: 'marian_2027_invitation', label: '01 · O convite', day: 0, image: 'https://7a8de8e761.clvaw-cdnwnd.com/71f1178ac9c9a00e4eb676b74ddebc1f/200003184-285f1285f5/Hesed_apostoladodeGarabandal.webp?ph=7a8de8e761' },
-  { key: 'marian_2027_journey', label: '02 · O itinerário', day: 7, image: 'https://7a8de8e761.clvaw-cdnwnd.com/71f1178ac9c9a00e4eb676b74ddebc1f/200003152-b6916b6919/IMG-20180719-WA0022.webp?ph=7a8de8e761' },
-  { key: 'marian_2027_practical', label: '03 · Preparar a inscrição', day: 14, image: 'https://7a8de8e761.clvaw-cdnwnd.com/71f1178ac9c9a00e4eb676b74ddebc1f/200003146-c4b1ac4b1e/DSC_0665.webp?ph=7a8de8e761' },
+  { key: 'marian_2027_invitation', label: '01 · O convite', day: 0, image: emailPhoto('irmas-pinheiros').src },
+  { key: 'marian_2027_journey', label: '02 · O itinerário', day: 7, image: emailPhoto('aldeia-nevoeiro').src },
+  { key: 'marian_2027_practical', label: '03 · Preparar a inscrição', day: 14, image: emailPhoto('lourdes-gruta').src },
 ] as const;
 
 export type Marian2027StepKey = typeof MARIAN_2027_STEPS[number]['key'];

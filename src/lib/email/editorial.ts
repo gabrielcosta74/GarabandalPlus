@@ -1,0 +1,181 @@
+/** Família: newsletter, história e oração. */
+import { Feature, LINK_STYLE, contactMail, contactWa } from './ui';
+import { APP_URL } from '../config';
+import type { EmailLocale, MarketingTemplateKey, MarketingTemplateArticle, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import { marketingUrl } from './helpers';
+
+// Cartão de artigo da newsletter — sempre conteúdo real publicado no site.
+export const NewsletterArticleCard = (article: MarketingTemplateArticle, locale: EmailLocale) => Feature({
+  image: article.imageUrl,
+  url: article.url,
+  title: article.title,
+  meta: article.tag || '',
+  desc: `${article.excerpt ? `${article.excerpt}<br>` : ''}<a href="${article.url}" style="${LINK_STYLE}">${locale === 'en' ? 'Read the article' : 'Ler o artigo'}</a>`,
+});
+
+export const editorialTemplates = {
+  waitlist_garabandal_story: {
+    key: 'waitlist_garabandal_story',
+    name: 'Lista de espera — conhecer Garabandal',
+    category: 'Vida Espiritual',
+    goal: 'Nutrir a lista de espera com valor espiritual antes de qualquer pedido comercial.',
+    defaultSubject: '{{first_name}}, enquanto a sua vaga não abre, conheça melhor Garabandal',
+    previewText: 'Uma breve história para viver este tempo de espera com mais sentido.',
+    ctaLabel: 'Conhecer a História de Garabandal',
+    ctaUrl: (payload) => marketingUrl('/historia', payload),
+    title: 'Enquanto espera, aproxime-se da mensagem',
+    subtitle: 'Garabandal começa no coração',
+    requiredVariables: ['name'],
+    paragraphs: [
+      '{{greeting}},',
+      'Você entrou na lista de espera porque, de alguma forma, Garabandal já tocou o seu coração. Enquanto aguardamos uma vaga real, queremos que este tempo não seja vazio: pode ser um tempo de preparação, oração e descoberta.',
+      'Garabandal não é apenas um lugar no mapa. É uma mensagem simples e exigente: conversão, oração, Eucaristia e confiança em Nossa Senhora. Muitos peregrinos chegam antes pelo desejo, pela leitura, por uma pergunta interior — e só depois pelo caminho físico até a aldeia.',
+      `Por isso, hoje deixamos um convite simples: conheça melhor a história das aparições e reze com calma por este possível chamado. Se quiser falar conosco, estamos disponíveis pelo ${contactWa} ou por ${contactMail}.`,
+    ],
+  },
+  member_pray_intentions: {
+    key: 'member_pray_intentions',
+    name: 'Entregar intenções',
+    category: 'Vida Espiritual',
+    goal: 'Convidar o membro a rezar e entregar as suas intenções.',
+    defaultSubject: 'Entregue suas intenções a Nossa Senhora',
+    previewText: 'Acenda uma vela e reze pelas suas intenções, na sua área.',
+    ctaLabel: 'Acender uma Vela e Rezar',
+    ctaUrl: (payload) => marketingUrl('/member/velas', payload),
+    title: 'Suas intenções nas mãos de Nossa Senhora',
+    subtitle: 'Um momento de oração',
+    requiredVariables: ['name', 'candles_url'],
+    paragraphs: [
+      '{{greeting}},',
+      'Todos carregamos intenções no coração — por quem amamos, por uma graça, por uma cura. Em Garabandal, Nossa Senhora nos pediu que rezássemos com confiança.',
+      'Na sua área de membro você pode <strong>acender uma vela</strong> que fica acesa pelas suas intenções, e rezar com as orações que encontra ali. É um gesto simples, mas cheio de fé.',
+      'Reserve um momento de silêncio e entregue a Nossa Senhora aquilo que você traz no coração.',
+    ],
+  },
+  member_novena_invite: {
+    key: 'member_novena_invite',
+    name: 'Convite a novena',
+    category: 'Vida Espiritual',
+    goal: 'Convidar o membro a começar uma novena.',
+    defaultSubject: '{{first_name}}, reze uma novena pelas suas intenções',
+    previewText: 'Nove dias de oração para confiar suas intenções a Nossa Senhora.',
+    ctaLabel: 'Começar uma Novena',
+    ctaUrl: (payload) => marketingUrl('/member/novenas', payload),
+    title: 'Nove dias de oração perseverante',
+    subtitle: 'Comece uma novena',
+    requiredVariables: ['name', 'novenas_url'],
+    paragraphs: [
+      '{{greeting}},',
+      'Uma novena são nove dias de oração perseverante — um caminho simples e poderoso para confiar suas intenções a Nossa Senhora de Garabandal.',
+      'Você pode começar hoje, no seu ritmo, a partir da sua área de membro. Cada dia, uma oração; cada dia, um passo mais perto.',
+      'Deixe que estes nove dias sejam um tempo de paz e de entrega. Nossa Senhora sempre escuta.',
+    ],
+  },
+  newsletter_monthly: {
+    key: 'newsletter_monthly',
+    name: 'Newsletter mensal de artigos',
+    category: 'Vida Espiritual',
+    goal: 'Dar conteúdo real do site à lista da newsletter — artigos, testemunhos e vida da missão, sem pedido comercial como foco.',
+    defaultSubject: '{{first_name}}, as leituras deste mês do Apostolado',
+    previewText: 'Artigos, testemunhos e a vida da missão de Garabandal — para ler com calma.',
+    ctaLabel: 'Visitar o Site do Apostolado',
+    ctaUrl: (payload) => `${APP_URL}${payload.language === 'en' ? '/en' : ''}`,
+    title: 'As leituras deste mês',
+    subtitle: 'Apostolado de Garabandal',
+    requiredVariables: ['name', 'articles'],
+    paragraphs: [
+      '{{greeting}},',
+      'Todos os meses escolhemos algumas leituras do nosso site — artigos, testemunhos e notícias da missão — para você ler com calma, rezar e, se quiser, compartilhar com quem ama.',
+    ],
+  },
+  member_learn_garabandal: {
+    key: 'member_learn_garabandal',
+    name: 'Conhecer Garabandal',
+    category: 'Vida Espiritual',
+    goal: 'Convidar o membro a aprofundar a mensagem e, se quiser, compartilhar.',
+    defaultSubject: 'Venha conhecer Garabandal mais de perto',
+    previewText: 'Vídeos, cursos e a história das aparições, na sua área de membro.',
+    ctaLabel: 'Aprender sobre Garabandal',
+    ctaUrl: (payload) => marketingUrl('/member/academy', payload),
+    title: 'A mensagem de Garabandal, mais perto de você',
+    subtitle: 'Aprofunde sua fé',
+    requiredVariables: ['name', 'learn_url'],
+    paragraphs: [
+      '{{greeting}},',
+      'A mensagem de Garabandal é profunda e ainda pouco conhecida. Na sua área de membro você tem <strong>vídeos, cursos e a história das aparições</strong> para aprofundar tudo o que Nossa Senhora veio dizer.',
+      'Você assiste no seu ritmo, um pouco de cada vez. Cada vídeo, cada testemunho, cada documento é um convite a conhecer melhor este lugar e sua mensagem.',
+      'Que cada passo aproxime você mais do coração da mensagem — e de Nossa Senhora.',
+    ],
+  },
+} satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateDefinition>>;
+
+export const editorialTemplatesEn = {
+  waitlist_garabandal_story: {
+    goal: 'Nurture waiting-list contacts with spiritual value before any commercial ask.',
+    defaultSubject: '{{first_name}}, while your place has not opened yet, discover Garabandal more deeply',
+    previewText: 'A short reflection to live this waiting time with more meaning.',
+    ctaLabel: 'Discover the History of Garabandal',
+    title: 'While you wait, draw closer to the message',
+    subtitle: 'Garabandal begins in the heart',
+    paragraphs: [
+      '{{greeting}},',
+      'You joined the waiting list because, in some way, Garabandal has already touched your heart. While we wait for real availability, we would like this time not to be empty: it can be a time of preparation, prayer and discovery.',
+      'Garabandal is not only a place on the map. It is a simple and demanding message: conversion, prayer, the Eucharist and trust in Our Lady.',
+      `So today we leave a simple invitation: learn more about the history of the apparitions and pray calmly about this possible call. If you would like to speak with us, message us on ${contactWa} or email ${contactMail}.`,
+    ],
+  },
+  member_pray_intentions: {
+    goal: 'Invite the member to pray and offer their intentions.',
+    defaultSubject: 'Offer your intentions to Our Lady',
+    previewText: 'Light a candle and pray for your intentions, from your area.',
+    ctaLabel: 'Light a Candle and Pray',
+    title: 'Your intentions in the hands of Our Lady',
+    subtitle: 'A moment of prayer',
+    paragraphs: [
+      '{{greeting}},',
+      'We all carry intentions in our hearts — for those we love, for a grace, for a healing. At Garabandal, Our Lady asked us to pray with confidence.',
+      'In your member area you can <strong>light a candle</strong> that burns for your intentions, and pray with the prayers you find there. It is a simple gesture, yet full of faith.',
+      'Set aside a quiet moment and entrust to Our Lady what you carry in your heart.',
+    ],
+  },
+  member_novena_invite: {
+    goal: 'Invite the member to begin a novena.',
+    defaultSubject: '{{first_name}}, pray a novena for your intentions',
+    previewText: 'Nine days of prayer to entrust your intentions to Our Lady.',
+    ctaLabel: 'Begin a Novena',
+    title: 'Nine days of persevering prayer',
+    subtitle: 'Begin a novena',
+    paragraphs: [
+      '{{greeting}},',
+      'A novena is nine days of persevering prayer — a simple and powerful way to entrust your intentions to Our Lady of Garabandal.',
+      'You can begin today, at your own pace, from your member area. Each day, a prayer; each day, a step closer.',
+      'Let these nine days be a time of peace and surrender. Our Lady always listens.',
+    ],
+  },
+  member_learn_garabandal: {
+    goal: 'Invite the member to go deeper and, if they wish, to share.',
+    defaultSubject: 'Come to know Garabandal more closely',
+    previewText: 'Videos, courses and the history of the apparitions, in your area.',
+    ctaLabel: 'Learn about Garabandal',
+    title: 'The message of Garabandal, closer to you',
+    subtitle: 'Deepen your faith',
+    paragraphs: [
+      '{{greeting}},',
+      'The message of Garabandal is profound and still little known. In your member area you have <strong>videos, courses and the history of the apparitions</strong> to deepen everything Our Lady came to say.',
+      'You can watch at your own pace, a little at a time. Each video, each testimony, each document is an invitation to know this place and its message more deeply.',
+      'May each step bring you closer to the heart of the message — and to Our Lady.',
+    ],
+  },
+  newsletter_monthly: {
+    goal: 'Give real site content to the newsletter list — articles, testimonies and the life of the mission.',
+    defaultSubject: '{{first_name}}, this month\'s readings from the Apostolate',
+    previewText: 'Articles, testimonies and the life of the Garabandal mission — to read calmly.',
+    ctaLabel: 'Visit the Apostolate Website',
+    title: 'This month\'s readings',
+    subtitle: 'Apostolate of Garabandal',
+    paragraphs: [
+      '{{greeting}},',
+      'Every month we choose a few readings from our website — articles, testimonies and news of the mission — for you to read calmly, pray with, and share with those you love.',
+    ],
+  },
+} satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateLocalizedContent>>;

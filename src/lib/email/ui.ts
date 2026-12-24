@@ -125,9 +125,9 @@ export const Layout = ({
 };
 
 /** Título do email. Com `image`, a fotografia vai por cima, limpa, sem texto em cima dela. */
-export const Header = ({ title, subtitle, image }: { title: string; subtitle?: string; image?: string }) => `
+export const Header = ({ title, subtitle, image, imageAlt }: { title: string; subtitle?: string; image?: string; imageAlt?: string }) => `
 <table ${table}>
-  ${image ? `<tr><td class="px" style="padding:28px 32px 0;">${Photo(image)}</td></tr>` : ''}
+  ${image ? `<tr><td class="px" style="padding:28px 32px 0;">${Photo(image, imageAlt)}</td></tr>` : ''}
   <tr>
     <td class="px" style="padding:${image ? '32px' : '40px'} 32px 0;">
       <h1 class="h1 ink" style="margin:0;${FONT}font-size:34px;line-height:41px;font-weight:600;letter-spacing:-0.9px;color:${T.ink};">${title}</h1>
@@ -251,6 +251,87 @@ export const Quote = (text: string, author: string) => `
     <p style="margin:8px 0 0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${author}</p>
   </td></tr>
 </table>`;
+
+/* --------------------------- Peças com os dados da pessoa --------------------------- */
+/* O texto recebido já deve vir com escapeHtml quando é escrito por alguém. */
+
+/** Factos aos pares, em duas colunas: nome e datas, quarto e lugares… */
+const factGrid = (facts: { label: string; value: string }[], colors: { label: string; value: string }) => {
+  const cell = (fact?: { label: string; value: string }) => `
+    <td width="50%" valign="top" style="width:50%;padding:14px 12px 0 0;">${fact ? `
+      <p style="margin:0;${FONT}font-size:13px;line-height:18px;color:${colors.label};">${fact.label}</p>
+      <p style="margin:2px 0 0;${FONT}font-size:16px;line-height:23px;font-weight:600;letter-spacing:-0.2px;color:${colors.value};">${fact.value}</p>` : ''}
+    </td>`;
+  let rows = '';
+  for (let i = 0; i < facts.length; i += 2) rows += `<tr>${cell(facts[i])}${cell(facts[i + 1])}</tr>`;
+  return `<table ${table}>${rows}</table>`;
+};
+
+/** Bilhete de viagem: o nome da peregrinação, o percurso e os factos da pessoa. */
+export const Ticket = ({ title, route, facts, footer = '' }: {
+  title: string;
+  /** Paragens por ordem; mostra-se numa linha: Fátima · Garabandal · Lourdes. */
+  route?: string[];
+  facts: { label: string; value: string }[];
+  /** HTML por baixo do picotado: `Progress`, um preço… */
+  footer?: string;
+}) => `
+<table ${table} style="margin:24px 0;border-collapse:separate;">
+  <tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px 16px ${footer ? '0 0' : '16px 16px'};padding:22px 22px 24px;">
+    <p class="ink" style="margin:0;${FONT}font-size:20px;line-height:27px;font-weight:600;letter-spacing:-0.35px;color:${T.ink};">${title}</p>
+    ${route?.length ? `<p style="margin:4px 0 0;${FONT}font-size:15px;line-height:23px;color:${T.muted};">${route.join(' &middot; ')}</p>` : ''}
+    ${factGrid(facts, { label: T.muted, value: T.ink })}
+  </td></tr>
+  ${footer ? `<tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:0 0 16px 16px;border-top:2px dashed ${T.white};padding:20px 22px 22px;">${footer}</td></tr>` : ''}
+</table>`;
+
+/** Barra de progresso (o que já está pago). `percent` de 0 a 100. */
+export const Progress = ({ percent, left, right }: { percent: number; left?: string; right?: string }) => {
+  const done = Math.round(Math.min(100, Math.max(0, Number(percent) || 0)));
+  const bar = (width: number, color: string) => width > 0
+    ? `<td width="${width}%" height="8" bgcolor="${color}" style="width:${width}%;height:8px;line-height:8px;font-size:0;background:${color};border-radius:4px;">&nbsp;</td>` : '';
+  return `
+<table ${table}><tr>${bar(done, T.brand)}${bar(100 - done, '#dbe2ee')}</tr></table>
+${left || right ? `<table ${table}><tr>
+  <td style="padding:10px 0 0;${FONT}font-size:14px;line-height:20px;color:${T.ink};font-weight:500;">${left || ''}</td>
+  <td align="right" style="padding:10px 0 0;${FONT}font-size:14px;line-height:20px;color:${T.muted};text-align:right;">${right || ''}</td>
+</tr></table>` : ''}`;
+};
+
+/** Cartão de membro, no azul da marca. */
+export const MemberCard = ({ name, facts, locale = 'pt' }: {
+  name: string;
+  facts: { label: string; value: string }[];
+  locale?: EmailLocale;
+}) => `
+<table ${table} style="margin:24px 0;border-collapse:separate;">
+  <tr><td bgcolor="${T.brand}" style="background:${T.brand};border-radius:18px;padding:24px 24px 26px;">
+    <table ${table}><tr>
+      <td valign="middle" style="${FONT}font-size:15px;line-height:22px;font-weight:600;color:${T.white};">${locale === 'en' ? 'Garabandal Apostolate' : 'Apostolado de Garabandal'}</td>
+      <td valign="middle" align="right" width="36"><img src="${ASSETS_URL}${LOGO}" width="36" height="36" alt="" style="display:block;width:36px;height:36px;border-radius:9px;"></td>
+    </tr></table>
+    <p style="margin:44px 0 0;${FONT}font-size:26px;line-height:32px;font-weight:600;letter-spacing:-0.6px;color:${T.white};">${name}</p>
+    ${factGrid(facts, { label: '#dbe5ff', value: T.white })}
+  </td></tr>
+</table>`;
+
+/** Duas imagens lado a lado, com legenda (hoje e projeto). No telemóvel ficam também lado a lado. */
+export const PhotoPair = (left: { src: string; alt: string; caption: string }, right: { src: string; alt: string; caption: string }) => {
+  const cell = (p: { src: string; alt: string; caption: string }, pad: string) => `
+    <td width="50%" valign="top" style="width:50%;padding:${pad};">
+      <img src="${p.src}" width="262" alt="${p.alt}" style="display:block;width:100%;max-width:262px;height:auto;border-radius:14px;">
+      <p style="margin:8px 0 0;${FONT}font-size:14px;line-height:20px;color:${T.muted};">${p.caption}</p>
+    </td>`;
+  return `<table ${table} style="margin:24px 0;"><tr>${cell(left, '0 6px 0 0')}${cell(right, '0 0 0 6px')}</tr></table>`;
+};
+
+/** Fecho assinado por uma pessoa. Só com nomes reais e confirmados. */
+export const SignedNote = ({ text, name, role }: { text: string; name: string; role?: string }) => `
+<table ${table} style="margin:28px 0;"><tr><td>
+  <p style="margin:0;${FONT}font-size:16px;line-height:26px;color:${T.inkSoft};">${text}</p>
+  <p class="ink" style="margin:14px 0 0;${FONT}font-size:16px;line-height:23px;font-weight:600;color:${T.ink};">${name}</p>
+  ${role ? `<p style="margin:0;${FONT}font-size:14px;line-height:21px;color:${T.muted};">${role}</p>` : ''}
+</td></tr></table>`;
 
 /* --------------------------------- Botões --------------------------------- */
 

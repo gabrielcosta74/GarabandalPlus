@@ -6,8 +6,8 @@
  * Uso: npx tsx scripts/email-contact-sheet.ts <pasta-de-saida>
  *      (depois abrir <pasta>/index.html, ou servir a pasta com um servidor estático)
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 process.env.APP_URL = (process.env.APP_URL || 'https://apostoladodegarabandal.com').replace(/\/+$/, '');
 
@@ -18,6 +18,14 @@ async function main() {
   const invite = await import('../src/lib/emails/early-access-invite');
   const APP = process.env.APP_URL!;
   const items: Array<{ id: string; label: string; group: string; html: string; subject: string }> = [];
+
+  // As imagens do nosso site vêm de public/, para se verem antes de publicadas.
+  const localImages = (html: string) => html.replace(/(src=")https?:\/\/[^"/]+\/(images\/[^"?]+)/g, (match, pre: string, path: string) => {
+    if (!match.includes(APP) || !existsSync(join('public', path))) return match;
+    mkdirSync(dirname(join(out, path)), { recursive: true });
+    copyFileSync(join('public', path), join(out, path));
+    return pre + path;
+  });
 
   const add = (group: string, id: string, label: string, make: () => { subject: string; html: string }) => {
     try {
@@ -94,7 +102,7 @@ async function main() {
   const rows: string[] = [];
   let group = '';
   for (const item of items) {
-    writeFileSync(join(out, `${item.id}.html`), item.html);
+    writeFileSync(join(out, `${item.id}.html`), localImages(item.html));
     if (item.group !== group) {
       group = item.group;
       rows.push(`<h2>${group}</h2>`);
