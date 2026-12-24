@@ -76,7 +76,6 @@ async function main() {
   add('Transacionais', 'tx-early-code', 'Acesso antecipado (código)', () => r.renderEarlyAccessCodeEmail({ name: 'Maria', pilgrimageUrl: `${APP}/p`, accessCode: 'MARIA27', unsubscribeUrl: `${APP}/cancelar-subscricao`, locale }));
   add('Transacionais', 'tx-early-invite', 'Acesso antecipado (convite)', () => invite.renderEarlyAccessInviteEmail({ recipientName: 'Maria', unsubscribeUrl: `${APP}/cancelar-subscricao` }));
   add('Transacionais', 'tx-member-link', 'Link da área de membro', () => r.renderMemberAreaMagicLinkEmail({ memberName: 'Maria Silva', memberNumber: 123, magicLink: `${APP}/m`, locale }));
-  add('Transacionais', 'tx-brochure', 'Roteiro', () => r.renderBrochureEmail({ name: 'Maria Silva', pilgrimageName: 'Caminho Mariano 2027', pdfUrl: `${APP}/r.pdf`, locale } as any));
   add('Transacionais', 'tx-diploma', 'Diploma', () => r.renderMemberDiplomaEmail({ memberName: 'Maria Silva', locale } as any));
   add('Transacionais', 'tx-quota-warning', 'Aviso de anuidade', () => r.renderQuotaWarningEmail({ name: 'Maria', daysRemaining: 5, payLink: `${APP}/q` }));
   add('Transacionais', 'tx-quota-overdue', 'Anuidade em atraso', () => r.renderQuotaOverdueEmail({ name: 'Maria', payLink: `${APP}/q` }));

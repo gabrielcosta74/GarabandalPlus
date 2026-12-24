@@ -14,7 +14,6 @@ export type {
   PilgrimagePaymentReminderInput,
   FactPtFiscalDocumentRendererInput,
   GeneralLeadInput,
-  BrochureEmailInput,
   AbandonmentRecoveryInput,
   BookingAdminNotificationInput,
   PaymentReceiptAdminNotificationInput,
@@ -45,7 +44,6 @@ export {
   renderBookingPaymentPlanUpdatedEmail,
   renderEarlyAccessCodeEmail,
   renderAbandonmentRecoveryEmail,
-  renderBrochureEmail,
   renderBookingAccessLinkEmail,
 } from './email/pilgrimages';
 export {

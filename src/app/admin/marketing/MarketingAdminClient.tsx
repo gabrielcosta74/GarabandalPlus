@@ -141,7 +141,6 @@ const platformNav: Array<{ view: View; label: string; href: string; icon: any }>
 ];
 
 const campaignTemplateOptions = [
-  { key: 'brochure_followup_1', label: 'Brochura — follow-up inicial' },
   { key: 'pilgrimage_testimony', label: 'Peregrinação — testemunho' },
   { key: 'pilgrimage_faq_objections', label: 'Peregrinação — dúvidas comuns' },
   { key: 'abandoned_registration_1', label: 'Inscrição abandonada — recuperação' },
@@ -193,7 +192,7 @@ const marketingFlowPlan = [
     cadence: 'Sequência espaçada: convite inicial, testemunho/FAQ, último lembrete.',
     conditions: ['Contacto com interesse em peregrinação', 'Ainda sem reserva', 'has_availability', 'Lead score prioriza a fila'],
     conflict: 'Se a pessoa entrar em waitlist sem vagas, sai da copy de “garanta a vaga”.',
-    templates: ['brochure_followup_1', 'pilgrimage_testimony', 'pilgrimage_faq_objections', 'abandoned_registration_1', 'abandoned_registration_faq', 'abandoned_registration_final'],
+    templates: ['pilgrimage_testimony', 'pilgrimage_faq_objections', 'abandoned_registration_1', 'abandoned_registration_faq', 'abandoned_registration_final'],
   },
   {
     title: 'Doações e Casa de Acolhimento',

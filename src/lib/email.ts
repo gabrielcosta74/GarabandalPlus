@@ -17,7 +17,6 @@ import {
   renderAbandonmentRecoveryEmail,
   renderBookingConfirmationEmail,
   renderDonationNotification,
-  renderBrochureEmail,
   renderQuotaWarningEmail,
   renderQuotaOverdueEmail,
   renderMembershipRevokedEmail,
@@ -50,7 +49,6 @@ import {
   GeneralLeadInput,
   AbandonmentRecoveryInput,
   DonationNotificationInput,
-  BrochureEmailInput,
   AuctionOutbidInput,
   AuctionAnnouncementInput,
   AuctionWinnerInput,
@@ -98,7 +96,6 @@ export {
   renderAbandonmentRecoveryEmail,
   renderBookingConfirmationEmail,
   renderDonationNotification,
-  renderBrochureEmail,
   renderBookingAdminNotification,
   renderAuthMagicLinkEmail,
   renderAuthRecoveryEmail,
@@ -472,21 +469,6 @@ export const sendWelcomeEmail = async (payload: { name: string; email: string })
   }
 
   const content = renderWelcomeEmail(payload);
-  return deliver({
-    from: notifyFrom,
-    to: [payload.email],
-    subject: content.subject,
-    html: content.html,
-  });
-};
-
-export const sendBrochureEmail = async (payload: BrochureEmailInput) => {
-  if (!resendClient) {
-    console.warn('Resend nao configurado.');
-    return false;
-  }
-
-  const content = renderBrochureEmail(payload);
   return deliver({
     from: notifyFrom,
     to: [payload.email],

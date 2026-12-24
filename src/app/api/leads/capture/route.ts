@@ -1,8 +1,6 @@
 
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
-import { APP_URL } from '../../../../lib/config';
-import { sendBrochureEmail } from '../../../../lib/email';
 import { inferRequestLocale } from '../../../../lib/locale-routing';
 import { checkRateLimit } from '../../../../lib/rate-limit';
 import { capturePostHogAfterResponse } from '../../../../lib/posthog-server';
@@ -118,46 +116,6 @@ export async function POST(req: Request) {
         // Tracking próprio: liga o visitante do site a este lead (nunca lança).
         if (email && result?.id) {
             await identifySiteVisitor(body?.site, { email, leadId: result.id });
-        }
-
-        // IF BROCHURE: Trigger Delivery Immediately
-        if (isBrochure) {
-            let pdfLink = `${APP_URL}/programa-2025.pdf`;
-            let pilgrimageTitle = 'Peregrinação';
-
-            // Fetch dynamic details if possible
-            if (pilgrimageId) {
-                const { data: pData } = await supabaseServer
-                    .from('pilgrimages')
-                    .select('slug, title')
-                    .eq('id', pilgrimageId)
-                    .single();
-
-                if (pData) {
-                    const currency = body.currency || 'EUR';
-                    const currencyParam = currency === 'BRL' ? '?currency=BRL' : '';
-                    pdfLink = `${APP_URL}/api/pilgrimages/${pData.slug}/pdf${currencyParam}`;
-                    pilgrimageTitle = pData.title;
-                }
-            }
-
-            console.log(`[SoftCapture] Delivering brochure to ${name} via ${channel_preference}: ${pdfLink}`);
-
-            if (email) {
-                try {
-                    await sendBrochureEmail({
-                        email,
-                        name,
-                        pilgrimageName: pilgrimageTitle,
-                        pdfUrl: pdfLink,
-                        locale
-                    });
-                } catch (emailError) {
-                    console.error("Email Brochure Send Failed", emailError);
-                }
-            } else {
-                console.info("[SoftCapture] Brochure delivery skipped: no email provided.");
-            }
         }
 
         // IF GENERAL WAITLIST: Send Email

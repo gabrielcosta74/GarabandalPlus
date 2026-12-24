@@ -108,7 +108,7 @@ export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) =>
     : input;
   const baseTemplate =
     MARKETING_EMAIL_TEMPLATES[payload.templateKey as MarketingTemplateKey] ||
-    MARKETING_EMAIL_TEMPLATES.brochure_followup_1;
+    MARKETING_EMAIL_TEMPLATES.pilgrimage_testimony;
   const locale = payload.language === 'en' ? 'en' : 'pt';
   const template =
     locale === 'en'
@@ -137,7 +137,7 @@ export const renderMarketingTemplateEmail = (input: MarketingTemplatePayload) =>
   }
   // For pilgrimage-recommendation emails, adapt the main CTA to the pilgrimage state:
   // when the pilgrimage is on a waiting list, invite the reader to join the list.
-  const RECOMMENDATION_KEYS = new Set(['brochure_followup_1', 'pilgrimage_testimony', 'pilgrimage_faq_objections']);
+  const RECOMMENDATION_KEYS = new Set(['pilgrimage_testimony', 'pilgrimage_faq_objections']);
   const ctaLabel =
     RECOMMENDATION_KEYS.has(baseTemplate.key) && payload.pilgrimageStatus === 'waitlist'
       ? (locale === 'en' ? 'Join the Waiting List' : 'Entrar na Lista de Espera')
@@ -214,7 +214,6 @@ export const MARKETING_EMAIL_TEMPLATES: Record<MarketingTemplateKey, MarketingTe
   marian_2027_invitation: pilgrimageTemplates.marian_2027_invitation,
   marian_2027_journey: pilgrimageTemplates.marian_2027_journey,
   marian_2027_practical: pilgrimageTemplates.marian_2027_practical,
-  brochure_followup_1: pilgrimageTemplates.brochure_followup_1,
   pilgrimage_testimony: pilgrimageTemplates.pilgrimage_testimony,
   pilgrimage_faq_objections: pilgrimageTemplates.pilgrimage_faq_objections,
   italy_medjugorje_launch: pilgrimageTemplates.italy_medjugorje_launch,
