@@ -17,7 +17,6 @@ import {
     renderDonationReceiptEmail,
     renderDonationNotification,
     renderGeneralLeadEmail,
-    renderBrochureEmail,
     renderAbandonmentRecoveryEmail,
     renderBookingConfirmationEmail,
     renderPilgrimagePaymentReminderEmail,
@@ -399,22 +398,6 @@ const SYSTEM_EMAIL_TEMPLATES: Record<string, EmailTemplate> = {
             renderGeneralLeadEmail({
                 email: 'waitlist@test.com',
                 name: 'Peregrino Interessado',
-            }),
-    },
-    'lead-brochure': {
-        label: '🧭 Envio de Roteiro',
-        title: 'Roteiro da Peregrinação',
-        category: 'Leads & Peregrinações',
-        recipient: 'Interessado',
-        when: 'Enviado quando o lead pede o roteiro em PDF.',
-        why: 'Entregar o material solicitado.',
-        technical: 'API: /api/leads/capture -> sendBrochureEmail',
-        render: () =>
-            renderBrochureEmail({
-                email: 'peregrino@test.com',
-                name: 'Peregrino',
-                pilgrimageName: 'Garabandal - Maio 2025',
-                pdfUrl: 'https://files.example.com/garabandal-roteiro.pdf',
             }),
     },
     'lead-abandonment': {

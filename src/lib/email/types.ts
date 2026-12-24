@@ -125,14 +125,6 @@ export type GeneralLeadInput = {
   locale?: EmailLocale;
 };
 
-export type BrochureEmailInput = {
-  email: string;
-  name: string;
-  pilgrimageName: string;
-  pdfUrl: string;
-  locale?: EmailLocale;
-};
-
 export type AbandonmentRecoveryInput = {
   email: string;
   name: string;

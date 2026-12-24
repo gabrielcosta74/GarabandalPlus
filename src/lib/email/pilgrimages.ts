@@ -4,7 +4,7 @@ import { emailPhoto, type EmailPhotoName } from './photos';
 import { EMAIL_FONT_STACK, EMAIL_THEME } from './theme';
 import { renderShowroomBookingConfirmation } from './booking-confirmation';
 import { APP_URL } from '../config';
-import type { EmailLocale, PilgrimagePaymentReminderInput, BrochureEmailInput, AbandonmentRecoveryInput, RegistrationRecoveryStep, BookingPaymentPlanUpdatedInput, EarlyAccessCodeEmailInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import type { EmailLocale, PilgrimagePaymentReminderInput, AbandonmentRecoveryInput, RegistrationRecoveryStep, BookingPaymentPlanUpdatedInput, EarlyAccessCodeEmailInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
 import { COLORS, formatCurrency, supportSentence, marketingUrl } from './helpers';
 
 const DirectBookingFallback = ({
@@ -1090,49 +1090,6 @@ export const renderAbandonmentRecoveryEmail = (
         })}
         ${Button({ label: "Retomar e Confirmar a Minha Vaga", url: payload.recoveryLink })}
         ${Text(`Encontrou alguma dificuldade? Fale com a gente pelo ${contactWa} ou por ${contactMail} e ajudamos.`)}
-      `,
-    }),
-  }),
-};
-};
-
-export const renderBrochureEmail = (payload: BrochureEmailInput) => {
-  const locale = payload.locale === 'en' ? 'en' : 'pt';
-  const isEn = locale === 'en';
-  const firstName = payload.name.split(' ')[0] || payload.name;
-  return {
-  subject: isEn
-    ? `${firstName}, your brochure for ${payload.pilgrimageName} is here`
-    : `${firstName}, o roteiro de ${payload.pilgrimageName} está aqui`,
-  html: Layout({
-    title: isEn ? "Pilgrimage Brochure" : "Roteiro da Peregrinação",
-    preview: isEn
-      ? `${payload.pilgrimageName} — dates, programme and how to register.`
-      : `${payload.pilgrimageName} — datas, programa e como se inscrever.`,
-    locale,
-    children: Opening({
-      image: emailPhoto('aldeia-verao', locale),
-      title: isEn ? "Your pilgrimage brochure" : "O roteiro da peregrinação",
-      subtitle: escapeHtml(payload.pilgrimageName),
-    }) + Section({
-      children: `
-        ${Text(isEn ? `Hello ${escapeHtml(firstName)},` : `Olá ${escapeHtml(firstName)},`)}
-        ${Text(isEn
-          ? 'Here is the brochure you asked for. Save it and read it slowly.'
-          : 'Aqui está o roteiro que você pediu. Guarde e leia com calma.')}
-        ${Button({ label: isEn ? "Open and Download PDF" : "Abrir e Descarregar PDF", url: payload.pdfUrl })}
-        ${TitledList(isEn ? [
-          { title: 'The programme', body: 'What we live on each day.' },
-          { title: 'The dates', body: 'When we leave and when we return.' },
-          { title: 'What is included', body: 'So you can decide with everything clear.' },
-        ] : [
-          { title: 'O programa', body: 'O que vivemos em cada dia.' },
-          { title: 'As datas', body: 'Quando partimos e quando voltamos.' },
-          { title: 'O que está incluído', body: 'Para você decidir com tudo claro.' },
-        ])}
-        ${Text(isEn
-          ? `Questions, or ready for the next step? Message us on ${contactWa} or email ${contactMail}.`
-          : `Ficou com dúvidas ou quer dar o próximo passo? Fale com a gente pelo ${contactWa} ou por ${contactMail}.`)}
       `,
     }),
   }),
