@@ -1,12 +1,12 @@
 // Motor do mapa por satélite: terreno, câmara, linha e nomes. Não conhece o React;
 // a página recebe o que mudou por callbacks. Só é descarregado perto da secção.
-// Coordenadas: 1 unidade = 1 bloco (≈ 228 km); x para leste, z para sul.
+// Coordenadas: 1 unidade = 1 bloco (≈ 228 km, ou `metros` em caminho.json); x para leste, z para sul.
 import * as THREE from './vendor/three-slim';
 import type { SatelliteRoute } from './routes';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Ponto = [number, number];
-type Dados = { n: number; m: number; pontos: Ponto[]; paragens: number[]; blocos: Ponto[]; detalhe: [number, number, number][] };
+type Dados = { n: number; m: number; pontos: Ponto[]; paragens: number[]; blocos: Ponto[]; detalhe: [number, number, number][]; metros?: number; voos?: [number, number][] };
 type Vista = { s: number; x: number; y: number; d: number; p: number; b: number; luz: number; r?: number };
 type Caixa = [number, number, number, number];
 type Bloco = { cx: number; cy: number; u: any; estado: 0 | 1 | 2; tex: any };
@@ -14,6 +14,7 @@ type Bloco = { cx: number; cy: number; u: any; estado: 0 | 1 | 2; tex: any };
 export type FilmState = { status: 'playing' | 'paused' | 'ended'; canShowAll: boolean };
 export type FilmOptions = {
         route: SatelliteRoute;
+        isEn: boolean;
         stage: HTMLElement;
         canvas: HTMLCanvasElement;
         labels: HTMLElement;
@@ -27,14 +28,14 @@ export type FilmOptions = {
 };
 export type Film = { toggle: () => void; showAll: () => void; goTo: (index: number) => void; destroy: () => void };
 
-const METROS = 228000, FPS = 60, PERTO = 1;
+const METROS_BLOCO = 228000, FPS = 60, PERTO = 1;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const suave = (t: number) => { t = clamp(t); return t * t * t * (t * (t * 6 - 15) + 10); };
 
 /* ------------------------------------------------------------ percurso */
 function prepararPercurso(d: Dados) {
-    const P: Ponto[] = [], S: number[] = [], paragens: number[] = [];
+    const P: Ponto[] = [], S: number[] = [], paragens: number[] = [], voo: Ponto = [-1, -1];
     let acc = 0;
     d.pontos.forEach((p, i) => {
         if (i) {
@@ -47,6 +48,8 @@ function prepararPercurso(d: Dados) {
         } else { P.push(p); S.push(0); }
         const j = d.paragens.indexOf(i);
         if (j >= 0) paragens[j] = acc;
+        if (d.voos?.[0]?.[0] === i) voo[0] = acc;
+        if (d.voos?.[0]?.[1] === i) voo[1] = acc;
     });
     const em = (s: number): Ponto => {
         let a = 0, b = S.length - 1;
@@ -54,7 +57,7 @@ function prepararPercurso(d: Dados) {
         const t = clamp((s - S[a]) / (S[b] - S[a] || 1));
         return [mix(P[a][0], P[b][0], t), mix(P[a][1], P[b][1], t)];
     };
-    return { P, S, paragens, total: acc, em };
+    return { P, S, paragens, voo, total: acc, em };
 }
 
 type Percurso = ReturnType<typeof prepararPercurso>;
@@ -91,8 +94,8 @@ function escreverGuiao(rota: Percurso, vista: number, geral: { x: number; y: num
         seg(.75 + .4 * L, (t) => { const s = at[i] + L * suave(t), h = rota.em(s); return { s, x: h[0], y: h[1], d: alto, p: 51, b: mix(de, novo, suave(t)), luz: i >= GARA ? 1 : 0 }; });
         rumo = novo;
     }
-    const fim = T.s.length, F = rota.em(at[at.length - 1]);
-    seg(2.6, (t) => { const e = suave(t); return { s: rota.total, x: mix(F[0], longe.x, e), y: mix(F[1], longe.y, e), d: Math.exp(mix(Math.log(PERTO), Math.log(vista), e)), p: mix(48, 64, e), b: mix(rumo, 0, e), luz: 1 }; });
+    const focoNoFim = GARA === at.length - 1, fim = T.s.length, F = rota.em(at[at.length - 1]);
+    seg(2.6, (t) => { const e = suave(t); return { s: rota.total, x: mix(F[0], longe.x, e), y: mix(F[1], longe.y, e), d: Math.exp(mix(Math.log(focoNoFim ? .36 : PERTO), Math.log(vista), e)), p: mix(focoNoFim ? 38 : 48, 64, e), b: mix(rumo, 0, e), luz: 1 }; });
     seg(.6, () => ({ s: rota.total, ...longe, luz: 1 }));
     T.d = gauss(T.d.map(Math.log), .36 * FPS).map(Math.exp);
     T.x = gauss(T.x, .24 * FPS); T.y = gauss(T.y, .24 * FPS);
@@ -107,18 +110,18 @@ function escreverGuiao(rota: Percurso, vista: number, geral: { x: number; y: num
 }
 
 /* ------------------------------------------------------------ shaders */
-const ALTURA = /* glsl */`
+const ALTURA = (metros: number) => /* glsl */`
 uniform sampler2D tAlt, tAltG; uniform vec3 rG1; uniform vec2 regiao; uniform float exagero;
 float pena(vec2 q){ vec2 a = smoothstep(vec2(0.), vec2(.12), q) * smoothstep(vec2(0.), vec2(.12), 1. - q); return a.x * a.y; }
 float altura(vec2 p){
     float a = texture2D(tAlt, p / regiao).r; a = a * a * 4800.;
     vec2 q = (p - rG1.xy) / rG1.z;
     if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) { float g = texture2D(tAltG, q).r; a = mix(a, g * g * 4800., pena(q)); }
-    return a * exagero / ${METROS}.;
+    return a * exagero / ${metros.toFixed(1)};
 }`;
 const RUIDO = /* glsl */`float ruido(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - .5; }`;
-const chaoV = /* glsl */`
-${ALTURA}
+const chaoV = (metros: number) => /* glsl */`
+${ALTURA(metros)}
 varying vec2 vP; varying float vD;
 void main(){ vP = position.xz; vec4 m = viewMatrix * vec4(position.x, altura(vP), position.z, 1.); vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const chaoF = /* glsl */`
@@ -148,8 +151,8 @@ void main(){
     c *= b * (1. - smoothstep(dist * 1.3, dist * 2.5, vD));
     gl_FragColor = vec4(fundo + c * (1. - fundo) + ruido(gl_FragCoord.xy) / 255. * min(1., c.b * 60.), 1.);
 }`;
-const linhaV = /* glsl */`
-${ALTURA}
+const linhaV = (metros: number) => /* glsl */`
+${ALTURA(metros)}
 attribute vec2 dir; attribute float lado, s;
 uniform vec2 ecra; uniform float larg, folga;
 varying float vL, vS;
@@ -162,14 +165,16 @@ void main(){
 }`;
 const linhaF = /* glsl */`
 precision highp float;
-uniform float ate, fila, dist; varying float vL, vS;
+uniform float ate, fila, dist; uniform vec2 voo; varying float vL, vS;
 void main(){
     float a = 1. - smoothstep(.6, 1., abs(vL)), feito = step(vS, ate);
+    // de avião o caminho vai a tracejado
+    if (vS > voo.x && vS < voo.y) { float t = fract((vS - voo.x) / (dist * .034)); a *= smoothstep(0., .08, t) * (1. - smoothstep(.55, .63, t)); }
     // contorno escuro por baixo; por cima, branco no caminho feito e ténue no que falta
     gl_FragColor = fila < .5 ? vec4(.02, .03, .04, a * mix(.18, .55, feito)) : vec4(1., 1., 1., a * mix(.34, 1., feito));
 }`;
-const pontoV = /* glsl */`
-${ALTURA}
+const pontoV = (metros: number) => /* glsl */`
+${ALTURA(metros)}
 uniform vec2 ecra; uniform float tam, folga; uniform vec2 onde; varying vec2 vQ;
 void main(){ vQ = position.xy; vec4 a = projectionMatrix * viewMatrix * vec4(onde.x, altura(onde) + folga, onde.y, 1.); a.xy += position.xy * tam / ecra * a.w * 2.; gl_Position = a; }`;
 const pontoF = /* glsl */`
@@ -208,7 +213,7 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
     const d: Dados = await resposta.json();
     const [tBase, tAlt, tAltG] = await Promise.all([imagem(movel ? 'base_m' : 'base'), imagem('alt', false), imagem('g_alt', false)]);
     if (sinal.aborted) return null;
-    const rota = prepararPercurso(d);
+    const rota = prepararPercurso(d), metros = d.metros ?? METROS_BLOCO;
     const R = new THREE.WebGLRenderer({ canvas: tela, antialias: false, powerPreference: 'high-performance' });
     R.outputColorSpace = THREE.LinearSRGBColorSpace; R.toneMapping = THREE.NoToneMapping;
     const cinza = 12 / 255;
@@ -235,11 +240,11 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
         tBase: { value: tBase }, tAlt: { value: tAlt }, tAltG: { value: tAltG }, tRasto: { value: tRasto }, tG1: { value: vazio }, tG2: { value: vazio },
         rG1: { value: new THREE.Vector3(...d.detalhe[0]) }, rG2: { value: new THREE.Vector3(...d.detalhe[1]) }, regiao: { value: new THREE.Vector2(d.n, d.m) },
         fundo: { value: new THREE.Vector3(cinza, cinza, cinza) }, cabeca: { value: new THREE.Vector2() }, gara: { value: new THREE.Vector2(...rota.em(rota.paragens[GARA])) },
-        mG: { value: 0 }, luzG: { value: 0 }, dist: { value: 5 }, raio: { value: .5 }, exagero: { value: 3 },
+        mG: { value: 0 }, luzG: { value: 0 }, dist: { value: 5 }, raio: { value: .5 }, exagero: { value: 3 }, voo: { value: new THREE.Vector2(...rota.voo) },
         ecra: { value: new THREE.Vector2(1, 1) }, ate: { value: 0 }, folga: { value: .002 },
     };
 
-    // chão: um bloco por mosaico; grelha mais fina onde está Garabandal
+    // chão: um bloco por mosaico; grelha mais fina no lugar em destaque
     const eixo = (o: number, det: number) => {
         const a = new Set<number>(); const n = movel ? 36 : 48;
         for (let i = 0; i <= n; i++) a.add(+(o + i / n).toFixed(6));
@@ -257,7 +262,7 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
         g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx + .5, .03, cy + .5), .75);
         const u = { ...U, tBloco: { value: vazio }, mBloco: { value: 0 }, bloco: { value: new THREE.Vector2(cx, cy) } };
         const [gx, gy, gl] = d.detalhe[0], tem = cx < gx + gl && cx + 1 > gx && cy < gy + gl && cy + 1 > gy;
-        cena.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: chaoV, fragmentShader: chaoF, defines: tem ? { DETALHE: 1 } : {} })));
+        cena.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: chaoV(metros), fragmentShader: chaoF, defines: tem ? { DETALHE: 1 } : {} })));
         blocos.set(`${cx}_${cy}`, { cx, cy, u, estado: 0, tex: null });
     }
 
@@ -271,7 +276,7 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); lg.setAttribute('dir', new THREE.BufferAttribute(dir, 2)); lg.setAttribute('lado', new THREE.BufferAttribute(lado, 1)); lg.setAttribute('s', new THREE.BufferAttribute(ss, 1)); lg.setIndex(li);
     const linha = (larg: number, fila: number) => {
-        const m = new THREE.Mesh(lg, new THREE.ShaderMaterial({ uniforms: { ...U, larg: { value: larg }, fila: { value: fila } }, vertexShader: linhaV, fragmentShader: linhaF, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+        const m = new THREE.Mesh(lg, new THREE.ShaderMaterial({ uniforms: { ...U, larg: { value: larg }, fila: { value: fila } }, vertexShader: linhaV(metros), fragmentShader: linhaF, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
         m.frustumCulled = false; m.renderOrder = 2 + fila; cena.add(m);
     };
     linha(3.6, 0); linha(2, 1);
@@ -279,7 +284,7 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
     const quad = new THREE.PlaneGeometry(2, 2);
     const ponto = (onde: any, tam: number) => {
         const u = { ...U, onde: { value: onde }, tam: { value: tam }, forca: { value: 0 } };
-        const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, vertexShader: pontoV, fragmentShader: pontoF, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
+        const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: u, vertexShader: pontoV(metros), fragmentShader: pontoF, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }));
         m.frustumCulled = false; m.renderOrder = 6; cena.add(m); return u;
     };
     const cabeca = ponto(U.cabeca.value, 44), estrela = ponto(U.gara.value, 120);
@@ -350,13 +355,13 @@ export async function createSatelliteFilm(o: FilmOptions, sinal: AbortSignal): P
     }
     // nomes sobre a imagem: ficam presos ao lugar; se dois chocam, ganha o atual e depois os mais importantes
     const sitios = rota.paragens.map((s, i) => {
-        const el = document.createElement('div'); el.className = 'pg-sat-label'; const nome = document.createElement('span'); nome.textContent = route.places[i].name; el.append(document.createElement('i'), nome); o.labels.append(el);
+        const el = document.createElement('div'); el.className = 'pg-sat-label'; const nome = document.createElement('span'); nome.textContent = (o.isEn && route.places[i].nameEn) || route.places[i].name; el.append(document.createElement('i'), nome); o.labels.append(el);
         const [x, y] = rota.em(s); return { el, nome, x, y, s, i, h: 0, px: 0, py: 0, larg: 0, alt: 0, lado: null as number | null, eu: false, eu2: false };
     });
     const pv = new THREE.Vector3();
     const LADOS = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1.25], [1, 1.25], [-1, -1.25], [-1, 1.25]];
     const PREF = route.places.map((p) => p.side as number);
-    const alturaDe = (() => { const c = document.createElement('canvas'), im = tAlt.image; c.width = im.width; c.height = im.height; const q = c.getContext('2d', { willReadFrequently: true })!; q.drawImage(im, 0, 0); return (x: number, y: number) => { const a = q.getImageData(Math.round(x / d.n * im.width), Math.round(y / d.m * im.height), 1, 1).data[0] / 255; return a * a * 4800 / METROS; }; })();
+    const alturaDe = (() => { const c = document.createElement('canvas'), im = tAlt.image; c.width = im.width; c.height = im.height; const q = c.getContext('2d', { willReadFrequently: true })!; q.drawImage(im, 0, 0); return (x: number, y: number) => { const a = q.getImageData(Math.round(x / d.n * im.width), Math.round(y / d.m * im.height), 1, 1).data[0] / 255; return a * a * 4800 / metros; }; })();
     sitios.forEach((o) => { o.h = alturaDe(o.x, o.y); });
     function nomes(v: Vista) {
         const w = palco.clientWidth, h = palco.clientHeight, postos: Caixa[] = [], perto = v.d < 3;

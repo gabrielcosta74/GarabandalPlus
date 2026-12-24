@@ -65,6 +65,7 @@ export default function SatelliteRoute({
                         film.current = await createSatelliteFilm(
                             {
                                 route,
+                                isEn,
                                 stage: stage.current!,
                                 canvas: canvas.current!,
                                 labels: labels.current!,
@@ -93,7 +94,7 @@ export default function SatelliteRoute({
             film.current?.destroy();
             film.current = null;
         };
-    }, [route]);
+    }, [route, isEn]);
 
     // cartão: apaga-se, espera pela fotografia já descodificada e só depois aparece
     useEffect(() => {
@@ -125,7 +126,7 @@ export default function SatelliteRoute({
 
     const now = shown.index >= 0 ? route.places[shown.index] : null;
     const days = now
-        ? `${isEn ? (now.days.length > 1 ? 'Days' : 'Day') : now.days.length > 1 ? 'Dias' : 'Dia'} ${now.days.join(isEn ? ' and ' : ' e ')}`
+        ? `${isEn ? (now.days.length > 1 ? 'Days' : 'Day') : now.days.length > 1 ? 'Dias' : 'Dia'} ${now.days.length > 2 ? `${now.days[0]} ${isEn ? 'to' : 'a'} ${now.days[now.days.length - 1]}` : now.days.join(isEn ? ' and ' : ' e ')}`
         : '';
     const mainLabel = {
         playing: isEn ? 'Pause' : 'Pausar',
@@ -153,7 +154,7 @@ export default function SatelliteRoute({
                     {now && (
                         <div>
                             <p>{days}</p>
-                            <h3>{now.name}</h3>
+                            <h3>{(isEn && now.nameEn) || now.name}</h3>
                             <p>{isEn ? now.captionEn : now.caption}</p>
                         </div>
                     )}
@@ -172,7 +173,7 @@ export default function SatelliteRoute({
                     {route.places.map((p, i) => (
                         <li key={p.photo}>
                             <button type="button" disabled={!ready} aria-current={i === place ? 'true' : undefined} data-visited={i <= visited || undefined} onClick={() => goTo(i)}>
-                                {p.name}
+                                {(isEn && p.nameEn) || p.name}
                             </button>
                         </li>
                     ))}
