@@ -1,11 +1,13 @@
 "use client";
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { InkReveal, MaskText, ParallaxMedia, Reveal } from './primitives';
 import { EASE_CINE, EASE_OUT } from './motion';
+import SatelliteRoute, { SatelliteCredits } from './satellite/SatelliteRoute';
+import { findSatelliteRoute } from './satellite/routes';
 import type { CinemaStage } from './types';
 
 type Place = { title: string; x: number; y: number; at: number };
@@ -97,6 +99,54 @@ export default function RouteSection({
     const d = useMemo(() => smoothPath(places), [places]);
     const first = places[0];
     const last = places[places.length - 1];
+    const satellite = useMemo(() => findSatelliteRoute(places.map((p) => shortName(p.title))), [places]);
+    const [satelliteFailed, setSatelliteFailed] = useState(false);
+
+    const copy = (
+        <div className="pg-route-copy">
+            {statement && (
+                <InkReveal className="pg-route-lead">
+                    <p>{statement}</p>
+                </InkReveal>
+            )}
+            <InkReveal className="pg-route-mission" delay={0.25}>
+                <p>{mission}</p>
+            </InkReveal>
+            {supportLink && (
+                <Reveal delay={0.4}>
+                    <Link href={supportLink.href} className="pg-route-link">
+                        {supportLink.label} <ArrowUpRight size={16} aria-hidden />
+                    </Link>
+                </Reveal>
+            )}
+        </div>
+    );
+
+    // Percursos com mapa por satélite preparado; os outros mantêm o desenho simples.
+    if (satellite && !satelliteFailed) {
+        return (
+            <section id="overview" className="pg-route pg-night has-satellite relative isolate" aria-labelledby="pg-route-heading">
+                <SatelliteRoute
+                    route={satellite}
+                    isEn={isEn}
+                    onFail={() => setSatelliteFailed(true)}
+                    heading={
+                        <>
+                            <p className="pg-meta text-[var(--pg-on-night-muted)]">{isEn ? 'The journey' : 'O caminho'}</p>
+                            <h2 id="pg-route-heading" className="pg-sat-title">
+                                <span className="pg-display block">{isEn ? 'More than a journey,' : 'Mais do que uma viagem,'}</span>
+                                <span className="pg-script">{isEn ? 'a mission.' : 'uma missão.'}</span>
+                            </h2>
+                        </>
+                    }
+                />
+                <div className="pg-wrap pg-sat-copy">
+                    {copy}
+                    <SatelliteCredits route={satellite} isEn={isEn} />
+                </div>
+            </section>
+        );
+    }
 
     return (
         <section id="overview" className="pg-route pg-night relative isolate" aria-labelledby="pg-route-heading">
@@ -127,23 +177,7 @@ export default function RouteSection({
                     </h2>
                 </div>
 
-                <div className="pg-route-copy">
-                    {statement && (
-                        <InkReveal className="pg-route-lead">
-                            <p>{statement}</p>
-                        </InkReveal>
-                    )}
-                    <InkReveal className="pg-route-mission" delay={0.25}>
-                        <p>{mission}</p>
-                    </InkReveal>
-                    {supportLink && (
-                        <Reveal delay={0.4}>
-                            <Link href={supportLink.href} className="pg-route-link">
-                                {supportLink.label} <ArrowUpRight size={16} aria-hidden />
-                            </Link>
-                        </Reveal>
-                    )}
-                </div>
+                {copy}
             </div>
 
             {places.length > 1 && (

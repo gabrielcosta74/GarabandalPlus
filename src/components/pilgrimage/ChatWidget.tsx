@@ -669,7 +669,7 @@ export default function ChatWidget({
         // The FAB sits above the sticky booking bar, whose height it reads from the
         // --sticky-bar-h variable the bar publishes. Pages without a bar (the
         // registration form) resolve to 0px and the FAB drops to a normal offset.
-        <div className={`fixed right-4 bottom-[calc(var(--sticky-bar-h,0px)+1rem)] lg:bottom-8 lg:right-10 z-[2147483647] flex flex-col items-end pointer-events-none ${isForm ? 'registration-chat' : ''}`}>
+        <div className={`yields-to-cookies fixed right-4 bottom-[calc(var(--sticky-bar-h,0px)+1rem)] lg:bottom-8 lg:right-10 z-[2147483647] flex flex-col items-end pointer-events-none ${isForm ? 'registration-chat' : ''}`}>
             <AnimatePresence>
                 {isOpen && (
                     <motion.div

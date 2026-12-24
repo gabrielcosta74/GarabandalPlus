@@ -42,12 +42,13 @@ const BLOCKED_SEGMENTS = new Set([
   'membership', 'donations', 'member', 'account', 'encomendas', 'eliminar-conta',
   'cancelar-subscricao', 'acesso-antecipado', 'dados-check-in', 'convite', 'preview',
   'privacidade', 'termos', 'cookies',
+  // Peregrinações (lista, página, inscrição): o pop-up tapava o mapa do caminho.
+  'peregrinacoes', 'pilgrimages',
 ]);
 const LOCALE_PREFIX = /^\/(en|es|fr|it)(?=\/|$)/;
 
 function isBlockedPath(pathname: string | null) {
   if (!pathname) return true;
-  if (/^\/(?:peregrinacoes\/(?:inscricao\/|[^/]+\/inscrever)|en\/pilgrimages\/(?:registration\/|[^/]+\/register))/.test(pathname)) return true;
   const segment = pathname.replace(LOCALE_PREFIX, '').split('/')[1] ?? '';
   return BLOCKED_SEGMENTS.has(segment);
 }
