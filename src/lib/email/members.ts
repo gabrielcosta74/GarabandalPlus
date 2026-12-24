@@ -1,238 +1,485 @@
 /** Família: membros (boas-vindas, quota, diploma, convites). */
-import { Button, Card, Feature, Header, InfoRow, Layout, MediaRow, NotePanel, Quote, Section, Text, TitledList, contactMail, contactWa } from './ui';
+import { Button, Card, Header, HeadingSmall, Highlight, InfoRow, Layout, List, MemberCard, NotePanel, Note, Quote, Section, Steps, Text, Ticket, TitledList, contactMail, contactWa, escapeHtml } from './ui';
 import { renderShowroomMemberReceipt } from './member-receipt';
 import { APP_URL } from '../config';
+import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
+import { emailPhoto, type EmailPhotoName } from './photos';
 import type { EmailLocale, MemberReceiptInput, MemberDiplomaInput, QuotaReminderInput, MarketingTemplateKey, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
-import { COLORS, formatDate, BENEFIT_IMG, benefitChecklist, emailNotePanel, emailSteps, emailFeatureBlock, supportSentence, marketingUrl } from './helpers';
+import { COLORS, formatDate, marketingUrl } from './helpers';
 
-const membershipWelcomeContent = (locale: EmailLocale) => {
-  const intro = locale === 'en'
-    ? [
-        '{{greeting}},',
-        'At some point your heart drew close to Garabandal — perhaps through a pilgrimage, a prayer request, a donation, or simply through Our Lady\'s message. We believe it was not by chance.',
-        'Today we would like to invite you to take one step further: to <strong>become a member of the Garabandal Apostolate</strong> — to belong, continuously, to a family that prays and works in the service of this message. Here is some of what awaits you:',
-      ]
-    : [
-        '{{greeting}},',
-        'Em algum momento o seu coração aproximou-se de Garabandal — talvez por uma peregrinação, um pedido de oração, um donativo, ou simplesmente pela mensagem de Nossa Senhora. Acreditamos que não foi por acaso.',
-        'Hoje queremos convidar você a dar um passo a mais: <strong>tornar-se membro do Apostolado de Garabandal</strong> — fazer parte, de forma contínua, de uma família que reza e trabalha ao serviço desta mensagem. Veja um pouco do que espera por você:',
-      ];
+/* ------------------------------ Dados da pessoa ------------------------------ */
 
-  const cards = locale === 'en'
-    ? Feature({ image: BENEFIT_IMG.archive, title: 'Access to the Private Documentation', desc: 'Our most precious treasure: reserved access to the private Garabandal archive — documents, testimonies and historical records not shared publicly.' })
-      + MediaRow({ image: BENEFIT_IMG.videos, title: 'Exclusive Videos', body: 'Unlimited access to video content, documentaries and in-depth study materials on the Apparitions and Marian spirituality.' })
-      + MediaRow({ image: BENEFIT_IMG.books, title: '5% off Books', body: 'A permanent direct discount across the entire official bookstore, to deepen your faith.' })
-    : Feature({ image: BENEFIT_IMG.archive, title: 'Acesso à Documentação Privada', desc: 'O nosso tesouro mais precioso: acesso reservado ao arquivo privado de Garabandal — documentos, testemunhos e registros históricos que não são compartilhados publicamente.' })
-      + MediaRow({ image: BENEFIT_IMG.videos, title: 'Vídeos Exclusivos', body: 'Acesso ilimitado a vídeos, documentários e materiais de estudo aprofundado sobre as Aparições e a espiritualidade mariana.' })
-      + MediaRow({ image: BENEFIT_IMG.books, title: '5% nos Livros', body: 'Desconto direto permanente em toda a livraria oficial, para aprofundar a sua fé.' });
+const fullName = (name?: string | null) => escapeHtml((name || '').trim());
+const firstNameOf = (name?: string | null) => escapeHtml((name || '').trim().split(/\s+/)[0] || '');
 
-  const checklist = locale === 'en'
-    ? benefitChecklist('And also, as a member:', [
-        '<strong>€50 discount</strong> on the annual pilgrimages',
-        '<strong>Altar of Intentions</strong> — your prayers taken to the sacred site of the Apparitions',
-        '<strong>Annual Masses</strong> celebrated for the intentions of members',
-        '<strong>Community life</strong> — voting rights and a voice in decisions',
-        '5% off the annual conferences and events',
-      ])
-    : benefitChecklist('E ainda, como membro:', [
-        '<strong>Desconto de 50€</strong> nas peregrinações anuais',
-        '<strong>Altar de Intenções</strong> — as suas orações levadas ao local sagrado das Aparições',
-        '<strong>Missas anuais</strong> celebradas pelas intenções dos membros',
-        '<strong>Vida associativa</strong> — direito a voto e voz nas decisões',
-        '5% nas conferências e eventos anuais',
-      ]);
-
-  const offer = locale === 'en'
-    ? NotePanel('Belong to this mission the whole year', 'Annual membership is just €25/year')
-    : NotePanel('Faça parte desta missão o ano inteiro', 'Anuidade de apenas 25€/ano');
-
-  const quote = locale === 'en'
-    ? Quote('You must pray much, pray with faith and fervour.', 'Message of Garabandal')
-    : Quote('É preciso rezar muito, rezar com fé e fervor.', 'Mensagem de Garabandal');
-
-  return `${intro.map((p) => Text(p)).join('')}${cards}${checklist}${offer}${quote}`;
+const hello = (name: string | null | undefined, locale: EmailLocale) => {
+  const first = firstNameOf(name);
+  if (locale === 'en') return Text(first ? `Hello ${first},` : 'Hello, friend,');
+  return Text(first ? `Olá ${first},` : 'Olá, amigo(a),');
 };
 
-const membershipRenewalContent = (locale: EmailLocale) => {
+/* ------------------------------- Peças locais ------------------------------- */
+
+const FONT = `font-family:${EMAIL_FONT_STACK};`;
+const table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+
+/** O diploma em anexo, resumido: contorno fino, nome, número e data. */
+const Certificate = ({ name, number, date, locale }: { name: string; number: string; date: string; locale: EmailLocale }) => {
   const isEn = locale === 'en';
-  // Audiência = quota já expirada (segmento 'expired-members'). Tom: porta aberta,
-  // zero culpa, zero contagem decrescente.
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'Your membership has expired — and we want you to know that nothing was lost: your place in this mission is still yours, and you remain in our prayers.',
-        'Whenever you wish to return, renewing takes less than a minute and everything becomes active again right away:',
-      ]
-    : [
-        '{{greeting}},',
-        'Sua anuidade de membro venceu — e queremos que saiba que nada se perdeu: seu lugar nesta missão continua guardado, e você continua presente nas nossas orações.',
-        'Quando desejar voltar, renovar leva menos de um minuto e tudo volta a ficar ativo no mesmo instante:',
-      ];
-  const checklist = isEn
-    ? benefitChecklist('By renewing, you regain:', [
-        'The <strong>live Holy Mass</strong> from Garabandal',
-        '<strong>Novenas</strong> and candles lit for your intentions',
-        'Exclusive content and the spiritual Academy',
-        'The certainty that your support sustains this mission',
-      ])
-    : benefitChecklist('Ao renovar, você volta a ter:', [
-        'A <strong>Santa Missa ao vivo</strong> desde Garabandal',
-        '<strong>Novenas</strong> e velas acesas pelas suas intenções',
-        'Conteúdos exclusivos e a Academia espiritual',
-        'A certeza de que seu apoio sustenta esta missão',
-      ]);
-  const closing = isEn
-    ? 'And if this is not the right moment, be at peace: you remain part of this spiritual family, and we will be here when the time comes.'
-    : 'E se este não for o momento certo, fique em paz: você continua fazendo parte desta família espiritual, e estaremos aqui quando for a hora.';
-  return `${intro.map((p) => Text(p)).join('')}${checklist}${Text(closing)}`;
+  const fact = (label: string, value: string) => value ? `
+    <td width="50%" valign="top" style="width:50%;padding:0 12px 0 0;">
+      <p style="margin:0;${FONT}font-size:13px;line-height:18px;color:${T.muted};">${label}</p>
+      <p class="ink" style="margin:2px 0 0;${FONT}font-size:16px;line-height:23px;font-weight:600;color:${T.ink};">${value}</p>
+    </td>` : '';
+  return `
+<table ${table} style="margin:24px 0;border-collapse:separate;">
+  <tr><td style="border:2px solid ${T.brand};border-radius:18px;padding:30px 26px 28px;">
+    <p style="margin:0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${isEn ? 'The Garabandal Apostolate welcomes as a member' : 'O Apostolado de Garabandal acolhe como membro'}</p>
+    <p class="ink" style="margin:10px 0 26px;${FONT}font-size:30px;line-height:37px;font-weight:600;letter-spacing:-0.8px;color:${T.ink};">${name}</p>
+    <table ${table}><tr>${fact(isEn ? 'Member No.' : 'Nº de membro', number)}${fact(isEn ? 'Issued on' : 'Emitido em', date)}</tr></table>
+  </td></tr>
+</table>`;
 };
 
-const leadToMemberFollowupContent = (locale: EmailLocale) => {
+/** Folha com pautas: a intenção que a pessoa traz no coração. */
+const IntentionSheet = (title: string, lines: string[]) => `
+<table ${table} style="margin:24px 0;border-collapse:separate;">
+  <tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:24px 24px 28px;">
+    <p class="ink" style="margin:0 0 8px;${FONT}font-size:20px;line-height:27px;font-weight:600;letter-spacing:-0.35px;color:${T.ink};">${title}</p>
+    <table ${table}>${lines.map((line) => `<tr><td style="padding:14px 0 10px;border-bottom:1px solid #cbd3e1;${FONT}font-size:17px;line-height:25px;color:${T.inkSoft};">${line}</td></tr>`).join('')}</table>
+  </td></tr>
+</table>`;
+
+/** O mesmo saldo para as duas pessoas, lado a lado. */
+const GiftPair = (left: string, right: string) => {
+  const cell = (label: string, pad: string) => `
+    <td width="50%" valign="top" style="width:50%;padding:${pad};">
+      <table ${table} style="border-collapse:separate;"><tr><td bgcolor="${T.paper}" style="background:${T.paper};border-radius:16px;padding:20px;">
+        <p class="ink" style="margin:0;${FONT}font-size:28px;line-height:35px;font-weight:600;letter-spacing:-0.7px;color:${T.ink};">{{referral_reward}}</p>
+        <p style="margin:4px 0 0;${FONT}font-size:15px;line-height:22px;color:${T.muted};">${label}</p>
+      </td></tr></table>
+    </td>`;
+  return `<table ${table} style="margin:24px 0;"><tr>${cell(left, '0 6px 0 0')}${cell(right, '0 0 0 6px')}</tr></table>`;
+};
+
+/** O link pessoal de convite, à vista. Só quando o envio traz mesmo o código da pessoa. */
+const inviteLink = (payload: { referralCode?: string | null; referralUrl?: string | null }) =>
+  payload.referralCode && payload.referralUrl ? escapeHtml(payload.referralUrl.replace(/^https?:\/\//, '')).replace(/\//g, '/<wbr>') : '';
+
+const InvitePanel = (payload: Parameters<typeof inviteLink>[0], locale: EmailLocale) => {
+  const link = inviteLink(payload);
+  return link ? NotePanel(
+    locale === 'en' ? 'Your personal invitation' : 'Seu convite pessoal',
+    `<span style="overflow-wrap:break-word;">${link}</span>`,
+  ) : '';
+};
+
+/* ---------------------------- Emails de marketing ---------------------------- */
+
+type Compose = NonNullable<MarketingTemplateDefinition['customHtml']>;
+type ComposeContext = Parameters<Compose>[0];
+
+/** Título com a fotografia própria do email por cima, e o corpo por baixo. */
+const page = ({ title, locale }: ComposeContext, photo: EmailPhotoName | null, children: string, subtitle?: string) => {
+  const image = photo ? emailPhoto(photo, locale) : null;
+  return Header({ title, subtitle, ...(image ? { image: image.src, imageAlt: image.alt } : {}) }) + Section({ children });
+};
+
+const hero = (photo: EmailPhotoName): MarketingTemplateDefinition['hero'] => (locale) => emailPhoto(photo, locale);
+
+const yearlyFee = (locale: EmailLocale, text?: string) => Highlight({
+  value: locale === 'en' ? '€25 a year' : '25€ por ano',
+  text: text ?? (locale === 'en' ? 'Annual membership, with immediate digital access.' : 'Anuidade de membro, com acesso digital imediato.'),
+});
+
+/** Boas-vindas: a pintura de Nossa Senhora, o cartão com o nome e o que há na área. */
+const memberWelcome: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
   const isEn = locale === 'en';
-  const intro = isEn
-    ? [
-        '{{greeting}},',
-        'A few days ago we invited you to join the Apostolate. Perhaps the timing was not right — we understand.',
-        'But let me ask just this: <strong>think of one intention</strong> you carry in your heart — a sick loved one, a hard decision, a grace you await. As a member, that intention is taken to the <strong>candles lit in Garabandal</strong> and to our community\'s <strong>novenas</strong>. You do not walk alone.',
-      ]
-    : [
-        '{{greeting}},',
-        'Há poucos dias convidamos você a fazer parte do Apostolado. Talvez o momento não tenha sido o certo — a gente entende.',
-        'Mas deixe eu pedir só isto: <strong>pense numa intenção</strong> que você traz no coração — um familiar doente, uma decisão difícil, uma graça que espera. Como membro, essa intenção passa a ser levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha sozinho.',
-      ];
-  const offer = isEn
-    ? NotePanel('Belong to this mission the whole year', 'Annual membership is just €25/year')
-    : NotePanel('Faça parte desta missão o ano inteiro', 'Anuidade de apenas 25€/ano');
-  const closing = isEn
-    ? 'Whatever you decide, you remain in our prayers.'
-    : 'Seja qual for a sua decisão, você fica na nossa oração.';
-  return `${intro.map((p) => Text(p)).join('')}${offer}${Text(closing)}`;
+  const name = fullName(payload.name);
+  return page(ctx, 'nossa-senhora', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'It is a joy to welcome you. From today, you are part of a community united in prayer and in the message of Our Lady.'
+      : 'É uma alegria acolher você. A partir de hoje, você faz parte de uma comunidade unida pela oração e pela mensagem de Nossa Senhora.'),
+    name ? MemberCard({ name, facts: [], locale }) : '',
+    HeadingSmall(isEn ? 'Your place of prayer is ready' : 'Seu lugar de oração está pronto'),
+    TitledList(isEn ? [
+      { title: 'Join the Holy Mass', body: 'Streamed live from the church of Garabandal.' },
+      { title: 'Offer your intentions', body: 'With candles and novenas, together with the community.' },
+      { title: 'Deepen your faith', body: 'Exclusive content for members.' },
+    ] : [
+      { title: 'Acompanhe a Santa Missa', body: 'Transmitida ao vivo da igreja de Garabandal.' },
+      { title: 'Entregue suas intenções', body: 'Com velas e novenas, junto com a comunidade.' },
+      { title: 'Aprofunde sua fé', body: 'Conteúdos exclusivos para membros.' },
+    ]),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Text(isEn ? 'May Our Lady of Garabandal accompany you on this path.' : 'Que Nossa Senhora de Garabandal acompanhe você neste caminho.'),
+  ].join(''));
 };
 
-const memberInvitationContent = (locale: EmailLocale, variant: 'donor' | 'general') => {
+/**
+ * Renovação: público = quota já expirada (segmento 'expired-members'). Tom de porta
+ * aberta, sem culpa nem contagem decrescente. O cartão não leva validade: não a recebemos.
+ */
+const membershipRenewal: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
   const isEn = locale === 'en';
-  const intro = variant === 'donor'
-    ? (isEn
-      ? 'You have already supported the Apostolate with generosity. Today we would like to invite you to take a deeper and more stable step: becoming a member of this living mission.'
-      : 'Você já apoiou o Apostolado com generosidade. Hoje queremos convidar você a dar um passo mais profundo e estável: tornar-se membro desta missão viva.')
-    : (isEn
-      ? 'We would like to invite you to become a member of the Garabandal Apostolate: not only to support once, but to belong continuously to this mission.'
-      : 'Queremos convidar você a tornar-se membro do Apostolado de Garabandal: não apenas apoiar uma vez, mas fazer parte continuamente desta missão.');
-
-  return isEn
-    ? `${Text('{{greeting}},')}${Text(intro)}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Belong to the Apostolate, not only to a mailing list', desc: 'Membership opens a real spiritual area: private documentation, exclusive videos, prayer resources, intentions, discounts and a more direct participation in the life of the Apostolate.' })}
-      ${benefitChecklist('What you receive as a member', ['Access to the private Garabandal documentation archive', 'Exclusive videos, documentaries and formation content', 'Altar of Intentions and annual Masses for members', '€50 discount on annual pilgrimages', '5% off books, conferences and Apostolate events', 'Community life with voice and voting rights'])}
-      ${emailNotePanel('Annual membership: €25/year', 'This is a small annual commitment with immediate digital access. It sustains content production, pilgrim support, the headquarters and the spiritual life offered through the member area.')}
-      ${Text(supportSentence(locale))}`
-    : `${Text('{{greeting}},')}${Text(intro)}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Pertencer ao Apostolado, não apenas receber emails', desc: 'A adesão abre uma área espiritual real: documentação privada, vídeos exclusivos, recursos de oração, intenções, descontos e uma participação mais próxima na vida do Apostolado.' })}
-      ${benefitChecklist('O que você recebe como membro', ['Acesso ao arquivo privado de documentação de Garabandal', 'Vídeos exclusivos, documentários e conteúdos de formação', 'Altar de Intenções e Missas anuais pelos membros', 'Desconto de 50€ nas peregrinações anuais', '5% nos livros, conferências e eventos do Apostolado', 'Vida comunitária com voz e direito de voto'])}
-      ${emailNotePanel('Anuidade: 25€/ano', 'É um compromisso anual simples, com acesso digital imediato. Ele sustenta a produção de conteúdos, o apoio aos peregrinos, a sede e a vida espiritual oferecida na área de membro.')}
-      ${Text(supportSentence(locale))}`;
+  const name = fullName(payload.name);
+  return page(ctx, 'aldeia-por-do-sol', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'Your membership has expired, but nothing was lost. Your place in this mission is still yours, and you remain in our prayers.'
+      : 'Sua anuidade de membro venceu, mas nada se perdeu. Seu lugar nesta missão continua guardado, e você continua nas nossas orações.'),
+    name ? MemberCard({ name, facts: [], locale }) : '',
+    Text(isEn
+      ? 'Renewing takes less than a minute, and everything becomes active again right away.'
+      : 'Renovar leva menos de um minuto, e tudo volta a ficar ativo no mesmo instante.'),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    List(isEn ? 'What you regain' : 'O que você volta a ter', isEn ? [
+      'The live Holy Mass from Garabandal',
+      'Novenas and candles lit for your intentions',
+      'Exclusive content and the spiritual Academy',
+    ] : [
+      'A Santa Missa ao vivo de Garabandal',
+      'Novenas e velas acesas pelas suas intenções',
+      'Conteúdos exclusivos e a Academia espiritual',
+    ]),
+    Text(isEn
+      ? 'If this is not the right moment, be at peace. We will be here when the time comes.'
+      : 'Se este não for o momento certo, fique em paz. Estaremos aqui quando for a hora.'),
+  ].join(''));
 };
 
-const referralContent = (locale: EmailLocale, variant: 'member' | 'general' | 'share') => {
+/** Primeiro convite: uma carta curta, o que se recebe e o valor. */
+const leadToMemberWelcome: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
   const isEn = locale === 'en';
-  if (variant === 'share') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('Your personal invitation is active in the member area. Many people discover Garabandal because someone close to them shares a simple, thoughtful invitation.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Credit is only applied after a confirmed membership', desc: 'If someone becomes a member through your invitation, both of you receive {{referral_reward}} store credit. The credit can be used for books, items or donations.' })}
-        ${emailSteps('Share when it feels right', ['Open your member area.', 'Copy your invitation link.', 'Send it personally to someone who may need peace, faith or hope.'])}`
-      : `${Text('{{greeting}},')}${Text('Seu convite pessoal está ativo na área de membro. Muitas pessoas descobrem Garabandal porque alguém próximo compartilha um convite simples, com cuidado e no momento certo.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'O saldo só entra quando uma adesão é confirmada', desc: 'Se alguém se tornar membro através do seu convite, ambos recebem {{referral_reward}} de saldo na Loja. Esse saldo pode ser usado em livros, artigos ou donativos.' })}
-        ${emailSteps('Compartilhe quando fizer sentido', ['Abra sua área de membro.', 'Copie seu link de convite.', 'Envie pessoalmente a alguém que possa precisar de paz, fé ou esperança.'])}`;
-  }
-
-  return isEn
-    ? `${Text('{{greeting}},')}${Text(variant === 'member' ? 'Think of one person: a family member, a friend, someone searching for peace or going through a difficult moment.' : 'If you know someone looking for something deeper, the message of Garabandal may be exactly what that person needs to discover.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.archive, title: 'A simple link can open a real path', desc: 'You do not need to explain everything. Share your invitation with care and let the person discover the Apostolate at their own pace.' })}
-      ${emailSteps('How it works', ['Share your personal invitation link.', 'Your friend discovers the mission and may become a member.', 'When that happens, both receive {{referral_reward}} store credit as a thank-you.'])}`
-    : `${Text('{{greeting}},')}${Text(variant === 'member' ? 'Pense numa pessoa: um familiar, um amigo, alguém que procura paz ou atravessa um momento difícil.' : 'Se você conhece alguém que busca algo mais profundo, a mensagem de Garabandal pode ser exatamente o que essa pessoa precisa encontrar.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Um link simples pode abrir um caminho real', desc: 'Não precisa explicar tudo. Compartilhe seu convite com cuidado e deixe a pessoa conhecer o Apostolado no próprio ritmo.' })}
-      ${emailSteps('Como funciona', ['Compartilhe seu link pessoal de convite.', 'Seu amigo conhece a missão e pode se tornar membro.', 'Quando isso acontece, ambos recebem {{referral_reward}} de saldo na Loja como agradecimento.'])}`;
+  return page(ctx, 'grupo-capela', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'At some point your heart drew close to Garabandal. Perhaps through a pilgrimage, a prayer request, a donation, or simply through Our Lady’s message.'
+      : 'Em algum momento, seu coração se aproximou de Garabandal. Talvez por uma peregrinação, um pedido de oração, uma doação, ou simplesmente pela mensagem de Nossa Senhora.'),
+    Text(isEn
+      ? 'Today we invite you to take one more step: <strong>become a member</strong> of a family that prays and works for this message.'
+      : 'Hoje convidamos você a dar mais um passo: <strong>ser membro</strong> de uma família que reza e trabalha por esta mensagem.'),
+    HeadingSmall(isEn ? 'What awaits you' : 'O que espera por você'),
+    TitledList(isEn ? [
+      { title: 'The private archive', body: 'Documents, testimonies and historical records of Garabandal, reserved for members.' },
+      { title: 'Exclusive videos', body: 'Documentaries and formation on the Apparitions and Marian spirituality.' },
+      { title: 'Prayer for your intentions', body: 'The Altar of Intentions and annual Masses for members.' },
+      { title: 'Member discounts', body: '€50 off the annual pilgrimages, and 5% off books, conferences and events.' },
+      { title: 'A voice in the community', body: 'You take part in the General Assembly, with a vote after two years of membership fees.' },
+    ] : [
+      { title: 'O arquivo privado', body: 'Documentos, testemunhos e registros históricos de Garabandal, reservados aos membros.' },
+      { title: 'Vídeos exclusivos', body: 'Documentários e formação sobre as Aparições e a espiritualidade mariana.' },
+      { title: 'Oração pelas suas intenções', body: 'O Altar de Intenções e as Missas anuais pelos membros.' },
+      { title: 'Descontos de membro', body: '50€ nas peregrinações anuais e 5% nos livros, conferências e eventos.' },
+      { title: 'Voz na comunidade', body: 'Você participa da Assembleia Geral, com direito a voto após dois anos de anuidades.' },
+    ]),
+    yearlyFee(locale),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    isEn ? Quote('You must pray much, pray with faith and fervour.', 'Message of Garabandal')
+      : Quote('É preciso rezar muito, rezar com fé e fervor.', 'Mensagem de Garabandal'),
+  ].join(''));
 };
 
-const referralRewardContent = (locale: EmailLocale, variant: 'inviter' | 'invitee') => {
+/** Segundo convite: só a intenção da pessoa. */
+const leadToMemberFollowup: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
   const isEn = locale === 'en';
-
-  if (variant === 'inviter') {
-    return isEn
-      ? `${Text('{{greeting}},')}${Text('<strong>{{invitee_name}}</strong> has become a member through your invitation. Thank you: your personal share helped someone take a real step into the Apostolate.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: '{{referral_reward}} has been added to your store credit', desc: 'The credit is available in your member area and can be used for official books, items or donations. {{invitee_name}} also received the same credit as a welcome gift.' })}
-        ${emailSteps('Keep the invitation alive', ['Open your member area and check your credit.', 'Copy your personal invitation link again.', 'Share it with one person who may need peace, faith or hope.'])}`
-      : `${Text('{{greeting}},')}${Text('<strong>{{invitee_name}}</strong> se tornou membro através do seu convite. Obrigado: sua indicação pessoal ajudou alguém a dar um passo real dentro do Apostolado.')}
-        ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: '{{referral_reward}} foram adicionados ao seu saldo da Loja', desc: 'O saldo está disponível na sua área de membro e pode ser usado em livros oficiais, artigos ou donativos. {{invitee_name}} também recebeu o mesmo saldo como presente de boas-vindas.' })}
-        ${emailSteps('Mantenha o convite vivo', ['Abra sua área de membro e veja o saldo.', 'Copie novamente seu link pessoal de convite.', 'Compartilhe com uma pessoa que possa precisar de paz, fé ou esperança.'])}`;
-  }
-
-  return isEn
-    ? `${Text('{{greeting}},')}${Text('You became a member through the invitation of <strong>{{inviter_name}}</strong>. As a welcome thank-you, <strong>{{referral_reward}}</strong> has been added to your store credit.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Your credit is ready in the member area', desc: 'You can use it for official books, items or donations. Your own invitation link is also ready, so you can invite someone else when the time feels right.' })}
-      ${emailSteps('What you can do now', ['Open your member area and check your credit.', 'Use the credit in the Online Store when you wish.', 'Share your own invitation with someone who may benefit from the mission.'])}`
-    : `${Text('{{greeting}},')}${Text('Você se tornou membro através do convite de <strong>{{inviter_name}}</strong>. Como gesto de boas-vindas, <strong>{{referral_reward}}</strong> foram adicionados ao seu saldo da Loja.')}
-      ${emailFeatureBlock({ image: BENEFIT_IMG.association, title: 'Seu saldo está pronto na área de membro', desc: 'Você pode usá-lo em livros oficiais, artigos ou donativos. Seu próprio link de convite também já está pronto, para compartilhar com alguém quando fizer sentido.' })}
-      ${emailSteps('O que você pode fazer agora', ['Abrir a área de membro e ver o saldo.', 'Usar o saldo na Loja Online quando desejar.', 'Compartilhar seu próprio convite com alguém que possa se beneficiar da missão.'])}`;
+  const first = firstNameOf(payload.name);
+  return page(ctx, 'rosario-murillo', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'Before anything else, pause for a moment. Who, or what, would you like to pray for today?'
+      : 'Antes de tudo, pare um instante. Por quem, ou pelo quê, você gostaria de rezar hoje?'),
+    isEn
+      ? IntentionSheet(first ? `${first}’s intention` : 'Your intention', ['For a sick loved one', 'For a hard decision', 'For a grace I await'])
+      : IntentionSheet(first ? `A intenção de ${first}` : 'A sua intenção', ['Por um familiar doente', 'Por uma decisão difícil', 'Por uma graça que espero']),
+    Text(isEn
+      ? 'As a member, your intention is taken to the <strong>candles lit in Garabandal</strong> and to our community’s <strong>novenas</strong>. You do not walk alone.'
+      : 'Como membro, sua intenção é levada às <strong>velas acesas em Garabandal</strong> e às <strong>novenas</strong> da nossa comunidade. Você não caminha só.'),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn
+      ? 'Annual membership is €25. Whatever you decide, you remain in our prayers.'
+      : 'A anuidade é de 25€. Seja qual for a sua decisão, você fica na nossa oração.'),
+  ].join(''));
 };
+
+/** Doador: do gesto que já fez para uma ligação durante o ano. */
+const donorToMember: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  return page(ctx, 'grupo-pinheiros', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'You have already supported the Apostolate with generosity. Thank you. Today we invite you to stay close to this mission all year round, as a member.'
+      : 'Você já apoiou o Apostolado com generosidade. Obrigado. Hoje convidamos você a ficar perto desta missão o ano inteiro, como membro.'),
+    yearlyFee(locale, isEn
+      ? 'It sustains our content, the support given to pilgrims, the headquarters and the spiritual life of the member area.'
+      : 'Sustenta os conteúdos, o apoio aos peregrinos, a sede e a vida espiritual da área de membro.'),
+    List(isEn ? 'And you also receive' : 'E você também recebe', isEn ? [
+      'Access to the private Garabandal archive',
+      'Exclusive videos and formation',
+      'The Altar of Intentions and annual Masses for members',
+      '€50 off the annual pilgrimages',
+      '5% off books, conferences and events',
+    ] : [
+      'Acesso ao arquivo privado de Garabandal',
+      'Vídeos exclusivos e formação',
+      'Altar de Intenções e Missas anuais pelos membros',
+      '50€ de desconto nas peregrinações anuais',
+      '5% nos livros, conferências e eventos',
+    ]),
+    Button({ label: ctaLabel, url: ctaUrl }),
+  ].join(''));
+};
+
+/** Convite em nome da pessoa, como um bilhete. */
+const memberInvitation: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  const name = fullName(payload.name);
+  return page(ctx, 'grupo-burgos', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'We would like to have you with us. Not only to support once, but to belong to this mission throughout the year.'
+      : 'Queremos ter você conosco. Não apenas para apoiar uma vez, mas para fazer parte desta missão o ano inteiro.'),
+    Ticket({
+      title: name ? (isEn ? `Invitation for ${name}` : `Convite para ${name}`) : (isEn ? 'Your invitation' : 'O seu convite'),
+      route: [isEn ? 'Member of the Garabandal Apostolate' : 'Membro do Apostolado de Garabandal'],
+      facts: isEn
+        ? [{ label: 'Annual membership', value: '€25' }, { label: 'Digital access', value: 'Immediate' }]
+        : [{ label: 'Anuidade', value: '25€' }, { label: 'Acesso digital', value: 'Imediato' }],
+    }),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    HeadingSmall(isEn ? 'As a member' : 'Como membro'),
+    TitledList(isEn ? [
+      { title: 'You learn', body: 'Private archive, exclusive videos and documentaries.' },
+      { title: 'You pray with us', body: 'Altar of Intentions and annual Masses for members.' },
+      { title: 'You take part', body: '€50 off the annual pilgrimages, 5% off books and events, and a voice in the community.' },
+    ] : [
+      { title: 'Você conhece', body: 'Arquivo privado, vídeos exclusivos e documentários.' },
+      { title: 'Você reza conosco', body: 'Altar de Intenções e Missas anuais pelos membros.' },
+      { title: 'Você participa', body: '50€ nas peregrinações anuais, 5% nos livros e eventos, e voz na comunidade.' },
+    ]),
+  ].join(''));
+};
+
+/** Lista de espera: o que já pode começar enquanto a viagem não chega. */
+const waitlistMemberInvitation: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  const pilgrimage = fullName(payload.pilgrimageName);
+  return page(ctx, 'aldeia-nevoeiro', [
+    hello(payload.name, locale),
+    Text(pilgrimage
+      ? (isEn ? `You are on the waiting list for <strong>${pilgrimage}</strong>. That already shows a desire to draw closer to Garabandal.`
+        : `Você está na lista de espera para <strong>${pilgrimage}</strong>. Isso já mostra o desejo de se aproximar de Garabandal.`)
+      : (isEn ? 'Being on the waiting list already shows a desire to draw closer to Garabandal.'
+        : 'Estar na lista de espera já mostra o desejo de se aproximar de Garabandal.')),
+    Text(isEn ? 'The journey can wait. Prayer can begin today.' : 'A viagem pode esperar. A oração pode começar hoje.'),
+    Steps(isEn ? 'While you wait, as a member' : 'Enquanto espera, como membro', isEn ? [
+      'Follow the Holy Mass streamed from Garabandal.',
+      'Pray the novenas and light candles for your intentions.',
+      'Get to know the message through exclusive content.',
+    ] : [
+      'Acompanhe a Santa Missa transmitida de Garabandal.',
+      'Reze as novenas e acenda velas pelas suas intenções.',
+      'Conheça a mensagem com conteúdos exclusivos.',
+    ]),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn ? 'Membership is a separate choice and does not change your place on the waiting list.' : 'Ser membro é uma escolha à parte e não altera seu lugar na lista de espera.'),
+  ].join(''));
+};
+
+/** Convite a um amigo, 1: pensar numa pessoa concreta. */
+const memberReferral: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  return page(ctx, 'meninas', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'A family member, a friend, someone searching for peace or going through a hard time. Often we already know who it is.'
+      : 'Um familiar, um amigo, alguém que busca paz ou atravessa um momento difícil. Muitas vezes já sabemos quem é.'),
+    Text(isEn
+      ? 'You do not need to explain everything. Send your invitation with care, and let that person discover Garabandal at their own pace.'
+      : 'Não precisa explicar tudo. Envie seu convite com carinho e deixe essa pessoa conhecer Garabandal no próprio ritmo.'),
+    InvitePanel(payload, locale),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn
+      ? 'If that person becomes a member through your invitation, you both receive {{referral_reward}} in store credit as a thank-you.'
+      : 'Se essa pessoa se tornar membro pelo seu convite, vocês dois recebem {{referral_reward}} de saldo na Loja, como agradecimento.'),
+  ].join(''));
+};
+
+/** Convite a um amigo, 2: o presente para os dois. */
+const referralGift: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  return page(ctx, 'grupo-pinheiros-brasil', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'If you know someone searching for something deeper, invite them. When they become a member, there is a gift for each of you.'
+      : 'Se você conhece alguém que busca algo mais profundo, faça o convite. Quando essa pessoa se tornar membro, há um presente para cada um.'),
+    isEn ? GiftPair('for you', 'for your friend') : GiftPair('para você', 'para seu amigo'),
+    Steps(isEn ? 'How it works' : 'Como funciona', isEn ? [
+      'Share your personal invitation link.',
+      'Your friend gets to know the mission and may become a member.',
+      'Once the membership is confirmed, you both receive the store credit.',
+    ] : [
+      'Compartilhe seu link pessoal de convite.',
+      'Seu amigo conhece a missão e pode se tornar membro.',
+      'Com a adesão confirmada, vocês dois recebem o saldo na Loja.',
+    ]),
+    InvitePanel(payload, locale),
+    Button({ label: ctaLabel, url: ctaUrl }),
+  ].join(''));
+};
+
+/** Convite a um amigo, 3: uma mensagem pronta para copiar. */
+const shareMission: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  const link = inviteLink(payload);
+  const message = isEn
+    ? `I thought of you. I am a member of the Garabandal Apostolate and I would like you to get to know this mission.${link ? ` Here is my invitation: <span style="overflow-wrap:break-word;">${link}</span>` : ''}`
+    : `Lembrei de você. Sou membro do Apostolado de Garabandal e gostaria que você conhecesse esta missão.${link ? ` Aqui está o meu convite: <span style="overflow-wrap:break-word;">${link}</span>` : ''}`;
+  return page(ctx, 'irmas-pinheiros', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? 'Many people discover Garabandal through someone close to them. If you do not know what to say, you can start like this:'
+      : 'Muitas pessoas descobrem Garabandal por alguém próximo. Se não souber o que dizer, pode começar assim:'),
+    NotePanel(isEn ? 'A message to copy' : 'Uma mensagem para copiar', message),
+    Text(link
+      ? (isEn ? 'Send it to one person, when the moment feels right.' : 'Envie a uma pessoa, quando sentir que é o momento certo.')
+      : (isEn ? 'Add your invitation link, which is in your member area, and send it when the moment feels right.' : 'Junte seu link de convite, que está na área de membro, e envie quando sentir que é o momento certo.')),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn
+      ? 'When someone becomes a member through your invitation, you both receive {{referral_reward}} in store credit, for books, items or donations. The credit is added once the membership is confirmed.'
+      : 'Quando alguém se torna membro pelo seu convite, vocês dois recebem {{referral_reward}} de saldo na Loja, para livros, artigos ou doações. O saldo entra depois da adesão confirmada.'),
+  ].join(''));
+};
+
+/** Alguém aderiu: quem foi e quanto entrou no saldo. */
+const referralRewardInviter: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  const invitee = fullName(payload.inviteeName) || (isEn ? 'your friend' : 'a pessoa convidada');
+  return page(ctx, 'novenas-restout', [
+    hello(payload.name, locale),
+    Text(isEn
+      ? `Thanks to you, <strong>${invitee}</strong> is now a member of the Apostolate. Thank you for helping this mission grow.`
+      : `Graças a você, <strong>${invitee}</strong> agora é membro do Apostolado. Obrigado por ajudar esta missão a crescer.`),
+    Highlight({
+      value: '+ {{referral_reward}}',
+      text: isEn ? 'Added to your store credit, for books, items or donations.' : 'Adicionados ao seu saldo da Loja, para livros, artigos ou doações.',
+    }),
+    Text(isEn
+      ? `${payload.inviteeName ? invitee : 'The person you invited'} received the same credit as a welcome gift.`
+      : `${payload.inviteeName ? invitee : 'A pessoa convidada'} recebeu o mesmo saldo como presente de boas-vindas.`),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn ? 'Your invitation link remains active. Share it again whenever it feels right.' : 'Seu link de convite continua ativo. Compartilhe de novo quando fizer sentido.'),
+  ].join(''));
+};
+
+/** Novo membro que veio por convite: o saldo primeiro, e onde o usar. */
+const referralRewardInvitee: Compose = (ctx) => {
+  const { locale, payload, ctaLabel, ctaUrl } = ctx;
+  const isEn = locale === 'en';
+  const inviter = fullName(payload.inviterName) || (isEn ? 'your inviter' : 'quem convidou você');
+  return page(ctx, 'biblia-van-gogh', [
+    hello(payload.name, locale),
+    Highlight({
+      value: '{{referral_reward}}',
+      text: isEn ? `In store credit, because you came through the invitation of <strong>${inviter}</strong>.` : `De saldo na Loja, porque você veio pelo convite de <strong>${inviter}</strong>.`,
+    }),
+    HeadingSmall(isEn ? 'How you can use it' : 'Como você pode usar'),
+    TitledList(isEn ? [
+      { title: 'Books and items', body: 'In the Apostolate’s online store.' },
+      { title: 'Donations', body: 'To support the mission of Garabandal.' },
+    ] : [
+      { title: 'Livros e artigos', body: 'Na loja online do Apostolado.' },
+      { title: 'Doações', body: 'Para apoiar a missão de Garabandal.' },
+    ]),
+    Button({ label: ctaLabel, url: ctaUrl }),
+    Note(isEn
+      ? 'You also have your own invitation link in the member area, for when you wish to invite someone.'
+      : 'Você também já tem seu próprio link de convite na área de membro, para quando quiser convidar alguém.'),
+  ].join(''));
+};
+
+/* --------------------------- Emails transacionais --------------------------- */
 
 export const renderMemberReceiptEmail = (payload: MemberReceiptInput) =>
   renderShowroomMemberReceipt({ ...payload, locale: payload.locale === "en" ? "en" : "pt" });
 
+/** Conta criada: ainda pode não ser membro, por isso não leva cartão. */
 export const renderWelcomeEmail = (payload: {
   name: string;
   email: string;
 }) => {
+  const first = firstNameOf(payload.name);
+  const photo = emailPhoto('aldeia-verao');
   return {
     subject: `${payload.name.split(' ')[0]}, bem-vindo ao Apostolado de Garabandal`,
     html: Layout({
-      title: "Bem-vindo",
-      preview: "A sua conta está ativa. Tudo pronto para começar.",
-      children: `
-                ${Header({
-        title: "Bem-vindo à família",
-        subtitle: "Apostolado de Garabandal em Língua Portuguesa",
-      })}
-                ${Section({
-        children: `
-                        ${Text(`Olá ${payload.name.split(' ')[0]},`)}
-                        ${Text("É com alegria que acolhemos você. A sua conta está ativa — e, a partir de hoje, faz parte de uma comunidade que mantém viva a mensagem que Nossa Senhora confiou às crianças de Garabandal.")}
-                        ${Text("Veja o que você pode fazer a partir de agora:")}
-
-                        ${TitledList([
-                          { title: "Peregrine a Garabandal", body: "Inscreva-se em minutos." },
-                          { title: "Aprofunde a sua fé", body: "Loja e Biblioteca Digital." },
-                          { title: "Torne-se membro", body: "Sustente a missão e receba o seu diploma." },
-                        ])}
-
-                        ${Button({ label: "Explorar a Minha Conta", url: `${APP_URL}/login` })}
-                        ${Text("Que Nossa Senhora de Garabandal o abençoe e acompanhe neste caminho.")}
-                    `,
-      })}
-            `,
+      title: 'Bem-vindo',
+      preview: 'A sua conta está ativa. Tudo pronto para começar.',
+      children: Header({
+        title: first ? `${first}, sua conta está pronta` : 'Sua conta está pronta',
+        image: photo.src,
+        imageAlt: photo.alt,
+      }) + Section({
+        children: [
+          Text('É com alegria que acolhemos você nesta comunidade, que mantém viva a mensagem de Nossa Senhora em Garabandal.'),
+          Button({ label: 'Explorar a Minha Conta', url: `${APP_URL}/login` }),
+          HeadingSmall('Por onde começar'),
+          TitledList([
+            { title: 'Peregrine a Garabandal', body: 'Conheça as próximas viagens e faça sua inscrição.' },
+            { title: 'Aprofunde sua fé', body: 'Livros na Loja e na Biblioteca Digital.' },
+            { title: 'Seja membro', body: 'Sustente a missão e receba seu diploma.' },
+          ]),
+          Text('Que Nossa Senhora de Garabandal acompanhe você neste caminho.'),
+        ].join(''),
+      }),
     }),
   };
 };
 
+/** Antes do prazo: o cartão com a validade. Em atraso: só os factos. Sem fotografia. */
 export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
   const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';
-  const isOverdue = (payload.daysOverdue || 0) > 0;
-  const daysText = isOverdue
-    ? isEn
-      ? `${payload.daysOverdue} days overdue`
-      : `${payload.daysOverdue} dias em atraso`
-    : payload.daysUntilDue === 0
-      ? isEn ? 'due today' : 'vence hoje'
-      : payload.daysUntilDue === 1
-        ? isEn ? '1 day until due' : '1 dia para vencer'
-        : isEn
-          ? `${payload.daysUntilDue} days until due`
-          : `${payload.daysUntilDue} dias para vencer`;
-
-  const greetingName = payload.memberName
-    || (isEn ? 'Apostolate member' : 'membro(a) do Apostolado');
+  const daysOverdue = payload.daysOverdue || 0;
+  const isOverdue = daysOverdue > 0;
+  const days = payload.daysUntilDue;
   const firstName = payload.memberName ? payload.memberName.split(' ')[0] : '';
   const namePrefix = firstName ? `${firstName}, ` : '';
+  const name = fullName(payload.memberName);
+  const number = payload.memberNumber ? String(payload.memberNumber) : '';
+  const dueDate = payload.nextQuotaDate ? formatDate(payload.nextQuotaDate, locale) : '';
+
+  const title = isOverdue
+    ? isEn ? 'Your membership fee is overdue' : 'Sua anuidade está em atraso'
+    : days === 0
+      ? isEn ? 'Your membership is due today' : 'Sua anuidade vence hoje'
+      : days === 1
+        ? isEn ? 'Your membership is due tomorrow' : 'Sua anuidade vence amanhã'
+        : days
+          ? isEn ? `Your membership is due in ${days}&nbsp;days` : `Sua anuidade vence em ${days}&nbsp;dias`
+          : isEn ? 'Your membership is due soon' : 'Sua anuidade vence em breve';
+
+  const overdueText = isEn
+    ? `${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} overdue`
+    : `${daysOverdue} ${daysOverdue === 1 ? 'dia' : 'dias'} em atraso`;
+
+  const overdueRows: [string, string][] = [
+    ...(number ? [[isEn ? 'Member No.' : 'Nº de membro', number] as [string, string]] : []),
+    ...(dueDate ? [[isEn ? 'Due date' : 'Vencimento', dueDate] as [string, string]] : []),
+    [isEn ? 'Status' : 'Situação', `<span style="color:${COLORS.error};">${overdueText}</span>`],
+  ];
 
   return {
     subject: isOverdue
@@ -244,69 +491,62 @@ export const renderQuotaReminderEmail = (payload: QuotaReminderInput) => {
         : `${namePrefix}sua anuidade vence em breve`,
     html: Layout({
       title: isEn ? 'Membership Annuity Status' : 'Estado da Anuidade',
+      preview: isOverdue
+        ? isEn ? 'You can renew in just a few clicks.' : 'Você pode renovar em poucos cliques.'
+        : isEn ? 'Renew to keep your member access active.' : 'Renove para manter seu acesso de membro ativo.',
       locale,
-      children: `
-                ${Header({
-        title: isOverdue
-          ? isEn ? 'Annuity Overdue' : 'Anuidade em Atraso'
-          : isEn ? 'Annuity Renewal' : 'Renovação de Anuidade',
-        subtitle: isOverdue
-          ? isEn ? 'Come back to the mission' : 'Volte a fazer parte da missão'
-          : isEn ? 'Stay with us on this mission' : 'Continue conosco nesta missão',
-      })}
-                ${Section({
-        children: `
-                        ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
-                        ${Text(
-          isOverdue
+      children: Header({ title }) + Section({
+        children: [
+          hello(payload.memberName, locale),
+          Text(isOverdue
             ? isEn
-              ? 'We noticed your membership is pending. We know life gets busy — but your presence is missed. In just a few clicks you can renew and keep sustaining the message of Garabandal.'
-              : 'Notamos que sua anuidade está pendente. Sabemos que a vida corre — mas sua presença faz falta. Em poucos cliques você regulariza e continua sustentando a mensagem de Garabandal.'
+              ? 'We know life gets busy. In just a few clicks you can renew and stay with us in this mission.'
+              : 'Sabemos que a vida corre. Em poucos cliques você renova e continua conosco nesta missão.'
             : isEn
-              ? 'Your membership is approaching its renewal date. By renewing, you keep the message of Garabandal alive — and remain part of this family that prays and works for Our Lady.'
-              : 'Sua anuidade está próxima do vencimento. Renovando, você mantém viva a difusão da mensagem de Garabandal — e continua fazendo parte desta família que reza e trabalha por Nossa Senhora.',
-        )}
-
-                        ${Card({
-          children: `
-                                ${InfoRow({ label: isEn ? 'Member No.' : 'Nº de Membro', value: payload.memberNumber || '-' })}
-                                ${InfoRow({ label: isEn ? 'Due date' : 'Vencimento', value: formatDate(payload.nextQuotaDate, locale) })}
-                                ${InfoRow({ label: 'Status', value: isOverdue ? `<span style="color:${COLORS.error};">${daysText}</span>` : daysText, isLast: true })}
-                            `,
-        })}
-
-                        ${Button({ label: isEn ? 'Renew My Membership' : 'Renovar Minha Anuidade', url: payload.membershipUrl || `${APP_URL}/member` })}
-                    `,
-      })}
-            `,
+              ? 'Renew to keep your member access and continue to support the message of Garabandal.'
+              : 'Renove para manter seu acesso de membro e continuar apoiando a mensagem de Garabandal.'),
+          isOverdue || !name
+            ? isOverdue
+              ? Card({ children: overdueRows.map(([label, value], i) => InfoRow({ label, value, isLast: i === overdueRows.length - 1 })).join('') })
+              : dueDate ? Card({ children: InfoRow({ label: isEn ? 'Due date' : 'Vencimento', value: dueDate, isLast: true }) }) : ''
+            : MemberCard({
+                name,
+                locale,
+                facts: [
+                  ...(number ? [{ label: isEn ? 'Member No.' : 'Nº de membro', value: number }] : []),
+                  ...(dueDate ? [{ label: isEn ? 'Valid until' : 'Válido até', value: dueDate }] : []),
+                ],
+              }),
+          Button({ label: isEn ? 'Renew My Membership' : 'Renovar Minha Anuidade', url: payload.membershipUrl || `${APP_URL}/member` }),
+        ].join(''),
+      }),
     }),
   };
 };
 
-export const renderQuotaWarningEmail = (payload: any) => ({
-  subject: "Lembrete: anuidade prestes a vencer",
-  html: Layout({
-    title: "Lembrete de Anuidade",
-    children: Header({ title: "Sua anuidade está quase vencendo" }) + Section({
-      children: `
-                ${Text(`Olá ${payload.name || "membro"},`)}
-                ${Text(`A sua anuidade vence em ${payload.daysRemaining} dia(s). Para manter o acesso ativo, regularize atempadamente.`)}
-                ${Button({ label: "Regularizar Pagamento", url: payload.payLink })}
-`,
+export const renderQuotaWarningEmail = (payload: any) => {
+  const days = Number(payload.daysRemaining);
+  return {
+    subject: "Lembrete: anuidade prestes a vencer",
+    html: Layout({
+      title: "Lembrete de Anuidade",
+      children: Header({ title: days === 1 ? 'Falta 1 dia para sua anuidade vencer' : `Faltam ${days} dias para sua anuidade vencer` }) + Section({
+        children: hello(payload.name, 'pt')
+          + Text('Renove antes do vencimento e seu acesso de membro continua ativo, sem interrupção.')
+          + Button({ label: "Regularizar Pagamento", url: payload.payLink }),
+      }),
     }),
-  }),
-});
+  };
+};
 
 export const renderQuotaOverdueEmail = (payload: any) => ({
   subject: "Anuidade em atraso",
   html: Layout({
     title: "Anuidade em Atraso",
-    children: Header({ title: "Anuidade em atraso" }) + Section({
-      children: `
-                ${Text(`Olá ${payload.name || "membro"},`)}
-                ${Text("A sua anuidade encontra-se em atraso. Regularize para manter os benefícios de membro ativos.")}
-                ${Button({ label: "Regularizar Agora", url: payload.payLink })}
-`,
+    children: Header({ title: "Sua anuidade está em atraso" }) + Section({
+      children: hello(payload.name, 'pt')
+        + Text('Regularize para manter ativos seus benefícios de membro. Leva poucos minutos.')
+        + Button({ label: "Regularizar Agora", url: payload.payLink }),
     }),
   }),
 });
@@ -314,9 +554,6 @@ export const renderQuotaOverdueEmail = (payload: any) => ({
 export const renderMembershipRevokedEmail = (payload: { name?: string | null; payLink?: string | null; locale?: EmailLocale }) => {
   const locale: EmailLocale = payload.locale === 'en' ? 'en' : 'pt';
   const isEn = locale === 'en';
-  const greetingName = payload.name && payload.name.trim()
-    ? payload.name.trim()
-    : isEn ? 'Apostolate member' : 'membro(a) do Apostolado';
   const firstName = payload.name && payload.name.trim() ? payload.name.trim().split(' ')[0] : '';
   const namePrefix = firstName ? `${firstName}, ` : '';
 
@@ -326,23 +563,18 @@ export const renderMembershipRevokedEmail = (payload: { name?: string | null; pa
       : `${namePrefix}sua vaga na missão ainda está guardada`,
     html: Layout({
       title: isEn ? 'We miss you' : 'Sentimos sua falta',
+      preview: isEn ? 'Your member access is paused. You can come back whenever you wish.' : 'Seu acesso de membro está pausado. Você pode voltar quando quiser.',
       locale,
-      children: `
-                ${Header({
-        title: isEn ? 'We miss you' : 'Sentimos sua falta',
-        subtitle: isEn ? 'Your place is still here' : 'Sua vaga continua aqui',
-      })}
-                ${Section({
-        children: `
-                ${Text(`${isEn ? 'Hello' : 'Olá'} ${greetingName},`)}
-                ${Text(
-                  isEn
-                    ? 'We noticed your membership was not renewed, so your member access is currently paused. But we want you to know: your place in this family is still saved. The message of Garabandal needs people like you — and it takes just one click to come back.'
-                    : 'Percebemos que sua anuidade não foi renovada e, por isso, seu acesso de membro ficou pausado. Mas queremos que você saiba: seu lugar nesta família continua guardado. A mensagem de Garabandal precisa de pessoas como você — e basta um clique para voltar.'
-                )}
-                ${payload.payLink ? Button({ label: isEn ? 'Reactivate My Membership' : 'Reativar Minha Anuidade', url: payload.payLink }) : ''}
-`,
-      })}`,
+      children: Header({ title: isEn ? 'Your member access is paused' : 'Seu acesso de membro está pausado' }) + Section({
+        children: [
+          hello(payload.name, locale),
+          Text(isEn
+            ? 'Your membership was not renewed, so your access is paused for now. Your place in this family is still saved.'
+            : 'Sua anuidade não foi renovada e, por isso, seu acesso ficou pausado. Seu lugar nesta família continua guardado.'),
+          Text(isEn ? 'When you wish to return, just renew your membership.' : 'Quando quiser voltar, basta renovar a anuidade.'),
+          payload.payLink ? Button({ label: isEn ? 'Reactivate My Membership' : 'Reativar Minha Anuidade', url: payload.payLink }) : '',
+        ].join(''),
+      }),
     }),
   };
 };
@@ -350,17 +582,30 @@ export const renderMembershipRevokedEmail = (payload: { name?: string | null; pa
 export const renderMemberDiplomaEmail = (payload: MemberDiplomaInput) => {
   const locale = payload.locale === "en" ? "en" : "pt";
   const isEn = locale === "en";
+  const name = fullName(payload.memberName);
   return {
     subject: isEn ? "Your Garabandal member certificate has arrived" : "Seu diploma de membro de Garabandal chegou",
     html: Layout({
       title: isEn ? "Member Certificate" : "Diploma de Membro",
+      preview: isEn ? 'Your certificate is attached to this email, ready to save or print.' : 'Seu diploma está em anexo, pronto para guardar ou imprimir.',
       locale,
-      children: Header({ title: isEn ? "Your member certificate" : "O seu diploma de membro" }) + Section({
-        children: `
-                ${Text(isEn ? `Hello ${payload.memberName || "member"},` : `Olá ${payload.memberName || "membro"},`)}
-                ${Text(isEn ? "It is with honour that we send you, attached, your <strong>member certificate of the Apostolate of Garabandal</strong>. More than a document, it is a testament to your commitment to keeping Our Lady's message alive. Keep it with care." : "É com honra que enviamos, em anexo, o seu <strong>diploma de membro do Apostolado de Garabandal</strong>. Mais que um documento, ele é o testemunho do seu compromisso em manter viva a mensagem de Nossa Senhora. Guarde-o com carinho.")}
-                ${Text(isEn ? "May Our Lady bless you and keep you." : "Que Nossa Senhora o abençoe e o guarde.")}
-`,
+      children: Header({ title: isEn ? "Your member certificate" : "Seu diploma de membro" }) + Section({
+        children: [
+          hello(payload.memberName, locale),
+          Text(isEn
+            ? 'It is an honour to send you your certificate. It bears witness to your commitment to keeping Our Lady’s message alive.'
+            : 'É com honra que enviamos seu diploma. Ele é testemunho do seu compromisso em manter viva a mensagem de Nossa Senhora.'),
+          Certificate({
+            name: name || (isEn ? 'Member' : 'Membro'),
+            number: payload.memberNumber ? String(payload.memberNumber) : '',
+            date: payload.issuedAt ? formatDate(payload.issuedAt, locale) : '',
+            locale,
+          }),
+          Text(isEn
+            ? '<strong>The full certificate is attached to this email</strong>, as a PDF. You can save it or print it.'
+            : '<strong>O diploma completo está em anexo neste email</strong>, em PDF. Você pode guardar ou imprimir.'),
+          Text(isEn ? 'May Our Lady bless you and keep you.' : 'Que Nossa Senhora abençoe e guarde você.'),
+        ].join(''),
       }),
     }),
   };
@@ -379,6 +624,8 @@ export const memberTemplates = {
     title: 'Você não precisa esperar para fazer parte',
     subtitle: 'Um convite do Apostolado',
     requiredVariables: ['name', 'member_url'],
+    hero: hero('aldeia-nevoeiro'),
+    customHtml: waitlistMemberInvitation,
     paragraphs: [
       '{{greeting}},',
       'Estar na lista de espera já mostra que existe em você um desejo de se aproximar de Garabandal. Mas pertencer ao Apostolado não começa apenas quando a viagem acontece. Pode começar agora, pela oração, pela formação e pelo apoio contínuo à missão.',
@@ -398,7 +645,8 @@ export const memberTemplates = {
     title: 'Faça parte da missão por dentro',
     subtitle: 'Convite especial para membro',
     requiredVariables: ['name', 'member_url'],
-    contentHtml: (locale) => memberInvitationContent(locale, 'donor'),
+    hero: hero('grupo-pinheiros'),
+    customHtml: donorToMember,
     paragraphs: [
       '{{greeting}},',
       'Você já demonstrou generosidade com o Apostolado — e isso significa muito para toda a nossa comunidade. Queremos apresentar a você um caminho ainda mais próximo: tornar-se membro.',
@@ -417,7 +665,8 @@ export const memberTemplates = {
     title: 'Um convite para fazer parte',
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name', 'member_url'],
-    contentHtml: (locale) => memberInvitationContent(locale, 'general'),
+    hero: hero('grupo-burgos'),
+    customHtml: memberInvitation,
     paragraphs: [
       '{{greeting}},',
       'Queremos convidar você a tornar-se membro do Apostolado — não apenas apoiar pontualmente, mas fazer parte de forma contínua desta missão ao serviço da mensagem de Garabandal.',
@@ -436,7 +685,8 @@ export const memberTemplates = {
     title: 'Há um lugar guardado para você',
     subtitle: 'Apostolado de Garabandal',
     requiredVariables: ['name', 'member_url'],
-    contentHtml: (locale) => membershipWelcomeContent(locale),
+    hero: hero('grupo-capela'),
+    customHtml: leadToMemberWelcome,
     paragraphs: [
       '{{greeting}},',
       'Em algum momento o seu coração aproximou-se de Garabandal — talvez por uma peregrinação, um pedido de oração, um donativo, ou simplesmente pela mensagem de Nossa Senhora. Acreditamos que não foi por acaso. Há caminhos que se abrem quando menos esperamos.',
@@ -459,7 +709,8 @@ export const memberTemplates = {
     title: 'Pense numa intenção',
     subtitle: 'Um convite que fica de pé',
     requiredVariables: ['name', 'member_url'],
-    contentHtml: (locale) => leadToMemberFollowupContent(locale),
+    hero: hero('rosario-murillo'),
+    customHtml: leadToMemberFollowup,
     paragraphs: [
       '{{greeting}},',
       'Há poucos dias convidamos você a fazer parte do Apostolado. Talvez o momento não tenha sido o certo — a gente entende.',
@@ -481,7 +732,8 @@ export const memberTemplates = {
     title: 'Seu lugar continua guardado',
     subtitle: 'Área de membro',
     requiredVariables: ['name', 'member_url'],
-    contentHtml: (locale) => membershipRenewalContent(locale),
+    hero: hero('aldeia-por-do-sol'),
+    customHtml: membershipRenewal,
     paragraphs: [
       '{{greeting}},',
       'Sua anuidade de membro venceu — e queremos que saiba que nada se perdeu: seu lugar nesta missão continua guardado, e você continua presente nas nossas orações.',
@@ -501,7 +753,8 @@ export const memberTemplates = {
     title: 'Pense numa pessoa',
     subtitle: 'Um convite pessoal',
     requiredVariables: ['name', 'referral_url'],
-    contentHtml: (locale) => referralContent(locale, 'member'),
+    hero: hero('meninas'),
+    customHtml: memberReferral,
     paragraphs: [
       '{{greeting}},',
       'Pare um instante e pense numa pessoa — um familiar, um amigo, alguém que busca paz ou atravessa um momento difícil. Muitas vezes já sabemos exatamente quem é.',
@@ -521,7 +774,8 @@ export const memberTemplates = {
     title: 'Um convite simples — com um presente para os dois',
     subtitle: 'Levar Garabandal a mais pessoas',
     requiredVariables: ['name', 'referral_url'],
-    contentHtml: (locale) => referralContent(locale, 'general'),
+    hero: hero('grupo-pinheiros-brasil'),
+    customHtml: referralGift,
     paragraphs: [
       '{{greeting}},',
       'Se você conhece alguém que busca algo mais profundo — paz, fé, esperança, um caminho espiritual — a mensagem de Garabandal pode ser exatamente o que essa pessoa precisa encontrar.',
@@ -541,7 +795,8 @@ export const memberTemplates = {
     title: 'Seu convite está pronto para compartilhar',
     subtitle: 'Um convite simples, sem pressão',
     requiredVariables: ['name', 'referral_url'],
-    contentHtml: (locale) => referralContent(locale, 'share'),
+    hero: hero('irmas-pinheiros'),
+    customHtml: shareMission,
     paragraphs: [
       '{{greeting}},',
       'Seu convite pessoal está ativo na área de membro. Se houver alguém a quem a mensagem de Garabandal possa fazer bem, você pode compartilhar esse link com calma, no momento certo.',
@@ -561,7 +816,8 @@ export const memberTemplates = {
     title: 'Seu convite deu fruto',
     subtitle: 'Saldo confirmado na Loja',
     requiredVariables: ['name', 'invitee_name', 'referral_url'],
-    contentHtml: (locale) => referralRewardContent(locale, 'inviter'),
+    hero: hero('novenas-restout'),
+    customHtml: referralRewardInviter,
     paragraphs: [
       '{{greeting}},',
       '{{invitee_name}} se tornou membro pelo seu convite. Obrigado por ajudar a missão a crescer.',
@@ -581,7 +837,8 @@ export const memberTemplates = {
     title: 'Seu saldo de boas-vindas está pronto',
     subtitle: 'Bem-vindo ao Apostolado',
     requiredVariables: ['name', 'inviter_name', 'referral_url'],
-    contentHtml: (locale) => referralRewardContent(locale, 'invitee'),
+    hero: hero('biblia-van-gogh'),
+    customHtml: referralRewardInvitee,
     paragraphs: [
       '{{greeting}},',
       'Você se tornou membro pelo convite de {{inviter_name}}. Como gesto de boas-vindas, {{referral_reward}} foram adicionados ao seu saldo da Loja.',
@@ -601,6 +858,8 @@ export const memberTemplates = {
     title: 'Bem-vindo ao Apostolado de Garabandal',
     subtitle: 'Sua área de membro está pronta',
     requiredVariables: ['name', 'member_area_url'],
+    hero: hero('nossa-senhora'),
+    customHtml: memberWelcome,
     paragraphs: [
       '{{greeting}},',
       'É com alegria que acolhemos você no Apostolado de Garabandal. A partir de hoje, você faz parte de uma comunidade unida pela oração e pela mensagem de Nossa Senhora.',
