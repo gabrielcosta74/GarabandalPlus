@@ -8,7 +8,6 @@ import { CONTAINER, H2_CLASS, Section, TextLink } from '../../home/ui';
 import { COPY, formatAmount, type DonationProgress } from './content';
 import HouseComparison from './HouseComparison';
 import HouseFilm from './HouseFilm';
-import AuctionItems from './AuctionItems';
 import styles from './landing.module.css';
 
 /** O mesmo contacto do rodapé. */
@@ -120,8 +119,6 @@ export default function DonationLanding({
                     </div>
                 </div>
             </Section>
-
-            <AuctionItems copy={copy} isEn={isEn} />
 
             <Section tone="paper" labelledBy="donation-faq">
                 <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">

@@ -1404,7 +1404,7 @@ export default function BookingDashboardPage() {
                         </div>
 
                         {/* --- 2. TABS: payments (default) | trip --- */}
-                        <div className="sticky top-3 z-30 lg:top-24">
+                        <div className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 lg:top-24">
                             <BookingTabs
                                 active={activeTab}
                                 onChange={handleTabChange}

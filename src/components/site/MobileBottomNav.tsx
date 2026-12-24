@@ -2,35 +2,93 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Heart, Home, MapPin, User, Menu } from 'lucide-react';
+import { BookOpen, Heart, Home, MapPin, Menu, type LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocale } from '../../contexts/LocaleContext';
+import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
 import { useOnHomeHero } from './useOnHomeHero';
+import { trackMobileNav, type MobilePanel } from './MobileChrome';
 
 interface MobileBottomNavProps {
-    onOpenMenu: () => void;
-    hasMembership: boolean;
-    isAuthenticated: boolean;
-    isAuthLoading?: boolean;
-    isMenuOpen?: boolean;
+    panel: MobilePanel | null;
+    onTogglePanel: (panel: MobilePanel) => void;
+    onNavigate: () => void;
 }
 
-export default function MobileBottomNav({
-    onOpenMenu,
-    hasMembership,
-    isAuthenticated,
-    isAuthLoading = false,
-    isMenuOpen = false,
-}: MobileBottomNavProps) {
+type NavItemProps = {
+    href?: string;
+    icon: LucideIcon;
+    label: string;
+    target: string;
+    panelKey?: MobilePanel;
+    /** Cor do ponto de aviso, quando há um pagamento em aberto. */
+    dot?: string;
+    pathname: string | null;
+    dark: boolean;
+} & MobileBottomNavProps;
+
+// Fora do componente da barra: definido lá dentro, cada atualização recriava os
+// botões e um toque a meio perdia-se.
+function NavItem({ href, icon: Icon, label, target, panelKey, dot, pathname, dark, panel, onTogglePanel, onNavigate }: NavItemProps) {
+    const isActive = panelKey
+        ? panel === panelKey
+        : panel === null && !!href && (pathname === href || (href !== '/' && href !== '/en' && !!pathname?.startsWith(href)));
+
+    const content = (
+        <motion.div
+            whileTap={{ scale: 0.85 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+            className={cn(
+                'flex flex-col items-center justify-center gap-1 transition-colors duration-300',
+                dark ? (isActive ? 'text-white' : 'text-white/65') : isActive ? 'text-brand' : 'text-slate-700'
+            )}
+        >
+            <span className="relative">
+                <Icon
+                    className={cn('h-6 w-6', isActive && 'fill-current')}
+                    strokeWidth={isActive ? 2.2 : 2}
+                />
+                {dot && <span aria-hidden="true" className={cn('absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full ring-2', dark ? 'ring-black' : 'ring-white', dot)} />}
+            </span>
+            <span className={cn(
+                'text-[11px] leading-none tracking-tight',
+                isActive ? `font-bold ${dark ? '' : 'text-brand-700'}` : 'font-medium'
+            )}>{label}</span>
+        </motion.div>
+    );
+
+    if (panelKey) {
+        return (
+            <button
+                type="button"
+                onClick={() => { trackMobileNav('bottom', target); onTogglePanel(panelKey); }}
+                aria-expanded={isActive}
+                aria-controls={isActive ? 'mobile-nav-panel' : undefined}
+                className="flex flex-1 items-center justify-center py-2 outline-none touch-manipulation">
+                {content}
+            </button>
+        );
+    }
+
+    return (
+        <Link href={href!} onClick={() => { trackMobileNav('bottom', target); onNavigate(); }} className="flex flex-1 items-center justify-center py-2 outline-none touch-manipulation">
+            {content}
+        </Link>
+    );
+}
+
+export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: MobileBottomNavProps) {
     const pathname = usePathname();
     const [isVisible, setIsVisible] = useState(true);
     const [hidden, setHidden] = useState(false);
     const lastScroll = useRef(0);
     const { t, locale } = useLocale();
+    const { primaryAlert } = usePilgrimagePaymentAlerts();
+    const isPanelOpen = panel !== null;
     // Sobre o hero preto da página inicial, a barra também é preta.
-    const dark = useOnHomeHero();
+    const dark = useOnHomeHero() && !isPanelOpen;
 
     // Smart Visibility Logic — hide on routes with their own sticky bottom actions
     useEffect(() => {
@@ -61,88 +119,24 @@ export default function MobileBottomNav({
 
     if (!isVisible) return null;
 
-    const profileHref = hasMembership ? t.urls.member : (isAuthenticated ? t.urls.profile : t.urls.login);
-    const profileLabel = isAuthLoading
-        ? t.mobileNav.account
-        : (hasMembership ? t.mobileNav.member : (isAuthenticated ? t.mobileNav.account : t.mobileNav.signIn));
-
-    const isUserAreaRoute = locale === 'en'
-        ? (pathname?.startsWith('/en/member') ||
-           pathname?.startsWith('/en/account') ||
-           pathname?.startsWith('/en/login') ||
-           pathname?.startsWith('/en/register') ||
-           pathname?.startsWith('/en/orders'))
-        : (pathname?.startsWith('/member') ||
-           pathname?.startsWith('/account') ||
-           pathname?.startsWith('/login') ||
-           pathname?.startsWith('/register') ||
-           pathname?.startsWith('/encomendas') ||
-           pathname?.startsWith('/biblioteca'));
-
-    const NavItem = ({ href, icon: Icon, label, onClick, isActiveOverride }: { href?: string; icon: any; label: string; onClick?: () => void; isActiveOverride?: boolean }) => {
-        const isActive = isActiveOverride ?? (href ? (pathname === href || (href !== '/' && href !== '/en' && pathname?.startsWith(href))) : false);
-
-        const content = (
-            <motion.div
-                whileTap={{ scale: 0.85 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-                className={cn(
-                    'flex flex-col items-center justify-center gap-1 transition-colors duration-300',
-                    dark ? (isActive ? 'text-white' : 'text-white/65') : isActive ? 'text-brand' : 'text-slate-700'
-                )}
-            >
-                <Icon
-                    className={cn('h-6 w-6', isActive && 'fill-current')}
-                    strokeWidth={isActive ? 2.2 : 2}
-                />
-                <span className={cn(
-                    'text-[10px] leading-none tracking-tight',
-                    isActive ? `font-bold ${dark ? '' : 'text-brand-700'}` : 'font-medium'
-                )}>{label}</span>
-            </motion.div>
-        );
-
-        if (onClick) {
-            return (
-                <button onClick={onClick} className="flex flex-1 items-center justify-center py-2 outline-none touch-manipulation">
-                    {content}
-                </button>
-            );
-        }
-
-        return (
-            <Link href={href!} className="flex flex-1 items-center justify-center py-2 outline-none touch-manipulation">
-                {content}
-            </Link>
-        );
-    };
+    const shared = { pathname, dark, panel, onTogglePanel, onNavigate };
 
     return (
         <motion.div
             initial={false}
-            animate={{ y: hidden ? 160 : 0 }}
+            animate={{ y: hidden && !isPanelOpen ? 160 : 0 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
                 'fixed bottom-0 left-0 right-0 z-[90] border-t backdrop-blur-2xl transition-colors duration-300 lg:hidden pb-[env(safe-area-inset-bottom,16px)]',
-                dark ? 'border-white/10 bg-[#080808]/85' : 'border-white/40 bg-white/70 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] supports-[backdrop-filter]:bg-white/55'
+                isPanelOpen ? 'border-slate-200 bg-white' : dark ? 'border-white/10 bg-[#080808]/85' : 'border-white/40 bg-white/70 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] supports-[backdrop-filter]:bg-white/55'
             )}
         >
             <div className="flex h-16 items-center justify-between px-2 pt-1">
-                <NavItem href={t.urls.home} icon={Home} label={t.mobileNav.home} />
-                <NavItem href={t.urls.pilgrimages} icon={MapPin} label={t.mobileNav.pilgrimages} />
-                <NavItem href={t.urls.donations} icon={Heart} label={t.nav.donations} />
-                <NavItem
-                    href={profileHref}
-                    icon={User}
-                    label={profileLabel}
-                    isActiveOverride={isUserAreaRoute}
-                />
-                <NavItem
-                    icon={Menu}
-                    label={t.mobileNav.menu}
-                    onClick={onOpenMenu}
-                    isActiveOverride={isMenuOpen}
-                />
+                <NavItem {...shared} href={t.urls.home} icon={Home} label={t.mobileNav.home} target="home" />
+                <NavItem {...shared} icon={BookOpen} label="Garabandal" target="garabandal" panelKey="garabandal" />
+                <NavItem {...shared} href={t.urls.pilgrimages} icon={MapPin} label={t.mobileNav.pilgrimages} target="pilgrimages" />
+                <NavItem {...shared} href={t.urls.donations} icon={Heart} label={locale === 'en' ? 'Donate' : 'Doar'} target="donations" />
+                <NavItem {...shared} icon={Menu} label={t.mobileNav.menu} target="menu" panelKey="menu" dot={primaryAlert ? (primaryAlert.severity === 'overdue' ? 'bg-red-500' : 'bg-brand') : undefined} />
             </div>
         </motion.div>
     );

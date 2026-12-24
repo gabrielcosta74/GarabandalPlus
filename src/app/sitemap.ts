@@ -153,18 +153,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
-      url: `${APP_URL}/leilao`,
-      changeFrequency: 'daily',
-      priority: 0.85,
-      alternates: {
-        languages: {
-          'pt-BR': `${APP_URL}/leilao`,
-          'pt-PT': `${APP_URL}/leilao`,
-          en: `${APP_URL}/en/auction`,
-        },
-      },
-    },
-    {
       url: `${APP_URL}/tornar-membro`,
       changeFrequency: 'monthly',
       priority: 0.75,
@@ -219,18 +207,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${APP_URL}/en/donations`,
       changeFrequency: 'monthly',
       priority: 0.6,
-    },
-    {
-      url: `${APP_URL}/en/auction`,
-      changeFrequency: 'daily',
-      priority: 0.7,
-      alternates: {
-        languages: {
-          en: `${APP_URL}/en/auction`,
-          'pt-BR': `${APP_URL}/leilao`,
-          'pt-PT': `${APP_URL}/leilao`,
-        },
-      },
     },
     {
       url: `${APP_URL}/en/become-member`,
@@ -416,26 +392,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           },
         });
       }
-    });
-
-    // ── Active auction items ────────────────────────────────────────────
-    const { data: auctionItems } = await supabaseServer
-      .from('auction_items')
-      .select('id, updated_at, created_at, images, ends_at')
-      .in('status', ['active', 'awaiting_payment'])
-      .order('ends_at', { ascending: true });
-
-    (auctionItems || []).forEach((it) => {
-      if (!it?.id) return;
-      const url = `${APP_URL}/leilao/${it.id}`;
-      const cover = Array.isArray(it.images) && it.images[0] ? getAbsoluteImageUrl(it.images[0]) : undefined;
-      dynamicRoutes.push({
-        url,
-        lastModified: getSitemapDate(it.updated_at || it.created_at, now),
-        changeFrequency: 'hourly',
-        priority: 0.75,
-        images: cover ? [cover] : undefined,
-      });
     });
 
     // ── Migrated devotional content (wp_pages + posts) ──────────────────

@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Dialog } from '@headlessui/react';
-import { AlertTriangle, CalendarClock, CreditCard, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { X } from 'lucide-react';
 import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
 import { useLocale } from '../../contexts/LocaleContext';
+import { startsUnderHeader } from '../site/header-surface';
 import {
   buildPaymentBannerDismissKey,
   buildPaymentPopupDismissKey,
@@ -24,6 +26,9 @@ const MONEY_FORMATTERS = {
 
 const formatAmount = (amount: number, locale: 'pt' | 'en') =>
   MONEY_FORMATTERS[locale].format(amount);
+
+const formatDueDate = (value: string, locale: 'pt' | 'en') =>
+  new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(value));
 
 const deadlineText = (alert: PaymentAlert, isEn: boolean) => {
   if (alert.daysUntilDue < 0) {
@@ -54,6 +59,8 @@ export default function PilgrimagePaymentAlerts() {
   const bannerAlert = shouldShowPaymentAlertBanner(primaryAlert) ? primaryAlert : null;
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [popupOpen, setPopupOpen] = useState(false);
+  const payRef = useRef<HTMLAnchorElement>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!userId || !bannerAlert) {
@@ -116,37 +123,37 @@ export default function PilgrimagePaymentAlerts() {
       {bannerAlert && !bannerDismissed && (
         <section
           aria-live="polite"
-          className={`relative z-[80] border-b px-3 py-3 sm:px-5 ${
-            bannerIsOverdue
-              ? 'border-red-200 bg-red-50 text-red-950'
-              : 'border-amber-200 bg-amber-50 text-amber-950'
-          }`}
+          className={`z-[80] ${
+            startsUnderHeader(pathname)
+              // Por cima da imagem de abertura, logo abaixo da barra.
+              ? 'absolute inset-x-3 top-[calc(4rem+env(safe-area-inset-top,0px))] rounded-2xl shadow-lg lg:left-auto lg:right-8 lg:top-24 lg:w-[30rem]'
+              : 'relative border-b border-slate-200/80 lg:pt-24'
+          } bg-white text-ink`}
         >
-          <div className="mx-auto flex max-w-7xl items-center gap-3">
-            <CalendarClock className={`h-5 w-5 shrink-0 ${bannerIsOverdue ? 'text-red-600' : 'text-amber-700'}`} aria-hidden="true" />
+          <div className="mx-auto flex max-w-7xl items-center gap-2 py-2.5 pl-5 pr-1.5 lg:gap-4 lg:px-6">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-extrabold">
-                {bannerAlert.kind === 'deposit'
-                  ? (isEn ? 'Registration fee pending' : 'Taxa de inscrição por pagar')
-                  : (isEn ? 'Upcoming pilgrimage payment' : 'Pagamento da peregrinação')}
+              <p className="flex flex-wrap gap-x-2 text-[15px] font-semibold leading-snug">
+                <span className={bannerIsOverdue ? 'text-red-700' : 'text-ink'}>{deadlineText(bannerAlert, isEn)}</span>
+                <span className="whitespace-nowrap tabular-nums">{formatAmount(bannerAlert.amountDue, locale)}</span>
               </p>
-              <p className="truncate text-xs font-semibold opacity-75">
-                {bannerPilgrimageName} · {deadlineText(bannerAlert, isEn)} · {formatAmount(bannerAlert.amountDue, locale)}
+              <p className="text-sm leading-snug text-slate-700 lg:truncate">
+                {bannerAlert.kind === 'deposit'
+                  ? (isEn ? 'Registration fee' : 'Taxa de inscrição')
+                  : (isEn ? 'Pilgrimage payment' : 'Prestação da peregrinação')}
+                <span className="hidden lg:inline">, {bannerPilgrimageName}</span>
               </p>
             </div>
             <Link
               href={bannerAlert.paymentUrl}
-              className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-3 text-xs font-extrabold !text-white shadow-sm transition-colors sm:px-4 sm:text-sm ${
-                bannerIsOverdue ? 'bg-red-700 hover:bg-red-800' : 'bg-amber-700 hover:bg-amber-800'
-              }`}
+              className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-5 text-base font-semibold !text-white transition-colors hover:bg-brand-700"
             >
-              {isEn ? 'Pay now' : 'Pagar agora'}
+              {isEn ? 'Pay' : 'Pagar'}
             </Link>
             <button
               type="button"
               onClick={dismissBanner}
               aria-label={isEn ? 'Hide payment notice for this session' : 'Ocultar aviso de pagamento nesta sessão'}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-current/60 transition-colors hover:bg-black/5 hover:text-current"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-black/5 hover:text-ink"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -155,83 +162,77 @@ export default function PilgrimagePaymentAlerts() {
       )}
 
       {urgentAlert && (
-        <Dialog open={popupOpen} onClose={dismissPopup} className="relative z-[200]">
-          <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" aria-hidden="true" />
-          <div className="fixed inset-0 flex items-end justify-center md:items-center md:p-6">
-            <Dialog.Panel className="w-full max-w-lg rounded-t-[28px] bg-white p-5 shadow-2xl md:rounded-[28px] md:p-7">
-              <div className="flex items-start gap-4">
-                <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-                  popupIsOverdue ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                }`}>
-                  <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Dialog.Title className="text-xl font-extrabold leading-tight text-slate-950 md:text-2xl">
-                    {popupIsOverdue
-                      ? (isEn ? 'Your payment is overdue' : 'O seu pagamento está atrasado')
-                      : urgentAlert.kind === 'deposit'
-                        ? (isEn ? 'Complete your registration payment' : 'Conclua o pagamento da inscrição')
-                        : (isEn ? 'Your next payment is close' : 'A próxima prestação está próxima')}
-                  </Dialog.Title>
-                  <p className="mt-1 text-sm font-semibold text-slate-500">{popupPilgrimageName}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissPopup}
-                  aria-label={isEn ? 'Remind me tomorrow' : 'Lembrar amanhã'}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
+        <Dialog open={popupOpen} onClose={dismissPopup} initialFocus={payRef} className="relative z-[200]">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-black/50"
+            aria-hidden="true"
+          />
+          <div className="fixed inset-0 flex items-end justify-center overflow-y-auto sm:items-center sm:p-6">
+            <Dialog.Panel className="w-full sm:max-w-md">
+            <motion.div
+              initial={reduceMotion ? { opacity: 0 } : { y: 48, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full rounded-t-3xl bg-white px-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-8 text-ink sm:rounded-3xl sm:px-8 sm:pb-5"
+            >
+              <Dialog.Title className="max-w-[19ch] text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-balance">
+                {popupIsOverdue
+                  ? (isEn ? 'Your payment is overdue' : 'O seu pagamento está em atraso')
+                  : urgentAlert.kind === 'deposit'
+                    ? (isEn ? 'Complete your registration' : 'Falta concluir a sua inscrição')
+                    : (isEn ? 'Your next payment is due soon' : 'O prazo da prestação está a terminar')}
+              </Dialog.Title>
+              <p className="mt-2 text-[17px] leading-snug text-slate-600">{popupPilgrimageName}</p>
 
-              <div className={`my-5 rounded-2xl border p-4 ${
-                popupIsOverdue ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'
-              }`}>
-                <p className={`text-sm font-extrabold ${popupIsOverdue ? 'text-red-800' : 'text-amber-900'}`}>
-                  {deadlineText(urgentAlert, isEn)}
-                </p>
-                <p className="mt-1 text-3xl font-black tracking-tight text-slate-950">
-                  {formatAmount(urgentAlert.amountDue, locale)}
-                </p>
-                <p className="mt-1 text-xs font-semibold text-slate-500">
-                  {urgentAlert.kind === 'deposit'
-                    ? (isEn ? 'Registration fee' : 'Taxa de inscrição')
-                    : (isEn ? 'Next installment' : 'Próxima prestação')}
-                </p>
-              </div>
+              <p className="mt-7 text-[44px] font-semibold leading-none tracking-[-0.04em] tabular-nums">
+                {formatAmount(urgentAlert.amountDue, locale)}
+              </p>
+              <p className="mt-2.5 text-base text-slate-700">
+                {urgentAlert.kind === 'deposit'
+                  ? (isEn ? 'Registration fee' : 'Taxa de inscrição')
+                  : (isEn ? 'Installment' : 'Prestação')}
+                {', '}{isEn ? 'due' : 'até'} {formatDueDate(urgentAlert.dueDate, locale)}
+                {'. '}
+                <span className={`whitespace-nowrap font-semibold ${popupIsOverdue ? 'text-red-700' : 'text-ink'}`}>{deadlineText(urgentAlert, isEn)}</span>
+              </p>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={dismissPopup}
-                  className="min-h-12 rounded-xl border border-slate-200 px-4 text-sm font-extrabold text-slate-700 hover:bg-slate-50"
-                >
-                  {isEn ? 'Remind me tomorrow' : 'Lembrar amanhã'}
-                </button>
-                <Link
-                  href={urgentAlert.paymentUrl}
-                  onClick={dismissPopup}
-                  className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold !text-white shadow-md ${
-                    popupIsOverdue ? 'bg-red-700 hover:bg-red-800' : 'bg-amber-700 hover:bg-amber-800'
-                  }`}
-                >
-                  <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  {isEn ? 'Pay now' : 'Pagar agora'}
-                </Link>
-              </div>
-
+              <Link
+                ref={payRef}
+                href={urgentAlert.paymentUrl}
+                onClick={dismissPopup}
+                className="mt-7 flex h-14 items-center justify-center rounded-full bg-brand text-lg font-semibold !text-white outline-none transition-colors hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              >
+                {isEn ? 'Pay now' : 'Pagar agora'}
+              </Link>
               {urgentCount > 1 && (
                 <Link
                   href={t.urls.myRegistrations}
                   onClick={dismissPopup}
-                  className="mt-4 flex min-h-11 items-center justify-center text-sm font-bold text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline"
+                  className="mt-2.5 flex h-14 items-center justify-center rounded-full bg-brand-50 text-lg font-medium text-brand-700 transition-colors hover:bg-brand/15"
                 >
-                  {isEn
-                    ? `View all ${urgentCount} pending payments`
-                    : `Ver os ${urgentCount} pagamentos pendentes`}
+                  {isEn ? `See all ${urgentCount} payments` : `Ver os ${urgentCount} pagamentos`}
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={dismissPopup}
+                className="mt-1.5 flex h-12 w-full items-center justify-center rounded-full text-slate-600 transition-colors hover:text-ink"
+              >
+                <span className="text-base font-medium">{isEn ? 'Remind me tomorrow' : 'Lembrar amanhã'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={dismissPopup}
+                aria-label={isEn ? 'Close' : 'Fechar'}
+                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-ink"
+              >
+                <X className="h-[22px] w-[22px]" aria-hidden="true" />
+              </button>
+            </motion.div>
             </Dialog.Panel>
           </div>
         </Dialog>

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { useLocale } from '../../contexts/LocaleContext';
+import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
 import { readCookieConsent } from '../../lib/cookie-consent';
 import { captureAnalyticsEvent } from '../../lib/analytics';
 import {
@@ -27,7 +28,8 @@ import StoreBadge from './StoreBadge';
  * banner to be resolved and
  * for any other modal to be gone, then opens after a short delay or once the
  * visitor has scrolled a bit, whichever comes first. Append `?app-promo=1` to a
- * URL to force it for QA.
+ * URL to force it for QA. Never shown to someone with a pilgrimage payment due,
+ * nor over the mobile navigation panels, and it closes on reaching a blocked page.
  */
 
 const STORAGE_KEY = 'garabandal_app_promo_v1';
@@ -87,10 +89,11 @@ const recordClick = () => {
   writeState({ ...state, clicked: true });
 };
 
-/** Another overlay is up (cookie banner, newsletter popup, open dialog). */
+/** Another overlay is up (cookie banner, newsletter popup, mobile menu, open dialog). */
 function isPageBusy() {
   if (document.getElementById('cookie-consent')) return true;
   if (!readCookieConsent()) return true;
+  if (document.getElementById('mobile-nav-panel')) return true;
   return Boolean(
     document.querySelector(
       '.sender-form-modal, .sender-modal-background, [class*="sender-subs-popup-form-"], [role="dialog"][aria-modal="true"]',
@@ -147,6 +150,8 @@ const COPY = {
 export default function AppPromoPopup() {
   const pathname = usePathname();
   const { locale } = useLocale();
+  const { primaryAlert, isLoading: alertsLoading } = usePilgrimagePaymentAlerts();
+  const hasPaymentDue = primaryAlert !== null;
   const reduceMotion = useReducedMotion();
   const copy = COPY[locale];
 
@@ -161,7 +166,7 @@ export default function AppPromoPopup() {
 
   // Decide when to open.
   useEffect(() => {
-    if (isBlockedPath(pathname)) return;
+    if (isBlockedPath(pathname) || alertsLoading || hasPaymentDue) return;
     const forced = new URLSearchParams(window.location.search).get('app-promo') === '1';
     if (!forced && !canShow()) return;
 
@@ -175,6 +180,9 @@ export default function AppPromoPopup() {
       const detected = detectPlatform();
       const detectedCountry = (await fetchCountry()) ?? regionFromLanguages(navigator.languages ?? [navigator.language]);
       if (cancelled) return;
+      // The visitor may have opened the menu while the country was loading.
+      if (isPageBusy()) { opening = false; return; }
+      window.clearInterval(tick);
       setPlatform(detected);
       setCountry(detectedCountry);
       setLinks(buildAppLinks({ country: detectedCountry, locale, source: 'home_popup' }));
@@ -193,7 +201,6 @@ export default function AppPromoPopup() {
       if (document.visibilityState !== 'visible') return;
       const ready = forced || Date.now() - startedAt >= SHOW_AFTER_MS || scrolledEnough();
       if (!ready || isPageBusy()) return;
-      window.clearInterval(tick);
       void reveal();
     }, 1000);
 
@@ -201,7 +208,13 @@ export default function AppPromoPopup() {
       cancelled = true;
       window.clearInterval(tick);
     };
-  }, [pathname, locale]);
+  }, [pathname, locale, alertsLoading, hasPaymentDue]);
+
+  // It lives in the layout, so close it when the page underneath changes to one
+  // it must not cover, or when a payment alert arrives.
+  useEffect(() => {
+    if (isBlockedPath(pathname) || hasPaymentDue) setOpen(false);
+  }, [pathname, hasPaymentDue]);
 
   const close = useCallback((reason: 'dismiss' | 'store') => {
     setOpen(false);

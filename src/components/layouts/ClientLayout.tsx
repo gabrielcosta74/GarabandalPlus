@@ -6,7 +6,6 @@ import SiteHeaderSwitch from '../site/SiteHeaderSwitch';
 import SiteFooter from '../site/SiteFooter';
 import { CurrencyProvider } from '../providers/CurrencyProvider';
 import { AuthProvider } from '../../contexts/AuthContext';
-import { AuctionWinnerBanner } from '../auction/AuctionWinnerBanner';
 import { LocaleProvider } from '../../contexts/LocaleContext';
 import { isEnglishPathname } from '../../lib/locale-routing';
 import type { LocaleCode } from '../../i18n';
@@ -105,7 +104,6 @@ export default function ClientLayout({
                     <CurrencyProvider>
                         {!hideHeader && <SiteHeaderSwitch navV2Enabled={navV2Enabled} />}
                         {!hideHeader && <PilgrimagePaymentAlerts />}
-                        {!hideHeader && <AuctionWinnerBanner />}
                         {children}
                         {!hideFooter && <SiteFooter />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isCheckinForm && <CookieConsentBanner />}

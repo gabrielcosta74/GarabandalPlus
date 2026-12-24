@@ -9,6 +9,16 @@ const nextConfig = {
   // Canonicalize trailing slashes in middleware so legacy `www` URLs can be
   // collapsed to the apex host and slashless path in a single 301.
   skipTrailingSlashRedirect: true,
+  // Só em desenvolvimento: abrir a pré-visualização no telemóvel, pela rede de casa.
+  ...(process.env.DEV_ORIGINS ? { allowedDevOrigins: process.env.DEV_ORIGINS.split(',') } : {}),
+  // O leilão saiu do site público em dezembro de 2026. Temporário (307), para se
+  // poder voltar a abrir; o admin e o código do leilão continuam a existir.
+  async redirects() {
+    return [
+      { source: '/leilao/:path*', destination: '/donations', permanent: false },
+      { source: '/en/auction/:path*', destination: '/en/donations', permanent: false },
+    ];
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '2mb',
