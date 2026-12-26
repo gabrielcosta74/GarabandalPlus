@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ArticleHero } from '../../../components/content/ArticleHero';
+import { ArticleOpening } from '../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../components/content/ArticleBody';
 import { ShareBar } from '../../../components/content/ShareBar';
 import { ShareCTA } from '../../../components/content/ShareCTA';
-import { LocaleSwitcher } from '../../../components/content/LocaleSwitcher';
+import { ArticleNext } from '../../../components/library/ArticleNext';
 import { getPageBySlug, getTranslationPeers, listAllSlugs } from '../../../lib/content/queries';
 import { PUBLISHED_ONLY } from '../../../lib/content/preview';
 import { articleJsonLd, breadcrumbJsonLd, buildHreflang, jsonLdScript } from '../../../lib/content/content-seo';
@@ -80,22 +80,20 @@ export default async function EnMigratedPage({ params }: { params: Promise<Param
   return (
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(...ld) }} />
-      <ArticleHero
+      <ArticleOpening
+        kind="page"
         locale="en"
-        variant="page"
+        slug={slug}
         title={page.title}
-        subtitle={page.meta_description}
-        coverImage={page.og_image_url}
-        breadcrumbs={[
-          { href: '/en', label: 'Home' },
-          { label: page.title },
-        ]}
-        languages={
-          peers.length > 1 ? <LocaleSwitcher current="en" peers={peers} basePath="page" /> : null
-        }
+        text={page.meta_description}
+        image={page.og_image_url}
+        html={page.content_html}
+        theme={page.category}
+        peers={peers}
       />
       <ArticleBody html={slug === 'garabandal-history' ? withHistoryTimeline(page.content_html) : page.content_html} />
       <ShareBar url={`${APP_URL}/en/${slug}`} title={page.title} locale="en" />
+      <ArticleNext id={page.id} slug={slug} locale="en" />
       <ShareCTA url={`${APP_URL}/en/${slug}`} title={page.title} locale="en" />
     </main>
   );

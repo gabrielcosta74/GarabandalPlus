@@ -5,6 +5,8 @@
  * hour via the Next fetch cache. Channel: https://www.youtube.com/@apostoladodegarabandal
  */
 
+import { isSensitiveSlug } from './cms/sensitive';
+
 export const YOUTUBE_CHANNEL_ID = 'UC-4z9KUIioEgWRG_DIOt8dA';
 export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@apostoladodegarabandal';
 
@@ -56,4 +58,11 @@ export async function getLatestVideos(limit = 4): Promise<YouTubeVideo[]> {
   } catch {
     return [];
   }
+}
+
+/** Lives para a página de início: as mais recentes, sem as de temas polémicos (ver isSensitiveSlug). */
+export async function getHomeLives(limit = 6): Promise<YouTubeVideo[]> {
+  const videos = await getLatestVideos(limit + 6);
+  const asSlug = (title: string) => title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return videos.filter((video) => !isSensitiveSlug(asSlug(video.title))).slice(0, limit);
 }

@@ -36,7 +36,7 @@ export type SatelliteRoute = {
 const BY_SA = 'https://creativecommons.org/licenses/by-sa/';
 const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 
-const caminhoMariano: SatelliteRoute = {
+export const caminhoMariano: SatelliteRoute = {
     base: '/images/pilgrimages/caminho-mariano-v1',
     focus: 4,
     overview: { x: 3.4, y: 4.62, width: 6.1, height: 6.7 },
@@ -65,7 +65,7 @@ const caminhoMariano: SatelliteRoute = {
     ],
 };
 
-const italiaMedjugorje: SatelliteRoute = {
+export const italiaMedjugorje: SatelliteRoute = {
     base: '/images/pilgrimages/italia-medjugorje-v1',
     // o aeroporto e a cidade de Roma são um só lugar no mapa
     stages: [

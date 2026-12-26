@@ -1,24 +1,30 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { CATEGORIES, PUBLIC_NAV_ORDER, localePrefix, type CategoryKey, type PublicLocale } from '../../lib/cms/categories';
+import { CATEGORIES, localePrefix, type CategoryKey, type PublicLocale } from '../../lib/cms/categories';
 import {
   cmsListPublishedByCategory,
   type NavItem,
 } from '../../lib/cms/queries';
+import { isSensitiveSlug } from '../../lib/cms/sensitive';
 import { PUBLISHED_ONLY } from '../../lib/content/preview';
-import { CategoryBrowser, FeatureCard, type BrowseItem } from './CategoryBrowser';
+import { getThemeOrder, getThemeRows, clean } from '../../lib/library/data';
+import { LIBRARY_PATH, THEME_SCENES } from '../../lib/library/curation';
+import { cn } from '../../lib/utils';
+import { GUTTER, LibraryCard, LibraryWideCard, minutesLabel } from '../library/LibraryCards';
+import { LibraryRail } from '../library/LibraryRail';
+import { LibraryScene } from '../library/LibraryScene';
+import { LibraryThemes } from '../library/LibraryThemes';
+import { CategoryBrowser, type BrowseItem } from './CategoryBrowser';
 
 /**
  * Shared category landing page used by /historia, /ensinamentos, /mensagens,
  * /testemunhos, /profecias, /noticias and their EN counterparts.
  *
- * Editorial, white, mobile-first, Inter throughout. One left-aligned column
- * edge for everything. Structure:
- *   1. Header: breadcrumb + title + intro and overview prose in one text column
- *   2. Recommended reads: one lead story and two companions
- *   3. All articles: searchable, filterable (tags), sortable, paginated list
- *   4. Empty state when nothing is published yet
- *   5. Cross-category navigation ("Explorar a Mensagem")
+ * Escura e com fotografia, como a entrada /garabandal. Estrutura:
+ *   1. Topo: fotografia do tema, caminho, título e introdução
+ *   2. Recomendados: três artigos, primeiro os escolhidos no painel
+ *   3. Filas por assunto (só PT e EN, onde há escolha editorial)
+ *   4. Todos os artigos: lista com pesquisa e filtros
+ *   5. Sobre o tema e os outros temas
  */
 type Props = {
   category: CategoryKey;
@@ -104,7 +110,10 @@ const T = {
     emptyTitle: 'Conteúdo a chegar em breve',
     emptyDesc: 'Estamos a preparar os artigos desta secção. Entretanto, explore as outras áreas da Mensagem.',
     home: 'Início',
-    exploreHeading: 'Explorar a Mensagem',
+    exploreHeading: 'Outros temas',
+    about: 'Sobre esta secção',
+    previous: 'Anteriores',
+    next: 'Seguintes',
     heading: (l: string) => `${l} de Garabandal`,
   },
   en: {
@@ -113,7 +122,10 @@ const T = {
     emptyTitle: 'Content coming soon',
     emptyDesc: 'We are preparing the articles for this section. In the meantime, explore the other areas of the Message.',
     home: 'Home',
-    exploreHeading: 'Explore the Message',
+    exploreHeading: 'Other themes',
+    about: 'About this section',
+    previous: 'Previous',
+    next: 'Next',
     heading: (l: string) => `Garabandal ${l}`,
   },
   es: {
@@ -122,7 +134,10 @@ const T = {
     emptyTitle: 'Contenido próximamente',
     emptyDesc: 'Estamos preparando los artículos de esta sección. Mientras tanto, explore las demás áreas del Mensaje.',
     home: 'Inicio',
-    exploreHeading: 'Explorar el Mensaje',
+    exploreHeading: 'Otros temas',
+    about: 'Sobre esta sección',
+    previous: 'Anteriores',
+    next: 'Siguientes',
     heading: (l: string) => `${l} de Garabandal`,
   },
   fr: {
@@ -131,7 +146,10 @@ const T = {
     emptyTitle: 'Contenu à venir',
     emptyDesc: 'Nous préparons les articles de cette section. En attendant, explorez les autres domaines du Message.',
     home: 'Accueil',
-    exploreHeading: 'Explorer le Message',
+    exploreHeading: 'Autres thèmes',
+    about: 'À propos de cette section',
+    previous: 'Précédents',
+    next: 'Suivants',
     heading: (l: string) => `${l} de Garabandal`,
   },
   it: {
@@ -140,14 +158,13 @@ const T = {
     emptyTitle: 'Contenuti in arrivo',
     emptyDesc: 'Stiamo preparando gli articoli di questa sezione. Nel frattempo, esplori le altre aree del Messaggio.',
     home: 'Home',
-    exploreHeading: 'Esplorare il Messaggio',
+    exploreHeading: 'Altri temi',
+    about: 'Su questa sezione',
+    previous: 'Precedenti',
+    next: 'Successivi',
     heading: (l: string) => `${l} di Garabandal`,
   },
 };
-
-function categoryLandingHref(key: CategoryKey, locale: PublicLocale) {
-  return `${localePrefix(locale)}/${CATEGORIES[key][locale].slug}`;
-}
 
 /** Editorial prose for the category. Locales without hand-written paragraphs
  *  show only the category intro, which the header already renders. */
@@ -182,10 +199,10 @@ function toBrowseItem(item: NavItem, locale: PublicLocale): BrowseItem {
   const date = item.published_at ?? item.updated_at;
   return {
     id: item.id,
-    title: item.title,
+    title: clean(item.title),
     href: articleHref(item, locale),
     cover: item.cover_image_url ?? item.og_image_url ?? null,
-    excerpt: item.meta_description ?? item.excerpt ?? null,
+    excerpt: clean(item.meta_description ?? item.excerpt) || null,
     date,
     dateLabel: formatDate(date, locale),
     tags: Array.isArray(withTags.tags) ? withTags.tags : [],
@@ -198,16 +215,21 @@ export async function CategoryIndexPage({ category, locale }: Props) {
   const t = T[locale];
 
   const all = await cmsListPublishedByCategory(category, locale, 1, 200, PUBLISHED_ONLY);
-  const allItems = all.items;
+  // Uma página antiga com o mesmo endereço do tema apontaria para si própria.
+  const allItems = all.items.filter((item) => item.type !== 'page' || item.slug !== meta.slug);
+  const editorial = locale === 'pt' || locale === 'en' ? locale : null;
+  const order = editorial && await getThemeOrder(category, editorial);
 
   // "Recomendados para ler" = the essential, cornerstone content of the category.
   // Priority: editor-curated items (featured_in_nav, e.g. "A História de Garabandal")
-  // come first, then the main institutional pages, then recent posts.
+  // come first, then the ones chosen in curation.ts, then pages, then recent posts.
+  // Nas notícias só aparece o que foi escolhido no painel: o resto são avisos antigos.
   const byRecency = (a: NavItem, b: NavItem) =>
     (b.published_at ?? b.updated_at).localeCompare(a.published_at ?? a.updated_at);
-  const rank = (i: NavItem) => (i.featured_in_nav ? 0 : i.type === 'page' ? 1 : 2);
-  const recommendedSource = [...allItems].sort(
-    (a, b) => rank(a) - rank(b) || a.nav_sort_order - b.nav_sort_order || byRecency(a, b),
+  const rank = (i: NavItem) => (i.featured_in_nav ? 0 : order?.has(i.id) ? 1 : i.type === 'page' ? 2 : 3);
+  const place = (i: NavItem) => (i.featured_in_nav ? 0 : order?.get(i.id) ?? 0);
+  const recommendedSource = allItems.filter((i) => i.featured_in_nav || (category !== 'noticias' && !isSensitiveSlug(i.slug))).sort(
+    (a, b) => rank(a) - rank(b) || place(a) - place(b) || a.nav_sort_order - b.nav_sort_order || byRecency(a, b),
   );
   const recommendedItems = recommendedSource.slice(0, 3).map((i) => toBrowseItem(i, locale));
 
@@ -227,102 +249,83 @@ export async function CategoryIndexPage({ category, locale }: Props) {
     .slice(0, 10)
     .map(([tag]) => tag);
 
-  // Other categories for cross-navigation (the 5 "A Mensagem" buckets).
-  const others = PUBLIC_NAV_ORDER.filter((k) => k !== category);
-
-  const [lead, ...companions] = recommendedItems;
+  // Capas e filas escolhidas à mão só existem em português e inglês.
+  const curated = editorial && await getThemeRows(category, editorial, recommendedItems.map((item) => item.id));
+  const scene = THEME_SCENES[category];
+  const labels = { all: t.all, previous: t.previous, next: t.next };
+  const overview = overviewFor(category, locale);
 
   return (
-    <main className="min-h-screen bg-white font-sans text-ink">
-      {/* HEADER */}
-      <header className="mx-auto w-full max-w-5xl px-4 pb-14 pt-28 sm:px-6 sm:pb-20 sm:pt-36">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-muted">
-          <Link href={localePrefix(locale) || '/'} className="transition-colors hover:text-ink">
-            {t.home}
-          </Link>
-          <span aria-hidden className="text-slate-300">/</span>
-          <span className="text-ink">{meta.label}</span>
+    <main className="home-page relative isolate min-h-screen overflow-x-clip bg-[#0a0b0d] pb-16 font-sans text-white lg:pb-24">
+      <LibraryScene cover={scene.cover} light={scene.light} shade={scene.shade} narrow={scene.narrow} melt="down" phone="above-title" priority className="h-[39rem] lg:h-[44rem]" />
+
+      <header className={cn('flex min-h-[35rem] flex-col justify-end pt-[calc(4.5rem+env(safe-area-inset-top,0px))] lg:min-h-[37rem] [body:has([data-payment-banner])_&]:pt-[calc(10.5rem+env(safe-area-inset-top,0px))]', GUTTER)}>
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 text-base text-white/80 [text-shadow:0_1px_10px_rgb(0_0_0/0.6)]">
+          <Link href={localePrefix(locale) || '/'} className="flex h-11 items-center underline-offset-4 hover:text-white hover:underline">{t.home}</Link>
+          <span aria-hidden="true" className="text-white/45">/</span>
+          {editorial && (
+            <>
+              <Link href={LIBRARY_PATH[editorial]} className="flex h-11 items-center underline-offset-4 hover:text-white hover:underline">Garabandal</Link>
+              <span aria-hidden="true" className="text-white/45">/</span>
+            </>
+          )}
+          <span aria-current="page" className="text-white">{meta.label}</span>
         </nav>
-
-        <h1 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[3.5rem]">
-          {t.heading(meta.label)}
-        </h1>
-
-        <div className="mt-6 max-w-[42rem]">
-          <p className="text-lg leading-relaxed text-ink-soft sm:text-xl sm:leading-relaxed">{meta.intro}</p>
-          {overviewFor(category, locale).map((para, i) => (
-            <p key={i} className="mt-4 text-base leading-[1.75] text-muted">
-              {para}
-            </p>
-          ))}
-        </div>
+        <h1 className="mt-1 max-w-[42rem] text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] text-balance [text-shadow:0_2px_24px_rgb(0_0_0/0.45)] lg:text-[4rem] lg:leading-[1]">{t.heading(meta.label)}</h1>
+        <p className="mt-4 max-w-[36rem] text-[17px] leading-relaxed text-white/90 text-pretty [text-shadow:0_1px_12px_rgb(0_0_0/0.7)] lg:mt-6 lg:text-xl lg:leading-relaxed">{meta.intro}</p>
       </header>
 
-      {/* RECOMMENDED READS */}
-      {lead && (
-        <section className="mx-auto w-full max-w-5xl px-4 sm:px-6">
-          <SectionHeading>{t.featured}</SectionHeading>
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-12">
-            <FeatureCard item={lead} lead />
-            {companions.length > 0 && (
-              <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-1 lg:content-start">
-                {companions.map((item) => (
-                  <FeatureCard key={item.id} item={item} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+      {recommendedItems.length > 0 && (
+        <LibraryRail id="recomendados" title={t.featured} gutter={GUTTER} labels={labels}>
+          {recommendedItems.map((item) => {
+            const card = curated?.featured.get(item.id);
+            return (
+              <LibraryWideCard
+                key={item.id}
+                href={item.href}
+                title={item.title}
+                note={card && editorial ? minutesLabel(card.minutes, editorial) : null}
+                cover={card?.cover ?? (item.cover ? { src: item.cover, focus: '50% 30%' } : null)}
+                area="theme_featured"
+              />
+            );
+          })}
+        </LibraryRail>
       )}
 
-      {/* ALL ARTICLES — search + filter + sort + paginate */}
+      {editorial && curated?.rows.map((row, index) => (
+        <LibraryRail key={row.title} id={`grupo-${index}`} title={row.title} gutter={GUTTER} labels={labels}>
+          {row.items.map((item) => <LibraryCard key={item.key} item={item} area={`theme_${category}`} locale={editorial} />)}
+        </LibraryRail>
+      ))}
+
       {browseItems.length > 0 && (
-        <section className="mx-auto w-full max-w-5xl px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-20">
-          <SectionHeading>{t.all}</SectionHeading>
-          <div className="max-w-3xl">
-            <CategoryBrowser items={browseItems} tags={availableTags} locale={locale} />
-          </div>
+        <section aria-labelledby="todos" className={cn('pt-14 lg:pt-20', GUTTER)}>
+          <h2 id="todos" className="mb-5 text-2xl font-semibold leading-tight tracking-[-0.025em] lg:mb-7 lg:text-[1.875rem]">{t.all}</h2>
+          <CategoryBrowser items={browseItems} tags={availableTags} locale={locale} showDates={category === 'noticias'} />
         </section>
       )}
 
-      {/* EMPTY STATE */}
       {isEmpty && (
-        <section className="mx-auto w-full max-w-5xl px-4 pb-24 sm:px-6">
-          <div className="max-w-xl border-t border-line pt-8">
-            <h2 className="text-xl font-semibold">{t.emptyTitle}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-muted">{t.emptyDesc}</p>
+        <section className={cn('pt-6', GUTTER)}>
+          <h2 className="text-2xl font-semibold tracking-[-0.02em]">{t.emptyTitle}</h2>
+          <p className="mt-2 max-w-xl text-[17px] leading-relaxed text-white/75">{t.emptyDesc}</p>
+        </section>
+      )}
+
+      {overview.length > 0 && (
+        <section aria-labelledby="sobre" className={cn('pt-16 lg:pt-24', GUTTER)}>
+          <h2 id="sobre" className="text-2xl font-semibold leading-tight tracking-[-0.025em] lg:text-[1.875rem]">{t.about}</h2>
+          <div className="mt-4 grid gap-4 text-[17px] leading-relaxed text-white/80 lg:mt-6 lg:grid-cols-2 lg:gap-12 lg:text-lg lg:leading-relaxed">
+            {overview.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
           </div>
         </section>
       )}
 
-      {/* CROSS-CATEGORY NAVIGATION */}
-      <nav aria-label={t.exploreHeading} className="border-t border-line bg-paper">
-        <div className="mx-auto w-full max-w-5xl px-4 py-14 sm:px-6 sm:py-16">
-          <h2 className="text-xl font-semibold tracking-[-0.01em]">{t.exploreHeading}</h2>
-          <ul className="mt-6 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-            {others.map((key) => {
-              const oc = CATEGORIES[key][locale];
-              return (
-                <li key={key} className="border-t border-line">
-                  <Link href={categoryLandingHref(key, locale)} className="group block py-5">
-                    <span className="flex items-center justify-between gap-3 text-base font-semibold text-ink transition-colors group-hover:text-brand">
-                      {oc.label}
-                      <ArrowRight size={16} className="shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand" />
-                    </span>
-                    <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-muted">{oc.tagline}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </nav>
+      <section className="pt-14 lg:pt-20">
+        <h2 className={cn('mb-4 text-2xl font-semibold leading-tight tracking-[-0.025em] lg:mb-6 lg:text-[1.875rem]', GUTTER)}>{t.exploreHeading}</h2>
+        <LibraryThemes label={t.exploreHeading} locale={locale} except={category} />
+      </section>
     </main>
-  );
-}
-
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="mb-8 border-t border-ink pt-4 text-xl font-semibold tracking-[-0.01em] sm:text-2xl">{children}</h2>
   );
 }

@@ -3,9 +3,8 @@ import HomePageClient from '../components/home/HomePageClient';
 import type { Metadata } from 'next';
 import { getPilgrimagesAction } from './peregrinacoes/actions';
 import { getFeaturedProducts } from './loja-online/actions';
-import { getHomeContent } from '../lib/cms/home';
-import { getLatestVideos } from '../lib/youtube';
-import { PUBLISHED_ONLY } from '../lib/content/preview';
+import { getHomeReading } from '../lib/library/data';
+import { getHomeLives } from '../lib/youtube';
 import { APP_URL } from '../lib/config';
 import { DEFAULT_OG_IMAGE, SITE_NAME } from '../lib/seo';
 
@@ -54,15 +53,13 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const meta = await loadMeta();
-  const { data: pilgrimages } = await getPilgrimagesAction();
-  const featuredProducts = await getFeaturedProducts();
-  const homeContent = await getHomeContent('pt', PUBLISHED_ONLY);
-  const lives = await getLatestVideos(4);
+  const [meta, { data: pilgrimages }, products, reading, lives] = await Promise.all([
+    loadMeta(),
+    getPilgrimagesAction(),
+    getFeaturedProducts(),
+    getHomeReading('pt'),
+    getHomeLives(),
+  ]);
 
-  // The complete list remains on /peregrinacoes; the homepage only needs the
-  // first four, already sorted by start_date ascending.
-  const upcomingPilgrimages = (pilgrimages || []).slice(0, 4);
-
-  return <HomePageClient meta={meta} pilgrimages={upcomingPilgrimages} featuredProducts={featuredProducts} homeContent={homeContent} lives={lives} locale="pt" />;
+  return <HomePageClient meta={meta} pilgrimages={pilgrimages} products={products} reading={reading} lives={lives} locale="pt" />;
 }

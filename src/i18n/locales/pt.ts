@@ -3,6 +3,7 @@ export const pt = {
 
   urls: {
     home: '/',
+    library: '/garabandal',
     pilgrimages: '/peregrinacoes',
     donations: '/donations',
     auction: '/leilao',

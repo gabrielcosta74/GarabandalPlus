@@ -238,6 +238,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'yearly',
       priority: 0.15,
     },
+    // ── «Garabandal»: entrada dos artigos (PT e EN) ──────────────────
+    ...(['/garabandal', '/en/garabandal'] as const).map((path) => ({
+      url: `${APP_URL}${path}`,
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+      alternates: {
+        languages: {
+          'pt-BR': `${APP_URL}/garabandal`,
+          'pt-PT': `${APP_URL}/garabandal`,
+          en: `${APP_URL}/en/garabandal`,
+          'x-default': `${APP_URL}/garabandal`,
+        },
+      },
+    })),
     // ── Content category landings (gated until NAV_V2 cutover) ───────
     // Until Sprint 7, these routes 404 for public crawlers (preview-cookie
     // gated), so we keep them out of the sitemap. After cutover, flip the

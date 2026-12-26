@@ -1,14 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-import { Calendar, Clock } from 'lucide-react';
-import { ArticleHero } from '../../../../components/content/ArticleHero';
+import { ArticleOpening } from '../../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../../components/content/ArticleBody';
 import { ShareBar } from '../../../../components/content/ShareBar';
 import { ShareCTA } from '../../../../components/content/ShareCTA';
-import { LocaleSwitcher } from '../../../../components/content/LocaleSwitcher';
-import { BlogCard } from '../../../../components/content/BlogCard';
-import { getPostBySlug, getTranslationPeers, listAllSlugs, listPosts } from '../../../../lib/content/queries';
+import { ArticleNext } from '../../../../components/library/ArticleNext';
+import { getPostBySlug, getTranslationPeers, listAllSlugs } from '../../../../lib/content/queries';
 import { PUBLISHED_ONLY } from '../../../../lib/content/preview';
 import { breadcrumbJsonLd, buildHreflang, jsonLdScript } from '../../../../lib/content/content-seo';
 import { APP_URL } from '../../../../lib/config';
@@ -52,30 +49,13 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   };
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
-  } catch { return ''; }
-}
-
-function readingMinutes(html: string | null): number {
-  if (!html) return 1;
-  const w = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(w / 220));
-}
-
 export default async function EnPostPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
   const post = await getPostBySlug(slug, 'en', PUBLISHED_ONLY);
   if (!post) notFound();
 
   const peers = await getTranslationPeers('post', post.id);
-  const moreRaw = await listPosts('en', { limit: 7 });
-  const more = moreRaw.filter((p) => p.id !== post.id).slice(0, 3);
 
-  const date = formatDate(post.published_at ?? post.created_at);
-  const minutes = readingMinutes(post.content_html);
   const cover = post.cover_image_url ?? post.og_image_url;
 
   const ld = {
@@ -108,68 +88,22 @@ export default async function EnPostPage({ params }: { params: Promise<Params> }
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(ld, breadcrumb) }}
       />
-      <ArticleHero
+      <ArticleOpening
+        kind="post"
         locale="en"
-        variant="post"
+        slug={slug}
         title={post.title}
-        subtitle={post.meta_description}
-        coverImage={cover}
-        breadcrumbs={[
-          { href: '/en', label: 'Home' },
-          { href: '/en/l', label: 'Articles' },
-          { label: post.title },
-        ]}
-        languages={peers.length > 1 ? <LocaleSwitcher current="en" peers={peers} basePath="post" /> : null}
-        meta={
-          <div className="article-publication-meta">
-            {date && <span><Calendar size={17} aria-hidden /><time dateTime={post.published_at ?? post.created_at ?? undefined}>{date}</time></span>}
-            {minutes > 0 && <span><Clock size={17} aria-hidden />{minutes} min</span>}
-          </div>
-        }
+        text={post.meta_description}
+        image={cover}
+        html={post.content_html}
+        theme={post.tags}
+        date={post.published_at ?? post.created_at}
+        peers={peers}
       />
       <ArticleBody html={post.content_html} />
       <ShareBar url={`${APP_URL}/en/l/${slug}`} title={post.title} locale="en" />
+      <ArticleNext id={post.id} slug={slug} locale="en" />
       <ShareCTA url={`${APP_URL}/en/l/${slug}`} title={post.title} locale="en" />
-
-      {more.length > 0 && (
-        <section
-          style={{
-            background: 'rgba(15,23,42,0.03)',
-            borderTop: '1px solid rgba(15,23,42,0.06)',
-            padding: '3rem 1.5rem',
-          }}
-        >
-          <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-serif), Georgia, serif',
-                  fontSize: '1.5rem',
-                  fontWeight: 700,
-                  margin: 0,
-                  color: 'var(--color-garabandal-dark, #0f172a)',
-                }}
-              >
-                More articles
-              </h2>
-              <Link href="/en/l" style={{ fontSize: '0.9rem', color: 'var(--primary, #1d4ed8)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                See all
-              </Link>
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                gap: '1.25rem',
-              }}
-            >
-              {more.map((p) => (
-                <BlogCard key={p.id} post={p} locale="en" />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </main>
   );
 }

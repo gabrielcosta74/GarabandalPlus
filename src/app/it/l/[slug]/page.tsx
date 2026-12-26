@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Calendar, Clock } from 'lucide-react';
-import { ArticleHero } from '../../../../components/content/ArticleHero';
+import { ArticleOpening } from '../../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../../components/content/ArticleBody';
 import { ShareBar } from '../../../../components/content/ShareBar';
 import { ShareCTA } from '../../../../components/content/ShareCTA';
-import { LocaleSwitcher } from '../../../../components/content/LocaleSwitcher';
 import { BlogCard } from '../../../../components/content/BlogCard';
 import { getPostBySlug, getTranslationPeers, listAllSlugs, listPosts } from '../../../../lib/content/queries';
 import { PUBLISHED_ONLY } from '../../../../lib/content/preview';
@@ -52,19 +50,6 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   };
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
-  } catch { return ''; }
-}
-
-function readingMinutes(html: string | null): number {
-  if (!html) return 1;
-  const w = html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(w / 220));
-}
-
 export default async function ItPostPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
   const post = await getPostBySlug(slug, 'it', PUBLISHED_ONLY);
@@ -74,8 +59,6 @@ export default async function ItPostPage({ params }: { params: Promise<Params> }
   const moreRaw = await listPosts('it', { limit: 7 });
   const more = moreRaw.filter((p) => p.id !== post.id).slice(0, 3);
 
-  const date = formatDate(post.published_at ?? post.created_at);
-  const minutes = readingMinutes(post.content_html);
   const cover = post.cover_image_url ?? post.og_image_url;
 
   const ld = {
@@ -108,24 +91,17 @@ export default async function ItPostPage({ params }: { params: Promise<Params> }
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(ld, breadcrumb) }}
       />
-      <ArticleHero
+      <ArticleOpening
+        kind="post"
         locale="it"
-        variant="post"
+        slug={slug}
         title={post.title}
-        subtitle={post.meta_description}
-        coverImage={cover}
-        breadcrumbs={[
-          { href: '/it', label: 'Home' },
-          { href: '/it/l', label: 'Articoli' },
-          { label: post.title },
-        ]}
-        languages={peers.length > 1 ? <LocaleSwitcher current="it" peers={peers} basePath="post" /> : null}
-        meta={
-          <div className="article-publication-meta">
-            {date && <span><Calendar size={17} aria-hidden /><time dateTime={post.published_at ?? post.created_at ?? undefined}>{date}</time></span>}
-            {minutes > 0 && <span><Clock size={17} aria-hidden />{minutes} min</span>}
-          </div>
-        }
+        text={post.meta_description}
+        image={cover}
+        html={post.content_html}
+        theme={post.tags}
+        date={post.published_at ?? post.created_at}
+        peers={peers}
       />
       <ArticleBody html={post.content_html} />
       <ShareBar url={`${APP_URL}/it/l/${slug}`} title={post.title} locale="it" />

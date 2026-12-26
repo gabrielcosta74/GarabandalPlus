@@ -1,4 +1,5 @@
 import { supabaseServer } from '../supabase';
+import { isSensitiveSlug } from './sensitive';
 import { mtUnreviewedAvailable, markMtUnreviewedMissing, isMissingMtColumn } from './schema';
 
 export type CmsLocale = 'pt' | 'en' | 'es' | 'fr' | 'it';
@@ -319,7 +320,7 @@ export async function cmsListCategoryHighlights(
     .filter((i) => i.featured_in_nav)
     .sort((a, b) => a.nav_sort_order - b.nav_sort_order || recency(b).localeCompare(recency(a)));
   const rest = all
-    .filter((i) => !i.featured_in_nav)
+    .filter((i) => !i.featured_in_nav && !isSensitiveSlug(i.slug))
     .sort((a, b) => recency(b).localeCompare(recency(a)));
 
   return [...featured, ...rest].slice(0, limit);
@@ -346,9 +347,13 @@ export async function cmsListLatestPosts(
     .in('status', statuses)
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('updated_at', { ascending: false })
-    .limit(limit);
+    // Folga para os que não se destacam (ver isSensitiveSlug).
+    .limit(limit + 30);
 
-  return ((data ?? []) as Array<Omit<NavItem, 'type'>>).map((r) => ({ ...r, type: 'post' as const }));
+  return ((data ?? []) as Array<Omit<NavItem, 'type'>>)
+    .filter((r) => !isSensitiveSlug(r.slug))
+    .slice(0, limit)
+    .map((r) => ({ ...r, type: 'post' as const }));
 }
 
 /** Public-facing fetch: every published item in a category, paginated. Used by

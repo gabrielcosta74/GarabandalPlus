@@ -1,10 +1,12 @@
 'use client';
 
-import type { PublicLocale } from '../../lib/cms/categories';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Search, X, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
+import type { PublicLocale } from '../../lib/cms/categories';
+import { searchArticles } from '../../lib/library/search';
+import { cn } from '../../lib/utils';
+import { LibraryLink } from '../library/LibraryLink';
 
 /** Plain, serializable shape passed from the server page. */
 export type BrowseItem = {
@@ -34,10 +36,7 @@ const STR = {
     clear: 'Limpar filtros',
     result: 'artigo',
     results: 'artigos',
-    prev: 'Página anterior',
-    next: 'Página seguinte',
-    prevShort: 'Anterior',
-    nextShort: 'Seguinte',
+    more: 'Mostrar mais',
   },
   en: {
     search: 'Search this section…',
@@ -51,10 +50,7 @@ const STR = {
     clear: 'Clear filters',
     result: 'article',
     results: 'articles',
-    prev: 'Previous page',
-    next: 'Next page',
-    prevShort: 'Previous',
-    nextShort: 'Next',
+    more: 'Show more',
   },
   es: {
     search: 'Buscar en esta sección…',
@@ -68,10 +64,7 @@ const STR = {
     clear: 'Borrar filtros',
     result: 'artículo',
     results: 'artículos',
-    prev: 'Página anterior',
-    next: 'Página siguiente',
-    prevShort: 'Anterior',
-    nextShort: 'Siguiente',
+    more: 'Mostrar más',
   },
   fr: {
     search: 'Rechercher dans cette section…',
@@ -85,10 +78,7 @@ const STR = {
     clear: 'Effacer les filtres',
     result: 'article',
     results: 'articles',
-    prev: 'Page précédente',
-    next: 'Page suivante',
-    prevShort: 'Précédent',
-    nextShort: 'Suivant',
+    more: 'Afficher plus',
   },
   it: {
     search: 'Cerca in questa sezione…',
@@ -102,173 +92,117 @@ const STR = {
     clear: 'Cancella filtri',
     result: 'articolo',
     results: 'articoli',
-    prev: 'Pagina precedente',
-    next: 'Pagina successiva',
-    prevShort: 'Precedente',
-    nextShort: 'Successiva',
+    more: 'Mostra altri',
   },
 };
 
-/** Build a compact page list with ellipses, e.g. [1, '…', 4, 5, 6, '…', 20]. */
-function pageList(current: number, total: number): Array<number | '…'> {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const out: Array<number | '…'> = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  if (start > 2) out.push('…');
-  for (let p = start; p <= end; p++) out.push(p);
-  if (end < total - 1) out.push('…');
-  out.push(total);
-  return out;
-}
+const PAGE = 12;
 
-export function CategoryBrowser({
-  items,
-  tags,
-  locale,
-  pageSize = 10,
-}: {
+/** Lista completa de um tema, com pesquisa, assuntos e ordem. */
+export function CategoryBrowser({ items, tags, locale, showDates = false }: {
   items: BrowseItem[];
   tags: string[];
   locale: PublicLocale;
-  pageSize?: number;
+  /** Só nas notícias: nos outros temas a data é a da passagem para este site e não diz nada. */
+  showDates?: boolean;
 }) {
   const s = STR[locale];
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('recent');
-  const [page, setPage] = useState(1);
-  const topRef = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(PAGE);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = items.filter((i) => {
-      const matchesQuery =
-        !q ||
-        i.title.toLowerCase().includes(q) ||
-        (i.excerpt ?? '').toLowerCase().includes(q);
-      const matchesTag = !activeTag || i.tags.includes(activeTag);
-      return matchesQuery && matchesTag;
-    });
-    return list.sort((a, b) => {
-      if (sort === 'az') return a.title.localeCompare(b.title);
-      if (sort === 'old') return a.date.localeCompare(b.date);
-      return b.date.localeCompare(a.date);
-    });
-  }, [items, query, activeTag, sort]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-
-  // Keep the current page valid when filters shrink the result set.
-  useEffect(() => {
-    setPage(1);
-  }, [query, activeTag, sort]);
-
-  const current = Math.min(page, totalPages);
-  const pageItems = filtered.slice((current - 1) * pageSize, current * pageSize);
-  const hasFilters = query.trim() !== '' || activeTag !== null;
-
-  function goTo(p: number) {
-    const next = Math.min(Math.max(1, p), totalPages);
-    setPage(next);
-    // Scroll back to the top of the list so the new page starts in view.
-    if (topRef.current) {
-      const y = topRef.current.getBoundingClientRect().top + window.scrollY - 96;
-      window.scrollTo({ top: y, behavior: 'smooth' });
+    const list = activeTag ? items.filter((item) => item.tags.includes(activeTag)) : [...items];
+    // A pesquisar, vale a ordem do que melhor corresponde.
+    if (query.trim().length > 1) {
+      const byHref = new Map(list.map((item) => [item.href, item]));
+      return searchArticles(list.map((item) => ({ title: item.title, text: item.excerpt ?? '', href: item.href, image: null, core: false })), query)
+        .map((entry) => byHref.get(entry.href)!);
     }
-  }
+    return list.sort((a, b) => {
+      if (sort === 'az') return a.title.localeCompare(b.title, locale);
+      return sort === 'old' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+    });
+  }, [items, query, activeTag, sort, locale]);
+
+  const searchFor = (value: string) => { setQuery(value); setLimit(PAGE); };
+  const pickTag = (tag: string | null) => { setActiveTag(tag); setLimit(PAGE); };
 
   return (
-    <div ref={topRef} className="scroll-mt-24">
-      {/* FILTER BAR — search + sort on one line, topics as text tabs below */}
-      <div className="flex items-center gap-4 border-b border-line">
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Search size={17} className="pointer-events-none absolute left-0 text-muted" />
+    <div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div role="search" className="relative w-full lg:max-w-[27rem]">
+          <Search size={22} aria-hidden="true" className="pointer-events-none absolute left-[1.125rem] top-1/2 -translate-y-1/2 text-white/80" />
           <input
-            type="search"
+            type="text"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(event) => searchFor(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
             placeholder={s.search}
             aria-label={s.search}
-            className="w-full bg-transparent py-3.5 pl-7 pr-8 text-[15px] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            style={{ fontSize: 18, colorScheme: 'dark' }}
+            className="h-14 w-full rounded-2xl border border-white/20 bg-white/10 pl-[3.25rem] pr-14 text-white outline-none transition-colors placeholder:text-white/75 hover:bg-white/[0.13] focus:border-white focus:bg-white/[0.13]"
           />
           {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label={s.clear}
-              className="absolute right-0 rounded p-1 text-muted hover:text-ink"
-            >
-              <X size={16} />
+            <button type="button" onClick={() => searchFor('')} aria-label={s.clear} className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-xl text-white/85 active:bg-white/15">
+              <X size={22} aria-hidden="true" />
             </button>
           )}
-        </label>
+        </div>
 
-        <label className="relative flex shrink-0 items-center">
-          <span className="sr-only">{s.sortLabel}</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
-            className="cursor-pointer appearance-none bg-transparent py-3.5 pr-5 text-sm font-medium text-ink outline-none"
-          >
-            <option value="recent">{s.sortRecent}</option>
-            <option value="old">{s.sortOld}</option>
-            <option value="az">{s.sortAz}</option>
-          </select>
-          <ChevronDown size={14} className="pointer-events-none absolute right-0 text-muted" />
-        </label>
+        <div className="flex items-center justify-between gap-6">
+          <p aria-live="polite" className="text-[17px] text-white/70">{filtered.length} {filtered.length === 1 ? s.result : s.results}</p>
+          <label className="relative flex shrink-0 items-center">
+            <span className="sr-only">{s.sortLabel}</span>
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortKey)}
+              style={{ fontSize: 17, colorScheme: 'dark' }}
+              className="h-12 cursor-pointer appearance-none bg-transparent pr-7 font-medium text-white outline-none focus-visible:underline [&>option]:bg-[#14161b]"
+            >
+              <option value="recent">{s.sortRecent}</option>
+              <option value="old">{s.sortOld}</option>
+              <option value="az">{s.sortAz}</option>
+            </select>
+            <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute right-0 text-white/80" />
+          </label>
+        </div>
       </div>
 
       {tags.length > 0 && (
-        <div className="-mx-4 flex gap-6 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <TopicTab active={activeTag === null} onClick={() => setActiveTag(null)}>
-            {s.all}
-          </TopicTab>
-          {tags.map((tag) => (
-            <TopicTab key={tag} active={activeTag === tag} onClick={() => setActiveTag(activeTag === tag ? null : tag)}>
-              {tag}
-            </TopicTab>
-          ))}
+        <div className="no-scrollbar -mx-5 mt-4 flex gap-2.5 overflow-x-auto px-5 lg:mx-0 lg:flex-wrap lg:px-0">
+          {[null, ...tags].map((tag) => {
+            const active = activeTag === tag;
+            return (
+              <button key={tag ?? 'all'} type="button" aria-pressed={active} onClick={() => pickTag(active ? null : tag)} className={cn('h-12 shrink-0 rounded-full border px-5 transition-colors', active ? 'border-white bg-white text-ink' : 'border-white/30 text-white hover:bg-white/10')}>
+                <span className="text-[17px] font-medium capitalize">{tag ?? s.all}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
-      <p className="mt-6 text-sm text-muted">
-        {filtered.length} {filtered.length === 1 ? s.result : s.results}
-      </p>
-
-      {/* RESULTS */}
-      {pageItems.length === 0 ? (
-        <div className="py-16">
-          <p className="text-lg font-semibold text-ink">{s.none}</p>
-          <p className="mt-1.5 text-[15px] text-muted">{s.noneHint}</p>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setActiveTag(null);
-              }}
-              className="mt-4 text-sm font-medium text-brand underline-offset-4 hover:underline"
-            >
-              {s.clear}
-            </button>
-          )}
+      {filtered.length === 0 ? (
+        <div className="py-10">
+          <p className="text-xl font-semibold">{s.none}</p>
+          <p className="mt-2 text-[17px] text-white/75">{s.noneHint}</p>
+          <button type="button" onClick={() => { searchFor(''); pickTag(null); }} className="mt-5 h-[3.25rem] rounded-full border border-white/35 px-7 text-white transition-colors hover:bg-white/10">
+            <span className="text-lg font-semibold">{s.clear}</span>
+          </button>
         </div>
       ) : (
         <>
-          <div>
-            {pageItems.map((item) => (
-              <ArticleRow key={item.id} item={item} />
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <Pagination
-              current={current}
-              total={totalPages}
-              onChange={goTo}
-              labels={{ prev: s.prev, next: s.next, prevShort: s.prevShort, nextShort: s.nextShort }}
-            />
+          <ul className="mt-4 grid lg:mt-6 lg:grid-cols-2 lg:gap-x-14">
+            {filtered.slice(0, limit).map((item) => <ArticleRow key={item.id} item={item} showDate={showDates} />)}
+          </ul>
+          {filtered.length > limit && (
+            <button type="button" onClick={() => setLimit((value) => value + PAGE)} className="mt-7 h-[3.25rem] rounded-full border border-white/35 px-7 text-white transition-colors hover:bg-white/10">
+              <span className="text-lg font-semibold">{s.more}</span>
+            </button>
           )}
         </>
       )}
@@ -276,138 +210,21 @@ export function CategoryBrowser({
   );
 }
 
-function Pagination({
-  current,
-  total,
-  onChange,
-  labels,
-}: {
-  current: number;
-  total: number;
-  onChange: (p: number) => void;
-  labels: { prev: string; next: string; prevShort: string; nextShort: string };
-}) {
-  const pages = pageList(current, total);
-  const stepClass =
-    'inline-flex items-center gap-1 text-sm font-medium text-ink transition-colors hover:text-brand disabled:invisible';
-
+function ArticleRow({ item, showDate }: { item: BrowseItem; showDate: boolean }) {
+  const text = item.excerpt && item.excerpt.trim() !== item.title.trim() ? item.excerpt : null;
   return (
-    <nav aria-label="Pagination" className="mt-10 flex items-center justify-between gap-4">
-      <button type="button" onClick={() => onChange(current - 1)} disabled={current === 1} aria-label={labels.prev} className={stepClass}>
-        <ChevronLeft size={16} />
-        <span className="hidden sm:inline">{labels.prevShort}</span>
-      </button>
-
-      <div className="flex items-center gap-1">
-        {pages.map((p, idx) =>
-          p === '…' ? (
-            <span key={`gap-${idx}`} className="px-1.5 text-sm text-muted">
-              …
-            </span>
-          ) : (
-            <button
-              key={p}
-              type="button"
-              onClick={() => onChange(p)}
-              aria-current={p === current ? 'page' : undefined}
-              className={`flex h-9 min-w-9 items-center justify-center rounded-md px-2 text-sm tabular-nums transition-colors ${
-                p === current ? 'bg-paper font-semibold text-ink' : 'text-muted hover:text-ink'
-              }`}
-            >
-              {p}
-            </button>
-          ),
-        )}
-      </div>
-
-      <button type="button" onClick={() => onChange(current + 1)} disabled={current === total} aria-label={labels.next} className={stepClass}>
-        <span className="hidden sm:inline">{labels.nextShort}</span>
-        <ChevronRight size={16} />
-      </button>
-    </nav>
-  );
-}
-
-function TopicTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`-mb-px shrink-0 border-b-2 py-3 text-sm capitalize transition-colors ${
-        active ? 'border-ink font-medium text-ink' : 'border-transparent text-muted hover:text-ink'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** One article in the list: date, title and excerpt, thumbnail on the right.
- *  The title link is stretched over the whole row so the row is the target. */
-export function ArticleRow({ item }: { item: BrowseItem }) {
-  return (
-    <article className="group relative flex gap-5 border-b border-line py-7 sm:gap-8">
-      <div className="min-w-0 flex-1">
-        <time dateTime={item.date} className="text-[13px] text-muted">
-          {item.dateLabel}
-        </time>
-        <h3 className="mt-1.5 text-lg font-semibold leading-snug tracking-[-0.01em] text-ink transition-colors group-hover:text-brand sm:text-xl">
-          <Link href={item.href} className="after:absolute after:inset-0">
-            {item.title}
-          </Link>
-        </h3>
-        {item.excerpt && (
-          <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-muted">{item.excerpt}</p>
-        )}
-      </div>
-      {item.cover && (
-        <div className="relative aspect-[4/3] w-24 shrink-0 self-start overflow-hidden rounded-md bg-paper sm:w-44">
-          <Image src={item.cover} alt="" fill sizes="(max-width: 640px) 96px, 176px" className="object-cover" />
-        </div>
-      )}
-    </article>
-  );
-}
-
-/** Image-led card for the "recommended" block: a large lead and smaller companions. */
-export function FeatureCard({ item, lead = false }: { item: BrowseItem; lead?: boolean }) {
-  return (
-    <article className="group relative">
-      <div className={`relative w-full overflow-hidden rounded-lg bg-paper ${lead ? 'aspect-[16/10]' : 'aspect-[16/9]'}`}>
-        {item.cover && (
-          <Image
-            src={item.cover}
-            alt=""
-            fill
-            sizes={lead ? '(max-width: 1024px) 100vw, 600px' : '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 380px'}
-            className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-          />
-        )}
-      </div>
-      <time dateTime={item.date} className="mt-4 block text-[13px] text-muted">
-        {item.dateLabel}
-      </time>
-      <h3
-        className={`mt-1.5 font-semibold text-ink transition-colors group-hover:text-brand ${
-          lead ? 'text-2xl leading-tight tracking-[-0.02em] sm:text-[1.75rem]' : 'text-lg leading-snug tracking-[-0.01em]'
-        }`}
-      >
-        <Link href={item.href} className="after:absolute after:inset-0">
-          {item.title}
-        </Link>
-      </h3>
-      {lead && item.excerpt && (
-        <p className="mt-3 line-clamp-3 text-base leading-relaxed text-muted">{item.excerpt}</p>
-      )}
-    </article>
+    <li className="border-b border-white/10">
+      <LibraryLink href={item.href} area="theme_list" className="group flex items-start gap-4 rounded-xl py-5 text-white outline-none active:opacity-70 focus-visible:ring-2 focus-visible:ring-white lg:gap-5">
+        <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#1b1d23] lg:h-28 lg:w-28">
+          {item.cover && <Image src={item.cover} alt="" fill sizes="112px" className="object-cover object-[50%_25%]" />}
+          <span aria-hidden="true" className="absolute inset-0 rounded-xl ring-1 ring-inset ring-white/10" />
+        </span>
+        <span className="min-w-0">
+          <h3 className="text-lg font-semibold leading-snug text-pretty underline-offset-4 group-hover:underline lg:text-xl lg:leading-snug">{item.title}</h3>
+          {text && <span className="mt-1 line-clamp-2 block text-base leading-snug text-white/70 lg:text-[17px]">{text}</span>}
+          {showDate && <time dateTime={item.date} className="mt-1 block text-base text-white/60">{item.dateLabel}</time>}
+        </span>
+      </LibraryLink>
+    </li>
   );
 }

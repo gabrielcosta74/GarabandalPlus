@@ -11,7 +11,8 @@ import { motion, AnimatePresence, useScroll } from 'framer-motion';
 import {
   ShoppingBag, ChevronDown, User, LogOut, Check, ShieldCheck, BookOpen, LayoutDashboard, Ticket, Scroll, MessageCircleHeart, Users, Sparkles, Info,
 } from 'lucide-react';
-import { isCinemaPath, isHomePath } from './header-surface';
+import { isCinemaPath, isHomePath, isLibraryPath } from './header-surface';
+import { useOnArticleOpening } from './useOnArticleOpening';
 import MobileBottomNav from './MobileBottomNav';
 import { MobileNavPanel, MobileTopBar, type MobilePanel } from './MobileChrome';
 import { CATEGORIES, PUBLIC_NAV_ORDER, localePrefix as prefixFor, type CategoryKey } from '../../lib/cms/categories';
@@ -69,6 +70,7 @@ export default function SiteHeaderV2() {
   const lastScrollY = useRef(0);
   const isHeaderHidden = useRef(false);
   const { scrollY } = useScroll();
+  const onArticleOpening = useOnArticleOpening();
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -165,8 +167,13 @@ export default function SiteHeaderV2() {
   const heroGlass = isHomePage && !pastHero;
   // Página de detalhe da peregrinação (PT e EN): versão escura e minimalista,
   // totalmente transparente no topo e em vidro escuro depois do scroll.
-  const isCinemaPage = isCinemaPath(pathname);
-  const cinema = heroGlass || isCinemaPage;
+  const isCinemaPage = isCinemaPath(pathname) || isLibraryPath(pathname);
+  // Num artigo a barra só é escura por cima da fotografia; na folha branca volta à normal.
+  const cinema = heroGlass || isCinemaPage || onArticleOpening;
+  // A página «Garabandal» existe em português e inglês; nos outros idiomas fica o menu dos temas.
+  const hasLibrary = navLocale === 'pt' || navLocale === 'en';
+  const contentActive = openDropdown === 'content' || pathname === t.urls.library;
+  const contentPill = `cursor-pointer px-3.5 xl:px-4 py-2.5 rounded-full flex items-center gap-1.5 transition-colors duration-200 ${cinema ? (contentActive ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white hover:bg-white/10') : contentActive ? 'bg-slate-100 text-garabandal-dark' : 'text-slate-700 hover:text-garabandal-dark hover:bg-slate-100/80'}`;
 
   // Shared styling for the circular cart and mobile-menu action buttons.
   // Dark text/icons on every state — the bar always sits on a light (glass) fill.
@@ -194,11 +201,18 @@ export default function SiteHeaderV2() {
                 onMouseEnter={() => setOpenDropdown('content')}
                 onMouseLeave={() => setOpenDropdown(null)}
               >
-                <button className={`cursor-pointer px-3.5 xl:px-4 py-2.5 rounded-full flex items-center gap-1.5 transition-colors duration-200 ${cinema ? (openDropdown === 'content' ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white hover:bg-white/10') : openDropdown === 'content' ? 'bg-slate-100 text-garabandal-dark' : 'text-slate-700 hover:text-garabandal-dark hover:bg-slate-100/80'}`}>
+                {hasLibrary ? (
+                  <Link href={t.urls.library} onClick={() => setOpenDropdown(null)} aria-current={pathname === t.urls.library ? 'page' : undefined} className={contentPill}>
+                    <span className={`${cinema ? 'text-[14px] xl:text-[15px]' : 'text-[15px] xl:text-base'} font-medium`}>Garabandal</span>
+                    <ChevronDown size={14} aria-hidden="true" className={`transition-transform duration-300 opacity-50 ${openDropdown === 'content' ? 'rotate-180' : ''}`} />
+                  </Link>
+                ) : (
+                <button className={contentPill}>
                   {/* Text sizing lives on a span: the unlayered `button { font: inherit }` in globals.css beats utilities on the button itself. Keep in sync with NavPill. */}
                   <span className={`${cinema ? 'text-[14px] xl:text-[15px]' : 'text-[15px] xl:text-base'} font-medium`}>{locale === 'pt' ? 'História' : 'The Message'}</span>
                   <ChevronDown size={14} className={`transition-transform duration-300 opacity-50 ${openDropdown === 'content' ? 'rotate-180' : ''}`} />
                 </button>
+                )}
 
                 <AnimatePresence>
                   {openDropdown === 'content' && (
@@ -210,8 +224,8 @@ export default function SiteHeaderV2() {
                       className="absolute top-full left-0 pt-4 z-50 origin-top-left"
                     >
                       <div className="w-[600px] xl:w-[650px] bg-white rounded-[2rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-slate-100 p-6 grid grid-cols-2 gap-x-6 gap-y-3 relative">
-                        {/* Little triangle pointer, centred under the "História" button */}
-                        <div className="absolute -top-2 left-12 -translate-x-1/2 w-4 h-4 bg-white border-t border-l border-slate-100 rotate-45" />
+                        {/* Little triangle pointer, centred under the menu button */}
+                        <div className="absolute -top-2 left-14 -translate-x-1/2 w-4 h-4 bg-white border-t border-l border-slate-100 rotate-45" />
 
                         {PUBLIC_NAV_ORDER.map(key => {
                           const meta = CATEGORIES[key][navLocale];

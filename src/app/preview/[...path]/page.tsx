@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { ArticleHero } from '../../../components/content/ArticleHero';
+import { ArticleOpening } from '../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../components/content/ArticleBody';
 import { getPageBySlug, getPostBySlug, type ContentLocale } from '../../../lib/content/queries';
 import { isPreviewSession, PREVIEW_STATUSES } from '../../../lib/content/preview';
@@ -56,6 +56,18 @@ export default async function PreviewPage({ params }: { params: Promise<{ path: 
 
   return (
     <main>
+      <ArticleOpening
+        preview
+        kind={kind}
+        locale={locale as ContentLocale}
+        slug={slug}
+        title={doc.title}
+        text={doc.meta_description}
+        image={('cover_image_url' in doc ? doc.cover_image_url : null) ?? doc.og_image_url}
+        html={doc.content_html}
+        theme={'category' in doc ? doc.category : doc.tags}
+        date={kind === 'post' ? doc.published_at ?? doc.created_at : null}
+      />
       <div
         style={{
           background: '#78350f', color: '#fff', padding: '10px 16px',
@@ -69,13 +81,6 @@ export default async function PreviewPage({ params }: { params: Promise<{ path: 
           </a>
         )}
       </div>
-      <ArticleHero
-        variant={kind}
-        title={doc.title}
-        subtitle={doc.meta_description}
-        coverImage={doc.og_image_url}
-        breadcrumbs={[{ label: doc.title }]}
-      />
       <ArticleBody html={doc.content_html} />
     </main>
   );

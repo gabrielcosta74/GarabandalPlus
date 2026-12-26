@@ -77,7 +77,7 @@ export function MobileTopBar({
 
   return (
     <>
-      {!overlay && <div aria-hidden="true" className="h-[calc(3.5rem+env(safe-area-inset-top,0px))] lg:hidden" />}
+      {!overlay && <div aria-hidden="true" className="h-[calc(3.5rem+env(safe-area-inset-top,0px))] lg:hidden [body:has([data-article-opening])_&]:hidden" />}
       <header
         className={cn(
           'fixed inset-x-0 top-0 z-[100] border-b pt-[env(safe-area-inset-top,0px)] transition-[background-color,border-color] duration-300 ease-out lg:hidden [body[data-modal-open]_&]:pointer-events-none [body[data-modal-open]_&]:opacity-0',

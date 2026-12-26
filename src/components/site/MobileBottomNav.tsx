@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocale } from '../../contexts/LocaleContext';
 import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
+import { getPublicLocaleFromPathname } from '../../lib/locale-routing';
+import { isLibraryPath } from './header-surface';
 import { useOnHomeHero } from './useOnHomeHero';
 import { trackMobileNav, type MobilePanel } from './MobileChrome';
 
@@ -23,6 +25,8 @@ type NavItemProps = {
     label: string;
     target: string;
     panelKey?: MobilePanel;
+    /** Quando o endereço não chega para saber: muitos artigos começam por «/garabandal-…». */
+    active?: boolean;
     /** Cor do ponto de aviso, quando há um pagamento em aberto. */
     dot?: string;
     pathname: string | null;
@@ -31,10 +35,10 @@ type NavItemProps = {
 
 // Fora do componente da barra: definido lá dentro, cada atualização recriava os
 // botões e um toque a meio perdia-se.
-function NavItem({ href, icon: Icon, label, target, panelKey, dot, pathname, dark, panel, onTogglePanel, onNavigate }: NavItemProps) {
+function NavItem({ href, icon: Icon, label, target, panelKey, active, dot, pathname, dark, panel, onTogglePanel, onNavigate }: NavItemProps) {
     const isActive = panelKey
         ? panel === panelKey
-        : panel === null && !!href && (pathname === href || (href !== '/' && href !== '/en' && !!pathname?.startsWith(href)));
+        : panel === null && (active ?? (!!href && (pathname === href || (href !== '/' && href !== '/en' && !!pathname?.startsWith(href)))));
 
     const content = (
         <motion.div
@@ -87,8 +91,12 @@ export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: Mo
     const { t, locale } = useLocale();
     const { primaryAlert } = usePilgrimagePaymentAlerts();
     const isPanelOpen = panel !== null;
-    // Sobre o hero preto da página inicial, a barra também é preta.
-    const dark = useOnHomeHero() && !isPanelOpen;
+    // Sobre o hero preto da página inicial e na página «Garabandal», a barra também é preta.
+    const onHomeHero = useOnHomeHero();
+    const dark = (onHomeHero || isLibraryPath(pathname)) && !isPanelOpen;
+    // A página «Garabandal» só existe em português e inglês; nos outros idiomas fica o painel dos temas.
+    const navLocale = getPublicLocaleFromPathname(pathname);
+    const hasLibrary = navLocale === 'pt' || navLocale === 'en';
 
     // Smart Visibility Logic — hide on routes with their own sticky bottom actions
     useEffect(() => {
@@ -133,7 +141,9 @@ export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: Mo
         >
             <div className="flex h-16 items-center justify-between px-2 pt-1">
                 <NavItem {...shared} href={t.urls.home} icon={Home} label={t.mobileNav.home} target="home" />
-                <NavItem {...shared} icon={BookOpen} label="Garabandal" target="garabandal" panelKey="garabandal" />
+                {hasLibrary
+                    ? <NavItem {...shared} href={t.urls.library} icon={BookOpen} label="Garabandal" target="garabandal" active={isLibraryPath(pathname)} />
+                    : <NavItem {...shared} icon={BookOpen} label="Garabandal" target="garabandal" panelKey="garabandal" />}
                 <NavItem {...shared} href={t.urls.pilgrimages} icon={MapPin} label={t.mobileNav.pilgrimages} target="pilgrimages" />
                 <NavItem {...shared} href={t.urls.donations} icon={Heart} label={locale === 'en' ? 'Donate' : 'Doar'} target="donations" />
                 <NavItem {...shared} icon={Menu} label={t.mobileNav.menu} target="menu" panelKey="menu" dot={primaryAlert ? (primaryAlert.severity === 'overdue' ? 'bg-red-500' : 'bg-brand') : undefined} />

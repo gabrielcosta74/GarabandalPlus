@@ -68,7 +68,11 @@ export function localeSwitchHref(pathname: string, to: LocaleCode): string {
     }
   }
 
-  // Unknown route (e.g. a CMS content detail page) — don't guess a slug we
-  // don't have. Send the user to the target locale's home.
+  // CMS content detail page: the translated slug is in the page's own hreflang links.
+  const translated = typeof document === 'undefined' ? null
+    : document.querySelector<HTMLLinkElement>(`link[rel="alternate"][hreflang^="${to}"]`)?.href;
+  if (translated) return new URL(translated).pathname;
+
+  // Unknown route — don't guess a slug we don't have. Send the user to the target locale's home.
   return homeFor(to);
 }

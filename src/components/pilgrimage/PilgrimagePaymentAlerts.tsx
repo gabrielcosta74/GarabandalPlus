@@ -123,6 +123,7 @@ export default function PilgrimagePaymentAlerts() {
       {bannerAlert && !bannerDismissed && (
         <section
           aria-live="polite"
+          data-payment-banner
           className={`z-[80] ${
             startsUnderHeader(pathname)
               // Por cima da imagem de abertura, logo abaixo da barra.

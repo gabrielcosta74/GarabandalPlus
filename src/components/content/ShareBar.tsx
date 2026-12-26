@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Share2, Link2, Check, Mail, X } from 'lucide-react';
 import type { ContentLocale } from '../../lib/content/queries';
+import { SHARE_EVENT } from '../library/ArticleActions';
 
 type Copy = {
   fab: string;
@@ -72,6 +73,16 @@ export function ShareBar({ url, title, locale = 'pt' }: { url: string; title: st
 
   useEffect(() => setMounted(true), []);
 
+  // No topo do artigo já há um botão «Partilhar»: o flutuante só aparece depois.
+  const [onOpening, setOnOpening] = useState(true);
+  useEffect(() => {
+    const opening = document.querySelector('[data-article-opening]');
+    if (!opening) { setOnOpening(false); return; }
+    const observer = new IntersectionObserver(([entry]) => setOnOpening(entry.isIntersecting));
+    observer.observe(opening);
+    return () => observer.disconnect();
+  }, []);
+
   // Lock body scroll while the sheet/popover is open
   useEffect(() => {
     if (!open) return;
@@ -118,6 +129,11 @@ export function ShareBar({ url, title, locale = 'pt' }: { url: string; title: st
     }
     setOpen(true);
   }, [title, url]);
+
+  useEffect(() => {
+    window.addEventListener(SHARE_EVENT, onFabClick);
+    return () => window.removeEventListener(SHARE_EVENT, onFabClick);
+  }, [onFabClick]);
 
   if (!mounted) return null;
 
@@ -170,7 +186,7 @@ export function ShareBar({ url, title, locale = 'pt' }: { url: string; title: st
 
   return createPortal(
     <>
-      {fab}
+      {!onOpening && fab}
       {panel}
       <style>{`
         .sharefab {

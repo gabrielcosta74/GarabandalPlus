@@ -3,6 +3,7 @@ export const en = {
 
   urls: {
     home: '/en',
+    library: '/en/garabandal',
     pilgrimages: '/en/pilgrimages',
     donations: '/en/donations',
     auction: '/en/auction',
