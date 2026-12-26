@@ -10,7 +10,7 @@ import { supabaseServer } from './supabase';
  * Cloudflare, e por isso veem o mesmo endereço (IPv4 ou IPv6).
  */
 
-export type InviteKind = 'parish' | 'together';
+export type InviteKind = 'parish' | 'together' | 'friend';
 export type InvitePlatform = 'ios' | 'android' | 'other';
 
 /** O IP do visitante: a Cloudflare põe-no em `cf-connecting-ip`. */
@@ -69,6 +69,6 @@ export async function claimInviteClick(ip: string, platform: InvitePlatform): Pr
   const { data, error } = await supabaseServer.rpc('claim_invite_click', { p_ip: ip, p_platform: platform });
   if (error || !data || typeof data !== 'object') return null;
   const row = data as Record<string, unknown>;
-  if ((row.kind !== 'parish' && row.kind !== 'together') || typeof row.code !== 'string') return null;
+  if ((row.kind !== 'parish' && row.kind !== 'together' && row.kind !== 'friend') || typeof row.code !== 'string') return null;
   return { kind: row.kind, code: row.code, ageSeconds: Number(row.age_seconds) || 0 };
 }

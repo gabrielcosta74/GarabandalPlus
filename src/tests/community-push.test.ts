@@ -149,7 +149,7 @@ describe('grouped friend pushes', () => {
     expect(communityPushCopy('friend_request', false, 'Ana G.', true)).toEqual({
       title: 'Pedidos de amizade', body: 'Ana G. e mais pessoas querem ser seus amigos.',
     });
-    expect(communityPushCopy('friend_accept', true, 'Ana G.', true).body).toBe('Ana G. and others accepted your friend request.');
+    expect(communityPushCopy('friend_accept', true, 'Ana G.', true).body).toBe('Ana G. and others accepted your friend invitation.');
   });
 });
 
