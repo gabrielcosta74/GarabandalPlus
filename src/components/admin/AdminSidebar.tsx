@@ -36,6 +36,7 @@ import {
     Star,
     ReceiptText,
     BellRing,
+    Smartphone,
     ShieldAlert,
     Church,
     X,
@@ -144,6 +145,7 @@ export default function AdminSidebar({ onLogout, className, collapsed = false }:
                 { label: 'Atividade Email', icon: Mail, href: '/admin/notificacoes-email' },
                 { label: 'Análise da app', icon: Activity, href: '/admin/app-metrics' },
                 { label: 'Push da app', icon: BellRing, href: '/admin/push-notifications' },
+                { label: 'Avisos da app', icon: Smartphone, href: '/admin/avisos' },
             ]
         },
         {

@@ -1,0 +1,39 @@
+/* O cartão da app (garabandal-members-app: components/announcements/AnnouncementCard.tsx) à escala. */
+.phone { width: 390px; height: 800px; zoom: 0.82; border-radius: 54px; background: linear-gradient(180deg, #23262c, #0c0d10 60%); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #11131a, 0 22px 50px rgba(10, 20, 40, 0.2); font-family: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif; }
+.island { position: absolute; top: 12px; left: 50%; margin-left: -56px; width: 112px; height: 32px; border-radius: 20px; background: #000; z-index: 20; }
+.card { --bg: #15171b; --clear: rgba(21, 23, 27, 0); --fg: #f5f5f7; --soft: rgba(235, 235, 245, 0.7); --btn: #fff; --btnText: #0c0d10; --track: rgba(255, 255, 255, 0.16); --stage: linear-gradient(180deg, #30343c, #15171b); position: absolute; left: 9px; right: 9px; bottom: 9px; max-height: 716px; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); border-radius: 44px; overflow: hidden; isolation: isolate; }
+.light { --bg: #fff; --clear: rgba(255, 255, 255, 0); --fg: #111317; --soft: #565c68; --btn: #111317; --btnText: #fff; --track: #e1e4ea; --stage: linear-gradient(180deg, #e3e6eb, #fff); }
+.scroll { overflow-y: auto; scrollbar-width: none; min-height: 0; }
+.scroll::-webkit-scrollbar, .photos::-webkit-scrollbar { display: none; }
+.close { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(18, 20, 24, 0.46); color: #fff; z-index: 5; }
+.closePlain { background: var(--track); color: var(--fg); }
+.photo { display: block; width: 100%; object-fit: cover; }
+.photos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.photos > img { flex: none; scroll-snap-align: center; }
+.copy { padding: 22px 26px 6px; }
+.copyAlone { padding-top: 18px; }
+.room { padding-right: 48px; }
+.who { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 14px; font-size: 15px; font-weight: 600; }
+.who img { width: 38px; height: 38px; border-radius: 50%; }
+.title { font-size: 27px; line-height: 33px; letter-spacing: -0.6px; font-weight: 700; overflow-wrap: anywhere; color: inherit; margin: 0; }
+.detail { font-size: 16px; line-height: 24px; color: var(--soft); margin-top: 6px; }
+.message { font-size: 17px; line-height: 26px; white-space: pre-line; overflow-wrap: anywhere; }
+.message strong { font-weight: 700; }
+.after { margin-top: 12px; }
+.figure { display: flex; align-items: baseline; gap: 8px; margin-top: 18px; font-size: 17px; font-weight: 600; }
+.figure b { font-size: 38px; line-height: 46px; letter-spacing: -1.3px; font-weight: 700; }
+.figure s { font-size: 19px; font-weight: 400; color: var(--soft); }
+.bar { height: 5px; border-radius: 3px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--fg); }
+.stage { height: 312px; display: grid; place-items: center; background: var(--stage); perspective: 900px; }
+.stage img { height: 244px; border-radius: 3px 6px 6px 3px; transform: rotateY(-20deg); box-shadow: 0 16px 30px rgba(0, 0, 0, 0.4); }
+.footer { padding: 16px 26px 22px; }
+.footerEmpty { height: 24px; flex: none; }
+.button { display: grid; place-items: center; min-height: 48px; border-radius: 24px; background: var(--btn); color: var(--btnText); font-size: 16px; font-weight: 600; padding: 0 18px; text-align: center; }
+.special { height: 640px; }
+.special .photo { height: 530px; }
+.shade { position: absolute; inset: 32% 0 0; background: linear-gradient(180deg, rgba(21, 23, 27, 0), #15171b 62%); }
+.specialCopy { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 26px 22px; }
+.specialCopy .title { font-size: 32px; line-height: 38px; letter-spacing: -1px; }
+.specialCopy .button { margin-top: 22px; }
+.nothing { height: 150px; display: grid; place-items: center; color: var(--soft); font-size: 16px; }
