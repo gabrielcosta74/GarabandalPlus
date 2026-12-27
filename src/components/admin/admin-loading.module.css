@@ -1,0 +1,14 @@
+.arc {
+  stroke-dasharray: 30 70;
+  animation: sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  0%   { stroke-dashoffset: 0; }
+  50%  { stroke-dasharray: 75 25; stroke-dashoffset: -27.5; }
+  100% { stroke-dashoffset: -100; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc { animation: none; }
+}

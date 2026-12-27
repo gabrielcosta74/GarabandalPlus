@@ -39,7 +39,8 @@ export async function POST(req: Request) {
         // 3. Update payment status to verified
         const updateData: any = {
             status: 'verified',
-            verified_at: new Date().toISOString()
+            verified_at: new Date().toISOString(),
+            verified_by: user.id,
         };
 
         // Admin can override the amount

@@ -1,70 +1,54 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import AdminLoading, { AdminSpinner } from '../../components/admin/AdminLoading';
 
-async function verifyAdminAccess(accessToken: string): Promise<boolean> {
-  try {
-    const response = await fetch('/api/admin/auth', {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store',
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
+const inputClass = 'h-12 w-full rounded-[10px] bg-paper px-4 text-ink outline-none transition-colors hover:bg-line/70 focus:ring-2 focus:ring-brand sm:text-[15px]!';
 
-/** The accountant has no admin panel, only the read-only Contabilidade. */
-async function hasReaderAccess(accessToken: string): Promise<boolean> {
-  try {
-    const response = await fetch('/api/admin/contabilidade/acesso', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store',
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
+const loginError = 'Não foi possível entrar. Verifica os dados e tenta novamente.';
+
+async function accessDestination(accessToken: string) {
+  const options = {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: 'no-store' as const,
+  };
+  const admin = await fetch('/api/admin/auth', options);
+  if (admin.ok) return '/admin/dashboard';
+  if (admin.status !== 401 && admin.status !== 403) throw new Error('Admin check unavailable');
+
+  const reader = await fetch('/api/admin/contabilidade/acesso', options);
+  if (reader.ok) return '/admin/contabilista';
+  if (reader.status !== 401 && reader.status !== 403) throw new Error('Reader check unavailable');
+  return null;
 }
 
 export default function AdminPage() {
+  const [redirecting, startTransition] = useTransition();
+  const [showPassword, setShowPassword] = useState(false);
   const [sessionChecking, setSessionChecking] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [login, setLogin] = useState({ email: 'geral@apostoladodegarabandal.com', password: '' });
   const router = useRouter();
 
   useEffect(() => {
     let mounted = true;
     const checkSession = async () => {
       try {
-        if (!supabaseBrowser) {
-          return;
-        }
-
         const { data: { session } } = await supabaseBrowser.auth.getSession();
+        if (!mounted || !session?.user) return;
 
-        if (session?.user) {
-          const hasAdminAccess = await verifyAdminAccess(session.access_token);
-          if (hasAdminAccess) {
-            router.replace('/admin/dashboard');
-            return;
-          }
-
-          if (await hasReaderAccess(session.access_token)) {
-            router.replace('/admin/contabilista');
-            return;
-          }
-
-          // Sign out the non-admin session so the login form works cleanly.
-          await supabaseBrowser.auth.signOut();
+        const destination = await accessDestination(session.access_token);
+        if (!mounted) return;
+        if (destination) {
+          startTransition(() => router.replace(destination));
+        } else {
+          await supabaseBrowser.auth.signOut({ scope: 'local' });
         }
-      } catch (err) {
-        console.error('Session check failed:', err);
+      } catch {
+        if (mounted) setError('Não foi possível verificar a sessão. Tenta novamente.');
       } finally {
         if (mounted) setSessionChecking(false);
       }
@@ -74,124 +58,106 @@ export default function AdminPage() {
     return () => { mounted = false; };
   }, [router]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!supabaseBrowser || loginLoading) return;
+    if (loginLoading) return;
 
+    const form = e.currentTarget;
+    const fields = new FormData(form);
     setError(null);
+    setShowPassword(false);
     setLoginLoading(true);
 
     try {
       const { data, error: signInError } = await supabaseBrowser.auth.signInWithPassword({
-        email: login.email.trim(),
-        password: login.password,
+        email: String(fields.get('email')).trim(),
+        password: String(fields.get('password')),
       });
 
-      if (signInError) {
-        setError(signInError.message);
+      if (signInError || !data.session) {
+        setError(loginError);
         return;
       }
 
-      if (data.session) {
-        const hasAdminAccess = await verifyAdminAccess(data.session.access_token);
-        if (!hasAdminAccess) {
-          if (await hasReaderAccess(data.session.access_token)) {
-            router.replace('/admin/contabilista');
-            return;
-          }
-          setError('Esta conta não tem permissões de administrador.');
-          return;
-        }
-
-        router.replace('/admin/dashboard');
+      // A new sign-in must not persist when access cannot be confirmed.
+      const destination = await accessDestination(data.session.access_token).catch(() => null);
+      if (destination) {
+        startTransition(() => router.replace(destination));
       } else {
-        setError("Erro desconhecido ao iniciar sessão.");
+        await supabaseBrowser.auth.signOut({ scope: 'local' });
+        setError(loginError);
       }
-    } catch (err: any) {
-      console.error('Login error:', err);
-      setError(err?.message || 'Ocorreu um erro ao tentar entrar.');
+    } catch {
+      setError(loginError);
     } finally {
+      const password = form.elements.namedItem('password');
+      if (password instanceof HTMLInputElement) password.value = '';
       setLoginLoading(false);
     }
   };
 
-  if (sessionChecking) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 text-garabandal-gold animate-spin" />
-          <p className="text-sm text-gray-500">A verificar sessão...</p>
-        </div>
-      </div>
-    );
-  }
+  if (sessionChecking || redirecting) return <AdminLoading />;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="w-16 h-16 mx-auto bg-garabandal-dark rounded-2xl flex items-center justify-center mb-6 shadow-xl shadow-garabandal-dark/20">
-          <span className="text-garabandal-gold font-serif text-3xl font-bold">G</span>
+    <main className="grid min-h-dvh place-items-center bg-white px-6 py-10 text-ink [font-family:var(--font-admin-sans)]">
+      <form method="post" className="w-full max-w-[360px]" onSubmit={handleLogin} aria-busy={loginLoading}>
+        <h1 className="mb-9 flex items-center gap-4">
+          <span className="text-[28px] font-bold leading-tight tracking-[-0.035em]">
+            Garabandal
+          </span>
+          <span className="border-l border-line pl-4 text-[15px] font-medium text-muted">Admin</span>
+        </h1>
+
+        <label htmlFor="admin-email" className="mb-2 block text-[15px] font-semibold">Email</label>
+        <input
+          id="admin-email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+          readOnly={loginLoading}
+          autoCapitalize="none"
+          spellCheck={false}
+          className={inputClass}
+        />
+
+        <label htmlFor="admin-password" className="mb-2 mt-5 block text-[15px] font-semibold">Palavra-passe</label>
+        <div className="relative">
+          <input
+            id="admin-password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            required
+            readOnly={loginLoading}
+            className={`${inputClass} pr-12`}
+          />
+          <button
+            type="button"
+            disabled={loginLoading}
+            onClick={() => setShowPassword(value => !value)}
+            aria-label={showPassword ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe'}
+            className="absolute inset-y-0 right-0 grid w-12 cursor-pointer place-items-center rounded-[10px] text-muted hover:text-ink focus-visible:outline-brand"
+          >
+            {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+          </button>
         </div>
-        <h2 className="text-center text-3xl font-serif font-bold text-gray-900">
-          Acesso Administrativo
-        </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          Esta área é restrita a administradores.
-        </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow-xl border border-gray-100 sm:rounded-2xl sm:px-10">
-          <form className="space-y-6" onSubmit={handleLogin}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Email</label>
-              <div className="mt-1">
-                <input
-                  type="email"
-                  required
-                  value={login.email}
-                  onChange={(e) => setLogin({ ...login, email: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-garabandal-gold focus:border-garabandal-gold sm:text-sm transition-all"
-                />
-              </div>
-            </div>
+        {error && <p role="alert" className="mt-4 text-[15px] font-medium text-red-700">{error}</p>}
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Password</label>
-              <div className="mt-1">
-                <input
-                  type="password"
-                  required
-                  value={login.password}
-                  onChange={(e) => setLogin({ ...login, password: e.target.value })}
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-garabandal-gold focus:border-garabandal-gold sm:text-sm transition-all"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <div className="rounded-lg bg-red-50 p-4 border border-red-100 flex items-start gap-2">
-                <div className="flex-1 text-sm text-red-700">{error}</div>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-garabandal-dark hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-garabandal-dark transition-all transform hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 items-center gap-2"
-            >
-              {loginLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  A entrar...
-                </>
-              ) : (
-                'Entrar em Sistema'
-              )}
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={loginLoading}
+          className="mt-7 h-12 w-full cursor-pointer rounded-[10px] bg-brand text-[15px]! font-semibold! text-white transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait"
+        >
+          {loginLoading ? (
+            <span role="status" className="flex items-center justify-center">
+              <span className="size-5 motion-reduce:hidden"><AdminSpinner /></span>
+              <span className="motion-safe:sr-only">A entrar…</span>
+            </span>
+          ) : 'Entrar'}
+        </button>
+      </form>
+    </main>
   );
 }

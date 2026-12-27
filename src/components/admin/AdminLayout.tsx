@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Menu } from 'lucide-react';
 import AdminSidebar from './AdminSidebar';
 import AdminHeader from './AdminHeader';
+import AdminLoading from './AdminLoading';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useRouter } from 'next/navigation';
 
@@ -56,18 +57,7 @@ export default function AdminLayout({ children, title = "Dashboard", description
         }
     };
 
-    if (isLoading) {
-        return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-garabandal-dark flex items-center justify-center">
-                        <div className="w-6 h-6 border-2 border-garabandal-gold border-t-transparent rounded-full animate-spin" />
-                    </div>
-                    <p className="text-sm font-medium text-gray-500 animate-pulse">A carregar painel admin...</p>
-                </div>
-            </div>
-        );
-    }
+    if (isLoading) return <AdminLoading />;
 
     return (
         <div className={`min-h-screen bg-gray-50 flex font-admin${className ? ` ${className}` : ''}`}>

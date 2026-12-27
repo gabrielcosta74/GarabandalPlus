@@ -3,6 +3,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { AdminAlerts } from '../../components/admin/AdminAlerts';
+import AdminGate from '../../components/admin/AdminGate';
 import { AdminNotificationProvider } from '../../context/AdminNotificationContext';
 
 // Admin-only fonts belong to the admin segment. Defining them in the root
@@ -27,10 +28,12 @@ export const metadata: Metadata = {
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
     return (
         <div className={`${adminSans.variable} ${geistMono.variable}`}>
-            <AdminNotificationProvider>
-                {children}
-                <AdminAlerts />
-            </AdminNotificationProvider>
+            <AdminGate>
+                <AdminNotificationProvider>
+                    {children}
+                    <AdminAlerts />
+                </AdminNotificationProvider>
+            </AdminGate>
         </div>
     );
 }

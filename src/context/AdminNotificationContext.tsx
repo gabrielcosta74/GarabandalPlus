@@ -84,6 +84,8 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
             if (!res.ok) throw new Error("Atividade indisponível");
             const data = await res.json();
             if (request !== generation.current) return;
+            // An answer without counts would take the whole menu down.
+            if (!data?.counts) throw new Error("Atividade indisponível");
             setAdminId(sessionData.session.user.id);
             setFailed(false);
             setCounts(data.counts);
