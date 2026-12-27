@@ -15,6 +15,8 @@ export type SplitGateInfo = {
   available: boolean;
   blockedReason: string | null;
   nearbyManual: string[];
+  /** Set while the emission is stopped. */
+  notice?: string | null;
   members?: SplitMember[];
   suggestedId?: string | null;
   payerName?: string | null;
@@ -263,10 +265,11 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
           </label>
         )}
         <p className="text-xs text-zinc-500">Cada fatura segue num email para <span className="font-medium text-zinc-800">{payer.email}</span>. Uma fatura emitida não se apaga.</p>
+        {gate.notice && <p className="rounded-xl bg-orange-50 p-3 text-xs text-orange-800">{gate.notice}</p>}
         {error && !conflict && <p className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700" role="alert">{error}</p>}
         <Button variant="primary" size="lg" className="w-full" disabled={locked || !partsReady || missing.length > 0 || (nearbyManual.length > 0 && !acknowledged)} onClick={() => void issue()}>
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-          {busy ? 'A registar…' : 'Emitir as duas faturas'}
+          {busy ? 'A registar…' : gate.notice ? 'Pôr as duas faturas na fila' : 'Emitir as duas faturas'}
         </Button>
       </Step>
     </Steps>
@@ -275,7 +278,7 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
 
 const PART_STATE: Record<SplitPartState['state'], { tone: 'good' | 'info' | 'attention'; label: string }> = {
   issued: { tone: 'good', label: 'Emitida' },
-  processing: { tone: 'info', label: 'A ser emitida' },
+  processing: { tone: 'info', label: 'Na fila' },
   failed: { tone: 'attention', label: 'Por resolver' },
 };
 
@@ -304,7 +307,7 @@ export function SplitParts({ parts, open }: { parts: SplitPartState[]; open: boo
         <p className="mt-2 text-xs text-zinc-500">
           {failed
             ? <>Uma das faturas não saiu. Resolva-a em <Link href="/admin/faturacao" className="font-semibold underline">Faturação</Link>; a outra não se repete.</>
-            : issued === parts.length ? 'As duas faturas já existem. Só falta fechar o movimento.' : 'As faturas saem dentro de minutos e o movimento fecha sozinho. Não as emita noutro sítio.'}
+            : issued === parts.length ? 'As duas faturas já existem. Só falta fechar o movimento.' : 'As faturas estão na fila e o movimento fecha sozinho. Não as emita noutro sítio.'}
         </p>
       )}
     </section>

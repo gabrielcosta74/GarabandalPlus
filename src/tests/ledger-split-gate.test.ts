@@ -15,6 +15,7 @@ vi.mock('../lib/ledger/server', () => ({
 vi.mock('../lib/ledger/factpt-mirror', () => ({
   mirrorFreshness: async () => ({ fresh: true, updatedAt: null }), loadManualInvoices: async () => state.manual, factptReadClient: vi.fn(),
 }));
+vi.mock('../lib/factpt/series-store', () => ({ emissionNotice: async () => null }));
 vi.mock('../lib/ledger/invoice-assessment', () => ({ assessInvoice: state.assess }));
 
 import { splitGate } from '../lib/ledger/donation-issue';
@@ -25,6 +26,7 @@ const free = { issued: null, pending: null, ambiguous: false, nearbyIssuedCount:
 const manual = (number: string, amount: number, customer: string) => ({ number, amount, customer, date: '2026-12-21' });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
   state.settings = {
     auto_enabled: true, production_donations_enabled: true, donations_go_live_at: '2026-01-01',
     production_quotas_enabled: true, quotas_go_live_at: '2026-01-01',
@@ -65,4 +67,9 @@ describe('no part of a split is invoiced twice', () => {
     state.settings.production_quotas_enabled = false;
     expect((await splitGate(movement)).available).toBe(false);
   });
+});
+
+it('leaves last year’s movements to be invoiced by hand', async () => {
+  vi.setSystemTime(new Date('2027-01-02T12:00:00Z'));
+  expect(await splitGate(movement, split)).toMatchObject({ available: false, blockedReason: expect.stringContaining('à mão') });
 });

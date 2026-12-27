@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { LoaderCircle, Search, Send, UserPen, UserRound, X } from 'lucide-react';
 
 import { missingDonorFields, type DonorCandidate, type DonorIdentity } from '../../../lib/ledger/factpt-mirror-rules';
+import { seriesCode } from '../../../lib/factpt/series';
 import { formatEur } from '../../../lib/ledger/format';
 import { ChoiceCard, Pill, Step, Steps, type StepState } from './Steps';
 import { adminFetch } from './useLedger';
@@ -13,6 +14,8 @@ type Gate = {
   available: boolean;
   blockedReason: string | null;
   nearbyManual: string[];
+  /** Set while the emission is stopped. */
+  notice?: string | null;
   /** Up to the legal limit an FR can go to "Consumidor final", with no personal data. */
   genericAllowed?: boolean;
   /** Everyone the bank name may belong to, best first: FACT.pt clients, then site donations. */
@@ -300,16 +303,17 @@ export default function DonationInvoiceField({
         )}
         <div className="rounded-[10px] bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-700">
           {generic ? (
-            <>Fatura-recibo da série 2026D de <strong className="text-zinc-900">{formatEur(amount)}</strong> para <strong className="text-zinc-900">Consumidor final</strong>, sem dados da pessoa. Não segue por email: fica guardada em Faturação.</>
+            <>Fatura-recibo da série {seriesCode('D')} de <strong className="text-zinc-900">{formatEur(amount)}</strong> para <strong className="text-zinc-900">Consumidor final</strong>, sem dados da pessoa. Não segue por email: fica guardada em Faturação.</>
           ) : (
-            <>Fatura-recibo da série 2026D de <strong className="text-zinc-900">{formatEur(amount)}</strong> para <strong className="text-zinc-900">{donor.name}</strong>{donor.nif ? ` (NIF ${donor.nif})` : ''}, enviada para <strong className="text-zinc-900">{donor.email}</strong>.</>
+            <>Fatura-recibo da série {seriesCode('D')} de <strong className="text-zinc-900">{formatEur(amount)}</strong> para <strong className="text-zinc-900">{donor.name}</strong>{donor.nif ? ` (NIF ${donor.nif})` : ''}, enviada para <strong className="text-zinc-900">{donor.email}</strong>.</>
           )}
           <span className="mt-1 block text-xs text-zinc-500">Uma fatura emitida não se apaga.</span>
         </div>
+        {gate.notice && <p className="rounded-xl bg-orange-50 p-3 text-xs text-orange-800">{gate.notice}</p>}
         {error && !conflict && <p className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700">{error}</p>}
         <Button variant="primary" size="lg" className="w-full" disabled={disabled || busy || !manualRuledOut || (!generic && missing.length > 0)} onClick={() => void issue()}>
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-          {busy ? 'A emitir…' : 'Emitir FR'}
+          {busy ? 'A registar…' : gate.notice ? 'Pôr a FR na fila' : 'Emitir FR'}
         </Button>
       </Step>
     </Steps>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { processFactPtQueue } from '../../../../lib/factpt/processor';
+import { notifySeriesChange } from '../../../../lib/factpt/series-store';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,9 +20,10 @@ export async function GET(request: Request) {
 
   try {
     const requestedLimit = Number(new URL(request.url).searchParams.get('limit'));
-    const limit = Number.isFinite(requestedLimit) ? requestedLimit : 5;
+    const limit = requestedLimit > 0 ? requestedLimit : 5;
     const sandbox = await processFactPtQueue('sandbox', limit);
     const production = await processFactPtQueue('production', limit);
+    await notifySeriesChange();
     return NextResponse.json({
       ok: true,
       environments: { sandbox, production },

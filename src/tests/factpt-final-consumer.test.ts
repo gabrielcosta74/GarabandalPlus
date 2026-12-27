@@ -15,7 +15,6 @@ function sandboxConfig(): FactPtConfig {
     apiKey: 'secret-key',
     apiVersion: '1.0.0',
     timeoutMs: 1_000,
-    series: '2026D',
     credentialSlot: 'D',
   };
 }

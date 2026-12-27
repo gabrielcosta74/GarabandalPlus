@@ -34,6 +34,10 @@ export function fakeSupabase(tables: Record<string, Row[]>, rpc: Record<string, 
       delete: () => { action = 'delete'; return query; },
       eq: (key: string, value: unknown) => where((row) => row[key] === value),
       neq: (key: string, value: unknown) => where((row) => row[key] !== value),
+      like: (key: string, pattern: string) => {
+        const matcher = new RegExp(`^${pattern.replace(/%/g, '.*')}$`);
+        return where((row) => matcher.test(String(row[key])));
+      },
       in: (key: string, values: unknown[]) => where((row) => values.includes(row[key])),
       gt: (key: string, value: unknown) => where((row) => cmp(row[key], value) > 0),
       gte: (key: string, value: unknown) => where((row) => cmp(row[key], value) >= 0),

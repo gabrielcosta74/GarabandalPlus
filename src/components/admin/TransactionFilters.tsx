@@ -62,7 +62,7 @@ const SELECTS: { key: 'category' | 'method' | 'fiscalStatus' | 'fiscalSeries' | 
       awaiting_approval: 'Por aprovar', needs_data: 'Faltam dados', failed: 'Erro na emissão', email_failed: 'O email não seguiu',
     },
   },
-  { key: 'fiscalSeries', label: 'Série', options: { all: 'Todas', '2026D': '2026D', '2026Q': '2026Q', '2026L': '2026L' } },
+  { key: 'fiscalSeries', label: 'Série', options: { all: 'Todas', D: 'D, donativos e peregrinações', Q: 'Q, quotas', L: 'L, loja' } },
   { key: 'nif', label: 'NIF', options: { all: 'Com e sem', with_nif: 'Com NIF', without_nif: 'Sem NIF' } },
 ];
 

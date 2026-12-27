@@ -18,6 +18,10 @@ describe('ledger invoice safety', () => {
     expect(validateInvoiceRef('FR 2026Q/1171', 'doacao', '2026-10-18')).toBeNull();
     expect(validateInvoiceRef('FR 2026D/1171', 'quota', '2026-10-18')).toBeNull();
     expect(validateInvoiceRef('FR 2025D/1171', 'doacao', '2026-10-18')).toBeNull();
+    // Money from late December may be invoiced in January, never the other way round.
+    expect(validateInvoiceRef('FR 2027D/3', 'doacao', '2026-12-31')).toBe('FR 2027D/3');
+    expect(validateInvoiceRef('FR 2026D/3', 'doacao', '2027-01-02')).toBeNull();
+    expect(validateInvoiceRef('FR 2028D/3', 'doacao', '2026-12-31')).toBeNull();
     expect(normalizeInvoiceRef('FR 2026D/0')).toBeNull();
     expect(normalizeInvoiceRef('FT 2026D/1171')).toBeNull();
   });

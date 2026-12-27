@@ -27,7 +27,9 @@ export function validateInvoiceRef(value: string, category: string, bookingDate:
   const normalized = normalizeInvoiceRef(value);
   if (!normalized) return null;
   const expected = SERIES[category];
-  if (!expected || !normalized.startsWith(`FR ${bookingDate.slice(0, 4)}${expected}/`)) return null;
+  // Money received at the end of December may only be invoiced in January.
+  const year = Number(bookingDate.slice(0, 4));
+  if (!expected || ![year, year + 1].some(option => normalized.startsWith(`FR ${option}${expected}/`))) return null;
   return normalized;
 }
 

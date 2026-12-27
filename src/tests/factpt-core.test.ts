@@ -73,7 +73,6 @@ function sandboxConfig(timeoutMs = 1_000): FactPtConfig {
     apiKey: 'secret-key',
     apiVersion: '1.0.0',
     timeoutMs,
-    series: '2026L',
     credentialSlot: 'L',
   };
 }
@@ -89,10 +88,10 @@ describe('FACT.pt sandbox configuration', () => {
     const donation = getFactPtSandboxConfig('donation', sandboxEnvironment);
     const pilgrimage = getFactPtSandboxConfig('pilgrimage', sandboxEnvironment);
 
-    expect(quota).toMatchObject({ series: '2026Q', apiKey: 'quota-key' });
-    expect(store).toMatchObject({ series: '2026L', apiKey: 'store-key' });
-    expect(donation).toMatchObject({ series: '2026D', apiKey: 'donation-key' });
-    expect(pilgrimage).toMatchObject({ series: '2026D', apiKey: 'donation-key' });
+    expect(quota).toMatchObject({ credentialSlot: 'Q', apiKey: 'quota-key' });
+    expect(store).toMatchObject({ credentialSlot: 'L', apiKey: 'store-key' });
+    expect(donation).toMatchObject({ credentialSlot: 'D', apiKey: 'donation-key' });
+    expect(pilgrimage).toMatchObject({ credentialSlot: 'D', apiKey: 'donation-key' });
   });
 
   it('requires the dedicated production key for every enabled source', () => {
@@ -115,7 +114,7 @@ describe('FACT.pt sandbox configuration', () => {
         FACTPT_PRODUCTION_KEY_2026L: 'production-store-key',
       }),
     ).toMatchObject({
-      series: '2026L',
+      credentialSlot: 'L',
       apiKey: 'production-store-key',
     });
 
@@ -125,7 +124,7 @@ describe('FACT.pt sandbox configuration', () => {
         FACTPT_PRODUCTION_KEY_2026Q: 'production-quota-key',
       }),
     ).toMatchObject({
-      series: '2026Q',
+      credentialSlot: 'Q',
       apiKey: 'production-quota-key',
     });
 
@@ -137,7 +136,6 @@ describe('FACT.pt sandbox configuration', () => {
     ).toMatchObject({
       environment: 'production',
       baseUrl: 'https://api.fact.pt',
-      series: '2026D',
       credentialSlot: 'D',
     });
 
@@ -149,7 +147,6 @@ describe('FACT.pt sandbox configuration', () => {
     ).toMatchObject({
       environment: 'production',
       baseUrl: 'https://api.fact.pt',
-      series: '2026D',
       credentialSlot: 'D',
       apiKey: 'production-donation-key',
     });

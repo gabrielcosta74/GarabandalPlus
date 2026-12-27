@@ -1,7 +1,6 @@
 import type {
   FactPtCredentialSlot,
   FactPtEnvironment,
-  FactPtSeriesCode,
   FactPtSourceType,
 } from './types';
 
@@ -16,41 +15,37 @@ export type FactPtConfig = {
   apiKey: string;
   apiVersion: string;
   timeoutMs: number;
-  series: FactPtSeriesCode;
   credentialSlot: FactPtCredentialSlot;
 };
 
 type Environment = Record<string, string | undefined>;
 
+// The key names keep the year they were created in. Each January the same key is
+// linked to the new series inside FACT.pt, so the names never change.
 const SOURCE_CONFIG: Record<
   FactPtSourceType,
   {
-    series: FactPtSeriesCode;
-    credentialSlot: FactPtCredentialSlot;
+      credentialSlot: FactPtCredentialSlot;
     sandboxApiKeyVariable: string;
     productionApiKeyVariable?: string;
   }
 > = {
   quota: {
-    series: '2026Q',
     credentialSlot: 'Q',
     sandboxApiKeyVariable: 'FACTPT_SANDBOX_KEY_2026Q',
     productionApiKeyVariable: 'FACTPT_PRODUCTION_KEY_2026Q',
   },
   store: {
-    series: '2026L',
     credentialSlot: 'L',
     sandboxApiKeyVariable: 'FACTPT_SANDBOX_KEY_2026L',
     productionApiKeyVariable: 'FACTPT_PRODUCTION_KEY_2026L',
   },
   donation: {
-    series: '2026D',
     credentialSlot: 'D',
     sandboxApiKeyVariable: 'FACTPT_SANDBOX_KEY_2026D',
     productionApiKeyVariable: 'FACTPT_PRODUCTION_KEY_2026D',
   },
   pilgrimage: {
-    series: '2026D',
     credentialSlot: 'D',
     sandboxApiKeyVariable: 'FACTPT_SANDBOX_KEY_2026D',
     productionApiKeyVariable: 'FACTPT_PRODUCTION_KEY_2026D',
@@ -171,7 +166,6 @@ export function getFactPtConfig(
     apiKey,
     apiVersion: env.FACTPT_API_VERSION?.trim() || FACTPT_DEFAULT_API_VERSION,
     timeoutMs,
-    series: sourceConfig.series,
     credentialSlot: sourceConfig.credentialSlot,
   };
 }

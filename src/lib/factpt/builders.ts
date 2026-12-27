@@ -1,4 +1,5 @@
 import { getFactPtSourceConfig } from './config';
+import { seriesCode } from './series';
 import {
   buildFactPtIdentifier,
   decideFactPtDocument,
@@ -114,7 +115,7 @@ export function buildFactPtDocument(
     }
     return {
       type: 'invoice_receipt',
-      series: sourceConfig.series,
+      series: seriesCode(sourceConfig.credentialSlot, Number(date.slice(0, 4))),
       credentialSlot: sourceConfig.credentialSlot,
       identifierId,
       payload: {
@@ -131,7 +132,7 @@ export function buildFactPtDocument(
 
   return {
     type: 'simplified_invoice',
-    series: sourceConfig.series,
+    series: seriesCode(sourceConfig.credentialSlot, Number(date.slice(0, 4))),
     credentialSlot: sourceConfig.credentialSlot,
     identifierId,
     payload: {

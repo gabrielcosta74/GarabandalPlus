@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { FactPtBlockingReason } from './types';
+import { seriesCode } from './series';
+import type { FactPtBlockingReason, FactPtSeriesCode } from './types';
 
 type SupabaseServiceClient = Pick<SupabaseClient, 'from' | 'auth'>;
 
@@ -36,7 +37,7 @@ export type FactPtSourceSnapshot = {
   sourceId: string;
   sourceReference: string;
   credentialAlias: FactPtCredentialAlias;
-  seriesCode: '2026Q' | '2026L' | '2026D';
+  seriesCode: FactPtSeriesCode;
   amount: number;
   currency: string;
   paymentMethod: string;
@@ -209,7 +210,7 @@ const loadDonationSnapshot = async (
     sourceId,
     sourceReference: clean(donation.external_reference) || `DON-${sourceId.slice(0, 8)}`,
     credentialAlias: 'D',
-    seriesCode: '2026D',
+    seriesCode: seriesCode('D'),
     amount,
     currency: clean(donation.currency) || 'EUR',
     paymentMethod: clean(metadata.reduniq_method)
@@ -291,7 +292,7 @@ const loadQuotaSnapshot = async (
     sourceReference: clean(payment.external_reference)
       || `${isDonation ? 'DON' : 'QUOTA'}-${sourceId.slice(0, 8)}`,
     credentialAlias: isDonation ? 'D' : 'Q',
-    seriesCode: isDonation ? '2026D' : '2026Q',
+    seriesCode: seriesCode(isDonation ? 'D' : 'Q'),
     amount,
     currency: 'EUR',
     paymentMethod: clean(payment.metodo_pagamento) || 'reduniq',
@@ -448,7 +449,7 @@ const loadStoreSnapshot = async (
     sourceId,
     sourceReference: orderRef,
     credentialAlias: 'L',
-    seriesCode: '2026L',
+    seriesCode: seriesCode('L'),
     amount,
     currency: clean(order.currency) || 'EUR',
     paymentMethod: clean(order.payment_method) || clean(order.payment_provider) || 'reduniq',
@@ -652,7 +653,7 @@ const loadPilgrimageSnapshot = async (
     sourceId,
     sourceReference: clean(payment.external_reference) || `PILG-${sourceId.slice(0, 8)}`,
     credentialAlias: 'D',
-    seriesCode: '2026D',
+    seriesCode: seriesCode('D'),
     amount,
     currency: 'EUR',
     paymentMethod: fiscalPilgrimagePaymentMethod(

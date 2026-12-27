@@ -209,7 +209,7 @@ export function matchesFilters(transaction: AdminTransaction, filters: Transacti
     const status = document?.status ?? (transaction.manual_fiscal_record || transaction.legacy_invoice_sent_at ? 'manual' : 'unregistered');
     if (status !== filters.fiscalStatus) return false;
   }
-  if (filters.fiscalSeries !== 'all' && document?.series_code !== filters.fiscalSeries) return false;
+  if (filters.fiscalSeries !== 'all' && !document?.series_code.endsWith(filters.fiscalSeries)) return false;
 
   const search = filters.search.trim().toLowerCase();
   return !search || [

@@ -2,9 +2,13 @@ export type FactPtSourceType = 'quota' | 'store' | 'donation' | 'pilgrimage';
 
 export type FactPtEnvironment = 'sandbox' | 'production';
 
-export type FactPtSeriesCode = '2026Q' | '2026L' | '2026D';
 
+
+/** Q for quotas, L for the store, D for donations and pilgrimages. */
 export type FactPtCredentialSlot = 'Q' | 'L' | 'D';
+export type FactPtSeriesLetter = FactPtCredentialSlot;
+/** Year plus letter: 2026D, 2027D. */
+export type FactPtSeriesCode = `${number}${FactPtSeriesLetter}`;
 
 export type FactPtItemType = 'product' | 'service' | 'other';
 

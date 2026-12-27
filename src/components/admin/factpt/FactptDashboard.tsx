@@ -16,6 +16,7 @@ import FactptDocumentsPanel, {
 import FactptKpiCard from './FactptKpiCard';
 import { DEFAULT_PERIOD, periodToRange, type FactptPeriod } from './FactptPeriodPicker';
 import FactptReconciliationPanel from './FactptReconciliationPanel';
+import FactptSeriesSection from './FactptSeriesSection';
 import FactptToolbar from './FactptToolbar';
 import {
     normalizeFactptOverview,
@@ -162,6 +163,13 @@ export default function FactptDashboard() {
                     <CircleAlert className="h-[18px] w-[18px] flex-shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>{error}</span>
                 </div>
+            )}
+
+            {environment === 'production' && (
+                <FactptSeriesSection
+                    refreshKey={overview?.generatedAt || null}
+                    onChanged={() => void loadOverview(true)}
+                />
             )}
 
             {/* KPIs clicáveis: cada um filtra a lista abaixo */}

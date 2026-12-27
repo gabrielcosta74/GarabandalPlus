@@ -4,6 +4,8 @@
  * its own amount and FR. Pure, so the server, the reports and the UI agree.
  */
 
+import { seriesCode } from '../factpt/series';
+
 export type SplitKind = 'donation' | 'quota';
 
 export type SplitPart = {
@@ -80,8 +82,8 @@ export const USUAL_FEE = 25;
 /** What each FR will say. A test keeps these equal to what is really sent to FACT.pt. */
 export function splitInvoiceTexts(quotaYear: number): Record<SplitKind, { series: string; item: string; comment: string }> {
   return {
-    donation: { series: '2026D', item: 'Doação - Associação do Apostolado de Garabandal', comment: 'Doação sem contrapartidas' },
-    quota: { series: '2026Q', item: 'Pagamento quota anual - Membro Associado do Apostolado de Garabandal', comment: `Pagamento da quota relativo ao ano de ${quotaYear}` },
+    donation: { series: seriesCode('D'), item: 'Doação - Associação do Apostolado de Garabandal', comment: 'Doação sem contrapartidas' },
+    quota: { series: seriesCode('Q'), item: 'Pagamento quota anual - Membro Associado do Apostolado de Garabandal', comment: `Pagamento da quota relativo ao ano de ${quotaYear}` },
   };
 }
 

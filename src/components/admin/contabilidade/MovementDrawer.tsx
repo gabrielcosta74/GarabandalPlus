@@ -482,7 +482,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                               if (onLocalChange) onLocalChange(view.id, { split: parts, categoryCode: 'doacao', status: 'suggested' });
                               else onChanged();
                               onClose();
-                              toast({ title: 'Doação e quota registadas', description: onLocalChange ? 'Exemplo: nada foi emitido.' : 'As duas faturas saem dentro de minutos e o movimento fecha sozinho.' });
+                              toast({ title: 'Doação e quota registadas', description: onLocalChange ? 'Exemplo: nada foi emitido.' : splitGate.notice || 'As duas faturas saem dentro de minutos e o movimento fecha sozinho.' });
                             }}
                           />
                         )}
@@ -561,7 +561,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                           amount={view.amount}
                           gate={donationGate}
                           disabled={locked}
-                          onIssued={() => { onChanged(); onClose(); toast({ title: 'Doação registada', description: 'A fatura-recibo sai dentro de minutos e o movimento fecha sozinho.' }); }}
+                          onIssued={() => { onChanged(); onClose(); toast({ title: 'Doação registada', description: donationGate.notice || 'A fatura-recibo sai dentro de minutos e o movimento fecha sozinho.' }); }}
                         />
                       </Field>
                     )}
@@ -596,7 +596,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                           <input
                             value={invoiceRef}
                             onChange={event => setInvoiceRef(event.target.value)}
-                            placeholder="FR 2026D/1243"
+                            placeholder={`FR ${view.bookingDate.slice(0, 4)}D/1243`}
                             disabled={locked}
                             className="h-11 w-full rounded-[10px] bg-zinc-50 pl-10 pr-3 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand"
                           />

@@ -90,7 +90,7 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
     return <span className={cx(BADGE, 'bg-rose-500/10 text-rose-700')} title="A FR não foi emitida. Reveja-a em Faturação.">FR falhou</span>;
   }
   if (open && movement.appInvoiceState === 'processing') {
-    return <span className={info} title="A FR sai dentro de minutos. Não a emita noutro sítio.">FR a ser emitida</span>;
+    return <span className={info} title="A app já tem a FR na fila. Não a emita noutro sítio.">FR na fila</span>;
   }
   if (open && movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) {
     return <span className={good} title={movement.suggestion.reason}>{movement.suggestion.invoiceRef}</span>;

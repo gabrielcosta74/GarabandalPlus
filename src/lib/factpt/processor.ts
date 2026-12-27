@@ -19,6 +19,7 @@ import { clientNamesAreCompatible, FactPtClient, FactPtError } from './client';
 import {
   associatesKnownTaxNumber,
   getFactPtConfig,
+  getFactPtSourceConfig,
   getFactPtUnitId,
   isFactPtProductionEnabled,
 } from './config';
@@ -31,9 +32,12 @@ import type {
   FactPtFiscalSnapshot,
   FactPtRemoteClient,
   FactPtRemoteDocument,
+  FactPtSeriesCode,
   FactPtSourceType,
   FactPtTax,
 } from './types';
+import { PREVIOUS_YEAR_MESSAGE, PREVIOUS_YEAR_PAYMENT, checkIssuedNumber, isFromPreviousYear, lisbonDate } from './series';
+import { recordIssuedNumber } from './series-store';
 import {
   loadFactPtSourceSnapshot,
   type FactPtSourceSnapshot,
@@ -46,7 +50,7 @@ type FactPtJob = {
   source_table: string;
   source_id: string;
   source_reference: string | null;
-  series_code: '2026Q' | '2026L' | '2026D';
+  series_code: FactPtSeriesCode;
   document_type: FactPtDocumentType | null;
   status: string;
   attempt_count: number;
@@ -74,7 +78,7 @@ export type FactPtReviewPreview = {
   id: string;
   environment: FactPtEnvironment;
   status: 'awaiting_approval' | 'needs_data';
-  seriesCode: '2026Q' | '2026L' | '2026D';
+  seriesCode: FactPtSeriesCode;
   documentType: 'invoice_receipt' | 'simplified_invoice' | null;
   decision: FactPtDocumentDecision;
   customer: FactPtFiscalSnapshot['customer'] & {
@@ -106,26 +110,11 @@ function round(value: number, decimals = 8) {
   return Math.round((value + Number.EPSILON) * multiplier) / multiplier;
 }
 
-function currentLisbonDate(now: Date = new Date()): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Europe/Lisbon',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    })
-      .formatToParts(now)
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
 export function refreshAutomaticFactPtDocumentDate(
   snapshot: FactPtFiscalSnapshot,
   now: Date = new Date(),
 ): FactPtFiscalSnapshot {
-  const documentDate = currentLisbonDate(now);
+  const documentDate = lisbonDate(now);
   return snapshot.documentDate === documentDate
     ? snapshot
     : { ...snapshot, documentDate };
@@ -332,7 +321,7 @@ export function buildInitialFactPtFiscalSnapshot(
     sourceType: source.sourceType,
     sourceId: source.sourceId,
     paidAt: source.paymentDate,
-    documentDate: currentLisbonDate(),
+    documentDate: lisbonDate(),
     total: Math.round(source.amount * 100) / 100,
     currency: 'EUR',
     paymentMethod: parseFactPtPaymentMethod(source.paymentMethod),
@@ -453,15 +442,16 @@ async function resolveFiscalSnapshot(
 
   const taxes = await client.listTaxes();
   // Several FACT.pt taxes are 0 % (each with its own exemption reason), so the
-  // zero-rate series name theirs explicitly: 2026D for donations, 2026Q for
-  // «Isento Artigo 9.º do CIVA».
-  const zeroTaxVariable = job.series_code === '2026L'
+  // zero-rate series name theirs explicitly: D for donations, Q for «Isento
+  // Artigo 9.º do CIVA». Like the keys, the variables keep the year 2026.
+  const letter = getFactPtSourceConfig(job.source_type).credentialSlot;
+  const zeroTaxVariable = letter === 'L'
     ? null
-    : `FACTPT_${job.environment === 'production' ? 'PRODUCTION_' : ''}ZERO_TAX_ID_${job.series_code}`;
+    : `FACTPT_${job.environment === 'production' ? 'PRODUCTION_' : ''}ZERO_TAX_ID_2026${letter}`;
   const zeroTaxId = (zeroTaxVariable
     ? process.env[zeroTaxVariable]?.trim()
     : undefined)
-    || (job.series_code === '2026Q' ? quotaExemptTaxId(taxes) : undefined);
+    || (letter === 'Q' ? quotaExemptTaxId(taxes) : undefined);
   const lines: FactPtFiscalLine[] = [];
   for (const line of fiscal.lines) {
     const matchingProducts = await client.findProductsByReference(
@@ -503,7 +493,7 @@ function sameText(left: unknown, right: unknown) {
 }
 
 function samePayer(
-  customer: FactPtFiscalSnapshot['customer'],
+  customer: Pick<FactPtFiscalSnapshot['customer'], 'name' | 'email'>,
   remote: { name?: string | null; email?: string | null },
 ) {
   return sameText(customer.email, remote.email)
@@ -628,9 +618,30 @@ function countsAsManualInvoice(document: {
     && !CANCELLED_STATUS.test(String(document.paymentStatus || ''));
 }
 
+export const COPIED_INVOICE_COLUMNS =
+  'number, doc_type, doc_date, gross, payment_status, client_name, client_snapshot, identifier_id';
+
+/** A hand-issued FR in the daily copy of FACT.pt with this letter, amount and person. */
+export function matchCopiedInvoice(
+  rows: Array<Record<string, unknown>>,
+  letter: string,
+  payment: { total: number; customer: { name: string; email: string } },
+): string | null {
+  const series = new RegExp(`(?:^|\\s)\\d{4}${letter}/`);
+  const match = rows.find((row) => {
+    const snapshot = (row.client_snapshot || {}) as { name?: string; email?: string };
+    return countsAsManualInvoice({ identifier: row.identifier_id, type: row.doc_type, paymentStatus: row.payment_status })
+      && series.test(String(row.number))
+      && Math.abs(Number(row.gross) - payment.total) < 0.005
+      && samePayer(payment.customer, { name: (row.client_name as string | null) || snapshot.name, email: snapshot.email });
+  });
+  return match ? String(match.number) : null;
+}
+
 /**
  * Quotas and store orders were invoiced by hand until their go-live. Before
- * issuing one, look for an FR already issued by hand in the same series for
+ * issuing one, look for an FR already issued by hand in the same series (this
+ * year's or last year's: a December payment may have been invoiced either way) for
  * the same amount and person, both in the daily copy of FACT.pt and live in
  * its newest documents. Returns that FR's number, or null. Read only.
  */
@@ -645,30 +656,21 @@ export async function findManualDuplicate(
   const since = new Date(`${fiscal.paidAt.slice(0, 10)}T00:00:00.000Z`);
   since.setUTCDate(since.getUTCDate() - MANUAL_DUPLICATE_LOOKBACK_DAYS);
   const sinceDate = since.toISOString().slice(0, 10);
-  const seriesPrefix = `${job.series_code}/`;
+  const letter = job.series_code.slice(-1);
+  const sameSeries = new RegExp(`(?:^|\\s)\\d{4}${letter}/`);
   const sameAmount = (gross: unknown) =>
     Math.abs(Number(gross) - fiscal.total) < 0.005;
 
   const { data: copied, error: copyError } = await db
     .from('factpt_remote_documents')
-    .select('number, doc_type, doc_date, gross, payment_status, client_name, client_snapshot, identifier_id')
-    .like('number', `${seriesPrefix}%`)
+    .select(COPIED_INVOICE_COLUMNS)
+    .like('number', `%${letter}/%`)
     .gte('doc_date', sinceDate);
   if (copyError && copyError.code !== '42P01' && copyError.code !== 'PGRST205') {
     throw copyError;
   }
-  for (const row of copied || []) {
-    if (!countsAsManualInvoice({
-      identifier: row.identifier_id,
-      type: row.doc_type,
-      paymentStatus: row.payment_status,
-    })) continue;
-    if (!sameAmount(row.gross)) continue;
-    const snapshot = (row.client_snapshot || {}) as { name?: string; email?: string };
-    if (samePayer(fiscal.customer, { name: row.client_name || snapshot.name, email: snapshot.email })) {
-      return String(row.number);
-    }
-  }
+  const known = matchCopiedInvoice(copied || [], letter, fiscal);
+  if (known) return known;
 
   // The copy can be up to a day old: read the newest documents live too.
   // Which end of the listing holds the newest documents is read from the
@@ -686,7 +688,7 @@ export async function findManualDuplicate(
     recent.push(...(listing.data || []));
   }
   for (const document of recent) {
-    if (!String(document.number || '').includes(seriesPrefix)) continue;
+    if (!sameSeries.test(String(document.number || ''))) continue;
     if (!countsAsManualInvoice({
       identifier: document.identifierId,
       type: document.type,
@@ -721,8 +723,11 @@ async function resolveRemoteClient(
     .from('factpt_clients')
     .select('id, factpt_client_id')
     .eq('environment', job.environment)
-    .eq('credential_alias', job.series_code)
+    // FACT.pt clients belong to the company, not to the series: last year's are good.
+    .like('credential_alias', `%${job.series_code.slice(-1)}`)
     .eq('lookup_key', lookupKey)
+    .order('credential_alias', { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (cacheError) throw cacheError;
   if (cached?.factpt_client_id) {
@@ -1161,6 +1166,74 @@ async function updateFailure(
   return shouldRetry ? 'deferred' : 'failed';
 }
 
+/** FACT.pt answers with an id; the FR number is only in the PDF's file name. */
+async function readOfficialNumber(
+  db: SupabaseClient,
+  job: FactPtJob,
+  client: FactPtClient,
+  document: { id: string; number: string },
+): Promise<Uint8Array> {
+  const pdf = await client.downloadDocumentPdfResource(document.id);
+  const officialNumber = factPtDocumentNumberFromFilename(pdf.filename);
+  if (officialNumber && officialNumber !== document.number) {
+    document.number = officialNumber;
+    const { error } = await db
+      .from('factpt_documents')
+      .update({ factpt_number: officialNumber })
+      .eq('id', job.id);
+    if (error) throw error;
+  }
+  return pdf.bytes;
+}
+
+/**
+ * Last look before an FR that cannot be undone: its date must be in the year of
+ * its series. It fails when the clock passes midnight on 31 December; back in
+ * the queue, the payment is then held for the admin.
+ */
+async function returnWhenYearChanged(
+  db: SupabaseClient,
+  job: FactPtJob,
+  fiscal: FactPtFiscalSnapshot,
+): Promise<boolean> {
+  if (job.environment !== 'production') return false;
+  const date = fiscal.documentDate || fiscal.paidAt;
+  if (date.slice(0, 4) === job.series_code.slice(0, 4)) return false;
+  const { error } = await db
+    .from('factpt_documents')
+    .update({ status: 'pending', processing_started_at: null })
+    .eq('id', job.id);
+  if (error) throw error;
+  return true;
+}
+
+/**
+ * The queue already holds what was confirmed in an earlier year. This catches
+ * money received then and only confirmed now, such as a late bank transfer.
+ */
+async function holdPreviousYearPayment(
+  db: SupabaseClient,
+  job: FactPtJob,
+  fiscal: FactPtFiscalSnapshot,
+): Promise<boolean> {
+  if (job.environment !== 'production' || !isFromPreviousYear(fiscal.paidAt)) return false;
+  const { error } = await db
+    .from('factpt_documents')
+    .update({
+      status: 'awaiting_approval',
+      review_prepared_at: null,
+      approved_at: null,
+      approved_by: null,
+      approved_snapshot_hash: null,
+      last_error_code: PREVIOUS_YEAR_PAYMENT,
+      last_error: PREVIOUS_YEAR_MESSAGE,
+      processing_started_at: null,
+    })
+    .eq('id', job.id);
+  if (error) throw error;
+  return true;
+}
+
 async function processJob(db: SupabaseClient, job: FactPtJob) {
   let emissionAttempted = false;
   let documentIssued = false;
@@ -1175,27 +1248,28 @@ async function processJob(db: SupabaseClient, job: FactPtJob) {
       const client = new FactPtClient(
         getFactPtConfig(job.source_type, job.environment),
       );
-      await sendIssuedDocumentEmail(
-        db,
-        job,
-        job.fiscal_snapshot,
-        client,
-        {
-          id: job.factpt_document_id,
-          number: job.factpt_number,
-          permanentUrl: job.permanent_url,
-          type: job.document_type || 'invoice_receipt',
-        },
-      );
+      const document = {
+        id: job.factpt_document_id,
+        number: job.factpt_number,
+        permanentUrl: job.permanent_url,
+        type: job.document_type || 'invoice_receipt',
+      };
+      // The first attempt may have stopped before the official number was read.
+      const pdf = checkIssuedNumber(job.series_code, document.number) === 'unknown'
+        ? await readOfficialNumber(db, job, client, document)
+        : undefined;
+      if (!await recordIssuedNumber(db, job, document.number)) return 'failed' as const;
+      await sendIssuedDocumentEmail(db, job, job.fiscal_snapshot, client, document, pdf);
       return 'resent' as const;
     }
 
     const config = getFactPtConfig(job.source_type, job.environment);
-    if (config.series !== job.series_code) {
+    if (config.credentialSlot !== job.series_code.slice(-1)) {
       throw new Error('A série da fila não coincide com a origem do pagamento.');
     }
     const client = new FactPtClient(config);
     const fiscal = await resolveFiscalSnapshot(db, job, client);
+    if (await holdPreviousYearPayment(db, job, fiscal)) return 'needs_data' as const;
     const decision = decideFactPtDocument(fiscal);
     if (decision.type === 'needs_data') {
       const { error: needsDataError } = await db
@@ -1245,6 +1319,8 @@ async function processJob(db: SupabaseClient, job: FactPtJob) {
       .eq('id', job.id);
     if (payloadError) throw payloadError;
 
+    if (await returnWhenYearChanged(db, job, fiscal)) return 'deferred' as const;
+
     emissionAttempted = true;
     const response = built.type === 'invoice_receipt'
       ? await client.createInvoiceReceipt(built.payload)
@@ -1269,18 +1345,8 @@ async function processJob(db: SupabaseClient, job: FactPtJob) {
     if (issuedError) throw issuedError;
     documentPersisted = true;
 
-    const downloadedPdf = await client.downloadDocumentPdfResource(document.id);
-    const officialNumber = factPtDocumentNumberFromFilename(
-      downloadedPdf.filename,
-    );
-    if (officialNumber && officialNumber !== document.number) {
-      document.number = officialNumber;
-      const { error: numberError } = await db
-        .from('factpt_documents')
-        .update({ factpt_number: officialNumber })
-        .eq('id', job.id);
-      if (numberError) throw numberError;
-    }
+    const pdf = await readOfficialNumber(db, job, client, document);
+    if (!await recordIssuedNumber(db, job, document.number)) return 'failed' as const;
 
     await sendIssuedDocumentEmail(
       db,
@@ -1288,7 +1354,7 @@ async function processJob(db: SupabaseClient, job: FactPtJob) {
       fiscal,
       client,
       { ...document, type: built.type },
-      downloadedPdf.bytes,
+      pdf,
     );
     return 'emailed' as const;
   } catch (error) {
@@ -1322,12 +1388,13 @@ export async function prepareFactPtDocumentForReview(
   }
 
   const config = getFactPtConfig(job.source_type, job.environment);
-  if (config.series !== job.series_code) {
+  if (config.credentialSlot !== job.series_code.slice(-1)) {
     throw new Error('A série da fila não coincide com a origem do pagamento.');
   }
 
   const client = new FactPtClient(config);
   let fiscal = await resolveFiscalSnapshot(db, job, client);
+  if (job.environment === 'production' && isFromPreviousYear(fiscal.paidAt)) throw new Error(PREVIOUS_YEAR_MESSAGE);
   const decision = decideFactPtDocument(fiscal);
   if (decision.type === 'needs_data') {
     const { error: updateError } = await db

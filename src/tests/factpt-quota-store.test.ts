@@ -35,8 +35,8 @@ function fakeDb(rows: Rows, authEmail: string | null = null) {
           return builder;
         },
         like(column: string, pattern: string) {
-          const prefix = pattern.replace(/%$/, '');
-          result = result.filter((row) => String(row[column]).startsWith(prefix));
+          const matcher = new RegExp(`^${pattern.replace(/%/g, '.*')}$`);
+          result = result.filter((row) => matcher.test(String(row[column])));
           return builder;
         },
         gte(column: string, value: string) {
@@ -364,6 +364,18 @@ describe('FACT.pt manual duplicate guard', () => {
       },
     };
   }
+
+  it('finds last year’s hand FR when the fee is issued in January', async () => {
+    const db = fakeDb({
+      factpt_remote_documents: [{
+        number: '2026Q/199', doc_type: 'invoicereceipt', doc_date: fiscal.paidAt.slice(0, 10), gross: fiscal.total,
+        payment_status: 'paid', client_name: fiscal.customer.name, client_snapshot: null, identifier_id: null,
+      }],
+    });
+    await expect(findManualDuplicate(
+      db as never, { source_type: 'quota', series_code: '2027Q' }, fiscal, liveClient([[]]),
+    )).resolves.toBe('2026Q/199');
+  });
 
   it('finds an FR issued by hand in the daily copy of FACT.pt', async () => {
     const db = fakeDb({

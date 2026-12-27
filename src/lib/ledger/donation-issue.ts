@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { lisbonYear } from '../factpt/series';
+import { emissionNotice } from '../factpt/series-store';
 import { factptReadClient, mirrorFreshness, loadManualInvoices } from './factpt-mirror';
 import {
   candidateFromRemoteClient, categoryForInvoice, matchManualInvoice, rankDonorCandidates,
@@ -18,6 +20,8 @@ export type DonationGate = {
   blockedReason: string | null;
   /** Hand-issued FRs with this amount and date but another name: the admin must rule them out. */
   nearbyManual: string[];
+  /** Set while the emission is stopped: the FR is registered now and goes out later. */
+  notice?: string | null;
 };
 
 const blocked = (blockedReason: string | null): DonationGate => ({ available: false, blockedReason, nearbyManual: [] });
@@ -28,6 +32,8 @@ const blocked = (blockedReason: string | null): DonationGate => ({ available: fa
  */
 export async function donationGate(movement: Movement): Promise<DonationGate> {
   if (movement.parsed_kind === 'tpa_close') return blocked('É a soma de pagamentos do site que já têm fatura. Não se emite outra.');
+  const year = Number(movement.booking_date.slice(0, 4));
+  if (year < lisbonYear()) return blocked(`É um movimento de ${year}. Emita a FR à mão na FACT.pt e associe-a aqui.`);
   const [{ data: account, error: accountError }, { data: settings, error: settingsError }] = await Promise.all([
     db().from('bank_accounts').select('app_donation_fr_from').eq('id', movement.account_id).maybeSingle(),
     db().from('factpt_settings')
@@ -65,7 +71,10 @@ export async function donationGate(movement: Movement): Promise<DonationGate> {
     manual.invoiceRefs.includes(invoice.number) && samePerson(movement.counterparty_name, invoice.customer));
   if (namedMany) return blocked('Há várias FRs manuais para esta pessoa com este valor. Associe a certa em vez de emitir outra.');
 
-  return { available: true, blockedReason: null, nearbyManual: manual?.invoiceRefs || [] };
+  return {
+    available: true, blockedReason: null, nearbyManual: manual?.invoiceRefs || [],
+    notice: await emissionNotice(db(), ['D']),
+  };
 }
 
 /**
@@ -87,7 +96,8 @@ export async function splitGate(
       || Date.parse(settings.quotas_go_live_at) > Date.now()) {
     return blocked('A emissão automática de quotas não está ativa na FACT.pt.');
   }
-  if (!split) return whole;
+  const notice = await emissionNotice(db(), ['D', 'Q']);
+  if (!split) return { ...whole, notice };
 
   const nearby = new Set<string>(whole.nearbyManual);
   const taken = await takenInvoiceRefs();
@@ -110,7 +120,7 @@ export async function splitGate(
     }
     manual?.invoiceRefs.forEach(ref => nearby.add(ref));
   }
-  return { available: true, blockedReason: null, nearbyManual: [...nearby] };
+  return { available: true, blockedReason: null, nearbyManual: [...nearby], notice };
 }
 
 export type ClientConflict = Pick<DonorIdentity, 'name' | 'email' | 'address' | 'zip' | 'city' | 'country'>;

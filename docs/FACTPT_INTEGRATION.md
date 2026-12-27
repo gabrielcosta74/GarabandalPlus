@@ -25,6 +25,28 @@ também bloqueia essas origens antes de qualquer chamada externa.
 Em produção, só a última linha está ativa e usa
 `FACTPT_PRODUCTION_KEY_2026D`.
 
+### Passagem de ano
+
+As séries mudam todos os anos (`2026D` → `2027D`). A chave API é a mesma: é na
+FACT.pt que se liga à série nova, e a API não diz a que série está ligada. Por
+isso o ano fica em `factpt_series` (uma linha por letra) e as variáveis mantêm
+o nome de 2026.
+
+- Só se emite quando `factpt_series.year` é o ano atual em Lisboa. A 1 de
+  janeiro a emissão para sozinha; os pagamentos continuam a entrar na fila.
+- Em Faturação, o admin marca as séries que já mudou na FACT.pt e ativa o ano
+  novo. A partir de 15 de dezembro pode fazê-lo antes: essas séries param e
+  recomeçam a 1 de janeiro.
+- Depois de ativar sai uma FR por série. Se o número for do ano certo, seguem
+  as outras. Se não for, a série para e o email não é enviado.
+- Um pagamento de um ano anterior sem FR nunca sai sozinho. A fila retém-no
+  (`previous_year_payment`), mesmo aprovado, e Faturação mostra-o para fazer à
+  mão na FACT.pt e registar o número. Conta a data do pagamento, não a da
+  confirmação.
+- «Pausar» usa `factpt_settings.emission_paused_at`. **Nunca pausar com
+  `auto_enabled=false`**: os pagamentos deixam de entrar na fila e as FRs
+  perdem-se.
+
 Donativos e prestações de peregrinações incluem sempre em
 `document.comments`:
 
