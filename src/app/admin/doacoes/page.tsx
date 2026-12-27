@@ -137,7 +137,10 @@ export default function AdminDonationsPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('ver') === 'mensais') setView('mensais');
+    if (params.get('ver') === 'mensais') {
+      setOpenMonthly(params.get('mensal'));
+      setView('mensais');
+    }
     // Ligação vinda das Transações: mostra só esse donativo.
     const id = params.get('id');
     if (id) setFilters((prev) => ({ ...prev, search: id }));

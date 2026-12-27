@@ -29,6 +29,7 @@ import TransactionFilters, {
     DEFAULT_TRANSACTION_FILTERS,
     resolveDateRange,
 } from './TransactionFilters';
+import type { MonthlyTransactionInfo } from '../../lib/donation-monthly-transactions';
 import TransactionDetailsModal, { type FactptDocumentSummary } from './TransactionDetailsModal';
 import StatCard from './ui/StatCard';
 import { TONE_BADGE, type Tone } from './ui/tones';
@@ -75,6 +76,8 @@ type ConsolidatedTransaction = {
     factpt_document?: FactptDocumentSummary | null;
     legacy_invoice_sent_at?: string | null;
     manual_fiscal_record?: boolean;
+    /** Só nos pagamentos de donativos mensais. */
+    monthly?: MonthlyTransactionInfo | null;
 };
 
 type SortKey = 'created_at' | 'amount';
@@ -200,6 +203,7 @@ export default function TransactionsUnifiedManager() {
                     t.external_reference,
                     t.gateway_transaction_id,
                     t.payment_token,
+                    t.monthly?.card,
                     t.factpt_document?.factpt_number,
                     t.factpt_document?.series_code,
                 ];
@@ -279,7 +283,7 @@ export default function TransactionsUnifiedManager() {
             typeof t.charged_amount === 'number' ? t.charged_amount : t.amount,
             t.currency,
             t.provider || '-',
-            t.method || '-',
+            t.monthly?.card || t.method || '-',
             t.status,
             t.factpt_document?.environment || '-',
             t.factpt_document?.status
@@ -506,7 +510,7 @@ export default function TransactionsUnifiedManager() {
                                                     {money(charged!, t.currency)} c/ taxa
                                                 </div>
                                             ) : (
-                                                <div className="mt-0.5 text-[13px] text-slate-500">{t.provider || '—'}</div>
+                                                <div className="mt-0.5 text-[13px] text-slate-500">{t.monthly?.card || t.provider || '—'}</div>
                                             )}
                                         </td>
 

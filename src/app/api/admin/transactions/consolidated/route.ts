@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 
 import { verifyAdmin } from '../../../../../lib/admin-auth';
+import { loadMonthlyTransactions } from '../../../../../lib/donation-monthly-transactions';
 import { isFactPtProductionEnabled } from '../../../../../lib/factpt/config';
 
 export const dynamic = 'force-dynamic';
@@ -73,6 +74,8 @@ export async function GET(req: Request) {
             .from('donations')
             .select('*')
             .order('created_at', { ascending: false });
+
+        const monthlyByDonation = await loadMonthlyTransactions(supabaseServer);
 
         // 2. Fetch Store Orders
         const { data: orders } = await supabaseServer
@@ -328,8 +331,10 @@ export async function GET(req: Request) {
         // Map Donations
         (donations || []).forEach(d => {
             const donationProvider = resolveProvider('donation', d.method, (d.metadata as any)?.provider);
+            const monthly = monthlyByDonation.get(d.id) ?? null;
             transactions.push({
-                gateway_description: gatewayDescription(donationProvider, 'donation', d),
+                gateway_description: monthly?.gatewayDescription ?? gatewayDescription(donationProvider, 'donation', d),
+                monthly,
                 id: d.id,
                 category: 'donation',
                 reference: `DON-${d.id.slice(0, 8)}`,
@@ -351,9 +356,9 @@ export async function GET(req: Request) {
                 invoice_sent_at: d.invoice_sent_at,
                 has_nif: hasNif(d.donor_nif),
                 subject: clean(d.description) || 'Doação',
-                subject_detail: null,
+                subject_detail: monthly ? `Mensal: ${monthly.state.toLowerCase()}` : null,
                 external_reference: clean(d.external_reference),
-                gateway_transaction_id: clean((d.metadata as any)?.reduniqTransactionId),
+                gateway_transaction_id: clean((d.metadata as any)?.reduniqTransactionId) ?? monthly?.transactionId ?? null,
                 payment_token: clean(d.payment_intent_id),
                 details_link: `/admin/doacoes?id=${d.id}`
             });

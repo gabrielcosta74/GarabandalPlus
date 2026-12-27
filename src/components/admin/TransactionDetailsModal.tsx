@@ -18,6 +18,7 @@ import {
     ReceiptText,
     RotateCcw,
 } from 'lucide-react';
+import type { MonthlyTransactionInfo } from '../../lib/donation-monthly-transactions';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 
 export type FactptDocumentSummary = {
@@ -94,6 +95,7 @@ export type TransactionDetail = {
     factpt_document?: FactptDocumentSummary | null;
     legacy_invoice_sent_at?: string | null;
     manual_fiscal_record?: boolean;
+    monthly?: MonthlyTransactionInfo | null;
 };
 
 type TransactionDetailsModalProps = {
@@ -381,6 +383,8 @@ export default function TransactionDetailsModal({ transaction, onClose, onFactpt
                                             </span>
                                         </div>
                                     </div>
+
+                                    {transaction.monthly && <MonthlySection monthly={transaction.monthly} formatCurrency={formatCurrency} />}
 
                                     {/* Identificadores */}
                                     <Section title="Identificadores no gateway">
@@ -840,6 +844,38 @@ function formatFactptDate(value: string): string {
 
 function isSafeHttpUrl(value: string | null): value is string {
     return typeof value === 'string' && /^https?:\/\//i.test(value);
+}
+
+function MonthlySection({ monthly, formatCurrency }: { monthly: MonthlyTransactionInfo; formatCurrency: (value: number, currency: string) => string }) {
+    const facts = [
+        ['Valor atual', `${formatCurrency(monthly.amountCents / 100, 'EUR')} por mês`],
+        ['Estado', monthly.state],
+        ['Este pagamento', monthly.how],
+        ['Cartão', monthly.card ? `${monthly.card}${monthly.cardExpires ? `, válido até ${monthly.cardExpires}` : ''}` : 'Não guardado'],
+        ['Próxima cobrança', monthly.nextChargeOn ? new Date(`${monthly.nextChargeOn}T12:00:00`).toLocaleDateString('pt-PT') : 'Nenhuma'],
+    ];
+    return (
+        <Section
+            title="Donativo mensal"
+            action={(
+                <a
+                    href={`/admin/doacoes?ver=mensais&mensal=${monthly.subscriptionId}`}
+                    className="rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 transition-colors hover:bg-blue-50"
+                >
+                    Ver histórico
+                </a>
+            )}
+        >
+            <dl className="space-y-1.5">
+                {facts.map(([label, value]) => (
+                    <div key={label} className="flex items-baseline justify-between gap-4 text-[12px]">
+                        <dt className="flex-shrink-0 text-slate-500">{label}</dt>
+                        <dd className="text-right text-slate-900 tabular-nums">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </Section>
+    );
 }
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {

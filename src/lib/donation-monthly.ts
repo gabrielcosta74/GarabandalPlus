@@ -4,6 +4,15 @@ export const MONTHLY_MIN_CENTS = 100;
 export const MONTHLY_MAX_CENTS = 500_000;
 export const MONTHLY_PATH = { pt: '/donations/mensal', en: '/en/donations/monthly' } as const;
 
+export type MonthlyCardInfo = { brand: string | null; suffix: string | null; expires: string | null } | null;
+
+/** «Mastercard final 2270»; `null` se a Reduniq não disse qual é o cartão. */
+export function monthlyCardName(card: MonthlyCardInfo) {
+  if (!card?.suffix) return null;
+  const brand = card.brand ? card.brand[0].toUpperCase() + card.brand.slice(1).toLowerCase() : 'Cartão';
+  return `${brand} final ${card.suffix}`;
+}
+
 /** «no dia 16 de cada mês», já a contar com os meses mais curtos. */
 export function monthlyDayLabel(isEn: boolean, date = new Date()) {
   const day = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', day: 'numeric' }).format(date));

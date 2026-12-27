@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { MonthlyAdminDetail, MonthlyAdminRow } from '../../api/admin/donations/monthly/route';
+import { monthlyCardName } from '../../../lib/donation-monthly';
 import { day, money, situation } from './MonthlyDonations';
 
-export const cardLabel = (card: MonthlyAdminRow['card']) =>
-  (card?.suffix ? `${card.brand || 'Cartão'} final ${card.suffix}` : 'Cartão');
+export const cardLabel = (card: MonthlyAdminRow['card']) => monthlyCardName(card) ?? 'Cartão';
 
 type Charge = MonthlyAdminDetail['charges'][number];
 
