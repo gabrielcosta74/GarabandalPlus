@@ -205,7 +205,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
 
   return (
     <div className="space-y-3 text-sm text-zinc-700">
-      {blockedReason && <p className="rounded-xl bg-orange-50 px-3.5 py-3 text-sm text-orange-800">{blockedReason}</p>}
+      {blockedReason && <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">{blockedReason}</p>}
       <Steps>
         {/* 1 — which booking */}
         <Step
@@ -221,7 +221,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
         >
           {suggestions.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">Sugestões</p>
+              <p className="font-medium text-zinc-900">Sugestões</p>
               {suggestions.map(item => (
                 <ChoiceCard
                   key={`${item.bookingId}-${item.paymentId || 'new'}`}
@@ -247,7 +247,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
           )}
 
           <div className="space-y-2">
-            {suggestions.length > 0 && <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">Ou procure</p>}
+            {suggestions.length > 0 && <p className="font-medium text-zinc-900">Ou procure</p>}
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
               <input
@@ -256,7 +256,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
                 placeholder="Nome do peregrino ou de quem fez a reserva"
                 disabled={disabled}
                 autoFocus={suggestions.length === 0}
-                className="h-11 w-full rounded-xl bg-white pl-9 pr-9 text-sm text-zinc-900 ring-1 ring-zinc-200 transition placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
+                className="h-11 w-full rounded-[10px] bg-zinc-50 pl-10 pr-10 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand"
               />
               {searching
                 ? <LoaderCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-400" aria-hidden />
@@ -265,7 +265,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
             <p className="text-xs text-zinc-400">Procura em todas as peregrinações. O nome no extrato pode ser de outra pessoa da família.</p>
             {searchError && <p className="text-xs text-rose-700">{searchError}</p>}
             {!searching && query.trim().length >= 3 && !searchError && results.length === 0 && (
-              <p className="rounded-xl bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">Nenhuma reserva com este nome. Experimente só o apelido ou o nome de outro peregrino.</p>
+              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">Nenhuma reserva com este nome. Experimente só o apelido ou o nome de outro peregrino.</p>
             )}
             {results.map(result => {
               const cancelled = CANCELLED.includes(result.status.toLowerCase());
@@ -306,20 +306,20 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
         >
           {bookingLoading && <p className="flex items-center gap-2 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" /> A carregar a reserva…</p>}
           {booking && <>
-            <div className="rounded-xl bg-zinc-50 p-3">
+            <div className="rounded-[10px] bg-zinc-50 p-3">
               <div className="flex items-baseline justify-between gap-2 text-xs text-zinc-500">
                 <span>Pago até agora</span>
                 <span><span className="font-semibold text-zinc-900">{formatEur(booking.paidAmount)}</span>{booking.totalAmount > 0 && <> de {formatEur(booking.totalAmount)}</>}</span>
               </div>
               {booking.totalAmount > 0 && (
                 <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-zinc-200" aria-hidden>
-                  <span className="bg-emerald-600" style={{ width: `${Math.min(100, (booking.paidAmount / booking.totalAmount) * 100)}%` }} />
-                  <span className={overBalance ? 'bg-orange-400' : 'bg-emerald-300'} style={{ width: `${Math.min(100 - Math.min(100, (booking.paidAmount / booking.totalAmount) * 100), (amount / booking.totalAmount) * 100)}%` }} />
+                  <span className="bg-brand" style={{ width: `${Math.min(100, (booking.paidAmount / booking.totalAmount) * 100)}%` }} />
+                  <span className={overBalance ? 'bg-orange-400' : 'bg-brand'} style={{ width: `${Math.min(100 - Math.min(100, (booking.paidAmount / booking.totalAmount) * 100), (amount / booking.totalAmount) * 100)}%` }} />
                 </div>
               )}
               <div className="mt-2 flex items-baseline justify-between gap-2 text-xs text-zinc-500">
                 <span>Esta transferência</span>
-                <span className="font-semibold text-emerald-700">+ {formatEur(amount)}</span>
+                <span className="font-semibold text-zinc-900">+ {formatEur(amount)}</span>
               </div>
               {booking.totalAmount > 0 && (
                 <p className={cx('mt-1 text-right text-xs', overBalance ? 'font-medium text-orange-700' : 'text-zinc-500')}>
@@ -328,7 +328,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
               )}
             </div>
 
-            {!activeBooking && <p className="rounded-xl bg-orange-50 px-3.5 py-3 text-orange-800">Esta reserva está cancelada. Escolha outra reserva.</p>}
+            {!activeBooking && <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">Esta reserva está cancelada. Escolha outra reserva.</p>}
 
             {activeBooking && <div className="space-y-2">
               {options.map(option => (
@@ -357,9 +357,9 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
         <Step n={3} title={linking ? 'Confirmar' : 'Fatura-recibo e confirmar'} state={stateOf(3)}>
           {chosen && booking && <>
             {linking ? (
-              <p className="rounded-xl bg-emerald-50 px-3.5 py-3 text-emerald-800">A FR deste pagamento já foi emitida. Ao confirmar, este movimento fica ligado a ele — nada é criado nem emitido.</p>
+              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-zinc-900">A FR deste pagamento já foi emitida. Ao confirmar, este movimento fica ligado a ele — nada é criado nem emitido.</p>
             ) : (
-              <div className="rounded-xl bg-zinc-50 p-3">
+              <div className="rounded-[10px] bg-zinc-50 p-3">
                 <p className="text-xs font-medium text-zinc-500">A fatura-recibo sai em nome de</p>
                 {holderLoading && <p className="mt-1 flex items-center gap-2 text-zinc-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" /> A ler os dados fiscais…</p>}
                 {holderError && <p className="mt-1 text-rose-700">{holderError}</p>}
@@ -370,14 +370,14 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
                     <dt className="text-zinc-400">Email</dt><dd className="truncate text-zinc-700">{holder.holder.email}</dd>
                     {(holder.holder.address || holder.holder.city) && <><dt className="text-zinc-400">Morada</dt><dd className="text-zinc-700">{[holder.holder.address, [holder.holder.zip, holder.holder.city].filter(Boolean).join(' '), holder.holder.country?.toUpperCase()].filter(Boolean).join(', ')}</dd></>}
                   </dl>
-                  <p className="mt-2 text-[11px] text-zinc-400">
+                  <p className="mt-2 text-xs text-zinc-500">
                     {holder.basis === 'payment' ? 'Dados de faturação indicados neste pagamento.'
                       : holder.basis === 'account' ? 'Do perfil da conta que fez a reserva.'
                         : 'Da ficha de peregrino de quem fez a reserva (a conta não tem nome no perfil).'}
                   </p>
                   {holder.lastInvoice && (holder.sameAsLast
-                    ? <p className="mt-1 text-xs font-medium text-emerald-700">✓ Igual à última FR desta reserva ({holder.lastInvoice.number})</p>
-                    : <p className="mt-1 rounded-lg bg-orange-50 px-2.5 py-2 text-xs text-orange-800">A última FR desta reserva ({holder.lastInvoice.number}) foi para {holder.lastInvoice.name}{holder.lastInvoice.nif ? ` (NIF ${holder.lastInvoice.nif})` : ''}. Confirme que é a pessoa certa.</p>)}
+                    ? <p className="mt-1 text-xs font-medium text-zinc-900">✓ Igual à última FR desta reserva ({holder.lastInvoice.number})</p>
+                    : <p className="mt-1 text-sm text-orange-700">A última FR desta reserva ({holder.lastInvoice.number}) foi para {holder.lastInvoice.name}{holder.lastInvoice.nif ? ` (NIF ${holder.lastInvoice.nif})` : ''}. Confirme que é a pessoa certa.</p>)}
                 </>}
                 {holder?.problem && <div className="mt-1 space-y-1.5">
                   <p className="font-medium text-orange-800">{holder.problem}</p>
@@ -391,7 +391,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
             )}
 
             {!linking && !!nearbyIssuedCount && (
-              <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-orange-50 p-3 text-xs text-orange-800">
+              <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
                 <input type="checkbox" className="mt-0.5" checked={acknowledgeNearby} onChange={event => setAcknowledgeNearby(event.target.checked)} />
                 <span>
                   <span className="font-semibold">Já há {nearbyIssuedCount === 1 ? 'uma FR emitida pela app' : `${nearbyIssuedCount} FR emitidas pela app`} com este valor e data próxima.</span>{' '}
@@ -400,17 +400,17 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
               </label>
             )}
 
-            <p className="text-[13px] leading-relaxed text-zinc-600">
+            <p className="text-sm leading-relaxed text-zinc-600">
               {linking
                 ? <>Liga <strong className="text-zinc-900">{formatEur(amount)}</strong> ao pagamento já registado de <strong className="text-zinc-900">{picked?.name}</strong>.</>
                 : <>Regista <strong className="text-zinc-900">{formatEur(amount)}</strong> na reserva de <strong className="text-zinc-900">{picked?.name}</strong> e pede a FR à FACT.pt{holder?.holder && !holder.problem ? <> em nome de <strong className="text-zinc-900">{holder.holder.name}</strong></> : null}. Uma FR emitida não se apaga.</>}
             </p>
-            {error && <p className="rounded-xl bg-rose-50 px-3.5 py-3 text-rose-700">{error}</p>}
+            {error && <p className="font-medium text-rose-700">{error}</p>}
             <Button variant="primary" size="lg" className="w-full" disabled={!canSubmit} onClick={() => void register()}>
               {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
               {linking ? 'Associar ao pagamento' : chosen.kind === 'new' ? 'Registar e emitir FR' : 'Confirmar pagamento e emitir FR'}
             </Button>
-            {!linking && <p className="text-center text-[11px] text-zinc-400">Se a FACT.pt falhar, o pedido fica por resolver em Faturação.</p>}
+            {!linking && <p className="text-center text-xs text-zinc-500">Se a FACT.pt falhar, o pedido fica por resolver em Faturação.</p>}
           </>}
         </Step>
       </Steps>

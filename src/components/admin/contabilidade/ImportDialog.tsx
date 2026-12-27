@@ -9,8 +9,8 @@ import { previewRowToMovement, type StatementPreview } from './types';
 import { adminFetch, clearStoredPreview, storePreview, type StoredPreview } from './useLedger';
 import { Card as Panel, cx } from './ui';
 
-const buttonPrimary = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-600/40';
-const buttonSecondary = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-medium text-zinc-800 ring-1 ring-zinc-200 transition-colors hover:bg-zinc-50';
+const buttonPrimary = 'inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-brand/40';
+const buttonSecondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-white px-4 text-sm font-medium text-zinc-800 ring-1 ring-zinc-200 transition-colors hover:bg-zinc-50';
 
 type Phase =
   | { name: 'idle' }
@@ -93,12 +93,12 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
 
   return (
     <Dialog open={open} onClose={close} className="relative z-50">
-      <DialogBackdrop transition className="fixed inset-0 bg-zinc-950/25 backdrop-blur-[3px] transition-opacity duration-300 ease-out data-[closed]:opacity-0" />
+      <DialogBackdrop transition className="fixed inset-0 bg-[rgb(15_27_51/0.3)] backdrop-blur-[3px] transition-opacity duration-300 ease-out data-[closed]:opacity-0" />
       <div className="fixed inset-0 overflow-y-auto">
         <div className="flex min-h-full items-start justify-center px-4 py-10 sm:py-16">
-          <DialogPanel transition className="w-full max-w-xl rounded-3xl bg-zinc-50 p-6 shadow-2xl shadow-zinc-900/10 transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-[closed]:translate-y-4 data-[closed]:scale-[0.98] data-[closed]:opacity-0">
+          <DialogPanel transition className="lg-float w-full max-w-xl rounded-[16px] p-6 transition duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-[closed]:translate-y-4 data-[closed]:scale-[0.98] data-[closed]:opacity-0">
             <div className="mb-4 flex items-center justify-between">
-              <DialogTitle className="text-lg font-semibold text-zinc-900">Importar extrato</DialogTitle>
+              <DialogTitle className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-zinc-900">Importar extrato</DialogTitle>
               <button type="button" onClick={close} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-600" aria-label="Fechar">
                 <X className="h-4 w-4" />
               </button>
@@ -124,7 +124,7 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             className={cx(
-              'flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center transition-colors',
+              'flex flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed px-6 py-12 text-center transition-colors',
               dragging ? 'border-zinc-500 bg-zinc-50' : 'border-zinc-300 bg-white hover:border-zinc-400',
             )}
           >
@@ -133,7 +133,7 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
             <span className="text-sm text-zinc-500">ou clique para escolher · Excel (.xlsx) ou CSV · até 10 MB</span>
           </button>
           {phase.name === 'error' && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <div className="flex items-start gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>{phase.message}</span>
             </div>
@@ -174,7 +174,7 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
       {phase.name === 'saved' && (
         <Panel className="px-5 py-6">
           <p className="flex items-center gap-2 text-base font-medium text-zinc-900">
-            <Check className="h-5 w-5 text-emerald-600" aria-hidden />
+            <Check className="h-5 w-5 text-zinc-700" aria-hidden />
             Extrato importado
           </p>
           <p className="mt-1 text-sm text-zinc-600">
@@ -258,8 +258,8 @@ function PreviewReceipt({
             <dt className="text-zinc-600">{line.label}</dt>
             <dd
               className={cx(
-                'font-medium tabular-nums',
-                line.tone === 'bad' ? 'text-rose-700' : line.tone === 'ok' ? 'text-emerald-700' : line.tone === 'muted' ? 'text-zinc-500' : 'text-zinc-900',
+                'font-medium',
+                line.tone === 'bad' ? 'text-rose-700' : line.tone === 'ok' ? 'text-zinc-900' : line.tone === 'muted' ? 'text-zinc-500' : 'text-zinc-900',
               )}
             >
               {line.value}

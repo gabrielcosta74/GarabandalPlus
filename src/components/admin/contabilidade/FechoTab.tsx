@@ -1,16 +1,16 @@
 "use client";
 
-import { motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Check, Download, FileSpreadsheet, LoaderCircle, Lock, LockOpen } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 
 import { isBankDebit } from '../../../lib/ledger/categories';
 import { formatDay, formatEur, formatPeriod, sumAmounts } from '../../../lib/ledger/format';
-import { monthBalances } from './MovimentosTab';
+import { monthBalances } from './month-balances';
+import { monthName } from './MonthSummary';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch, downloadAdminFile } from './useLedger';
-import { Button, Card, EmptyState, Hint, SPRING, cx, isOpen, missingDocument, missingInvoice } from './ui';
+import { ActionButton, Button, EmptyState, Tick, cx, isOpen, missingDocument, missingInvoice } from './ui';
 
 type CheckItem = {
   key: string;
@@ -35,10 +35,10 @@ function localChecks(movements: LedgerMovement[], monthBalance?: { opening: numb
   const balances = monthBalances(movements, monthBalance);
   const bank = movements.filter(movement => movement.status !== 'ignored' && isBankDebit(movement.amount, movement.categoryCode));
   return [
-    { key: 'open', label: 'Todos os movimentos tratados', state: open ? 'fail' : 'ok', detail: open ? `${open} ainda por tratar` : 'Nenhum por tratar', goTo: 'por-tratar' },
-    { key: 'invoice', label: 'Entradas com fatura-recibo', state: noInvoice ? 'fail' : 'ok', detail: noInvoice ? `${noInvoice} sem FR` : 'Todas têm FR', goTo: 'movimentos' },
-    { key: 'document', label: 'Despesas com documento', state: noDocument ? 'fail' : 'ok', detail: noDocument ? `${noDocument} sem documento` : 'Todas justificadas', goTo: 'por-tratar' },
-    { key: 'balance', label: 'Saldo confirmado pelo banco', state: balances?.matches ? 'ok' : 'fail', detail: balances ? `Saldo final ${formatEur(balances.closing)}` : 'Sem saldo' },
+    { key: 'open', label: 'Movimentos confirmados', state: open ? 'fail' : 'ok', detail: open ? `${open} por confirmar` : 'Todos', goTo: 'por-tratar' },
+    { key: 'invoice', label: 'Entradas com fatura', state: noInvoice ? 'fail' : 'ok', detail: noInvoice ? noInvoice === 1 ? 'Falta 1' : `Faltam ${noInvoice}` : 'Todas', goTo: 'movimentos' },
+    { key: 'document', label: 'Despesas com documento', state: noDocument ? 'fail' : 'ok', detail: noDocument ? noDocument === 1 ? 'Falta 1' : `Faltam ${noDocument}` : 'Todas', goTo: 'por-tratar' },
+    { key: 'balance', label: 'Saldo igual ao do banco', state: balances?.matches ? 'ok' : 'fail', detail: balances ? `Saldo final ${formatEur(balances.closing)}` : 'Sem saldo' },
     ...(bank.length ? [{ key: 'bank', label: 'Débitos do banco', state: 'info' as const, detail: `${bank.length} comissões e impostos, ${formatEur(-sumAmounts(bank.map(row => row.amount)))}. Não precisam de documento` }] : []),
   ];
 }
@@ -58,6 +58,7 @@ export default function FechoTab({
   movements: LedgerMovement[];
   readOnlyReason: string | null;
   closedBy: { closed_by: string; closed_at: string } | null;
+  /** Goes to what is missing. */
   onGo: (tab: 'por-tratar' | 'movimentos') => void;
   monthBalance?: { opening: number; closing: number } | null;
   live: boolean;
@@ -68,8 +69,7 @@ export default function FechoTab({
   const toast = useToast();
   const [server, setServer] = useState<CloseState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'close' | 'reopen' | 'download' | null>(null);
-  const [confirmingClose, setConfirmingClose] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
   const [reason, setReason] = useState('');
 
@@ -85,7 +85,7 @@ export default function FechoTab({
 
   useEffect(() => {
     setServer(null);
-    setConfirmingClose(false);
+    setFailure(null);
     setReopening(false);
     setReason('');
     void load();
@@ -95,215 +95,118 @@ export default function FechoTab({
   const closed = live ? server?.closed ?? null : closedBy;
   const ready = live ? !!server?.ready : checks.every(check => check.state !== 'fail');
 
-  if (!period || movements.length === 0) {
-    return <Card><EmptyState title="Sem movimentos para fechar" /></Card>;
-  }
+  if (!period || movements.length === 0) return <EmptyState title="Sem movimentos para fechar" />;
 
-  const blocking = checks.filter(check => check.state === 'ok' || check.state === 'fail');
-  const passed = blocking.filter(check => check.state === 'ok').length;
+  const name = monthName(period);
+  const fails = checks.filter(check => check.state === 'fail');
+  const loading = live && !server && !loadError;
 
-  const act = async (action: 'close' | 'reopen') => {
-    setBusy(action);
+  /** Errors stay written in the panel: a notice would go away. */
+  const attempt = async (work: () => Promise<unknown>) => {
+    setFailure(null);
     try {
-      await adminFetch('/api/admin/contabilidade/fecho', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'close' ? { period, action } : { period, action, reason }),
-      });
-      toast(action === 'close'
-        ? { title: `${formatPeriod(period)} fechado`, description: 'O Excel para a Factor M ficou guardado.' }
-        : { tone: 'info', title: `${formatPeriod(period)} reaberto`, description: 'Pode voltar a alterar este mês.' });
-      setConfirmingClose(false);
-      setReopening(false);
-      setReason('');
-      onChanged();
-      await load();
+      await work();
+      return true;
     } catch (error) {
-      toast({ tone: 'error', title: action === 'close' ? 'Não foi possível fechar' : 'Não foi possível reabrir', description: error instanceof Error ? error.message : undefined });
-    } finally {
-      setBusy(null);
+      setFailure(error instanceof Error ? error.message : 'Não foi possível concluir.');
+      return false;
     }
   };
-
-  const download = async () => {
-    setBusy('download');
-    try {
-      await downloadAdminFile(`/api/admin/contabilidade/fecho/excel?period=${period}`, `contabilidade-${period}.xlsx`);
-    } catch (error) {
-      toast({ tone: 'error', title: 'Não foi possível descarregar', description: error instanceof Error ? error.message : undefined });
-    } finally {
-      setBusy(null);
-    }
-  };
+  const act = (body: Record<string, string>) => attempt(() => adminFetch('/api/admin/contabilidade/fecho', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ period, ...body }),
+  }));
+  const settled = (title: string, description: string) => { toast({ title, description }); onChanged(); void load(); };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <Card className="overflow-hidden">
-        <div className="flex items-center gap-5 px-6 py-6">
-          <Ring value={passed} total={blocking.length} closed={!!closed} />
-          <div className="min-w-0">
-            <p className="text-[13px] text-zinc-500">{formatPeriod(period)}</p>
-            <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-zinc-900">
-              {closed ? 'Mês fechado' : ready ? 'Pronto a fechar' : 'Por preparar'}
-            </h2>
-            <p className="mt-0.5 text-[13px] text-zinc-500">
-              {closed
-                ? `Por ${closed.closed_by} · ${formatDay(closed.closed_at.slice(0, 10), true)}`
-                : ready
-                  ? 'Tudo justificado.'
-                  : `Falta${blocking.length - passed === 1 ? '' : 'm'} ${blocking.length - passed} ${blocking.length - passed === 1 ? 'verificação' : 'verificações'}.`}
-            </p>
-          </div>
-        </div>
-        {live && !server && !loadError && <p className="flex items-center gap-2 border-t border-zinc-900/[0.06] px-6 py-4 text-[13px] text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A verificar o mês…</p>}
-        {loadError && <p className="border-t border-zinc-900/[0.06] px-6 py-4 text-[13px] text-rose-700">{loadError}</p>}
-        <ul className="border-t border-zinc-900/[0.06]">
+    <div>
+      <p className="mt-2 text-zinc-500">
+        {closed ? `Fechado por ${closed.closed_by}, a ${formatDay(closed.closed_at.slice(0, 10), true)}.`
+          : loading ? 'A verificar o mês.' : ready ? 'Está tudo certo.' : 'Ainda não dá para fechar.'}
+      </p>
+
+      {loading && <p className="mt-7 flex items-center gap-2 border-t border-zinc-200/70 py-5 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler o banco e as faturas</p>}
+      {loadError && <p role="alert" className="mt-7 border-t border-zinc-200/70 py-5 font-medium text-rose-700">{loadError}</p>}
+      {checks.length > 0 && (
+        <ul className="mt-7 border-t border-zinc-200/70">
           {checks.map(check => (
-            <li key={check.key} className="relative flex items-center gap-3.5 px-6 py-3.5 before:absolute before:left-[62px] before:right-0 before:top-0 before:h-px before:bg-zinc-900/[0.06] first:before:hidden">
+            <li key={check.key} className="flex items-start gap-3.5 border-b border-zinc-200/70 py-4">
               <span
-                className={cx(
-                  'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
-                  check.state === 'ok' && 'bg-emerald-500 text-white',
-                  check.state === 'fail' && 'text-transparent ring-[1.5px] ring-inset ring-zinc-300',
-                  check.state === 'warn' && 'bg-orange-500/10 text-orange-600',
-                  check.state === 'info' && 'bg-zinc-900/[0.06] text-zinc-600',
-                )}
+                className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-[13px] font-bold',
+                  check.state === 'ok' ? 'border-zinc-900 bg-zinc-900 text-white' : check.state === 'fail' ? 'border-rose-700' : 'border-zinc-300 text-zinc-500')}
                 aria-hidden
               >
-                {check.state === 'warn' ? '!' : check.state === 'info' ? 'i' : <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                {check.state === 'ok' ? <Tick className="h-3 w-3" /> : check.state === 'warn' ? '!' : check.state === 'info' ? 'i' : null}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-medium tracking-[-0.01em] text-zinc-900">{check.label}</p>
-                <p className={cx('text-[12.5px]', check.state === 'fail' ? 'text-orange-700' : 'text-zinc-500')}>{check.detail}</p>
+                <p className="font-semibold text-zinc-900">{check.label}</p>
+                <p className={cx('text-sm', check.state === 'fail' ? 'text-rose-700' : check.state === 'warn' ? 'text-orange-700' : 'text-zinc-500')}>{check.detail}</p>
               </div>
               {check.state === 'fail' && check.goTo && !closed && (
-                <Button size="sm" onClick={() => onGo(check.goTo!)}>
-                  {viewOnly ? 'Ver' : 'Resolver'} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </Button>
+                <button type="button" onClick={() => onGo(check.goTo!)} className="-my-1.5 h-9 shrink-0 rounded-sm px-1 font-semibold! text-brand-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">Ver</button>
               )}
             </li>
           ))}
         </ul>
-      </Card>
+      )}
 
-      <div className="flex flex-col gap-5">
-        <Card className="flex h-fit flex-col gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <span className={cx('flex h-10 w-10 items-center justify-center rounded-[12px]', closed ? 'bg-emerald-500 text-white' : 'bg-zinc-900 text-white')} aria-hidden>
-              {closed ? <Lock className="h-[18px] w-[18px]" /> : <FileSpreadsheet className="h-[18px] w-[18px]" />}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">{viewOnly ? 'Excel do mês' : closed ? 'Enviado ao contabilista' : 'Enviar ao contabilista'}</h3>
-              <Hint align="right">
-                {viewOnly ? (closed ? 'O Excel final, guardado quando o mês fechou.' : 'O mês ainda está aberto: o rascunho pode mudar até ao fecho.') : closed
-                  ? 'O Excel guardado no fecho é o que a Factor M recebe. Reabrir só com motivo, que fica registado.'
-                  : 'Ao fechar, o mês fica bloqueado e o Excel fica guardado. Pode descarregar um rascunho antes.'}
-              </Hint>
-            </div>
-          </div>
+      {failure && <p role="alert" className="mt-5 font-medium text-rose-700">{failure}</p>}
 
-          {!viewOnly && !closed && (confirmingClose ? (
-            <div className="rounded-2xl bg-zinc-900/[0.04] p-4">
-              <p className="text-[13px] text-zinc-700">Depois de fechado, nada de {formatPeriod(period)} pode ser alterado até alguém o reabrir com motivo.</p>
-              <div className="mt-3 flex gap-2">
-                <Button variant="ghost" className="flex-1" disabled={busy !== null} onClick={() => setConfirmingClose(false)}>Voltar</Button>
-                <Button variant="dark" className="flex-1" disabled={busy !== null} onClick={() => void act('close')}>
-                  {busy === 'close' ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
-                  Fechar
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button
-              variant="dark"
-              size="lg"
-              disabled={!live || !ready || !!readOnlyReason || busy !== null}
-              title={!live ? 'Disponível com os movimentos reais.' : !ready ? 'Resolva primeiro as verificações em falta.' : undefined}
-              onClick={() => setConfirmingClose(true)}
-            >
-              <Lock className="h-4 w-4" aria-hidden />
-              Fechar mês e gerar Excel
-            </Button>
-          ))}
-
-          {live && (
-            <Button variant="secondary" disabled={busy !== null} onClick={() => void download()}>
-              {busy === 'download' ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
-              {closed ? 'Descarregar Excel' : 'Descarregar rascunho'}
-            </Button>
-          )}
-
-          {!viewOnly && closed && live && (reopening ? (
-            <div className="space-y-2">
-              <textarea
-                autoFocus
-                value={reason}
-                onChange={event => setReason(event.target.value)}
-                rows={2}
-                placeholder="Porque é que este mês tem de ser reaberto?"
-                className="w-full resize-none rounded-xl bg-zinc-900/[0.04] px-3.5 py-3 text-[13.5px] text-zinc-900 transition placeholder:text-zinc-400 focus:bg-white focus:shadow-[0_0_0_1px_rgba(9,9,11,0.08),0_0_0_4px_rgba(9,9,11,0.05)] focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <Button variant="ghost" className="flex-1" disabled={busy !== null} onClick={() => setReopening(false)}>Cancelar</Button>
-                <Button variant="secondary" className="flex-1" disabled={busy !== null || reason.trim().length < 5} onClick={() => void act('reopen')}>
-                  {busy === 'reopen' ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <LockOpen className="h-4 w-4" aria-hidden />}
-                  Reabrir
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <Button variant="ghost" disabled={busy !== null} onClick={() => setReopening(true)}>
-              <LockOpen className="h-4 w-4" aria-hidden /> Reabrir mês
-            </Button>
-          ))}
-        </Card>
-
-        {live && !!server?.history.length && (
-          <div className="px-1">
-            <h3 className="mb-2 text-[12.5px] font-semibold text-zinc-500">Histórico</h3>
-            <ul className="space-y-2.5">
-              {server.history.map(event => (
-                <li key={`${event.action}-${event.created_at}`} className="flex gap-2.5 text-[12.5px] text-zinc-500">
-                  <span className={cx('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', event.action === 'closed' ? 'bg-emerald-500' : 'bg-orange-500')} aria-hidden />
-                  <span>
-                    <span className="font-medium text-zinc-900">{event.action === 'closed' ? 'Fechado' : 'Reaberto'}</span>{' '}
-                    por {event.actor} · {formatDay(event.created_at.slice(0, 10), true)}
-                    {event.reason && <span className="block text-zinc-400">«{event.reason}»</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <div className="mt-7 flex flex-col gap-2">
+        {!viewOnly && !closed && !loading && (ready ? (
+          <ActionButton
+            variant="primary" className="w-full" disabled={!live || !!readOnlyReason} title={live ? undefined : 'Só com os movimentos reais.'}
+            action={() => act({ action: 'close' })} onDone={() => settled(`${formatPeriod(period)} fechado`, 'O Excel para a contabilista ficou guardado.')}
+            label={`Fechar ${name}`} saving="A fechar e a guardar o Excel" done="Fechado"
+          />
+        ) : (
+          <Button variant="primary" className="w-full" onClick={() => onGo(fails.find(check => check.goTo)?.goTo || 'por-tratar')}>Resolver o que falta</Button>
+        ))}
+        {live && (
+          <ActionButton
+            variant="secondary" className="w-full" label={closed ? 'Descarregar Excel' : 'Descarregar rascunho em Excel'} saving="A preparar o Excel" done="Descarregado"
+            action={() => attempt(() => downloadAdminFile(`/api/admin/contabilidade/fecho/excel?period=${period}`, `contabilidade-${period}.xlsx`))}
+          />
         )}
       </div>
-    </div>
-  );
-}
 
-function Ring({ value, total, closed }: { value: number; total: number; closed: boolean }) {
-  const radius = 26;
-  const circumference = 2 * Math.PI * radius;
-  const share = total ? value / total : 0;
-  return (
-    <div className="relative h-16 w-16 shrink-0">
-      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90" aria-hidden>
-        <circle cx="32" cy="32" r={radius} fill="none" stroke="#f4f4f5" strokeWidth="6" />
-        <motion.circle
-          cx="32"
-          cy="32"
-          r={radius}
-          fill="none"
-          stroke="#10b981"
-          strokeWidth="6"
-          strokeLinecap="round"
-          initial={false}
-          animate={{ strokeDasharray: `${share * circumference} ${circumference}` }}
-          transition={SPRING}
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[13px] font-semibold tabular-nums text-zinc-900">
-        {closed ? <Lock className="h-4 w-4 text-emerald-600" aria-hidden /> : `${value}/${total}`}
-      </span>
+      <p className="mt-5 text-zinc-500">
+        {viewOnly ? (closed ? 'É o Excel guardado quando o mês fechou.' : 'O mês ainda está aberto: o rascunho pode mudar.')
+          : closed ? 'O mês está bloqueado e a contabilista vê o Excel e os documentos.'
+            : 'Depois de fechado, o mês fica bloqueado e a contabilista vê o Excel e os documentos. Para o reabrir é preciso dar um motivo.'}
+      </p>
+
+      {!viewOnly && closed && live && (reopening ? (
+        <div className="mt-6">
+          <label className="block">
+            <span className="font-semibold text-zinc-900">Porque é preciso reabrir?</span>
+            <textarea
+              autoFocus value={reason} onChange={event => setReason(event.target.value)} rows={3}
+              className="mt-2 w-full resize-none rounded-[10px] bg-zinc-50 px-4 py-3 text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            />
+          </label>
+          <div className="mt-2 flex gap-2">
+            <Button className="flex-1" onClick={() => setReopening(false)}>Cancelar</Button>
+            <ActionButton
+              variant="primary" className="flex-1" disabled={reason.trim().length < 5} label="Reabrir" saving="A reabrir" done="Reaberto"
+              action={() => act({ action: 'reopen', reason })} onDone={() => settled(`${formatPeriod(period)} reaberto`, 'Já podes alterar este mês.')}
+            />
+          </div>
+        </div>
+      ) : <Button variant="ghost" className="mt-3 w-full" onClick={() => setReopening(true)}>Reabrir {name}</Button>)}
+
+      {live && !!server?.history.length && (
+        <section className="mt-9">
+          <h3 className="font-bold text-zinc-900">Histórico</h3>
+          <ul className="mt-2">
+            {server.history.map(event => (
+              <li key={`${event.action}-${event.created_at}`} className="border-b border-zinc-200/70 py-3 last:border-0">
+                <p className="text-zinc-900">{event.action === 'closed' ? 'Fechado' : 'Reaberto'} por {event.actor}, a {formatDay(event.created_at.slice(0, 10), true)}</p>
+                {event.reason && <p className="text-sm text-zinc-500">{event.reason}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

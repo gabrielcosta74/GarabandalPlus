@@ -7,6 +7,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Download, ExternalLink, FileWa
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { useToast } from './Toasts';
 import { adminFetch } from './useLedger';
+import { SLIDE, VEIL } from './SidePanel';
 import { BADGE, Button, IconButton, cx } from './ui';
 
 export type PreviewDoc = {
@@ -122,11 +123,11 @@ export default function DocumentPreview({
 
   return (
     <Dialog open={!!doc} onClose={onClose} className="relative z-50">
-      <DialogBackdrop transition className="fixed inset-0 bg-zinc-950/25 transition-opacity duration-300 ease-out data-[closed]:opacity-0" />
-      <div className="fixed inset-0 flex justify-end p-0 sm:p-3">
+      <DialogBackdrop transition className={VEIL} />
+      <div className="fixed inset-0 flex justify-end">
         <DialogPanel
           transition
-          className="lg-float flex h-full w-full max-w-[920px] flex-col overflow-hidden transition duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-[closed]:translate-x-[105%] motion-reduce:data-[closed]:translate-x-0 motion-reduce:data-[closed]:opacity-0 sm:rounded-[24px]"
+          className={`lg-float flex h-full w-full max-w-[920px] flex-col overflow-hidden ${SLIDE}`}
         >
           {view && (
             <>
@@ -136,21 +137,21 @@ export default function DocumentPreview({
                 </IconButton>
                 <div className="min-w-0 flex-1 pt-0.5">
                   <DialogTitle className="truncate text-[16px] font-semibold tracking-[-0.01em] text-zinc-900">{view.movement ? view.movement.who : view.fileName || 'Documento'}</DialogTitle>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-zinc-500">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
                     {view.movement ? (
                       <>
                         <span>{formatDay(view.movement.date, true)}</span>
                         <span aria-hidden>·</span>
-                        <span className="font-medium tabular-nums text-zinc-700">{formatEur(view.movement.amount)}</span>
+                        <span className="font-medium text-zinc-700">{formatEur(view.movement.amount)}</span>
                         <span aria-hidden>·</span>
                         <span>{view.movement.category}</span>
                       </>
                     ) : (
                       <span className="font-medium text-amber-700">Ainda não está ligado a nenhum movimento</span>
                     )}
-                    <span className={cx(BADGE, 'h-5 bg-zinc-900/[0.06] px-2 text-[11.5px] text-zinc-600')}>{view.kindLabel}</span>
+                    <span className={cx(BADGE, 'h-5 bg-zinc-900/[0.06] px-2 text-xs text-zinc-600')}>{view.kindLabel}</span>
                     {view.source === 'email' && (
-                      <span className={cx(BADGE, 'h-5 bg-zinc-900/[0.06] px-2 text-[11.5px] text-zinc-600')}><Mail className="h-3 w-3" aria-hidden /> Email</span>
+                      <span className={cx(BADGE, 'h-5 bg-zinc-900/[0.06] px-2 text-xs text-zinc-600')}><Mail className="h-3 w-3" aria-hidden /> Email</span>
                     )}
                   </p>
                 </div>
@@ -158,7 +159,7 @@ export default function DocumentPreview({
                   {docs.length > 1 && (
                     <>
                       <IconButton label="Anterior (←)" onClick={() => step(-1)}><ChevronLeft className="h-[18px] w-[18px]" aria-hidden /></IconButton>
-                      <span className="w-12 text-center text-[12px] tabular-nums text-zinc-400">{(index ?? 0) + 1} / {docs.length}</span>
+                      <span className="w-12 text-center text-xs text-zinc-400">{(index ?? 0) + 1} / {docs.length}</span>
                       <IconButton label="Seguinte (→)" onClick={() => step(1)}><ChevronRight className="h-[18px] w-[18px]" aria-hidden /></IconButton>
                     </>
                   )}
@@ -169,17 +170,17 @@ export default function DocumentPreview({
                 {failed ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                     <FileWarning className="h-6 w-6 text-zinc-400" strokeWidth={1.75} aria-hidden />
-                    <p className="text-[13px] text-zinc-500">{failed}</p>
+                    <p className="text-sm text-zinc-500">{failed}</p>
                     <Button size="sm" onClick={() => { setFailed(null); void linkFor(view).catch(error => setFailed(error instanceof Error ? error.message : 'Não foi possível abrir o ficheiro.')); }}>Tentar de novo</Button>
                   </div>
                 ) : !url ? (
-                  <div className="flex h-full items-center justify-center gap-2 text-[13px] text-zinc-500">
+                  <div className="flex h-full items-center justify-center gap-2 text-sm text-zinc-500">
                     <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A abrir…
                   </div>
                 ) : isOffice(view) ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                     <FileWarning className="h-6 w-6 text-zinc-400" strokeWidth={1.75} aria-hidden />
-                    <p className="text-[13px] text-zinc-500">Ficheiros Word e Excel não se veem aqui. Use &quot;Descarregar&quot;.</p>
+                    <p className="text-sm text-zinc-500">Ficheiros Word e Excel não se veem aqui. Use &quot;Descarregar&quot;.</p>
                   </div>
                 ) : isImage(view) ? (
                   // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL from private storage
@@ -190,7 +191,7 @@ export default function DocumentPreview({
               </div>
 
               <footer className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
-                <p className="min-w-0 truncate text-[12.5px] text-zinc-400" title={view.fileName || undefined}>
+                <p className="min-w-0 truncate text-xs text-zinc-400" title={view.fileName || undefined}>
                   {view.fileName}{view.docNumber && !(view.fileName || '').includes(view.docNumber) ? ` · n.º ${view.docNumber}` : ''}
                 </p>
                 <div className="flex items-center gap-1.5">

@@ -1,304 +1,152 @@
 "use client";
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Camera, Check, CheckCheck, ChevronDown } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
-import { inboxGroup, isBankDebit, type InboxGroup } from '../../../lib/ledger/categories';
-import { formatEur, sumAmounts } from '../../../lib/ledger/format';
-import { closeReady } from '../../../lib/ledger/terminal-close';
-import MovementRow from './MovementRow';
+import { formatDay } from '../../../lib/ledger/format';
+import { isFound, needsWork, proposalFor } from './proposal';
 import type { LedgerMovement } from './types';
-import { Button, Card, EmptyState, Hint, SPRING, bankDebitGuess, cx, isOpen, missingDocument } from './ui';
+import { ActionButton, Amount, Button, EmptyState, MovementMark, movementTitle } from './ui';
 
-const VISIBLE_PER_GROUP = 5;
+/** The outcome of an approval; `commit` refreshes the page once the tick was seen. */
+export type Approval = { done: number; commit: () => void };
 
-/** Fine-grained group a movement falls in. */
-type Section = InboxGroup | 'linked' | 'manual' | 'bank';
+const ROW = 'grid grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 py-4 md:grid-cols-[46px_minmax(0,1fr)_minmax(0,1.05fr)_8.5rem_9.5rem] md:gap-x-4 md:py-3.5';
 
-/** What the admin has to *do*, in the order it is quickest to clear. The bank's own debits come last: nothing is missing there. */
-type Job = 'approve' | 'income' | 'review' | 'document' | 'bank';
-
-const JOBS: { key: Job; chip: string; title: string; hint: string; sections: Section[] }[] = [
-  {
-    key: 'approve',
-    chip: 'Aprovar',
-    title: 'Prontas a aprovar',
-    hint: 'Reconhecidas com certeza: FR da app ou da FACT.pt com o mesmo nome e valor, fechos MB WAY / Multibanco com todas as faturas encontradas, e liquidações. Aprovar não emite nada.',
-    sections: ['linked', 'manual', 'safe'],
-  },
-  {
-    key: 'income',
-    chip: 'Confirmar',
-    title: 'Entradas para confirmar',
-    hint: 'Transferências sem FR encontrada. Abra cada uma, diga o que é e emita a fatura.',
-    sections: ['income'],
-  },
-  {
-    key: 'review',
-    chip: 'Decidir',
-    title: 'Precisam de uma decisão',
-    hint: 'O sistema não tem a certeza do que são.',
-    sections: ['review'],
-  },
-  {
-    key: 'document',
-    chip: 'Documentos',
-    title: 'Despesas sem documento',
-    hint: 'Anexe a fatura ou marque que está em papel. O mês só fecha com todas justificadas.',
-    sections: ['document'],
-  },
-  {
-    key: 'bank',
-    chip: 'Banco',
-    title: 'Débitos do banco',
-    hint: 'Comissões e imposto do selo que o banco cobra sozinho. Não há fatura para anexar. Se algum não for do banco, abra-o e escolha «Corrigir».',
-    sections: ['bank'],
-  },
-];
-
-export function groupFor(movement: LedgerMovement): Section {
-  // A split closes with its own two FRs, never through the bulk approval.
-  if (movement.split) return 'income';
-  if (movement.kind === 'tpa_close' && isOpen(movement)) return closeReady(movement.close) ? 'linked' : 'review';
-  if (movement.linkedPaymentId && movement.appInvoiceRef) return 'linked';
-  if (movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) return 'manual';
-  if (isBankDebit(movement.amount, movement.categoryCode)) return 'bank';
-  // Filed as an expense, but it reads like a bank fee: a question, not a missing file.
-  if (bankDebitGuess(movement)) return 'review';
-  return inboxGroup({
-    amount: movement.amount,
-    categoryCode: movement.categoryCode,
-    suggestedCategoryCode: movement.suggestedCategoryCode,
-    needsDocument: movement.needsDocument,
-    hasDocument: movement.documentCount > 0 || movement.paperDocument,
-  });
-}
-
-function jobFor(movement: LedgerMovement): Job {
-  const section = groupFor(movement);
-  return JOBS.find(job => job.sections.includes(section))!.key;
-}
-
-function toggled<T>(set: Set<T>, key: T): Set<T> {
-  const next = new Set(set);
-  if (next.has(key)) next.delete(key); else next.add(key);
-  return next;
-}
-
-export default function PorTratarTab({
-  movements,
-  selectedId,
-  readOnlyReason,
-  onOpen,
-  onApprove,
-  onQuickCapture,
-  aside,
-  notices,
-}: {
+/** What stands between the admin and a closed month: first what only needs a yes, then what needs a decision. */
+export default function PorTratarTab({ movements, query, readOnlyReason, onOpen, onApprove, onQuickCapture, notices, ready }: {
   movements: LedgerMovement[];
-  selectedId: string | null;
+  query: string;
   readOnlyReason: string | null;
   onOpen: (movement: LedgerMovement) => void;
-  onApprove: (rows: LedgerMovement[]) => void;
+  onApprove: (rows: LedgerMovement[], onProgress?: (done: number) => void) => Promise<Approval>;
   /** Opens the one-at-a-time photo mode for expenses missing their invoice. */
   onQuickCapture?: () => void;
-  /** Right of the filter row (other months). */
-  aside?: ReactNode;
-  /** Under the filter row (bank checks). */
+  /** Bank checks, under the lists. */
   notices?: ReactNode;
+  /** Shown when nothing is left. */
+  ready: ReactNode;
 }) {
-  // An approved expense without its invoice is still work to do.
-  const open = useMemo(() => movements.filter(movement => isOpen(movement) || missingDocument(movement)), [movements]);
-  const grouped = useMemo(() => {
-    const map = new Map<Job, LedgerMovement[]>(JOBS.map(job => [job.key, []]));
-    open.forEach(m => map.get(jobFor(m))!.push(m));
-    // Always visible, also after being approved, so nothing disappears without a trace.
-    map.get('bank')!.push(...movements.filter(m => !isOpen(m) && m.status !== 'ignored' && isBankDebit(m.amount, m.categoryCode)));
-    return map;
-  }, [movements, open]);
-  const [focus, setFocus] = useState<Job | 'all'>('all');
-  const bankToApprove = useMemo(() => (grouped.get('bank') || []).filter(isOpen), [grouped]);
-  const [expanded, setExpanded] = useState<Set<Job>>(new Set());
-  const [collapsed, setCollapsed] = useState<Set<Job>>(new Set());
+  // Rows just confirmed leave at once. They are remembered as the object they
+  // were: when the page is read again (or the action undone) they are new ones.
+  const [gone, setGone] = useState<Set<LedgerMovement>>(new Set());
+  const [progress, setProgress] = useState<string | null>(null);
 
-  if (movements.length === 0) {
+  const all = movements.filter(movement => needsWork(movement) && !gone.has(movement));
+  const open = query ? all.filter(movement => matches(movement, query)) : all;
+  const found = open.filter(isFound);
+  const needs = open.filter(movement => !isFound(movement));
+  const photos = needs.filter(movement => proposalFor(movement).action === 'attach').length;
+
+  const approval = (rows: LedgerMovement[]) => {
+    let result: Approval | null = null;
+    return {
+      action: async () => {
+        result = await onApprove(rows, rows.length > 1 ? done => setProgress(`A guardar ${done} de ${rows.length}`) : undefined);
+        if (result.done < rows.length) {
+          if (result.done) result.commit();
+          return false;
+        }
+        return true;
+      },
+      onDone: () => { setProgress(null); setGone(previous => new Set([...previous, ...rows])); result?.commit(); },
+    };
+  };
+
+  if (movements.length === 0) return <EmptyState title="Ainda não há movimentos">Aparecem aqui assim que o banco os enviar.</EmptyState>;
+
+  const row = (movement: LedgerMovement) => {
+    const proposal = proposalFor(movement);
+    const settles = proposal.action === 'confirm' || proposal.action === 'link';
+    const { action, onDone } = approval([movement]);
     return (
-      <Card>
-        <EmptyState title="Ainda não há movimentos">Aparecem aqui assim que o banco os enviar.</EmptyState>
-      </Card>
-    );
-  }
-
-  const present = JOBS.filter(job => (grouped.get(job.key) || []).length > 0);
-  // If the focused job was emptied (all approved), fall back to everything.
-  const activeFocus = focus !== 'all' && present.some(job => job.key === focus) ? focus : 'all';
-  const shown = activeFocus === 'all' ? present : present.filter(job => job.key === activeFocus);
-
-  return (
-    <div className="flex flex-col gap-6">
-      {(present.length > 1 || aside) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {present.length > 1 ? (
-            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtrar por tarefa">
-              <Chip active={activeFocus === 'all'} onClick={() => setFocus('all')} label="Tudo" count={open.length} />
-              {present.map(job => (
-                <Chip key={job.key} active={activeFocus === job.key} onClick={() => setFocus(job.key)} label={job.chip} count={grouped.get(job.key)!.length} />
-              ))}
-            </div>
-          ) : <span />}
-          {aside}
+      <motion.li
+        key={movement.id}
+        layout="position"
+        exit={{ opacity: 0, x: 16, height: 0, transition: { duration: 0.24, ease: [0.32, 0.72, 0, 1] } }}
+        className="overflow-hidden border-b border-zinc-200/70"
+      >
+        <div className={ROW}>
+          <MovementMark movement={movement} />
+          <div className="min-w-0">
+            <button type="button" onClick={() => onOpen(movement)} className="block max-w-full truncate rounded-sm text-left font-semibold! text-zinc-900 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
+              {movementTitle(movement)}
+            </button>
+            <p className="truncate text-sm text-zinc-500" title={movement.description}>{formatDay(movement.bookingDate)}, {movement.description}</p>
+          </div>
+          <Amount value={movement.amount} className="text-right text-base md:order-1" />
+          <div className="col-span-3 min-w-0 md:col-span-1">
+            <p className="font-medium text-zinc-900">{proposal.what}</p>
+            <p className="truncate text-sm text-zinc-500" title={proposal.why}>{proposal.why}</p>
+          </div>
+          <div className="col-span-3 md:order-2 md:col-span-1">
+            {settles ? (
+              <ActionButton
+                className="w-full" action={action} onDone={onDone} disabled={!!readOnlyReason} title={readOnlyReason || undefined}
+                label={proposal.action === 'link' ? 'Ligar' : 'Confirmar'} done={proposal.action === 'link' ? 'Ligado' : 'Confirmado'}
+                aria-label={`${proposal.action === 'link' ? 'Ligar' : 'Confirmar'} ${movementTitle(movement)}`}
+              />
+            ) : (
+              <Button variant="outline" className="w-full" onClick={() => onOpen(movement)}>{proposal.action === 'attach' ? 'Juntar' : 'Escolher'}</Button>
+            )}
+          </div>
         </div>
+      </motion.li>
+    );
+  };
+
+  const everything = approval(found);
+  return (
+    <div className="flex flex-col gap-10">
+      {all.length === 0 ? ready : open.length === 0 && <EmptyState title="Nada corresponde ao que procuras">Experimenta outro nome, valor ou fatura.</EmptyState>}
+
+      {found.length > 0 && (
+        <section aria-labelledby="found-title">
+          <Heading id="found-title" title="Já encontrado" text="Só falta dizer que sim. Não emite nada.">
+            {found.length > 1 && (
+              <ActionButton
+                variant="primary" action={everything.action} onDone={everything.onDone} disabled={!!readOnlyReason} title={readOnlyReason || undefined}
+                label={`Confirmar os ${found.length}`} saving={progress || 'A guardar'} done="Confirmados"
+              />
+            )}
+          </Heading>
+          <ul className="mt-3 border-t border-zinc-200/70"><AnimatePresence initial={false}>{found.map(row)}</AnimatePresence></ul>
+        </section>
+      )}
+
+      {needs.length > 0 && (
+        <section aria-labelledby="needs-title">
+          <Heading id="needs-title" title="Precisa de ti" text="O sistema não tem a certeza ou falta um papel.">
+            {onQuickCapture && photos > 1 && <Button onClick={onQuickCapture}>Fotografar as {photos} faturas</Button>}
+          </Heading>
+          <ul className="mt-3 border-t border-zinc-200/70"><AnimatePresence initial={false}>{needs.map(row)}</AnimatePresence></ul>
+        </section>
       )}
 
       {notices}
-
-      {open.length === 0 && activeFocus !== 'bank' && (
-        <Card>
-          <EmptyState
-            icon={(
-              <motion.span
-                initial={{ scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-                className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-black/30"
-              >
-                <Check className="h-7 w-7" strokeWidth={3} />
-              </motion.span>
-            )}
-            title="Está tudo tratado"
-          >
-            Pode avançar para o fecho do mês.
-          </EmptyState>
-        </Card>
-      )}
-      {shown.length > 0 && (
-        <div className="flex flex-col gap-9">
-          {shown.map(job => {
-            const rows = grouped.get(job.key) || [];
-            const focused = activeFocus === job.key;
-            const isBank = job.key === 'bank';
-            // Bank debits with nothing to approve start closed; the header keeps count and total.
-            const startsClosed = isBank && bankToApprove.length === 0;
-            const isCollapsed = collapsed.has(job.key) !== startsClosed && !focused;
-            const visible = focused || expanded.has(job.key) ? rows : rows.slice(0, VISIBLE_PER_GROUP);
-            const toApprove = job.key === 'approve' ? rows : isBank ? bankToApprove : [];
-            return (
-              <section key={job.key} aria-label={job.title}>
-                <header className="mb-3 flex min-h-9 items-center justify-between gap-3 pl-1">
-                  <button
-                    type="button"
-                    onClick={() => setCollapsed(prev => toggled(prev, job.key))}
-                    aria-expanded={!isCollapsed}
-                    className="group flex items-center gap-2.5 rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-zinc-900/15"
-                  >
-                    <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-zinc-900">{job.title}</h2>
-                    <span className="text-[15px] font-medium tabular-nums text-zinc-400">{rows.length}</span>
-                    {isBank && <span className="hidden text-[13px] text-zinc-500 sm:inline">{formatEur(sumAmounts(rows.map(row => row.amount)), { signed: true })} · não precisa de documento</span>}
-                    <ChevronDown className={cx('h-4 w-4 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-600', isCollapsed && '-rotate-90')} aria-hidden />
-                  </button>
-                  <div className="flex items-center gap-2">
-                    <Hint align="right">{job.hint}</Hint>
-                    {job.key === 'document' && onQuickCapture && (
-                      <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={onQuickCapture}>
-                        <Camera className="h-3.5 w-3.5" aria-hidden />
-                        Fotografar faturas
-                      </Button>
-                    )}
-                    {toApprove.length > 0 && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        className="shrink-0 whitespace-nowrap"
-                        disabled={!!readOnlyReason}
-                        title={readOnlyReason || undefined}
-                        onClick={() => onApprove(toApprove)}
-                      >
-                        <CheckCheck className="h-3.5 w-3.5" aria-hidden />
-                        {toApprove.length > 1 ? `Aprovar ${toApprove.length}` : 'Aprovar'}
-                      </Button>
-                    )}
-                  </div>
-                </header>
-
-                <AnimatePresence initial={false}>
-                  {!isCollapsed && (
-                    <motion.div
-                      key="list"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={SPRING}
-                      className="-m-6 overflow-hidden p-6"
-                    >
-                      <Card className="overflow-hidden">
-                        <AnimatePresence initial={false}>
-                          {visible.map(m => (
-                            <motion.div
-                              key={m.id}
-                              layout="position"
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
-                              exit={{ opacity: 0, height: 0, transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }}
-                              transition={SPRING}
-                              className="group/item overflow-hidden"
-                            >
-                              <MovementRow
-                                movement={m}
-                                onOpen={onOpen}
-                                active={m.id === selectedId}
-                                action={toApprove.includes(m) ? (
-                                  <button
-                                    type="button"
-                                    disabled={!!readOnlyReason}
-                                    onClick={event => { event.stopPropagation(); onApprove([m]); }}
-                                    aria-label="Aprovar"
-                                    title="Aprovar"
-                                    className="lg-icon flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-zinc-900 hover:text-white active:scale-90 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-500"
-                                  >
-                                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden />
-                                  </button>
-                                ) : undefined}
-                              />
-                            </motion.div>
-                          ))}
-                        </AnimatePresence>
-                        {!focused && rows.length > VISIBLE_PER_GROUP && (
-                          <button
-                            type="button"
-                            onClick={() => setExpanded(prev => toggled(prev, job.key))}
-                            className="w-full border-t border-zinc-900/[0.06] px-4 py-3 text-center text-[13.5px] font-medium text-zinc-500 transition-colors duration-150 hover:bg-zinc-900/[0.03] hover:text-zinc-900"
-                          >
-                            {expanded.has(job.key) ? 'Mostrar menos' : `Ver mais ${rows.length - VISIBLE_PER_GROUP}`}
-                          </button>
-                        )}
-                      </Card>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </section>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
 
-function Chip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
+/** Name, words of the bank, invoice or amount ("23,50"). */
+export function matches(movement: LedgerMovement, query: string): boolean {
+  const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const text = plain([
+    movementTitle(movement), movement.description, movement.appInvoiceRef, movement.suggestion?.invoiceRef, ...movement.invoiceRefs,
+    ...(movement.close?.payments || []).flatMap(payment => [payment.name, payment.invoiceRef]), movement.linkedPaymentLabel,
+    Math.abs(movement.amount).toFixed(2), Math.abs(movement.amount).toFixed(2).replace('.', ','),
+  ].filter(Boolean).join(' '));
+  return plain(query.trim()).split(/\s+/).every(word => text.includes(word));
+}
+
+function Heading({ id, title, text, children }: { id: string; title: string; text: string; children?: ReactNode }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cx(
-        'inline-flex h-9 items-center gap-2 rounded-full px-4 text-[14px] font-medium outline-none transition-[color,transform] duration-150 ease-out active:scale-95 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15',
-        active ? 'lg-thumb text-zinc-950' : 'lg-pill text-zinc-500 hover:text-zinc-900',
-      )}
-    >
-      {label}
-      <span className={cx('tabular-nums', active ? 'text-zinc-600' : 'text-zinc-400')}>{count}</span>
-    </button>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 id={id} className="text-xl font-bold tracking-[-0.02em] text-zinc-900">{title}</h2>
+        <p className="text-zinc-500">{text}</p>
+      </div>
+      {children}
+    </div>
   );
 }

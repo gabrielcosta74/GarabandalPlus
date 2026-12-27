@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LoaderCircle, Search, Send, UserRound } from 'lucide-react';
+import { LoaderCircle, Search, Send } from 'lucide-react';
 
 import { missingDonorFields, type DonorIdentity } from '../../../lib/ledger/factpt-mirror-rules';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
@@ -32,7 +32,7 @@ const FIELDS: { key: keyof DonorIdentity; label: string; half?: boolean }[] = [
   { key: 'city', label: 'Cidade', half: true },
 ];
 
-const INPUT = 'h-10 w-full rounded-xl bg-zinc-50 px-3 text-sm text-zinc-900 ring-1 ring-transparent transition placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-zinc-300';
+const INPUT = 'h-11 w-full rounded-[10px] bg-zinc-50 px-3.5 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand';
 
 const payerOf = (member: SplitMember): Partial<DonorIdentity> => ({
   name: member.name, email: member.email, nif: member.nif, address: member.address,
@@ -157,24 +157,20 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
       <Step n={1} title="De quem é a quota?" state={stateOf(1)} onEdit={() => setStep(1)} editDisabled={busy}
         summary={member && <><span className="font-medium text-zinc-900">{member.name}</span> <span className="text-xs text-zinc-500">· membro n.º {member.number}</span></>}>
         {gate.payerName && (
-          <p className="flex items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
-            <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>No extrato: <span className="font-semibold text-zinc-800">{gate.payerName}</span></span>
-          </p>
+          <p className="text-zinc-500">No extrato: <span className="font-semibold text-zinc-900">{gate.payerName}</span>. O banco pode cortar o nome.</p>
         )}
-        {members.map(option => (
-          <ChoiceCard key={option.id} selected={member?.id === option.id} disabled={locked}
-            tone={option.match === 'partial' ? 'attention' : 'neutral'} onSelect={() => choose(option)}>
-            <MemberBody member={option} />
-          </ChoiceCard>
-        ))}
-        {members.length === 0 && <p className="text-xs text-zinc-500">Nenhum membro com este nome. Procure abaixo.</p>}
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
           <input value={term} onChange={event => setTerm(event.target.value)} disabled={locked}
-            placeholder="Nome, n.º de membro, email ou NIF" aria-label="Procurar membro" className={cx(INPUT, 'pl-9 pr-9')} />
+            placeholder="Nome, n.º de membro, email ou NIF" aria-label="Procurar membro" className={cx(INPUT, 'pl-10 pr-10')} />
           {searching && <LoaderCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-400" aria-hidden />}
         </label>
+        {members.map(option => (
+          <ChoiceCard key={option.id} selected={member?.id === option.id} disabled={locked} onSelect={() => choose(option)}>
+            <MemberBody member={option} />
+          </ChoiceCard>
+        ))}
+        {members.length === 0 && <p className="text-xs text-zinc-500">Nenhum membro com este nome. Procura em cima.</p>}
         {searchError && <p className="text-xs text-rose-700">{searchError}</p>}
         {!searching && !searchError && !preview && term.trim().length >= 3 && results.length === 0 && <p className="text-xs text-zinc-500">Nenhum membro encontrado.</p>}
         {extra.map(option => (
@@ -193,7 +189,7 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
           </label>
           <div>
             <span className="mb-1 block text-xs font-medium text-zinc-600">Doação (o resto)</span>
-            <p className="flex h-10 items-center rounded-xl px-3 text-sm font-semibold tabular-nums text-zinc-900" aria-live="polite">{formatEur(donationAmount)}</p>
+            <p className="flex h-10 items-center rounded-[10px] px-3 text-sm font-semibold text-zinc-900" aria-live="polite">{formatEur(donationAmount)}</p>
           </div>
         </div>
         {donationAmount === null && <p className="text-xs text-orange-700">A quota tem de ser maior que zero e menor que {formatEur(amount)}.</p>}
@@ -203,14 +199,14 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
             <div className="flex gap-2">
               {years.map(option => (
                 <button key={option} type="button" disabled={locked} aria-pressed={year === option} onClick={() => setYear(option)}
-                  className={cx('h-10 flex-1 cursor-pointer rounded-xl text-sm font-medium tabular-nums transition', year === option ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200')}>
+                  className={cx('h-10 flex-1 cursor-pointer rounded-[10px] text-sm font-medium transition', year === option ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200')}>
                   {option}
                 </button>
               ))}
             </div>
             {year !== null && <p className="mt-2 text-xs text-zinc-500">A próxima quota passa para {formatDay(`${year + 1}-01-31`, true)}.</p>}
           </div>
-        ) : <p className="rounded-xl bg-orange-50 px-3.5 py-3 text-xs text-orange-800">Este membro já tem a quota paga até {formatDay(member?.nextFee, true)}. Não é possível registar outra com esta transferência.</p>}
+        ) : <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">Este membro já tem a quota paga até {formatDay(member?.nextFee, true)}. Não é possível registar outra com esta transferência.</p>}
         <Button variant="primary" className="w-full" disabled={locked || !partsReady} onClick={() => setStep(3)}>Continuar</Button>
       </Step>
 
@@ -227,7 +223,7 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
           ))}
         </div>
         {conflict && (
-          <div className="rounded-xl bg-orange-50 p-3 text-sm text-zinc-800">
+          <div className="rounded-[10px] bg-zinc-50 p-4 text-zinc-900">
             <p className="text-xs font-medium text-orange-800">Já existe na FACT.pt um cliente com este nome e outros dados:</p>
             <p className="mt-1 font-semibold">{conflict.name}</p>
             <p className="mt-0.5 text-xs text-zinc-600">{[conflict.email, conflict.address, conflict.zip, conflict.city, conflict.country].filter(Boolean).join(' · ')}</p>
@@ -246,10 +242,10 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
 
       <Step n={4} title="Conferir e emitir" state={stateOf(4)}>
         {texts && donationAmount !== null && quotaAmount !== null && (['donation', 'quota'] as const).map(kind => (
-          <div key={kind} className="rounded-xl bg-zinc-50 p-3 text-[13px] leading-relaxed text-zinc-700">
+          <div key={kind} className="rounded-[10px] bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-700">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold text-zinc-900">Fatura-recibo · {KIND_NAME[kind]}</span>
-              <span className="text-[15px] font-semibold tabular-nums text-zinc-900">{formatEur(kind === 'donation' ? donationAmount : quotaAmount)}</span>
+              <span className="text-[15px] font-semibold text-zinc-900">{formatEur(kind === 'donation' ? donationAmount : quotaAmount)}</span>
             </div>
             <p className="mt-1">{texts[kind].item}</p>
             <p>{texts[kind].comment}</p>
@@ -261,7 +257,7 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
           </div>
         ))}
         {nearbyManual.length > 0 && (
-          <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-orange-50 p-3 text-xs text-orange-800">
+          <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
             <input type="checkbox" className="mt-0.5" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
             <span>Há FRs emitidas à mão com um destes valores e data próxima ({nearbyManual.join(', ')}). Verifiquei que não são desta transferência.</span>
           </label>
@@ -293,14 +289,14 @@ export function SplitParts({ parts, open }: { parts: SplitPartState[]; open: boo
         <p className="text-sm font-semibold text-zinc-900">Dividido em {parts.length}</p>
         <p className="text-xs text-zinc-500">{issued} de {parts.length} faturas emitidas</p>
       </div>
-      <ul className="divide-y divide-zinc-900/[0.07] rounded-2xl bg-zinc-50 px-4">
+      <ul className="divide-y divide-zinc-200/70 border-y border-zinc-200/70">
         {parts.map(part => (
           <li key={part.targetId} className="flex items-center justify-between gap-3 py-3 text-sm">
             <span className="min-w-0">
               <span className="block truncate font-medium text-zinc-900">{part.label || KIND_NAME[part.kind]}</span>
               <span className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500"><Pill tone={PART_STATE[part.state].tone}>{PART_STATE[part.state].label}</Pill>{part.invoiceRef}</span>
             </span>
-            <span className="shrink-0 font-semibold tabular-nums text-zinc-900">{formatEur(part.amount)}</span>
+            <span className="shrink-0 font-semibold text-zinc-900">{formatEur(part.amount)}</span>
           </li>
         ))}
       </ul>

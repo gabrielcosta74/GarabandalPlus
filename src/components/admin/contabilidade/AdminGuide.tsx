@@ -2,15 +2,14 @@
 
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import type { ReactNode } from 'react';
-import { CircleHelp } from 'lucide-react';
 
 function Step({ n, title, children }: { n: string; title: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-[11px] font-semibold tabular-nums text-zinc-600" aria-hidden>{n}</span>
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-700" aria-hidden>{n}</span>
       <div>
-        <p className="text-[13px] font-semibold text-zinc-900">{title}</p>
-        <div className="mt-0.5 text-[12.5px] leading-relaxed text-zinc-600">{children}</div>
+        <p className="font-semibold text-zinc-900">{title}</p>
+        <div className="mt-0.5 text-sm text-zinc-600">{children}</div>
       </div>
     </div>
   );
@@ -21,44 +20,42 @@ export default function AdminGuide({ issuing }: { issuing: boolean }) {
   return (
     <Popover className="relative">
       <PopoverButton
-        aria-label="Como tratar os movimentos"
-        title="Como tratar os movimentos"
-        className="lg-pill flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 outline-none transition-[color,transform] duration-150 ease-out hover:text-zinc-900 active:scale-90 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 data-[open]:text-zinc-950"
+        className="h-11 rounded-sm font-semibold! text-zinc-600 underline-offset-[3px] outline-none hover:text-zinc-900 hover:underline focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <CircleHelp className="h-[18px] w-[18px]" aria-hidden />
+        Como se faz
       </PopoverButton>
       <PopoverPanel
         transition
-        anchor={{ to: 'bottom end', gap: 8 }}
-        className="lg-float z-50 w-[min(40rem,calc(100vw-2rem))] origin-top-right rounded-[24px] p-6 transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0"
+        anchor={{ to: 'bottom start', gap: 8 }}
+        className="lg-float z-50 w-[min(40rem,calc(100vw-2rem))] origin-top-left rounded-[16px] p-6 transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0"
       >
-        <p className="text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">Como tratar os movimentos</p>
-        <p className="mt-0.5 text-[12.5px] text-zinc-500">Cada movimento precisa de um motivo e do seu documento.</p>
+        <p className="text-xl font-bold tracking-[-0.02em] text-zinc-900">Como se faz</p>
+        <p className="mt-0.5 text-zinc-500">Cada movimento precisa de um motivo e do seu documento.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Step n="1" title="Com FR já encontrada">
-            Confira o nome e o valor e aprove. Não emite nada, só associa.
+          <Step n="1" title="Já encontrado">
+            Vê o nome e o valor e confirma. Não emite nada, só liga.
           </Step>
           <Step n="2" title="Peregrinação por transferência">
-            Abra o movimento e escolha a reserva, mesmo que outra pessoa tenha pago. A FR sai sozinha.
+            Abre o movimento e escolhe a reserva, mesmo que outra pessoa tenha pago. A fatura sai sozinha.
           </Step>
           <Step n="3" title="Doação por transferência">
             {issuing
-              ? 'Abra o movimento e emita a FR aqui. Sem dados da pessoa, até 100 € pode sair como Consumidor final.'
-              : 'Emita a FR na FACT.pt, como sempre. O sistema encontra-a e só falta aprovar.'}
+              ? 'Escolhe a pessoa e emite a fatura aqui. Sem dados da pessoa, até 100 € pode sair como Consumidor final.'
+              : 'Emite a fatura na FACT.pt, como sempre. O sistema encontra-a e só falta confirmar.'}
           </Step>
           <Step n="4" title="Quota ou loja">
-            Emita a FR na FACT.pt. Se o sistema não a encontrar, escreva o número no movimento.
+            Emite a fatura na FACT.pt. Se o sistema não a encontrar, escreve o número no movimento.
           </Step>
           <Step n="5" title="Doação e quota na mesma transferência">
-            Abra o movimento e use «Dividir». Saem duas FRs e o movimento fecha quando ambas existirem.
+            Abre o movimento e usa «Dividir». Saem duas faturas e o movimento fecha quando as duas existirem.
           </Step>
           <Step n="6" title="Despesas">
-            Anexe o PDF ou a fotografia da fatura. Se só existir em papel, marque «Fatura em papel».
+            Junta o PDF ou a fotografia da fatura. Se só existir em papel, marca «Fatura em papel».
           </Step>
         </div>
-        <div className="mt-5 rounded-2xl bg-zinc-900/[0.05] px-4 py-3 text-[12.5px] leading-relaxed text-zinc-600">
-          <span className="font-semibold text-orange-500">Regra de ouro:</span> cada pagamento tem uma só FR — nunca a emita nos dois sítios.
-          «FR a ser emitida» → espere. «FR falhou» → vá a Faturação antes de emitir outra.
+        <div className="mt-5 border-t border-zinc-200/70 pt-4 text-sm text-zinc-600">
+          <span className="font-semibold text-zinc-900">Cada pagamento tem uma só fatura.</span> Nunca a emitas nos dois sítios.
+          Se está a ser emitida, espera. Se falhou, vê Faturação antes de emitir outra.
         </div>
       </PopoverPanel>
     </Popover>

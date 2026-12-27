@@ -100,32 +100,32 @@ export default function BankSyncStatus({
 }) {
   const now = useNow();
   const { nextAutomatic, limited, recentlyTried, failed } = derive(bank, now);
-  const light = syncing ? 'animate-pulse bg-sky-500' : failed || limited ? 'bg-orange-500' : connected && bank?.fetchedAt ? 'bg-emerald-500' : 'bg-zinc-300';
+  const light = syncing ? 'animate-pulse bg-brand' : failed || limited ? 'bg-rose-700' : connected && bank?.fetchedAt ? 'bg-brand' : 'bg-zinc-300';
   const syncTitle = limited ? 'O banco limitou as consultas de hoje.' : recentlyTried ? 'Aguarde um minuto entre consultas.' : 'Atualizar agora';
 
   return (
-    <div className="lg-pill flex items-center gap-0.5 rounded-full p-0.5">
+    <div className="flex items-center gap-1">
       <Popover className="relative">
-        <PopoverButton className="flex h-8 items-center gap-2 rounded-full pl-3 pr-2.5 text-[13px] outline-none transition-colors duration-150 hover:bg-zinc-900/[0.04] focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 data-[open]:bg-zinc-900/[0.06]">
+        <PopoverButton className="flex h-11 items-center gap-2 rounded-sm font-semibold! text-zinc-600 underline-offset-[3px] outline-none hover:text-zinc-900 hover:underline focus-visible:ring-2 focus-visible:ring-brand">
           <span className={cx('h-2 w-2 rounded-full', light)} aria-hidden />
-          <span className="hidden font-medium text-zinc-900 sm:inline">Montepio</span><span className="sr-only sm:hidden">Montepio</span>
-          <span className="hidden text-zinc-500 sm:inline" aria-live="polite">
+          <span>Montepio</span>
+          <span className="font-normal text-zinc-500" aria-live="polite">
             {syncing ? 'a ler…' : !connected ? 'por ligar' : bank?.fetchedAt ? relative(bank.fetchedAt, now) : 'por sincronizar'}
           </span>
           <ChevronDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
         </PopoverButton>
         <PopoverPanel
           transition
-          anchor={{ to: 'bottom end', gap: 8 }}
-          className="lg-float z-50 w-72 origin-top-right rounded-[20px] p-1.5 transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0"
+          anchor={{ to: 'bottom start', gap: 8 }}
+          className="lg-float z-50 w-72 origin-top-left rounded-[20px] p-1.5 transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0"
         >
           <div className="flex items-center gap-3 px-3 pb-2 pt-2.5">
-            <span className={cx('lg-icon flex h-9 w-9 items-center justify-center rounded-full', connected ? 'text-emerald-500' : 'text-zinc-500')} aria-hidden>
+            <span className={cx('lg-icon flex h-9 w-9 items-center justify-center rounded-[8px]', 'text-zinc-700')} aria-hidden>
               <Landmark className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold tracking-[-0.01em] text-zinc-900">Montepio</p>
-              <p className="text-[12.5px] text-zinc-500">
+              <p className="font-semibold tracking-[-0.01em] text-zinc-900">Montepio</p>
+              <p className="text-xs text-zinc-500">
                 {connected
                   ? `Ligado${bank?.validUntil ? ` até ${formatDay(bank.validUntil.slice(0, 10), true)}` : ''}`
                   : 'Por ligar'}
@@ -133,7 +133,7 @@ export default function BankSyncStatus({
             </div>
           </div>
           {connected && (
-            <dl className="mx-1.5 mb-1.5 divide-y divide-zinc-900/[0.07] rounded-[14px] bg-zinc-900/[0.04] px-3 text-[13px]">
+            <dl className="mx-1.5 mb-1.5 divide-y divide-zinc-900/[0.07] rounded-[14px] bg-zinc-900/[0.04] px-3 text-sm">
               <Detail label="Última leitura">{bank?.fetchedAt ? relative(bank.fetchedAt, now) : '—'}</Detail>
               <Detail label="Próxima automática">{clock(nextAutomatic, now)}</Detail>
               {bank?.balance !== null && bank?.balance !== undefined && <Detail label="Saldo">{formatEur(bank.balance)}</Detail>}
@@ -150,7 +150,7 @@ export default function BankSyncStatus({
         </PopoverPanel>
       </Popover>
       {canSync && (
-        <IconButton label={syncTitle} className="h-8 w-8" disabled={syncing || limited || recentlyTried} onClick={onSync}>
+        <IconButton label={syncTitle} disabled={syncing || limited || recentlyTried} onClick={onSync}>
           <RefreshCw className={cx('h-3.5 w-3.5', syncing && 'animate-spin')} aria-hidden />
         </IconButton>
       )}
@@ -162,7 +162,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-medium tabular-nums text-zinc-900">{children}</dd>
+      <dd className="font-medium text-zinc-900">{children}</dd>
     </div>
   );
 }
@@ -174,7 +174,7 @@ function MenuAction({ icon, children, onClick, disabled, title }: { icon: ReactN
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium text-zinc-900 outline-none transition-colors duration-150 hover:bg-zinc-900/[0.05] focus-visible:bg-zinc-900/[0.05] disabled:text-zinc-400 disabled:hover:bg-transparent"
+      className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-sm font-medium text-zinc-900 outline-none transition-colors duration-150 hover:bg-zinc-900/[0.05] focus-visible:bg-zinc-900/[0.05] disabled:text-zinc-400 disabled:hover:bg-transparent"
     >
       <span className="text-zinc-500" aria-hidden>{icon}</span>
       {children}
@@ -209,16 +209,13 @@ export function BankAlerts({ bank, onImport }: { bank: BankInfo | null; onImport
   }
   if (alerts.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <ul className="mt-5 border-t border-zinc-200/70">
       {alerts.map(alert => (
-        <div key={alert.key} className="lg-glass flex flex-col gap-2 rounded-2xl px-4 py-2.5 text-[13px] text-zinc-700 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-2.5">
-            <span className="shrink-0 text-orange-500" aria-hidden>{alert.icon}</span>
-            {alert.text}
-          </p>
+        <li key={alert.key} className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/70 py-3">
+          <p className="flex items-center gap-2.5 font-medium text-orange-700"><span className="shrink-0" aria-hidden>{alert.icon}</span>{alert.text}</p>
           {alert.action}
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

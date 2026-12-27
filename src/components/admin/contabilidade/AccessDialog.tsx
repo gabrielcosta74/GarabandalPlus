@@ -2,7 +2,7 @@
 
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, Eye, LoaderCircle, UserPlus, X } from 'lucide-react';
+import { Copy, LoaderCircle, X } from 'lucide-react';
 
 import { formatDay } from '../../../lib/ledger/format';
 import { useToast } from './Toasts';
@@ -12,7 +12,7 @@ import { Button, IconButton } from './ui';
 type Reader = { email: string; name: string | null; createdAt: string; lastSeenAt: string | null };
 
 const ENDPOINT = '/api/admin/contabilidade/acessos';
-const INPUT = 'h-10 w-full rounded-xl bg-zinc-900/[0.04] px-3.5 text-[14px] text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:bg-white focus:shadow-[0_0_0_1px_rgba(9,9,11,0.08),0_0_0_4px_rgba(9,9,11,0.05)]';
+const INPUT = 'h-10 w-full rounded-[10px] bg-zinc-900/[0.04] px-3.5 text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:bg-white focus:shadow-[0_0_0_1px_rgba(9,9,11,0.08),0_0_0_4px_rgba(9,9,11,0.05)]';
 
 const send = (method: 'POST' | 'DELETE', body: unknown) => adminFetch(ENDPOINT, {
   method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -74,33 +74,30 @@ export default function AccessDialog() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Acesso da contabilista"
-        title="Acesso da contabilista"
-        className="lg-pill flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 outline-none transition-[color,transform] duration-150 ease-out hover:text-zinc-900 active:scale-90 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15"
+        className="h-11 rounded-sm font-semibold! text-zinc-600 underline-offset-[3px] outline-none hover:text-zinc-900 hover:underline focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <UserPlus className="h-[17px] w-[17px]" aria-hidden />
+        Acesso da contabilista
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} className="relative z-50">
-        <DialogBackdrop transition className="fixed inset-0 bg-zinc-950/25 transition-opacity duration-200 data-[closed]:opacity-0" />
+        <DialogBackdrop transition className="fixed inset-0 bg-[rgb(15_27_51/0.3)] transition-opacity duration-200 data-[closed]:opacity-0" />
         <div className="fixed inset-0 flex items-center justify-center p-4">
-          <DialogPanel transition className="lg-float max-h-full w-full max-w-[460px] overflow-y-auto rounded-[24px] p-6 transition duration-200 data-[closed]:scale-95 data-[closed]:opacity-0">
+          <DialogPanel transition className="lg-float max-h-full w-full max-w-[460px] overflow-y-auto rounded-[16px] p-6 transition duration-200 data-[closed]:scale-95 data-[closed]:opacity-0">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <DialogTitle className="text-[17px] font-semibold tracking-[-0.02em] text-zinc-900">Acesso da contabilista</DialogTitle>
-                <p className="mt-1 text-[13px] leading-relaxed text-zinc-500">Vê o que falta, os movimentos, as notas, os documentos e o fecho. Não altera nada nem entra no resto do admin.</p>
+                <DialogTitle className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-zinc-900">Acesso da contabilista</DialogTitle>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-500">Vê o que falta, os movimentos, as notas, os documentos e o fecho. Não altera nada nem entra no resto do admin.</p>
               </div>
               <IconButton label="Fechar" className="-mr-2 -mt-1.5" onClick={() => setOpen(false)}><X className="h-[18px] w-[18px]" aria-hidden /></IconButton>
             </div>
 
-            {!readers && !error && <p className="mt-5 flex items-center gap-2 text-[13px] text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler…</p>}
+            {!readers && !error && <p className="mt-5 flex items-center gap-2 text-sm text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler…</p>}
             {!!readers?.length && (
-              <ul className="mt-5 divide-y divide-zinc-900/[0.07] rounded-2xl bg-zinc-900/[0.035] px-4">
+              <ul className="mt-5 divide-y divide-zinc-200/70 border-y border-zinc-200/70">
                 {readers.map(reader => (
                   <li key={reader.email} className="flex items-center gap-3 py-3">
-                    <Eye className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium text-zinc-900">{reader.name || reader.email}</span>
-                      <span className="block truncate text-[12.5px] text-zinc-500">
+                      <span className="block truncate font-medium text-zinc-900">{reader.name || reader.email}</span>
+                      <span className="block truncate text-xs text-zinc-500">
                         {reader.name ? `${reader.email} · ` : ''}{reader.lastSeenAt ? `Entrou a ${formatDay(reader.lastSeenAt.slice(0, 10), true)}` : 'Ainda não entrou'}
                       </span>
                     </span>
@@ -117,7 +114,7 @@ export default function AccessDialog() {
             <form onSubmit={add} className="mt-5 space-y-2">
               <input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="Email da contabilista" aria-label="Email da contabilista" className={INPUT} />
               <input value={name} onChange={event => setName(event.target.value)} placeholder="Nome (opcional)" aria-label="Nome" className={INPUT} />
-              {error && <p role="alert" className="text-[13px] text-rose-700">{error}</p>}
+              {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button type="submit" variant="primary" disabled={busy || !email.trim()}>
                   {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />} Dar acesso

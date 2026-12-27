@@ -26,9 +26,9 @@ export function useToast() {
 }
 
 const ICONS: Record<ToastTone, { icon: typeof CheckCircle2; className: string }> = {
-  success: { icon: CheckCircle2, className: 'text-emerald-600' },
-  error: { icon: AlertCircle, className: 'text-rose-600' },
-  info: { icon: Info, className: 'text-sky-600' },
+  success: { icon: CheckCircle2, className: 'text-white' },
+  error: { icon: AlertCircle, className: 'text-[#ff9d95]' },
+  info: { icon: Info, className: 'text-white' },
 };
 
 /** Small dark toasts, bottom-centre, stacked; actions such as "Desfazer". */
@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-36 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
         <AnimatePresence initial={false}>
           {toasts.map(toast => <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />)}
         </AnimatePresence>
@@ -78,18 +78,18 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      className="lg-float pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-full py-2.5 pl-5 pr-2 text-zinc-900"
+      className="pointer-events-auto flex min-h-14 w-full max-w-md items-center gap-3 rounded-[12px] bg-ink py-1.5 pl-4 pr-1.5 text-[15px] text-white shadow-[0_16px_40px_-12px_rgb(15_27_51/0.5)]"
     >
       <Icon className={cx('h-5 w-5 shrink-0', className)} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{toast.title}</p>
-        {toast.description && <p className="truncate text-[13px] text-zinc-500">{toast.description}</p>}
+        <p className="font-semibold">{toast.title}</p>
+        {toast.description && <p className="line-clamp-2 text-sm text-white/75">{toast.description}</p>}
       </div>
       {toast.action && (
         <button
           type="button"
           onClick={() => { toast.action!.onClick(); onDismiss(toast.id); }}
-          className="h-8 shrink-0 cursor-pointer rounded-full px-3 text-sm font-semibold text-emerald-700 transition-colors duration-200 hover:bg-zinc-900/[0.06] hover:text-emerald-800"
+          className="h-11 shrink-0 cursor-pointer rounded-[8px] bg-white/15 px-4 font-semibold! text-white outline-none transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white"
         >
           {toast.action.label}
         </button>
@@ -97,7 +97,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       <button
         type="button"
         onClick={() => onDismiss(toast.id)}
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition-colors duration-200 hover:bg-zinc-900/[0.08] hover:text-zinc-900"
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-white/70 outline-none transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white"
         aria-label="Fechar"
       >
         <X className="h-4 w-4" />

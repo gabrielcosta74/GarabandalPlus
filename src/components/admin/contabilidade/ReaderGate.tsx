@@ -74,21 +74,21 @@ export default function ReaderGate() {
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-[400px] p-7">
-        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-zinc-900">Contabilidade</h1>
-        <p className="mt-1 text-[14px] text-zinc-500">
-          {state.name === 'email' ? 'Apostolado de Garabandal. Entre com o seu email, sem palavra-passe.' : `Se ${email.trim()} tiver acesso, recebe um código de 6 dígitos dentro de instantes.`}
+      <Card className="w-full max-w-[400px] border-0! p-7">
+        <h1 className="text-[28px] font-bold tracking-[-0.025em] text-zinc-900">Contabilidade</h1>
+        <p className="mt-1 text-zinc-500">
+          {state.name === 'email' ? 'Apostolado de Garabandal. Entra com o teu email, sem palavra-passe.' : `Se ${email.trim()} tiver acesso, recebe um código de 6 dígitos dentro de instantes.`}
         </p>
         {state.name === 'email' ? (
           <form className="mt-6 space-y-3" onSubmit={event => { event.preventDefault(); void askCode(); }}>
-            <input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="O seu email" aria-label="Email" className={INPUT} />
-            {error && <p role="alert" className="text-[13px] text-rose-700">{error}</p>}
+            <input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="O teu email" aria-label="Email" className={INPUT} />
+            {error && <p role="alert" className="font-medium text-rose-700">{error}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>{busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />} Receber código</Button>
           </form>
         ) : (
           <form className="mt-6 space-y-3" onSubmit={event => void enter(event)}>
             <input autoFocus required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder="000000" aria-label="Código" className={`${INPUT} text-center text-[22px] tracking-[0.35em]`} />
-            {error && <p role="alert" className="text-[13px] text-rose-700">{error}</p>}
+            {error && <p role="alert" className="font-medium text-rose-700">{error}</p>}
             <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy || code.length !== 6}>{busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />} Entrar</Button>
             <div className="flex justify-between">
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setError(null); setState({ name: 'email' }); }}>Mudar email</Button>

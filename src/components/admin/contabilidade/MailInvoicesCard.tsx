@@ -54,7 +54,7 @@ export default function MailInvoicesCard({ refreshKey }: { refreshKey: unknown }
   return (
     <section>
       <header className="mb-2.5 flex min-h-8 items-center justify-between gap-3 px-1">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em] text-zinc-900">
+        <h2 className="flex items-center gap-2 font-semibold tracking-[-0.01em] text-zinc-900">
           À espera do banco
           <Count value={waiting.length} />
           <Hint>
@@ -63,7 +63,7 @@ export default function MailInvoicesCard({ refreshKey }: { refreshKey: unknown }
           </Hint>
         </h2>
         {outside.length > 0 && (
-          <button type="button" onClick={() => setShowOutside(value => !value)} className="text-[12.5px] font-medium text-zinc-500 transition-colors duration-150 hover:text-zinc-900">
+          <button type="button" onClick={() => setShowOutside(value => !value)} className="text-xs font-medium text-zinc-500 transition-colors duration-150 hover:text-zinc-900">
             {showOutside ? 'Esconder anteriores' : `${outside.length} anteriores ao banco`}
           </button>
         )}
@@ -72,19 +72,17 @@ export default function MailInvoicesCard({ refreshKey }: { refreshKey: unknown }
         <Card className="overflow-hidden">
           <ul>
             {rows.map(invoice => (
-              <li key={invoice.id} className="relative flex items-center gap-3.5 px-4 py-3 before:absolute before:left-[66px] before:right-0 before:top-0 before:h-px before:bg-zinc-900/[0.06] first:before:hidden">
-                <span className="lg-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600" aria-hidden>
-                  <Mail className="h-[15px] w-[15px]" strokeWidth={1.75} />
-                </span>
+              <li key={invoice.id} className="flex items-center gap-3.5 border-b border-zinc-200/70 py-3 last:border-0">
+                <Mail className="h-5 w-5 shrink-0 text-zinc-500" strokeWidth={1.7} aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium tracking-[-0.01em] text-zinc-900">{invoice.supplier}</p>
-                  <p className={cx('truncate text-[12.5px]', invoice.note && invoice.status === 'waiting' ? 'text-orange-600' : 'text-zinc-400')}>
-                    {formatDay(invoice.paidOn, true)} · {invoice.docNumber}
-                    {invoice.status === 'outside' ? ' · antes da ligação ao banco' : invoice.note ? ` · ${invoice.note}` : ''}
+                  <p className="truncate font-semibold text-zinc-900">{invoice.supplier}</p>
+                  <p className={cx('truncate text-sm', invoice.note && invoice.status === 'waiting' ? 'text-orange-600' : 'text-zinc-500')}>
+                    {formatDay(invoice.paidOn, true)}, {invoice.docNumber}
+                    {invoice.status === 'outside' ? ', antes da ligação ao banco' : invoice.note ? `, ${invoice.note}` : ''}
                   </p>
                 </div>
                 {money(invoice.amount, invoice.currency) && (
-                  <span className="hidden shrink-0 text-[13px] tabular-nums text-zinc-500 sm:inline">{money(invoice.amount, invoice.currency)}</span>
+                  <span className="hidden shrink-0 text-sm text-zinc-500 sm:inline">{money(invoice.amount, invoice.currency)}</span>
                 )}
                 <div className="flex shrink-0 items-center gap-1">
                   {invoice.files.map(file => file.url ? (
@@ -93,7 +91,7 @@ export default function MailInvoicesCard({ refreshKey }: { refreshKey: unknown }
                       href={file.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="lg-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-zinc-600 transition-colors duration-150 hover:text-zinc-900"
+                      className="inline-flex h-11 items-center gap-1 rounded-sm px-1.5 font-semibold text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       {FILE_LABEL[file.kind]} <ExternalLink className="h-3 w-3" aria-hidden />
                     </a>

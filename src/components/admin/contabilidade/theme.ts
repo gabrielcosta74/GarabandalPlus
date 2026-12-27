@@ -82,10 +82,10 @@ export function visualFor(code: string | null | undefined): CategoryVisual {
 export type RowState = 'complete' | 'missing' | 'confirm' | 'ignored' | 'bank' | 'guess';
 
 export const STATE_PILL: Record<RowState, string> = {
-  complete: 'text-emerald-600',
-  missing: 'bg-orange-500/10 text-orange-700',
-  confirm: 'bg-transparent !px-0 text-zinc-400',
-  ignored: 'bg-zinc-900/[0.06] text-zinc-600',
-  bank: 'bg-zinc-900/[0.06] text-zinc-600',
-  guess: 'bg-sky-500/10 text-sky-700',
+  complete: 'text-zinc-500',
+  missing: 'text-orange-700',
+  confirm: 'text-zinc-500',
+  ignored: 'text-zinc-500',
+  bank: 'text-zinc-500',
+  guess: 'text-orange-700',
 };

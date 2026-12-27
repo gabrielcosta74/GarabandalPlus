@@ -124,7 +124,7 @@ export default function DonationInvoiceField({
     return () => { active = false; clearTimeout(timer); };
   }, [searchTerm, movementId]);
 
-  const extraResults = searchResults.filter(result => !candidates.some(candidate => candidate.key === result.key));
+  const looking = searchTerm.trim().length >= 3;
   const selected = [...candidates, ...searchResults].find(candidate => candidate.key === selectedKey) || null;
   const generic = selectedKey === GENERIC;
   const missing = missingDonorFields(donor);
@@ -168,64 +168,56 @@ export default function DonationInvoiceField({
     <Steps>
       {/* 1 — who */}
       <Step n={1} title="Quem fez esta doação?" state={stateOf(1)} onEdit={() => setStep(1)} editDisabled={busy} summary={whoSummary}>
-        {gate.payerName && (
-          <p className="flex items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
-            <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>No extrato: <span className="font-semibold text-zinc-800">{gate.payerName}</span> <span className="text-zinc-400">(o banco pode cortar o nome)</span></span>
-          </p>
-        )}
-        {candidates.length > 0 ? (
+        {gate.payerName && <p className="text-zinc-500">No extrato: <span className="font-semibold text-zinc-900">{gate.payerName}</span>. O banco pode cortar o nome.</p>}
+        <label className="relative block">
+          <span className="sr-only">Procurar cliente na FACT.pt</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden />
+          <input
+            value={searchTerm}
+            onChange={event => setSearchTerm(event.target.value)}
+            placeholder="Procurar cliente: nome, email ou NIF"
+            disabled={disabled || busy}
+            className="h-11 w-full rounded-[10px] bg-zinc-50 pl-10 pr-11 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand"
+          />
+          {searching
+            ? <LoaderCircle className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-500" aria-hidden />
+            : searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label="Limpar pesquisa" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-[10px] text-zinc-500 outline-none hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-brand"><X className="h-4 w-4" aria-hidden /></button>}
+        </label>
+
+        {/* What was typed answers first; without a search, the people with the payer's name. */}
+        {looking ? (
+          <div className="space-y-2" aria-live="polite">
+            {searchError && <p className="font-medium text-rose-700">{searchError}</p>}
+            {!searching && !searchError && searchResults.length === 0 && <p className="text-zinc-500">Ninguém na FACT.pt com «{searchTerm.trim()}».</p>}
+            {searchResults.map(result => (
+              <ChoiceCard key={result.key} selected={selectedKey === result.key} disabled={disabled || busy} onSelect={() => choose(result)}>
+                <CandidateBody candidate={result} />
+              </ChoiceCard>
+            ))}
+          </div>
+        ) : candidates.length > 0 ? (
           <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">Pessoas com este nome</p>
+            <p className="font-medium text-zinc-900">Pessoas com este nome</p>
             {candidates.map(candidate => (
-              <ChoiceCard key={candidate.key} selected={selectedKey === candidate.key} disabled={disabled || busy}
-                tone={candidate.match === 'partial' ? 'attention' : 'neutral'} onSelect={() => choose(candidate)}>
+              <ChoiceCard key={candidate.key} selected={selectedKey === candidate.key} disabled={disabled || busy} onSelect={() => choose(candidate)}>
                 <CandidateBody candidate={candidate} />
               </ChoiceCard>
             ))}
-            {!suggested && <p className="text-xs text-orange-700">Nenhuma pessoa tem o nome completo do extrato, por isso nada foi escolhido por si.</p>}
+            {!suggested && <p className="text-sm text-orange-700">Nenhuma tem o nome completo do extrato, por isso escolhe tu.</p>}
           </div>
-        ) : (
-          <p className="rounded-xl bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">Ninguém com este nome na FACT.pt nem nas doações do site. Procure ou crie uma pessoa nova.</p>
-        )}
-
-        <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">Procurar na FACT.pt</p>
-          <label className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-            <input
-              value={searchTerm}
-              onChange={event => setSearchTerm(event.target.value)}
-              placeholder="Nome, email ou NIF do cliente"
-              disabled={disabled || busy}
-              className="h-11 w-full rounded-xl bg-white pl-9 pr-9 text-sm text-zinc-900 ring-1 ring-zinc-200 transition placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/20"
-            />
-            {searching
-              ? <LoaderCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-zinc-400" aria-hidden />
-              : searchTerm && <button type="button" onClick={() => setSearchTerm('')} aria-label="Limpar pesquisa" className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"><X className="h-3.5 w-3.5" /></button>}
-          </label>
-          {searchError && <p className="text-xs text-rose-700">{searchError}</p>}
-          {!searching && searchTerm.trim().length >= 3 && !searchError && searchResults.length === 0 && (
-            <p className="text-xs text-zinc-500">Nenhum cliente encontrado na FACT.pt.</p>
-          )}
-          {extraResults.map(result => (
-            <ChoiceCard key={result.key} selected={selectedKey === result.key} disabled={disabled || busy} onSelect={() => choose(result)}>
-              <CandidateBody candidate={result} />
-            </ChoiceCard>
-          ))}
-        </div>
+        ) : <p className="text-zinc-500">Ninguém com este nome na FACT.pt nem nas doações do site. Procura outro nome ou cria uma pessoa nova.</p>}
 
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" onClick={chooseManual} disabled={disabled || busy}
-            className="flex cursor-pointer items-center gap-2 rounded-xl bg-white p-3 text-left text-sm border border-dashed border-zinc-300 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50">
+            className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-zinc-300 bg-white p-3 text-left outline-none transition hover:border-zinc-500 focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50">
             <UserPen className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
-            <span><span className="block font-medium text-zinc-900">Pessoa nova</span><span className="text-xs text-zinc-500">Preencher os dados à mão</span></span>
+            <span><span className="block font-medium text-zinc-900">Pessoa nova</span><span className="text-xs text-zinc-500">Escrever os dados</span></span>
           </button>
           {gate.genericAllowed && (
             <button type="button" onClick={chooseGeneric} disabled={disabled || busy}
-              className="flex cursor-pointer items-center gap-2 rounded-xl bg-white p-3 text-left text-sm ring-1 ring-zinc-200 transition hover:ring-zinc-400 disabled:cursor-not-allowed disabled:opacity-50">
+              className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-dashed border-zinc-300 bg-white p-3 text-left outline-none transition hover:border-zinc-500 focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50">
               <UserRound className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
-              <span><span className="block font-medium text-zinc-900">Não sabemos quem é</span><span className="text-xs text-zinc-500">FR para Consumidor final, sem dados</span></span>
+              <span><span className="block font-medium text-zinc-900">Não sabemos quem é</span><span className="text-xs text-zinc-500">Fatura a Consumidor final</span></span>
             </button>
           )}
         </div>
@@ -242,7 +234,7 @@ export default function DonationInvoiceField({
         summary={generic ? 'Sem dados pessoais' : <span className="text-xs text-zinc-500">{[donor.nif ? `NIF ${donor.nif}` : 'Sem NIF', donor.email, [donor.city, donor.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span>}
       >
         {selected?.match === 'partial' && (
-          <p className="rounded-xl bg-orange-50 px-3.5 py-3 text-xs text-orange-800">
+          <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">
             Só parte do nome coincide com o extrato ({gate.payerName}). Confirme que é a mesma pessoa.
           </p>
         )}
@@ -265,14 +257,14 @@ export default function DonationInvoiceField({
                 onChange={event => { setDonor(previous => ({ ...previous, [field.key]: event.target.value })); setConflict(null); }}
                 placeholder={field.placeholder}
                 disabled={disabled || busy}
-                className="h-10 w-full rounded-xl bg-zinc-50 px-3 text-sm text-zinc-900 ring-1 ring-transparent transition placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-zinc-300"
+                className="h-11 w-full rounded-[10px] bg-zinc-50 px-3.5 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand"
               />
             </label>
           ))}
         </div>
 
         {conflict && (
-          <div className="rounded-xl bg-orange-50 p-3 text-sm text-zinc-800">
+          <div className="rounded-[10px] bg-zinc-50 p-4 text-zinc-900">
             <p className="text-xs font-medium text-orange-800">Já existe na FACT.pt um cliente com este nome e outros dados:</p>
             <p className="mt-1 font-semibold">{conflict.name}</p>
             <p className="mt-0.5 text-xs text-zinc-600">{[conflict.email, conflict.address, conflict.zip, conflict.city, conflict.country].filter(Boolean).join(' · ')}</p>
@@ -301,12 +293,12 @@ export default function DonationInvoiceField({
       {/* 3 — confirm */}
       <Step n={3} title="Confirmar e emitir" state={stateOf(3)}>
         {gate.nearbyManual.length > 0 && (
-          <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-orange-50 p-3 text-xs text-orange-800">
+          <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
             <input type="checkbox" className="mt-0.5" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
             <span>Há FR emitidas à mão com este valor e data próxima ({gate.nearbyManual.join(', ')}). Verifiquei que não {gate.nearbyManual.length > 1 ? 'pertencem' : 'pertence'} a esta transferência.</span>
           </label>
         )}
-        <div className="rounded-xl bg-zinc-50 p-3 text-[13px] leading-relaxed text-zinc-700">
+        <div className="rounded-[10px] bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-700">
           {generic ? (
             <>Fatura-recibo da série 2026D de <strong className="text-zinc-900">{formatEur(amount)}</strong> para <strong className="text-zinc-900">Consumidor final</strong>, sem dados da pessoa. Não segue por email: fica guardada em Faturação.</>
           ) : (

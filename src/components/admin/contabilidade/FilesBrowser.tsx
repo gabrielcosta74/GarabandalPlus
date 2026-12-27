@@ -1,40 +1,48 @@
 "use client";
 
 import { Menu, MenuButton, MenuItems } from '@headlessui/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Camera, Check, ChevronLeft, ChevronRight, CircleAlert, Folder, FolderInput, FolderPlus, Inbox, LoaderCircle, Lock,
-  MoreHorizontal, Pencil, Search, Trash2, X,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Clock3, Folder, FolderInput, Inbox, Link2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import { AREAS } from '../../../lib/ledger/areas';
 import { DOCUMENT_KIND_LABELS, MAX_DOCUMENT_BYTES } from '../../../lib/ledger/document-rules';
 import { descendantIds } from '../../../lib/ledger/files-rules';
 import { formatDay, formatEur, formatPeriod } from '../../../lib/ledger/format';
+import SelectField from '../SelectField';
 import { shrinkPhoto } from './compress-image';
 import DocumentPreview from './DocumentPreview';
 import FileItem from './files/FileItem';
 import { AreaDialog, ConfirmDialog, KindDialog, LinkDialog, MenuAction, MoveDialog, NameDialog } from './files/FileDialogs';
+import NavItem from './files/NavItem';
+import NewFolder from './files/NewFolder';
 import { AREA_ICONS } from './files/areas-ui';
-import { byMonth, errorText, files as filesLabel, pathFrom, toPreview, type FileRow, type FilesApi, type FolderRow, type Tree } from './files/shared';
+import { byMonth, errorText, pathFrom, toPreview, type FileRow, type FilesApi, type FolderRow, type Tree } from './files/shared';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
-import { BADGE, Button, Card, EmptyState, cx } from './ui';
+import { Button, Card, EmptyState } from './ui';
 
-/** Where the admin is looking. Home is a year with its 8 areas. */
+/** Where the admin is looking. Home is the latest files of the year. */
 type Place = { kind: 'home' } | { kind: 'unlinked' } | { kind: 'unfiled' } | { kind: 'folder'; id: string };
 
-const LOADING = 'flex items-center gap-2 p-6 text-[14px] text-zinc-500';
+const LOADING = 'flex items-center gap-2 py-6 text-zinc-500';
 
 /**
- * The accounting documents: a year, its 8 fixed areas, and inside each one the
- * files by month. What is missing comes first; every file has one state.
+ * The accounting documents: at the left a year and its 8 fixed areas, at the
+ * right the files of the one picked, by month. Every file has one state.
  */
-export default function FilesBrowser({ missing, period, onOpenMovement, onCapture, viewOnly = false, api = adminFetch, example = false }: {
+export default function FilesBrowser({ missing, period, query, onQuery, adding = false, onAdded, onByMonth, onOpenMovement, onCapture, viewOnly = false, api = adminFetch, example = false }: {
   /** Expenses of the loaded month still without a document. */
   missing: LedgerMovement[];
   period: string | null;
+  /** What is being searched, typed at the top of the page. */
+  query: string;
+  onQuery: (query: string) => void;
+  /** "Juntar documentos" was pressed at the top of the page. */
+  adding?: boolean;
+  onAdded?: () => void;
+  /** Goes to the list by month, the same as the accountant's ZIP. */
+  onByMonth?: () => void;
   onOpenMovement: (movementId: string, period: string) => void;
   /** Photographs the missing invoices one by one. */
   onCapture?: () => void;
@@ -48,7 +56,6 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
   const [treeError, setTreeError] = useState<string | null>(null);
   const [pickedYear, setPickedYear] = useState<number | null>(null);
   const [place, setPlace] = useState<Place>({ kind: 'home' });
-  const [query, setQuery] = useState('');
   const [loaded, setLoaded] = useState<{ url: string; files: FileRow[] } | null>(null);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -58,7 +65,7 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [linking, setLinking] = useState<FileRow | null>(null);
   const [moving, setMoving] = useState<{ file?: FileRow; folder?: FolderRow } | null>(null);
-  const [naming, setNaming] = useState<{ mode: 'create'; parentId: string | null } | { mode: 'rename'; folder: FolderRow } | { mode: 'file'; file: FileRow } | null>(null);
+  const [naming, setNaming] = useState<{ mode: 'rename'; folder: FolderRow } | { mode: 'file'; file: FileRow } | null>(null);
   const [kindFor, setKindFor] = useState<FileRow | null>(null);
   const [deleting, setDeleting] = useState<{ file?: FileRow; folder?: FolderRow } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -139,7 +146,7 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
 
   const go = (next: Place) => {
     setPlace(next);
-    setQuery('');
+    onQuery('');
     setPreviewIndex(null);
     const folder = next.kind === 'folder' ? byId.get(next.id) : null;
     let top = folder;
@@ -152,34 +159,43 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
   // -------------------------------------------------------------------------
 
   const pickFilesFor = (folder: FolderRow) => { uploadTo.current = folder; setChoosingArea(false); picker.current?.click(); };
-  const addDocument = () => (current && !searching ? pickFilesFor(current) : setChoosingArea(true));
+
+  useEffect(() => {
+    if (!adding || !ready) return;
+    if (locked) toast({ tone: 'info', title: `${year} está fechado`, description: 'Escolhe outro ano ou reabre um mês, com o motivo.' });
+    else setChoosingArea(true);
+    onAdded?.();
+  }, [adding, ready, locked, year, onAdded, toast]);
 
   const upload = async (chosen: FileList | File[], target: FolderRow | null) => {
     if (!target) { setChoosingArea(true); return; }
+    // One bad file does not stop the others.
     let saved = 0;
-    try {
-      for (const original of Array.from(chosen)) {
-        setUploading(original.name);
+    const failed: string[] = [];
+    const all = Array.from(chosen);
+    for (const [index, original] of all.entries()) {
+      setUploading(all.length > 1 ? `${index + 1} de ${all.length}, ${original.name}` : original.name);
+      try {
         const file = await shrinkPhoto(original);
-        if (file.size > MAX_DOCUMENT_BYTES) throw new Error(`${original.name} é demasiado grande (máximo 9 MB).`);
+        if (file.size > MAX_DOCUMENT_BYTES) throw new Error('é demasiado grande (máximo 9 MB)');
         const form = new FormData();
         form.append('file', file);
         form.append('kind', 'fatura');
         form.append('folderId', target.id);
         await api('/api/admin/contabilidade/ficheiros', { method: 'POST', body: form });
         saved += 1;
-      }
-    } catch (error) {
-      toast({ tone: 'error', title: 'Não foi possível guardar', description: errorText(error, 'Tente de novo.') });
-    } finally {
-      setUploading(null);
-      if (picker.current) picker.current.value = '';
-      if (saved) {
-        toast({ title: saved === 1 ? `Guardado em ${target.name}` : `${saved} ficheiros guardados em ${target.name}`, description: 'Agora ligue cada um ao pagamento que justifica.' });
-        go({ kind: 'folder', id: target.id });
-        refresh();
+      } catch (error) {
+        failed.push(`${original.name}: ${errorText(error, 'não foi possível guardar')}`);
       }
     }
+    setUploading(null);
+    if (picker.current) picker.current.value = '';
+    if (saved) {
+      go({ kind: 'folder', id: target.id });
+      refresh();
+    }
+    if (failed.length) toast({ tone: 'error', title: failed.length === 1 ? 'Um ficheiro não ficou guardado' : `${failed.length} ficheiros não ficaram guardados`, description: failed.join('. ') });
+    else if (saved) toast({ title: saved === 1 ? `Guardado em ${target.name}` : `${saved} ficheiros guardados em ${target.name}`, description: 'Agora liga cada um ao seu pagamento.' });
   };
 
   const act = async (work: () => Promise<unknown>, success: string, fallback: string) => {
@@ -189,7 +205,7 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
       refresh();
       return true;
     } catch (error) {
-      toast({ tone: 'error', title: fallback, description: errorText(error, 'Tente de novo.') });
+      toast({ tone: 'error', title: fallback, description: errorText(error, 'Tenta de novo.') });
       return false;
     }
   };
@@ -199,191 +215,173 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
   // Render
   // -------------------------------------------------------------------------
 
-  if (treeError) return <Card><EmptyState title="Não foi possível ler as pastas" action={<Button onClick={refresh}>Tentar de novo</Button>}>{treeError}</EmptyState></Card>;
-  if (!tree) return <Card className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler as pastas…</Card>;
-  if (!tree.ready) return <Card><EmptyState title="As pastas ainda não estão ativas">Até lá, os documentos continuam em «Por mês».</EmptyState></Card>;
+  if (treeError) return <EmptyState title="Não foi possível ler as pastas" action={<Button onClick={refresh}>Tentar de novo</Button>}>{treeError}</EmptyState>;
+  if (!tree) return <p className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler as pastas</p>;
+  if (!tree.ready) return <EmptyState title="As pastas ainda não estão ativas">Até lá, os documentos continuam em «Por mês».</EmptyState>;
 
   const missingHere = missing.filter(movement => movement.period === period);
-  const showMissing = home && missingHere.length > 0 && (!year || year === monthYear);
-  const parent = trail.length > 1 ? trail[trail.length - 2] : null;
-  const back = parent && !(parent.year && !parent.area) ? { label: parent.name, place: { kind: 'folder' as const, id: parent.id } } : { label: year ? String(year) : 'Pastas', place: { kind: 'home' as const } };
+  const showMissing = home && !locked && missingHere.length > 0 && (!year || year === monthYear);
   const title = searching ? `Resultados para «${search}»`
-    : place.kind === 'unlinked' ? 'Falta ligar ao pagamento' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
-  const subfolders = current && !searching ? childrenOf(current.id) : [];
-  const addButton = canEdit && (home ? areas.length > 0 : place.kind === 'folder' && !searching);
+    : home ? 'Últimos documentos'
+      : place.kind === 'unlinked' ? 'Por ligar a um pagamento' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
+
+  /** The areas in order, with what is inside them. */
+  const lines: { folder: FolderRow; depth: number }[] = [];
+  const walk = (list: FolderRow[], depth: number) => list.forEach(folder => { lines.push({ folder, depth }); walk(childrenOf(folder.id), depth + 1); });
+  walk(areas, 0);
+  const others: { folder: FolderRow; depth: number }[] = [];
+  if (years.length) { const main = lines.splice(0); walk(loose, 0); others.push(...lines.splice(0)); lines.push(...main); }
+  // The list at the left opens only the branch being looked at; the phone's select has them all.
+  const openIds = new Set(trail.map(folder => folder.id));
+  const inSight = ({ folder, depth }: { folder: FolderRow; depth: number }) => depth === 0 || openIds.has(folder.parentId || '');
+  const shortcut = (kind: 'home' | 'unlinked' | 'unfiled') => !searching && place.kind === kind;
+
+  const folderLine = ({ folder, depth }: { folder: FolderRow; depth: number }) => {
+    const Icon = folder.area ? AREA_ICONS[folder.area] : Folder;
+    return (
+      <NavItem
+        key={folder.id} depth={depth} count={totals(folder.id).files} active={!searching && current?.id === folder.id} onClick={() => go({ kind: 'folder', id: folder.id })}
+        icon={depth === 0 ? <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} /> : undefined}
+        onDropFiles={viewOnly || folder.locked ? undefined : dropped => { setDragging(false); void upload(dropped, folder); }}
+      >
+        {folder.name}
+      </NavItem>
+    );
+  };
+  const createFolder = async (name: string, parentId: string | null) => {
+    try {
+      const result = await api('/api/admin/contabilidade/pastas', json('POST', { name, parentId })) as { id: string };
+      refresh();
+      // Leaves time for the tick on the button before the new folder opens.
+      window.setTimeout(() => go({ kind: 'folder', id: result.id }), 650);
+      return null;
+    } catch (error) {
+      return errorText(error, 'Não foi possível criar a pasta.');
+    }
+  };
+  const newFolder = !viewOnly && !yearFolder?.locked && (
+    <NewFolder parents={[...lines, ...others].filter(({ folder }) => !folder.locked)} defaultParent={current && !current.locked ? current.id : null} allowTop={!years.length} onCreate={createFolder} />
+  );
+  const yearSelect = (id: string) => years.length > 1 && (
+    <SelectField key={id} aria-label="Ano" value={String(year)} onChange={event => { setPickedYear(Number(event.target.value)); setPlace({ kind: 'home' }); onQuery(''); }} block className="font-semibold!">
+      {years.map(folder => <option key={folder.id} value={String(folder.year)}>{folder.year}{folder.locked ? ', fechado' : ''}</option>)}
+    </SelectField>
+  );
+  const byMonthLink = onByMonth && (
+    <button type="button" onClick={onByMonth} className="flex h-11 items-center rounded-[10px] px-3 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">Ver por mês, como no ZIP</button>
+  );
 
   return (
     <div
-      className="flex min-w-0 flex-col gap-5"
+      className="grid gap-x-12 gap-y-5 lg:grid-cols-[264px_minmax(0,1fr)]"
       onDragOver={event => { if (canEdit && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
-      onDragLeave={event => { if (event.currentTarget === event.target) setDragging(false); }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={event => { if (!canEdit) return; event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) void upload(event.dataTransfer.files, current); }}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {home && years.length > 0 && (
-          <div className="lg-pill flex max-w-full self-start overflow-x-auto rounded-full p-1" role="group" aria-label="Ano">
-            {years.map(folder => (
-              <button key={folder.id} type="button" aria-pressed={folder.id === yearFolder?.id} onClick={() => setPickedYear(folder.year)}
-                className={cx('inline-flex h-11 min-w-20 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-[15px] font-semibold tabular-nums outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-9',
-                  folder.id === yearFolder?.id ? 'lg-thumb text-zinc-950' : 'text-zinc-500 hover:text-zinc-900')}>
-                {folder.year}{folder.locked && <Lock className="h-3.5 w-3.5" aria-label="fechado" />}
-              </button>
-            ))}
+      <nav className="hidden h-fit lg:block" aria-label="Pastas">
+        {years.length > 1 && <div className="mb-3">{yearSelect('nav')}</div>}
+        <NavItem active={shortcut('home')} onClick={() => go({ kind: 'home' })} icon={<Clock3 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Últimos documentos</NavItem>
+        <NavItem active={shortcut('unlinked')} count={tree.unlinked} attention onClick={() => go({ kind: 'unlinked' })} icon={<Link2 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Por ligar</NavItem>
+        {!viewOnly && tree.unfiled > 0 && <NavItem active={shortcut('unfiled')} count={tree.unfiled} onClick={() => go({ kind: 'unfiled' })} icon={<Inbox className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Sem pasta</NavItem>}
+        <hr className="my-2 border-zinc-200/70" />
+        {lines.filter(inSight).map(folderLine)}
+        {others.length > 0 && <p className="px-3 pb-1 pt-4 text-sm text-zinc-500">Outras pastas</p>}
+        {others.filter(inSight).map(folderLine)}
+        {newFolder}
+        {byMonthLink && <div className="mt-2 border-t border-zinc-200/70 pt-2">{byMonthLink}</div>}
+      </nav>
+
+      <div className="space-y-2 lg:hidden">
+        <div className="flex gap-2">
+          {years.length > 1 && <div className="w-32 shrink-0">{yearSelect('phone')}</div>}
+          <div className="min-w-0 flex-1">
+            <SelectField
+              aria-label="Pasta" block className="font-semibold!" value={place.kind === 'folder' ? place.id : place.kind}
+              onChange={event => { const value = event.target.value; go(value === 'home' || value === 'unlinked' || value === 'unfiled' ? { kind: value } : { kind: 'folder', id: value }); }}
+            >
+              <option value="home">Últimos documentos</option>
+              <option value="unlinked">Por ligar ({tree.unlinked})</option>
+              {!viewOnly && tree.unfiled > 0 && <option value="unfiled">Sem pasta ({tree.unfiled})</option>}
+              {[...lines, ...others].map(({ folder, depth }) => <option key={folder.id} value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(depth)}{folder.name} ({totals(folder.id).files})</option>)}
+            </SelectField>
           </div>
-        )}
-        {!home && (
-          <button type="button" onClick={() => go(searching ? place : back.place)} className="-ml-2 inline-flex h-11 max-w-full items-center gap-1 self-start rounded-full pl-2 pr-4 text-[14.5px] font-medium text-zinc-600 outline-none hover:bg-zinc-900/[0.05] hover:text-zinc-900 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-9">
-            <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden /> <span className="truncate">{searching ? 'Voltar' : back.label}</span>
-          </button>
-        )}
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-            <span className="sr-only">Procurar documentos</span>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden />
-            <input
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="Procurar documento"
-              className="lg-pill h-11 w-full rounded-full pl-10 pr-11 text-[16px] text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-9 md:text-[14px]"
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery('')} aria-label="Limpar pesquisa" className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-800 md:h-9 md:w-9">
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            )}
-          </label>
-          {addButton && (
-            <Button variant="primary" className="max-sm:hidden" disabled={!!uploading} onClick={addDocument}>
-              <Camera className="h-4 w-4" aria-hidden /> Juntar documento
-            </Button>
-          )}
-          <input ref={picker} type="file" multiple accept="application/pdf,image/*" className="hidden" onChange={event => { if (event.target.files?.length) void upload(event.target.files, uploadTo.current); }} />
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-x-3">
+          {newFolder && <div className="min-w-40 flex-1">{newFolder}</div>}
+          {byMonthLink}
         </div>
       </div>
 
-      {locked && !searching && (
-        <p className="flex items-start gap-2.5 rounded-2xl bg-zinc-900/[0.05] px-4 py-3 text-[14px] text-zinc-700">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
-          {year} está fechado: pode ver e descarregar.{!viewOnly && ' Para alterar, reabra um mês em Fecho e escreva o motivo.'}
-        </p>
-      )}
+      <div className="min-w-0">
+        <input ref={picker} type="file" multiple accept="application/pdf,image/*" className="hidden" aria-hidden tabIndex={-1} onChange={event => { if (event.target.files?.length) void upload(event.target.files, uploadTo.current); }} />
 
-      {/* What is missing comes before the folders. */}
-      {home && !locked && (
-        <div className="flex flex-col gap-2.5 md:flex-row">
-          {showMissing && (
-            <Need tone="orange" title={`${missingHere.length} ${missingHere.length === 1 ? 'despesa' : 'despesas'} sem documento em ${formatPeriod(period!).split(' ')[0].toLowerCase()}`}
-              text={onCapture ? 'Tratar uma a uma' : 'Ver a primeira'} onClick={onCapture || (() => onOpenMovement(missingHere[0].id, missingHere[0].period))} />
-          )}
-          {tree.unlinked > 0 && (
-            <Need tone="orange" title={`${tree.unlinked} ${tree.unlinked === 1 ? 'documento' : 'documentos'} por ligar ao pagamento`} text={viewOnly ? 'Ver quais' : 'Ligar um a um'} onClick={() => go({ kind: 'unlinked' })} />
-          )}
-          {!missingHere.length && tree.unlinked === 0 && period && (!year || year === monthYear) && (
-            <Need tone="green" title={`${formatPeriod(period).split(' ')[0]} está em dia`} text="Nenhuma despesa sem documento e nada por ligar." />
-          )}
-        </div>
-      )}
-
-      {dragging && <p className="rounded-[22px] border-2 border-dashed border-zinc-900/20 bg-zinc-900/[0.03] p-6 text-center text-[14px] text-zinc-600">Largue para guardar em <strong>{current?.name || 'uma área à escolha'}</strong></p>}
-      {uploading && <p className="flex items-center gap-2 px-1 text-[13.5px] text-zinc-600" aria-live="polite"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A guardar {uploading}…</p>}
-
-      {home ? (
-        <>
-          <FolderGrid folders={areas} totals={totals} onOpen={id => go({ kind: 'folder', id })} />
-          {years.length > 0 && loose.length > 0 && (
-            <section><Heading>Outras pastas</Heading><FolderGrid folders={loose} totals={totals} onOpen={id => go({ kind: 'folder', id })} /></section>
-          )}
-          {!viewOnly && tree.unfiled > 0 && (
-            <button type="button" onClick={() => go({ kind: 'unfiled' })} className="flex min-h-11 items-center gap-2.5 self-start rounded-full px-3 text-[14px] text-zinc-600 outline-none hover:bg-zinc-900/[0.05] hover:text-zinc-900 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15">
-              <Inbox className="h-4 w-4" aria-hidden /> {filesLabel(tree.unfiled)} sem pasta <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
-          )}
-        </>
-      ) : (
-        <header className="flex items-start justify-between gap-3 px-1">
-          <div className="min-w-0">
-            <h2 className="break-words text-[20px] font-semibold tracking-[-0.02em] text-zinc-900">{title}</h2>
-            <p className="mt-0.5 text-[13.5px] text-zinc-500">
-              {[year && place.kind === 'folder' && !searching ? String(year) : '', list ? (list.length ? filesLabel(list.length) : '') : 'A ler…'].filter(Boolean).join(' · ')}
-            </p>
-          </div>
-          {current && canEdit && !searching && (
+        <header className="flex min-h-11 items-center justify-between gap-3">
+          <h2 className="min-w-0 break-words text-xl font-bold tracking-[-0.02em] text-zinc-900">
+            {title}
+            {!home && !!list?.length && <span className="ml-2 font-medium text-zinc-500">{list.length}</span>}
+          </h2>
+          {current && canEdit && !searching && !current.year && (
             <Menu as="div" className="relative">
-              <MenuButton className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 outline-none hover:bg-zinc-900/[0.06] hover:text-zinc-900 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-9 md:w-9" aria-label="Opções da pasta">
+              <MenuButton className="flex h-11 w-11 items-center justify-center rounded-[10px] text-zinc-500 outline-none hover:bg-zinc-50 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-brand" aria-label="Opções da pasta">
                 <MoreHorizontal className="h-5 w-5" aria-hidden />
               </MenuButton>
-              <MenuItems anchor="bottom end" className="lg-float z-40 mt-1 w-60 rounded-2xl p-1.5 text-[14px] outline-none">
-                <MenuAction icon={<FolderPlus className="h-4 w-4" />} onClick={() => setNaming({ mode: 'create', parentId: current.id })}>Criar pasta aqui dentro</MenuAction>
-                {!current.year && (
-                  <>
-                    <MenuAction icon={<Pencil className="h-4 w-4" />} onClick={() => setNaming({ mode: 'rename', folder: current })}>Mudar o nome</MenuAction>
-                    <MenuAction icon={<FolderInput className="h-4 w-4" />} onClick={() => setMoving({ folder: current })}>Mudar de área</MenuAction>
-                    <MenuAction icon={<Trash2 className="h-4 w-4" />} danger onClick={() => setDeleting({ folder: current })}>Apagar pasta</MenuAction>
-                  </>
-                )}
+              <MenuItems anchor="bottom end" className="lg-float z-40 mt-1 w-60 rounded-[12px] p-1.5 outline-none">
+                <MenuAction icon={<Pencil className="h-4 w-4" />} onClick={() => setNaming({ mode: 'rename', folder: current })}>Mudar o nome</MenuAction>
+                <MenuAction icon={<FolderInput className="h-4 w-4" />} onClick={() => setMoving({ folder: current })}>Mudar de área</MenuAction>
+                <MenuAction icon={<Trash2 className="h-4 w-4" />} danger onClick={() => setDeleting({ folder: current })}>Apagar pasta</MenuAction>
               </MenuItems>
             </Menu>
           )}
         </header>
-      )}
 
-      {subfolders.length > 0 && (
-        <div className="-mt-1 flex flex-wrap gap-2" aria-label="Pastas aqui dentro">
-          {subfolders.map(folder => (
-            <button key={folder.id} type="button" onClick={() => go({ kind: 'folder', id: folder.id })} className="lg-pill inline-flex h-11 max-w-full items-center gap-2 rounded-full px-4 text-[14px] font-medium text-zinc-800 outline-none transition-colors hover:text-zinc-950 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-9">
-              <Folder className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
-              <span className="truncate">{folder.name}</span>
-              <span className="tabular-nums text-zinc-500">{totals(folder.id).files}</span>
+        {locked && !searching && <p className="mt-1 text-zinc-500">{year} está fechado: podes ver e descarregar.{!viewOnly && ' Para alterar, reabre um mês e escreve o motivo.'}</p>}
+        {showMissing && (
+          <p className="mt-1 text-zinc-500">
+            {missingHere.length === 1 ? 'Uma despesa' : `${missingHere.length} despesas`} de {formatPeriod(period!).split(' ')[0].toLowerCase()} ainda sem documento.{' '}
+            <button type="button" onClick={onCapture || (() => onOpenMovement(missingHere[0].id, missingHere[0].period))} className="-my-2 rounded-sm py-2 font-semibold! text-brand-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
+              {onCapture ? 'Fotografar uma a uma' : 'Ver a primeira'}
             </button>
-          ))}
-        </div>
-      )}
+          </p>
+        )}
+        {dragging && <p className="mt-4 rounded-[12px] border-2 border-dashed border-zinc-300 p-6 text-center text-zinc-600">Larga para guardar em <strong className="text-zinc-900">{current?.name || 'uma área à escolha'}</strong></p>}
+        {uploading && <p className="mt-3 flex items-center gap-2 text-zinc-600" aria-live="polite"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A guardar {uploading}</p>}
 
-      {filesUrl && (
-        filesError ? <Card><EmptyState title="Não foi possível ler os ficheiros" action={<Button onClick={refresh}>Tentar de novo</Button>}>{filesError}</EmptyState></Card>
-          : !list ? <Card className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os ficheiros…</Card>
-            : !list.length ? (home ? null : (
-              <Card>
-                <EmptyState title={searching ? 'Nada encontrado' : place.kind === 'unlinked' ? 'Está tudo ligado' : 'Ainda vazia'}>
-                  {searching ? 'Procure pelo nome do ficheiro, do fornecedor ou pelo número da fatura.'
-                    : place.kind === 'folder' && canEdit ? 'Os documentos anexados aos pagamentos desta área aparecem aqui sozinhos.' : null}
-                </EmptyState>
-              </Card>
-            )) : groups.map(group => (
-              <section key={group.period || 'none'}>
-                <Heading count={home ? undefined : group.files.length}>{home ? 'Últimos documentos' : group.period ? formatPeriod(group.period) : 'Sem data no nome'}</Heading>
-                <Card className="overflow-hidden">
-                  <ul>
-                    {group.files.map(file => (
-                      <FileItem
-                        key={file.id}
-                        file={file}
-                        path={pathFrom(file, place.kind === 'folder' && !searching && file.folderPath[0] === trail[0]?.name ? trail.length : null)}
-                        onPreview={() => (example ? toast({ tone: 'info', title: 'Exemplo', description: 'Este ficheiro é inventado, não há nada para abrir.' }) : setPreviewIndex(ordered.indexOf(file)))}
-                        onOpenMovement={movement => onOpenMovement(movement.id, movement.period)}
-                        actions={viewOnly || isLocked(file, byId) ? undefined : {
-                          onLink: () => setLinking(file), onMove: () => setMoving({ file }), onRename: () => setNaming({ mode: 'file', file }),
-                          onKind: () => setKindFor(file), onDelete: () => setDeleting({ file }),
-                        }}
-                      />
-                    ))}
-                  </ul>
-                </Card>
-              </section>
-            ))
-      )}
-
-      {/* On the phone the main action stays under the thumb, above the tabs. */}
-      {addButton && (
-        <div className="lg-dock-action fixed inset-x-4 z-30 sm:hidden">
-          <Button variant="primary" className="h-12 w-full text-[15.5px] shadow-lg shadow-zinc-900/20" disabled={!!uploading} onClick={addDocument}>
-            <Camera className="h-[18px] w-[18px]" aria-hidden /> Juntar documento
-          </Button>
+        <div className="mt-4 flex flex-col gap-8">
+          {!filesUrl ? <EmptyState title="Escolhe uma pasta" />
+            : filesError ? <EmptyState title="Não foi possível ler os ficheiros" action={<Button onClick={refresh}>Tentar de novo</Button>}>{filesError}</EmptyState>
+              : !list ? <p className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os ficheiros</p>
+                : !list.length ? (
+                  <EmptyState title={searching ? 'Nada corresponde ao que procuras' : place.kind === 'unlinked' ? 'Está tudo ligado' : 'Ainda vazia'}>
+                    {searching ? 'Procura pelo nome do ficheiro, do fornecedor ou pelo número da fatura.'
+                      : place.kind === 'folder' && canEdit ? 'Arrasta ficheiros para aqui. Os que juntares a pagamentos desta área também aparecem.' : null}
+                  </EmptyState>
+                ) : groups.map(group => (
+                  <section key={group.period || 'none'}>
+                    {!home && <h3 className="mb-2 font-semibold text-zinc-900">{group.period ? formatPeriod(group.period) : 'Sem data no nome'} <span className="font-medium text-zinc-500">{group.files.length}</span></h3>}
+                    <Card>
+                      <ul>
+                        {group.files.map(file => (
+                          <FileItem
+                            key={file.id}
+                            file={file}
+                            path={pathFrom(file, place.kind === 'folder' && !searching && file.folderPath[0] === trail[0]?.name ? trail.length : null)}
+                            onPreview={() => (example ? toast({ tone: 'info', title: 'Exemplo', description: 'Este ficheiro é inventado, não há nada para abrir.' }) : setPreviewIndex(ordered.indexOf(file)))}
+                            onOpenMovement={movement => onOpenMovement(movement.id, movement.period)}
+                            actions={viewOnly || isLocked(file, byId) ? undefined : {
+                              onLink: () => setLinking(file), onMove: () => setMoving({ file }), onRename: () => setNaming({ mode: 'file', file }),
+                              onKind: () => setKindFor(file), onDelete: () => setDeleting({ file }),
+                            }}
+                          />
+                        ))}
+                      </ul>
+                    </Card>
+                  </section>
+                ))}
         </div>
-      )}
+      </div>
 
       {/* --------------------------------------------------------- dialogs */}
-      <AreaDialog open={choosingArea} year={year} areas={areas} missing={showMissing ? missingHere.length : 0} onClose={() => setChoosingArea(false)} onPick={pickFilesFor}
+      <AreaDialog open={choosingArea} year={year} areas={areas} current={current && !current.locked ? current : null} missing={showMissing ? missingHere.length : 0} onClose={() => setChoosingArea(false)} onPick={pickFilesFor}
         onCapture={onCapture && (() => { setChoosingArea(false); onCapture(); })} />
       <DocumentPreview
         docs={ordered.map(toPreview)}
@@ -432,22 +430,11 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
 
       <NameDialog
         state={naming}
-        parentName={naming?.mode === 'create' && naming.parentId ? byId.get(naming.parentId)?.name || null : null}
         onClose={() => setNaming(null)}
         onSave={async name => {
           if (!naming) return;
           let ok = false;
-          if (naming.mode === 'create') {
-            try {
-              const result = await api('/api/admin/contabilidade/pastas', json('POST', { name, parentId: naming.parentId })) as { id: string };
-              toast({ title: `Pasta ${name} criada` });
-              refresh();
-              go({ kind: 'folder', id: result.id });
-              ok = true;
-            } catch (error) {
-              toast({ tone: 'error', title: 'Não foi possível criar a pasta', description: errorText(error, 'Tente de novo.') });
-            }
-          } else if (naming.mode === 'rename') {
+          if (naming.mode === 'rename') {
             ok = await act(() => api(`/api/admin/contabilidade/pastas/${naming.folder.id}`, json('PATCH', { name })), 'Nome mudado', 'Não foi possível mudar o nome');
           } else {
             ok = await act(() => api(`/api/admin/contabilidade/ficheiros/${naming.file.id}`, json('PATCH', { fileName: name })), 'Nome mudado', 'Não foi possível mudar o nome');
@@ -493,53 +480,3 @@ export default function FilesBrowser({ missing, period, onOpenMovement, onCaptur
 
 const areaOrder = (folder: FolderRow) => (folder.area ? AREAS.findIndex(area => area.code === folder.area) : AREAS.length);
 const isLocked = (file: FileRow, byId: Map<string, FolderRow>) => !!file.folderId && !!byId.get(file.folderId)?.locked;
-
-function Heading({ children, count }: { children: ReactNode; count?: number }) {
-  return <h3 className="mb-2 flex items-center gap-2 px-1 text-[14.5px] font-semibold tracking-[-0.01em] text-zinc-900">{children}{count !== undefined && <span className="font-medium tabular-nums text-zinc-500">{count}</span>}</h3>;
-}
-
-function Need({ tone, title, text, onClick }: { tone: 'orange' | 'green'; title: string; text: string; onClick?: () => void }) {
-  const orange = tone === 'orange';
-  const body = (
-    <>
-      <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white', orange ? 'bg-orange-600' : 'bg-emerald-600')} aria-hidden>
-        {orange ? <CircleAlert className="h-5 w-5" /> : <Check className="h-5 w-5" strokeWidth={2.75} />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold tracking-[-0.01em]">{title}</span>
-        <span className="block text-[13.5px] opacity-85">{text}</span>
-      </span>
-      {onClick && <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />}
-    </>
-  );
-  const look = cx('flex min-h-16 w-full items-center gap-3.5 rounded-[20px] px-4 py-3 text-left', orange ? 'bg-orange-100/80 text-orange-950' : 'bg-emerald-100/70 text-emerald-950');
-  return onClick
-    ? <button type="button" onClick={onClick} className={cx(look, 'outline-none transition-[background-color,transform] hover:bg-orange-100 active:scale-[0.99] focus-visible:ring-[3px] focus-visible:ring-orange-500/40')}>{body}</button>
-    : <div className={look}>{body}</div>;
-}
-
-/** A list on the phone, a grid on the computer: same pieces, same order every year. */
-function FolderGrid({ folders, totals, onOpen }: { folders: FolderRow[]; totals: (id: string) => { files: number; link: number; archive: number }; onOpen: (id: string) => void }) {
-  return (
-    <ul className="grid max-sm:overflow-hidden max-sm:rounded-[22px] max-sm:border max-sm:border-zinc-900/[0.07] max-sm:bg-white/85 max-sm:shadow-sm sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-      {folders.map(folder => {
-        const Icon = folder.area ? AREA_ICONS[folder.area] : Folder;
-        const count = totals(folder.id);
-        return (
-          <li key={folder.id} className="border-b border-zinc-900/[0.06] last:border-0 sm:border-0">
-            <button type="button" onClick={() => onOpen(folder.id)}
-              className="flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left outline-none transition-colors hover:bg-zinc-900/[0.025] focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-zinc-900/15 sm:h-full sm:flex-col sm:items-start sm:gap-3 sm:rounded-[22px] sm:border sm:border-zinc-900/[0.07] sm:bg-white/80 sm:p-4 sm:shadow-sm sm:hover:bg-white">
-              <span className="lg-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-zinc-700"><Icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /></span>
-              <span className="min-w-0 flex-1 sm:w-full">
-                <span className="block text-[15px] font-medium leading-snug tracking-[-0.01em] text-zinc-900">{folder.name}</span>
-                <span className="block text-[13px] text-zinc-500">{filesLabel(count.files)}</span>
-              </span>
-              {count.link > 0 && <span className={cx(BADGE, 'shrink-0 bg-orange-500/10 text-orange-800')}>{count.link} por ligar</span>}
-              <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 sm:hidden" aria-hidden />
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}

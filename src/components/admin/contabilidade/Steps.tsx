@@ -23,14 +23,14 @@ export function Step({ n, title, state, summary, onEdit, editDisabled, children 
   children?: ReactNode;
 }) {
   return (
-    <li className={cx('relative rounded-2xl transition-colors duration-200', state === 'active' ? 'bg-white p-4 ring-1 ring-zinc-200 shadow-sm' : 'px-4 py-3')}>
+    <li className={cx('relative border-b border-zinc-200/70 last:border-0', state === 'active' ? 'py-5' : 'py-4')}>
       <div className="flex items-start gap-3">
         <span
           className={cx(
             'mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-            state === 'done' && 'bg-emerald-600 text-white',
+            state === 'done' && 'bg-zinc-900 text-white',
             state === 'active' && 'bg-zinc-900 text-white',
-            state === 'todo' && 'bg-zinc-900/[0.06] text-zinc-400',
+            state === 'todo' && 'bg-zinc-100 text-zinc-500',
           )}
           aria-hidden
         >
@@ -38,19 +38,19 @@ export function Step({ n, title, state, summary, onEdit, editDisabled, children 
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className={cx('text-sm font-semibold', state === 'todo' ? 'text-zinc-400' : 'text-zinc-900')}>{title}</p>
+            <p className={cx('text-[16px] font-semibold', state === 'todo' ? 'text-zinc-500' : 'text-zinc-900')}>{title}</p>
             {state === 'done' && onEdit && (
               <button
                 type="button"
                 onClick={onEdit}
                 disabled={editDisabled}
-                className="cursor-pointer rounded-full px-2 py-0.5 text-xs font-medium text-zinc-500 transition hover:bg-zinc-900/[0.05] hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer -my-2 h-10 rounded-[8px] px-2 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Alterar
               </button>
             )}
           </div>
-          {state === 'done' && summary && <div className="mt-0.5 text-[13px] text-zinc-600">{summary}</div>}
+          {state === 'done' && summary && <div className="mt-0.5 text-zinc-600">{summary}</div>}
           {state === 'active' && <div className="mt-3 space-y-3">{children}</div>}
         </div>
       </div>
@@ -59,16 +59,15 @@ export function Step({ n, title, state, summary, onEdit, editDisabled, children 
 }
 
 export function Steps({ children }: { children: ReactNode }) {
-  return <ol className="space-y-1.5">{children}</ol>;
+  return <ol className="border-t border-zinc-200/70">{children}</ol>;
 }
 
 /** A large, clickable choice: the whole card is the target, the state is visible. */
-export function ChoiceCard({ selected, disabled, onSelect, children, tone = 'neutral' }: {
+export function ChoiceCard({ selected, disabled, onSelect, children }: {
   selected?: boolean;
   disabled?: boolean;
   onSelect: () => void;
   children: ReactNode;
-  tone?: 'neutral' | 'attention';
 }) {
   return (
     <button
@@ -77,13 +76,13 @@ export function ChoiceCard({ selected, disabled, onSelect, children, tone = 'neu
       disabled={disabled}
       aria-pressed={selected}
       className={cx(
-        'flex w-full cursor-pointer items-start gap-3 rounded-xl p-3 text-left text-sm outline-none ring-1 transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.99]',
-        'focus-visible:ring-2 focus-visible:ring-zinc-900/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
-        selected ? 'bg-emerald-50/70 ring-emerald-500' : tone === 'attention' ? 'bg-orange-50/40 ring-orange-200 hover:ring-orange-300' : 'bg-white ring-zinc-200 hover:ring-zinc-400',
+        'flex w-full cursor-pointer items-start gap-3 rounded-[10px] bg-white p-3.5 text-left outline-none ring-1 transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.99]',
+        'focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
+        selected ? 'ring-2 ring-zinc-900' : 'ring-zinc-200 hover:ring-zinc-400',
       )}
     >
       <span
-        className={cx('mt-0.5 h-4 w-4 shrink-0 rounded-full ring-1', selected ? 'bg-emerald-600 ring-emerald-600 shadow-[inset_0_0_0_3px_white]' : 'bg-white ring-zinc-300')}
+        className={cx('mt-0.5 h-[18px] w-[18px] shrink-0 rounded-full border-2 transition-[border-width,border-color]', selected ? 'border-[5px] border-zinc-900' : 'border-zinc-300')}
         aria-hidden
       />
       <span className="min-w-0 flex-1">{children}</span>
@@ -91,18 +90,7 @@ export function ChoiceCard({ selected, disabled, onSelect, children, tone = 'neu
   );
 }
 
+/** A short remark beside a name. Words, not a coloured pill. */
 export function Pill({ tone = 'neutral', children }: { tone?: 'neutral' | 'good' | 'info' | 'attention'; children: ReactNode }) {
-  return (
-    <span
-      className={cx(
-        'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
-        tone === 'neutral' && 'bg-zinc-100 text-zinc-600',
-        tone === 'good' && 'bg-emerald-50 text-emerald-700',
-        tone === 'info' && 'bg-sky-50 text-sky-700',
-        tone === 'attention' && 'bg-orange-50 text-orange-700',
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={cx('text-[14px] font-medium', tone === 'attention' ? 'text-orange-700' : 'text-zinc-500')}>{children}</span>;
 }

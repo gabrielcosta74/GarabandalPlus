@@ -40,7 +40,6 @@ export const toPreview = (file: FileRow): PreviewDoc => {
   };
 };
 export const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
-export const files = (count: number) => (count ? `${count} ${count === 1 ? 'ficheiro' : 'ficheiros'}` : 'Ainda vazia');
 
 /** The folders below the one on screen; outside a folder, all but the year. */
 export function pathFrom(file: FileRow, depth: number | null): string {

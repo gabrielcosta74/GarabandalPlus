@@ -49,7 +49,10 @@ export async function adminFetch(input: string, init: RequestInit = {}) {
   });
   const body = await response.json().catch(() => null);
   if (response.status === 401 || response.status === 403) clearStoredPreview();
-  if (!response.ok) throw Object.assign(new Error(body?.error || 'Ocorreu um erro. Tente novamente.'), { body });
+  if (!response.ok) {
+    const reason = body?.error === 'Forbidden: Not an Admin' ? 'Esta conta só pode ver. Entra com a conta de administração.' : body?.error;
+    throw Object.assign(new Error(reason || 'Ocorreu um erro. Tenta novamente.'), { body });
+  }
   return body;
 }
 
@@ -180,7 +183,8 @@ export function useLedger() {
       return () => { cancelled = true; };
     }
 
-    setState(prev => ({ ...prev, loading: true, error: null }));
+    // Reading the same month again (after each action, every 5 minutes) keeps it on screen.
+    setState(prev => ({ ...prev, loading: !prev.movements.length || (!!period && period !== prev.period), error: null }));
     const query = new URLSearchParams();
     if (period) query.set('period', period);
     if (refresh) query.set('refresh', '1');

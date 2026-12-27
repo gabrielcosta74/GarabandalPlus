@@ -44,8 +44,8 @@ export function KindPicker({ value, onChange, disabled }: { value: DocumentKind;
           aria-checked={value === kind}
           disabled={disabled}
           onClick={() => onChange(kind)}
-          className={cx('rounded-full px-3 py-1 text-xs font-medium transition-colors duration-200',
-            value === kind ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200')}
+          className={cx('min-h-10 rounded-[10px] px-3.5 font-medium! outline-none ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50',
+            value === kind ? 'bg-white text-zinc-900 ring-2 ring-zinc-900' : 'bg-white text-zinc-600 ring-zinc-200 hover:ring-zinc-400')}
         >
           {DOCUMENT_KIND_LABELS[kind]}
         </button>
@@ -139,12 +139,12 @@ export default function ExpenseDocumentsField({
   return (
     <div className="space-y-2">
       {documents?.map(document => (
-        <div key={document.id} className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
-          <FileText className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+        <div key={document.id} className="flex items-center gap-2 border-b border-zinc-200/70 py-2.5 text-zinc-900">
+          <FileText className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block truncate" title={document.fileName || undefined}>{document.fileName || 'Documento'}</span>
             {(!!document.folderPath?.length || !!document.otherMovements) && (
-              <span className="block truncate text-[11.5px] text-emerald-700/80">
+              <span className="block truncate text-sm text-zinc-500">
                 {[document.folderPath?.length ? `Pasta: ${document.folderPath.join(' / ')}` : '',
                   document.otherMovements ? `também noutro${document.otherMovements > 1 ? 's' : ''} ${document.otherMovements} movimento${document.otherMovements > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
               </span>
@@ -155,18 +155,18 @@ export default function ExpenseDocumentsField({
             disabled={disabled || busy}
             onChange={event => void changeKind(document, event.target.value as DocumentKind)}
             aria-label="Tipo de documento"
-            className="shrink-0 rounded-lg bg-white/70 px-1.5 py-0.5 text-xs text-emerald-800 outline-none"
+            className="h-9 shrink-0 rounded-[8px] bg-zinc-50 px-2 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {DOCUMENT_KINDS.map(option => <option key={option} value={option}>{DOCUMENT_KIND_LABELS[option]}</option>)}
           </select>
-          <span className="hidden shrink-0 text-xs text-emerald-700 sm:inline">{sizeLabel(document.sizeBytes)}</span>
+          <span className="hidden shrink-0 text-sm text-zinc-500 sm:inline">{sizeLabel(document.sizeBytes)}</span>
           {document.url && (
-            <a href={document.url} target="_blank" rel="noreferrer" aria-label={`Abrir ${document.fileName || 'documento'}`} className="rounded-lg p-1 text-emerald-700 transition-colors duration-200 hover:bg-emerald-100">
+            <a href={document.url} target="_blank" rel="noreferrer" aria-label={`Abrir ${document.fileName || 'documento'}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-zinc-600 transition-colors duration-200 hover:bg-zinc-50 hover:text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-brand">
               <ExternalLink className="h-4 w-4" aria-hidden />
             </a>
           )}
           <button type="button" disabled={disabled || busy} onClick={() => void remove(document)} aria-label={document.folderPath?.length || document.otherMovements ? `Tirar ${document.fileName || 'documento'} deste movimento` : `Remover ${document.fileName || 'documento'}`}
-            title={document.folderPath?.length || document.otherMovements ? 'Tirar deste movimento (o ficheiro fica guardado)' : 'Remover'} className="rounded-lg p-1 text-emerald-700 transition-colors duration-200 hover:bg-emerald-100 disabled:opacity-50">
+            title={document.folderPath?.length || document.otherMovements ? 'Tirar deste movimento (o ficheiro fica guardado)' : 'Remover'} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-zinc-600 transition-colors duration-200 hover:bg-zinc-50 hover:text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50">
             <Trash2 className="h-4 w-4" aria-hidden />
           </button>
         </div>
@@ -179,7 +179,7 @@ export default function ExpenseDocumentsField({
           type="button"
           disabled={disabled || busy}
           onClick={() => camera.current?.click()}
-          className="flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-3 py-3 text-sm font-medium text-white transition-colors duration-200 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-12 items-center justify-center gap-2 rounded-[10px] bg-zinc-900 px-3 font-semibold! text-white transition-colors duration-200 hover:bg-zinc-800 outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Camera className="h-4 w-4" aria-hidden />}
           Tirar fotografia
@@ -196,8 +196,8 @@ export default function ExpenseDocumentsField({
             if (!disabled && !busy && event.dataTransfer.files.length) void upload(event.dataTransfer.files);
           }}
           className={cx(
-            'flex items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-3 text-sm font-medium text-zinc-800 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60',
-            dragging ? 'border-emerald-400 bg-emerald-50' : 'border-zinc-300 hover:border-zinc-400 hover:bg-zinc-50',
+            'flex h-12 items-center justify-center gap-2 rounded-[10px] border border-dashed px-3 font-semibold! outline-none focus-visible:ring-2 focus-visible:ring-brand text-zinc-800 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60',
+            dragging ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-300 hover:border-zinc-400 hover:bg-zinc-50',
           )}
         >
           <UploadCloud className="h-4 w-4 text-zinc-500" aria-hidden />
@@ -209,13 +209,13 @@ export default function ExpenseDocumentsField({
           type="button"
           disabled={disabled || busy}
           onClick={() => setChoosing(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900/[0.05] px-3 py-2.5 text-sm font-medium text-zinc-800 transition-colors duration-200 hover:bg-zinc-900/[0.09] disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-zinc-50 px-3 font-semibold! outline-none focus-visible:ring-2 focus-visible:ring-brand text-zinc-800 transition-colors duration-200 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <FolderOpen className="h-4 w-4 text-zinc-500" aria-hidden />
           Escolher um ficheiro que já está nas pastas
         </button>
       )}
-      <p className="text-xs text-zinc-500">PDF ou fotografia, até 9 MB. Pode arrastar ficheiros para o botão.</p>
+      <p className="text-xs text-zinc-500">PDF ou fotografia, até 9 MB. Também podes arrastar ficheiros para o botão.</p>
       <ExistingFilePicker
         open={choosing}
         movementId={movementId}
@@ -230,7 +230,7 @@ export default function ExpenseDocumentsField({
       <input ref={picker} type="file" multiple accept="application/pdf,image/*" className="hidden" onChange={event => { if (event.target.files?.length) void upload(event.target.files); }} />
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={event => { if (event.target.files?.length) void upload(event.target.files); }} />
 
-      {error && <p className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700">{error}</p>}
+      {error && <p className="font-medium text-rose-700">{error}</p>}
     </div>
   );
 }

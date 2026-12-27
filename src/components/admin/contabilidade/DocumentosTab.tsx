@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Camera, Download, FileText, Image as ImageIcon, LoaderCircle, Mail, Search, X } from 'lucide-react';
+import { ArrowUpRight, FileText, Image as ImageIcon, LoaderCircle } from 'lucide-react';
 
 import { formatDay, formatEur, formatPeriod } from '../../../lib/ledger/format';
 import DocumentPreview, { type PreviewDoc } from './DocumentPreview';
@@ -9,10 +9,12 @@ import { demoFilesApi } from './demo-files';
 import FilesBrowser from './FilesBrowser';
 import MailInvoicesCard from './MailInvoicesCard';
 import MovementRow from './MovementRow';
+import NavItem from './files/NavItem';
+import SelectField from '../SelectField';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch, downloadAdminFile } from './useLedger';
-import { BADGE, Button, Card, Count, EmptyState, Hint, IconButton, cx } from './ui';
+import { ActionButton, Button, Card, EmptyState, IconButton } from './ui';
 
 type Doc = PreviewDoc & {
   kind: string;
@@ -40,6 +42,10 @@ export default function DocumentosTab({
   period,
   periods,
   missing,
+  query,
+  onQuery,
+  adding = false,
+  onAdded,
   onPeriod,
   onOpenMovement,
   onCapture,
@@ -50,6 +56,11 @@ export default function DocumentosTab({
   period: string | null;
   periods: string[];
   missing: LedgerMovement[];
+  query: string;
+  onQuery: (query: string) => void;
+  /** "Juntar documentos" was pressed: the folders ask where. */
+  adding?: boolean;
+  onAdded?: () => void;
   onPeriod: (period: string) => void;
   onOpenMovement: (movementId: string, period: string) => void;
   onCapture?: () => void;
@@ -63,9 +74,7 @@ export default function DocumentosTab({
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(period);
   const [kind, setKind] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [zipping, setZipping] = useState(false);
   const [reload, setReload] = useState(0);
   const [mode, setMode] = useState<'pastas' | 'meses'>(viewOnly && !example ? 'meses' : 'pastas');
   useEffect(() => {
@@ -76,6 +85,8 @@ export default function DocumentosTab({
     } catch { /* storage blocked */ }
   }, [example]);
   const toast = useToast();
+  // Files are added in the folders.
+  useEffect(() => { if (adding) setMode('pastas'); }, [adding]);
 
   useEffect(() => { setDocuments(null); }, [year]);
   useEffect(() => {
@@ -142,14 +153,12 @@ export default function DocumentosTab({
   };
 
   const downloadMonth = async () => {
-    if (!month) return;
-    setZipping(true);
     try {
       await downloadAdminFile(`/api/admin/contabilidade/documentos/zip?period=${month}`, `documentos-${month}.zip`);
+      return true;
     } catch (zipError) {
       toast({ tone: 'error', title: 'Não foi possível descarregar', description: zipError instanceof Error ? zipError.message : undefined });
-    } finally {
-      setZipping(false);
+      return false;
     }
   };
 
@@ -157,172 +166,107 @@ export default function DocumentosTab({
     setMode(next);
     try { window.localStorage.setItem(MODE_KEY, next); } catch { /* private window: keep it for this visit only */ }
   };
-  const switcher = example ? null : (
-    <div className="flex flex-wrap items-center gap-3 px-1">
-      <div className="lg-pill inline-flex rounded-full p-1" role="tablist" aria-label="Como ver os documentos">
-        {([['pastas', 'Pastas'], ['meses', 'Por mês']] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={mode === key}
-            onClick={() => chooseMode(key)}
-            className={cx('h-10 rounded-full px-4 text-[14px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 md:h-8 md:text-[13px]',
-              mode === key ? 'lg-thumb text-zinc-950' : 'text-zinc-500 hover:text-zinc-900')}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {mode === 'meses' && <p className="text-[13px] text-zinc-500">Como no ZIP para a contabilidade.</p>}
-    </div>
-  );
   if (mode === 'pastas') {
     return (
-      <div className="space-y-5">
-        {switcher}
-        <FilesBrowser
-          missing={missing} period={period} onOpenMovement={onOpenMovement} onCapture={onCapture} viewOnly={viewOnly}
-          api={example ? demoFilesApi : adminFetch} example={example}
-        />
-      </div>
+      <FilesBrowser
+        missing={missing} period={period} query={query} onQuery={onQuery} adding={adding} onAdded={onAdded}
+        onByMonth={example ? undefined : () => chooseMode('meses')}
+        onOpenMovement={onOpenMovement} onCapture={onCapture} viewOnly={viewOnly}
+        api={example ? demoFilesApi : adminFetch} example={example}
+      />
     );
   }
-  const archiveEntry = switcher;
-
-  if (error) return <div className="space-y-5">{archiveEntry}<Card><EmptyState title="Não foi possível ler os documentos">{error}</EmptyState></Card></div>;
-  if (!documents) return <div className="space-y-5">{archiveEntry}<Card className="flex items-center gap-2 p-6 text-[13px] text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os documentos…</Card></div>;
 
   const missingHere = month && month === period ? missing : [];
   const filtering = !!kind || !!query.trim();
+  const toFolders = (
+    <button type="button" onClick={() => chooseMode('pastas')} className="flex h-11 items-center rounded-[10px] px-3 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">Ver por pastas</button>
+  );
 
   return (
-    <div className="space-y-5">
-      {archiveEntry}
-      <div className="grid gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-      <nav className="h-fit lg:sticky lg:top-24" aria-label="Meses">
-        <p className="px-3 pb-2 text-[12.5px] font-semibold text-zinc-500">{year}</p>
-        <div className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
-          <MonthButton label="Todo o ano" count={documents.length} active={month === null} onClick={() => pickMonth(null)} />
-          {months.map(([item, count]) => (
-            <MonthButton
-              key={item}
-              label={formatPeriod(item)}
-              count={count}
-              active={month === item}
-              attention={item === period && missing.length > 0}
-              onClick={() => pickMonth(item)}
-            />
-          ))}
-        </div>
+    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+      <nav className="hidden h-fit lg:block" aria-label="Meses">
+        <NavItem count={documents?.length} active={month === null} onClick={() => pickMonth(null)}>Todo o {year}</NavItem>
+        {months.map(([item, count]) => <NavItem key={item} count={count} active={month === item} onClick={() => pickMonth(item)}>{formatPeriod(item)}</NavItem>)}
+        <div className="mt-2 border-t border-zinc-200/70 pt-2">{toFolders}</div>
       </nav>
+      <div className="flex items-center gap-2 lg:hidden">
+        <div className="min-w-0 flex-1">
+          <SelectField aria-label="Mês dos documentos" value={month || ''} onChange={event => pickMonth(event.target.value || null)} block className="font-semibold!">
+            <option value="">Todo o {year}</option>
+            {months.map(([item, count]) => <option key={item} value={item}>{formatPeriod(item)} ({count})</option>)}
+          </SelectField>
+        </div>
+        {toFolders}
+      </div>
 
-      <div className="flex min-w-0 flex-col gap-6">
-        {missingHere.length > 0 && (
-          <section>
-            <header className="mb-2.5 flex min-h-8 flex-wrap items-center justify-between gap-3 px-1">
-              <h2 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em] text-zinc-900">
-                Falta documento
-                <Count value={missingHere.length} tone="attention" />
-              </h2>
-              {onCapture && (
-                <Button size="sm" onClick={onCapture}>
-                  <Camera className="h-3.5 w-3.5" aria-hidden /> Fotografar faturas
-                </Button>
-              )}
-            </header>
-            <Card className="overflow-hidden">
-              {missingHere.map(movement => (
-                <div key={movement.id} className="group/item">
-                  <MovementRow
-                    movement={movement}
-                    onOpen={target => onOpenMovement(target.id, target.period)}
-                    action={viewOnly ? undefined : (
-                      <Button size="sm" onClick={event => { event.stopPropagation(); onOpenMovement(movement.id, movement.period); }}>
-                        Anexar
-                      </Button>
-                    )}
-                  />
-                </div>
-              ))}
-            </Card>
-          </section>
-        )}
-
-        {!viewOnly && <MailInvoicesCard refreshKey={documents} />}
-
-        <section>
-          <header className="mb-2.5 flex flex-col gap-2.5 px-1 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em] text-zinc-900">
-              {month ? formatPeriod(month) : `Todo o ${year}`}
-              <Count value={shown.length} />
-              <Hint>Clique num documento para o ver aqui. As pastas são as mesmas do ZIP que vai para o contabilista.</Hint>
-            </h2>
-            <div className="flex items-center gap-2">
-              <label className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
-                <span className="sr-only">Procurar documentos</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-                <input
-                  value={query}
-                  onChange={event => setQuery(event.target.value)}
-                  placeholder="Procurar"
-                  className="lg-pill h-8 w-full rounded-full pl-9 pr-8 text-[13px] text-zinc-900 outline-none placeholder:text-zinc-400 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15"
-                />
-                {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Limpar pesquisa" className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-700">
-                    <X className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                )}
-              </label>
-              {month && (
-                <Button size="sm" disabled={zipping || !inMonth.length} onClick={() => void downloadMonth()} title="Todos os documentos do mês, em pastas por categoria">
-                  {zipping ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
-                  ZIP
-                </Button>
-              )}
-            </div>
-          </header>
-
-          {kinds.length > 1 && (
-            <div className="mb-3 flex flex-wrap gap-1.5 px-1" role="tablist" aria-label="Tipo de documento">
-              <KindChip label="Todos" count={inMonth.length} active={kind === null} onClick={() => setKind(null)} />
-              {kinds.map(item => (
-                <KindChip key={item.key} label={KIND_PLURAL[item.key] || item.key} count={item.count} active={kind === item.key} onClick={() => setKind(item.key)} />
-              ))}
-            </div>
-          )}
-
-          {shown.length === 0 ? (
-            <Card>
-              <EmptyState title={filtering ? 'Nada encontrado' : 'Sem documentos aqui'}>
-                {filtering ? 'Experimente outra palavra ou outro tipo.' : 'Os ficheiros anexados às despesas aparecem aqui.'}
-              </EmptyState>
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {groups.map(([category, list]) => (
-                <div key={category}>
-                  <p className="mb-1.5 flex items-center gap-2 px-1 text-[12.5px] font-medium text-zinc-500">
-                    {category} <span className="tabular-nums text-zinc-400">{list.length}</span>
-                  </p>
-                  <Card className="overflow-hidden">
-                    <ul>
-                      {list.map(doc => (
-                        <DocumentRow
-                          key={doc.id}
-                          doc={doc}
-                          showMonth={!month}
-                          onPreview={() => setPreviewIndex(ordered.indexOf(doc))}
-                          onOpenMovement={() => onOpenMovement(doc.movement.id, doc.movement.period)}
-                        />
-                      ))}
-                    </ul>
+      <div className="flex min-w-0 flex-col gap-10">
+        {error ? <EmptyState title="Não foi possível ler os documentos">{error}</EmptyState>
+          : !documents ? <p className="flex items-center gap-2 py-6 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os documentos</p> : (
+            <>
+              {missingHere.length > 0 && (
+                <section>
+                  <header className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">Falta documento <span className="font-medium text-zinc-500">{missingHere.length}</span></h2>
+                    {onCapture && <Button onClick={onCapture}>Fotografar faturas</Button>}
+                  </header>
+                  <Card>
+                    {missingHere.map(movement => (
+                      <MovementRow
+                        key={movement.id}
+                        movement={movement}
+                        onOpen={target => onOpenMovement(target.id, target.period)}
+                      />
+                    ))}
                   </Card>
-                </div>
-              ))}
-            </div>
+                </section>
+              )}
+
+              {!viewOnly && <MailInvoicesCard refreshKey={documents} />}
+
+              <section>
+                <header className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">{month ? formatPeriod(month) : `Todo o ${year}`} <span className="font-medium text-zinc-500">{shown.length}</span></h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {kinds.length > 1 && (
+                      <SelectField aria-label="Tipo de documento" value={kind || ''} onChange={event => setKind(event.target.value || null)}>
+                        <option value="">Todos os tipos ({inMonth.length})</option>
+                        {kinds.map(item => <option key={item.key} value={item.key}>{KIND_PLURAL[item.key] || item.key} ({item.count})</option>)}
+                      </SelectField>
+                    )}
+                    {month && <ActionButton variant="secondary" disabled={!inMonth.length} action={downloadMonth} label="Descarregar ZIP" saving="A preparar" done="Descarregado" title="Todos os documentos do mês, em pastas por categoria" />}
+                  </div>
+                </header>
+
+                {shown.length === 0 ? (
+                  <EmptyState title={filtering ? 'Nada corresponde ao que procuras' : 'Sem documentos aqui'}>
+                    {filtering ? 'Experimenta outra palavra ou outro tipo.' : 'Os ficheiros que juntares às despesas aparecem aqui.'}
+                  </EmptyState>
+                ) : (
+                  <div className="flex flex-col gap-8">
+                    {groups.map(([category, list]) => (
+                      <div key={category}>
+                        <h3 className="mb-2 font-semibold text-zinc-900">{category} <span className="font-medium text-zinc-500">{list.length}</span></h3>
+                        <Card>
+                          <ul>
+                            {list.map(doc => (
+                              <DocumentRow
+                                key={doc.id}
+                                doc={doc}
+                                showMonth={!month}
+                                onPreview={() => setPreviewIndex(ordered.indexOf(doc))}
+                                onOpenMovement={() => onOpenMovement(doc.movement.id, doc.movement.period)}
+                              />
+                            ))}
+                          </ul>
+                        </Card>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
           )}
-        </section>
       </div>
 
       <DocumentPreview
@@ -332,75 +276,23 @@ export default function DocumentosTab({
         onClose={() => setPreviewIndex(null)}
         onOpenMovement={doc => { setPreviewIndex(null); if (doc.movement) onOpenMovement(doc.movement.id, doc.movement.period); }}
       />
-      </div>
     </div>
   );
 }
 
-function MonthButton({ label, count, active, attention = false, onClick }: { label: string; count: number; active: boolean; attention?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? 'true' : undefined}
-      className={cx(
-        'flex shrink-0 items-center gap-2.5 rounded-full px-3 py-1.5 text-left text-[13.5px] outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15 lg:w-full',
-        active ? 'lg-thumb font-medium text-zinc-950' : 'text-zinc-600 hover:bg-zinc-900/[0.05]',
-      )}
-    >
-      <span className="flex-1 truncate">{label}</span>
-      {attention && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" title="Há despesas sem documento" aria-label="Há despesas sem documento" />}
-      <span className={cx('text-[12px] tabular-nums', active ? 'text-zinc-600' : 'text-zinc-400')}>{count}</span>
-    </button>
-  );
-}
-
-function KindChip({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cx(
-        'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-95 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15',
-        active ? 'lg-thumb text-zinc-950' : 'lg-pill text-zinc-500 hover:text-zinc-900',
-      )}
-    >
-      {label}
-      <span className={cx('tabular-nums', active ? 'text-zinc-600' : 'text-zinc-400')}>{count}</span>
-    </button>
-  );
-}
-
 function DocumentRow({ doc, showMonth, onPreview, onOpenMovement }: { doc: Doc; showMonth: boolean; onPreview: () => void; onOpenMovement: () => void }) {
-  const image = (doc.mimeType || '').startsWith('image/');
-  const Icon = image ? ImageIcon : FileText;
+  const Icon = (doc.mimeType || '').startsWith('image/') ? ImageIcon : FileText;
   return (
-    <li className="group/doc relative flex items-center gap-3.5 px-4 py-3 transition-colors duration-150 before:pointer-events-none before:absolute before:left-[66px] before:right-0 before:top-0 before:h-px before:bg-zinc-900/[0.06] first:before:hidden hover:bg-zinc-900/[0.025]">
-      <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3.5 text-left outline-none focus-visible:[&>span:last-child>span:first-child]:underline" aria-label={`Ver ${doc.fileName || 'documento'} de ${doc.movement.who}`}>
-        <span className="lg-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-600" aria-hidden>
-          <Icon className="h-[15px] w-[15px]" strokeWidth={1.75} />
-        </span>
+    <li className="flex items-center gap-3 border-b border-zinc-200/70 py-3 transition-colors last:border-0 hover:bg-zinc-50/70">
+      <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand" aria-label={`Ver ${doc.fileName || 'documento'} de ${doc.movement.who}`}>
+        <Icon className="h-5 w-5 shrink-0 text-zinc-500" strokeWidth={1.7} aria-hidden />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-medium tracking-[-0.01em] text-zinc-900">{doc.movement.who}</span>
-          <span className="block truncate text-[12.5px] text-zinc-400">
-            <span className="text-zinc-500">{formatDay(doc.movement.date, showMonth)}</span> · {doc.fileName || 'Documento'}
-          </span>
+          <span className="block truncate font-semibold text-zinc-900">{doc.movement.who}</span>
+          <span className="block truncate text-sm text-zinc-500">{[formatDay(doc.movement.date, showMonth), doc.kindLabel, doc.fileName || 'Documento', doc.source === 'email' ? 'veio por email' : ''].filter(Boolean).join(', ')}</span>
         </span>
+        <span className="shrink-0 font-semibold text-zinc-900">{formatEur(doc.movement.amount)}</span>
       </button>
-      <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
-        {doc.source === 'email' && (
-          <span className={cx(BADGE, 'bg-zinc-900/[0.05] px-2 text-zinc-500')} title="Chegou sozinho pela caixa geral@">
-            <Mail className="h-3 w-3" aria-hidden /> Email
-          </span>
-        )}
-        <span className={cx(BADGE, 'bg-zinc-900/[0.05] text-zinc-600')}>{doc.kindLabel}</span>
-      </span>
-      <span className="w-[5.5rem] shrink-0 text-right text-[14px] font-semibold tabular-nums text-zinc-900">{formatEur(doc.movement.amount)}</span>
-      <IconButton label="Ver movimento" className="h-8 w-8 opacity-70 group-hover/doc:opacity-100" onClick={onOpenMovement}>
-        <ArrowUpRight className="h-4 w-4" aria-hidden />
-      </IconButton>
+      <IconButton label="Ver movimento" onClick={onOpenMovement}><ArrowUpRight className="h-[18px] w-[18px]" aria-hidden /></IconButton>
     </li>
   );
 }

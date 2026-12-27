@@ -1,103 +1,136 @@
 /*
- * Contabilidade — light "liquid glass" materials.
+ * Contabilidade: a mesma aparência das Transações (branco, tinta, cinzento, um azul).
  *
- * Components use the normal Tailwind palette (zinc for ink, emerald for money
- * in, orange for "needs you"); these classes only provide the materials.
+ * As peças usam a paleta normal do Tailwind; aqui essa paleta passa a ser a do
+ * site, só dentro da contabilidade. `.lg-float` está também na lista porque as
+ * janelas são desenhadas fora da página, diretamente no `body`.
  */
-
-/* A sheet of glass: content containers. */
-.lg-glass {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.7));
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgb(9 9 11 / 0.06);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 1px 2px rgb(9 9 11 / 0.04),
-    0 16px 40px -24px rgb(9 9 11 / 0.18);
-}
-
-/* Floating controls (toolbar capsules). */
-.lg-pill {
-  background: rgb(255 255 255 / 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgb(9 9 11 / 0.07);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.95),
-    0 1px 2px rgb(9 9 11 / 0.05),
-    0 6px 18px -12px rgb(9 9 11 / 0.2);
-}
-
-/* The "liquid" selection that slides between segments. */
-.lg-thumb {
-  background: linear-gradient(180deg, #ffffff, #f7f7f8);
-  border: 1px solid rgb(9 9 11 / 0.08);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 1px 3px rgb(9 9 11 / 0.12),
-    0 4px 12px -6px rgb(9 9 11 / 0.18);
-}
-
-/* Popovers, menus, drawer: thick frosted glass. */
+.ledger,
 .lg-float {
-  background: rgb(255 255 255 / 0.86);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
-  border: 1px solid rgb(9 9 11 / 0.07);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 32px 64px -20px rgb(9 9 11 / 0.28),
-    0 2px 6px rgb(9 9 11 / 0.05);
+  --color-zinc-50: #f4f6fa;
+  --color-zinc-100: #edf0f6;
+  --color-zinc-200: #e2e7f0;
+  --color-zinc-300: #c4ccda;
+  --color-zinc-400: #687182;
+  --color-zinc-500: #5b6475;
+  --color-zinc-600: #465066;
+  --color-zinc-700: #33405a;
+  --color-zinc-800: #1b2a4a;
+  --color-zinc-900: #0f1b33;
+  --color-zinc-950: #0f1b33;
+
+  /* Feito: tinta, não verde. */
+  --color-emerald-50: #f4f6fa;
+  --color-emerald-100: #edf0f6;
+  --color-emerald-300: #8fa0bd;
+  --color-emerald-500: #0f1b33;
+  --color-emerald-600: #0f1b33;
+  --color-emerald-700: #0f1b33;
+  --color-emerald-800: #0f1b33;
+  --color-emerald-900: #0f1b33;
+  --color-emerald-950: #0f1b33;
+
+  /* À espera de alguém: o mesmo tom das Transações, só na letra. */
+  --color-orange-50: #f4f6fa;
+  --color-orange-100: #edf0f6;
+  --color-orange-200: #e2e7f0;
+  --color-orange-300: #c4ccda;
+  --color-orange-400: #92400e;
+  --color-orange-500: #92400e;
+  --color-orange-600: #92400e;
+  --color-orange-700: #92400e;
+  --color-orange-800: #92400e;
+  --color-orange-900: #92400e;
+  --color-orange-950: #92400e;
+
+  /* Algo correu mal. */
+  --color-rose-50: #fdf2f2;
+  --color-rose-500: #b91c1c;
+  --color-rose-600: #b91c1c;
+  --color-rose-700: #b91c1c;
+
+  /* Informação: o azul do site. */
+  --color-sky-50: #eef3ff;
+  --color-sky-500: #3563e9;
+  --color-sky-600: #2b51c7;
+  --color-sky-700: #2b51c7;
+  --color-sky-800: #1b2a4a;
+  --color-sky-900: #0f1b33;
+  --color-blue-50: #eef3ff;
+  --color-blue-700: #2b51c7;
+  --color-blue-800: #1b2a4a;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+
+  color: #0f1b33;
+  font-family: var(--font-admin-sans), 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Phone: the four sections, fixed at the bottom, clear of the home indicator. */
+.ledger :is(button, [role='button'], select, summary, label:has(button, input[type='checkbox'])):not(:disabled),
+.lg-float :is(button, [role='button'], select, summary, label:has(button, input[type='checkbox'])):not(:disabled) {
+  cursor: pointer;
+}
+
+/* Caixas de texto e botões pequenos: cinzento liso. */
+.lg-pill {
+  border: 0;
+  border-radius: 10px;
+  background: #f4f6fa;
+}
+
+/* A opção escolhida dentro de um grupo. */
+.lg-thumb {
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(15 27 51 / 0.14);
+}
+
+/* Janelas, painéis e menus. */
+.lg-float {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgb(15 27 51 / 0.06), 0 20px 48px -16px rgb(15 27 51 / 0.28);
+}
+
+/* O quadradinho do ícone, igual ao dos logótipos de pagamento. */
+.lg-icon {
+  border: 1px solid #e2e7f0;
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+/* Telemóvel da contabilista: as secções ficam em baixo. */
 .lg-tabbar {
   padding-bottom: env(safe-area-inset-bottom);
-  background: rgb(255 255 255 / 0.92);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
-  border-top: 1px solid rgb(9 9 11 / 0.08);
+  border-top: 1px solid #e2e7f0;
+  background: #ffffff;
 }
 
-/* Phone: the main action of a tab, just above the sections. */
-.lg-dock-action {
-  bottom: calc(60px + env(safe-area-inset-bottom) + 12px);
-}
-
-/* Phone: the end of the page stays clear of both. */
 @media (max-width: 767px) {
   .lg-above-tabs {
-    padding-bottom: calc(144px + env(safe-area-inset-bottom));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
 
-/* Icon medallion: one neutral material for every category. */
-.lg-icon {
-  background: linear-gradient(180deg, #ffffff, #f0f0f2);
-  border: 1px solid rgb(9 9 11 / 0.07);
-  box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 1px 2px rgb(9 9 11 / 0.06);
+/* O visto desenha-se quando a ação fica guardada. */
+.lg-tick path {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: lg-draw 0.26s 0.04s ease-out forwards;
 }
 
-/* Soft light behind the glass, so the material has something to refract. */
-.lg-ambient {
-  background:
-    radial-gradient(55% 45% at 12% 0%, rgb(120 135 255 / 0.10), transparent 70%),
-    radial-gradient(45% 40% at 88% 4%, rgb(70 210 160 / 0.08), transparent 70%);
+@keyframes lg-draw {
+  to { stroke-dashoffset: 0; }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .lg-glass, .lg-pill, .lg-float, .lg-tabbar {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: #ffffff;
-  }
-}
-
-@media (prefers-contrast: more) {
-  .lg-glass, .lg-pill, .lg-float, .lg-icon, .lg-thumb {
-    border-color: rgb(9 9 11 / 0.3);
+@media (prefers-reduced-motion: reduce) {
+  .lg-tick path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

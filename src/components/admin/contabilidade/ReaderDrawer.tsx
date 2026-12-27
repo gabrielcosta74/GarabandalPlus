@@ -8,6 +8,7 @@ import { KIND_LABELS, categoryLabel } from '../../../lib/ledger/categories';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
+import { SLIDE, VEIL } from './SidePanel';
 import { Amount, IconButton, IconTile, StatePill, effectiveCategory, movementTitle } from './ui';
 
 type Doc = { id: string; fileName: string | null; url: string | null };
@@ -48,9 +49,9 @@ export default function ReaderDrawer({ movement, live, onClose }: { movement: Le
 
   return (
     <Dialog open={!!movement} onClose={onClose} className="relative z-50">
-      <DialogBackdrop transition className="fixed inset-0 bg-zinc-950/25 transition-opacity duration-300 ease-out data-[closed]:opacity-0" />
-      <div className="fixed inset-0 flex justify-end p-0 sm:p-3">
-        <DialogPanel transition className="lg-float flex h-full w-full max-w-[460px] flex-col overflow-hidden transition duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-[closed]:translate-x-[105%] motion-reduce:data-[closed]:translate-x-0 motion-reduce:data-[closed]:opacity-0 sm:rounded-[24px]">
+      <DialogBackdrop transition className={VEIL} />
+      <div className="fixed inset-0 flex justify-end">
+        <DialogPanel transition className={`lg-float flex h-full w-full max-w-[560px] flex-col overflow-hidden ${SLIDE}`}>
           {view && (
             <>
               <div className="flex items-center justify-between px-6 pt-5">
@@ -65,7 +66,7 @@ export default function ReaderDrawer({ movement, live, onClose }: { movement: Le
 
                 <dl className="mt-6 divide-y divide-zinc-900/[0.07] border-y border-zinc-900/[0.07]">
                   <Line label="Categoria">{code ? `${categoryLabel(code)}${view.categoryCode ? '' : ' (por confirmar)'}` : 'Sem categoria'}</Line>
-                  <Line label="Descrição do banco"><span className="break-all font-mono text-[13px]">{view.description}</span></Line>
+                  <Line label="Descrição do banco"><span className="break-all font-mono text-sm">{view.description}</span></Line>
                   {view.valueDate && <Line label="Data valor">{formatDay(view.valueDate, true)}</Line>}
                   {view.invoiceRefs.length > 0 && <Line label="Fatura-recibo">{view.invoiceRefs.join(', ')}</Line>}
                   {view.agreementLabel && <Line label="Proforma">{view.agreementLabel}</Line>}
@@ -77,14 +78,14 @@ export default function ReaderDrawer({ movement, live, onClose }: { movement: Le
                 {parts.length > 0 && (
                   <section className="mt-6">
                     <h3 className="mb-2 text-sm font-semibold text-zinc-900">Pagamentos incluídos</h3>
-                    <ul className="divide-y divide-zinc-900/[0.07] rounded-2xl bg-zinc-900/[0.035] px-4 text-sm">
+                    <ul className="divide-y divide-zinc-200/70 border-y border-zinc-200/70 text-sm">
                       {parts.map(part => (
                         <li key={part.id} className="flex items-center justify-between gap-3 py-3">
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-zinc-900">{part.name || part.detail}</span>
                             <span className="block text-xs text-zinc-500">{part.detail} · {part.invoiceRef || <span className="text-orange-600">Sem fatura</span>}</span>
                           </span>
-                          <span className="shrink-0 font-semibold tabular-nums text-zinc-900">{formatEur(part.amount)}</span>
+                          <span className="shrink-0 font-semibold text-zinc-900">{formatEur(part.amount)}</span>
                         </li>
                       ))}
                     </ul>
@@ -94,11 +95,11 @@ export default function ReaderDrawer({ movement, live, onClose }: { movement: Le
                 {view.documentCount > 0 && (
                   <section className="mt-6">
                     <h3 className="mb-2 text-sm font-semibold text-zinc-900">Documentos</h3>
-                    {!live ? <p className="text-[13px] text-zinc-500">{view.documentCount} no exemplo</p>
-                      : error ? <p className="text-[13px] text-rose-700">{error}</p>
-                        : !documents ? <p className="flex items-center gap-2 text-[13px] text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler…</p>
+                    {!live ? <p className="text-sm text-zinc-500">{view.documentCount} no exemplo</p>
+                      : error ? <p className="text-sm text-rose-700">{error}</p>
+                        : !documents ? <p className="flex items-center gap-2 text-sm text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler…</p>
                           : (
-                            <ul className="divide-y divide-zinc-900/[0.07] rounded-2xl bg-zinc-900/[0.035] px-4 text-sm">
+                            <ul className="divide-y divide-zinc-200/70 border-y border-zinc-200/70 text-sm">
                               {documents.map(document => (
                                 <li key={document.id} className="flex items-center gap-3 py-3">
                                   <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />

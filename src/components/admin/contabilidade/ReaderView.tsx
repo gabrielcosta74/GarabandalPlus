@@ -1,22 +1,23 @@
 "use client";
 
-import { MotionConfig } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Eye, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
-import { formatEur, sumAmounts } from '../../../lib/ledger/format';
+import { formatEur, formatPeriod, sumAmounts } from '../../../lib/ledger/format';
+import SelectField from '../SelectField';
+import { FIELD } from '../transaction-style';
 import DocumentosTab from './DocumentosTab';
 import FechoTab from './FechoTab';
-import { BottomTabs, MonthSwitcher, OpenMonths, Segmented } from './MonthControls';
+import LedgerRoot from './LedgerRoot';
+import MonthSummary from './MonthSummary';
 import MovementRow from './MovementRow';
 import MovimentosTab from './MovimentosTab';
-import Overview from './Overview';
 import ReaderDrawer from './ReaderDrawer';
-import { ToastProvider } from './Toasts';
+import Tabs from './Tabs';
 import { pendingOf, type Pending } from './pending';
 import type { LedgerMovement } from './types';
 import { useLedger } from './useLedger';
-import { Card, EmptyState, ErrorState, Hint, IconButton, LoadingRows, needsInvoiceFile } from './ui';
+import { Card, EmptyState, ErrorState, IconButton, LoadingRows, needsInvoiceFile } from './ui';
 
 type Tab = 'em-falta' | 'movimentos' | 'documentos' | 'fecho';
 
@@ -35,18 +36,13 @@ const GROUPS: { key: Pending; title: string; hint: string }[] = [
 
 /** The Contabilidade for the accountant: the same data as the admin, nothing to press that changes it. */
 export default function ReaderView({ email, onLogout }: { email: string; onLogout: () => void }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <Reader email={email} onLogout={onLogout} />
-      </ToastProvider>
-    </MotionConfig>
-  );
+  return <LedgerRoot><Reader email={email} onLogout={onLogout} /></LedgerRoot>;
 }
 
 function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
   const ledger = useLedger();
   const [tab, setTab] = useState<Tab>('em-falta');
+  const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,6 +51,7 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
   }, []);
   const changeTab = useCallback((next: Tab) => {
     setTab(next);
+    setQuery('');
     const url = new URL(window.location.href);
     url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url.toString());
@@ -66,35 +63,38 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
   const live = ledger.mode === 'live';
 
   return (
-    <div className="lg-above-tabs relative isolate mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-5 sm:px-8">
-      <div className="lg-ambient pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px]" aria-hidden />
-      <header className="flex items-center justify-between gap-3">
+    <div className="mx-auto max-w-[1240px] px-5 pb-16 pt-6 sm:px-10 sm:pt-8">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-zinc-900">Contabilidade</h1>
-          <p className="truncate text-[13px] text-zinc-500">Apostolado de Garabandal · {email}</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em]">Contabilidade{ledger.mode === 'demo' && <span className="ml-3 text-[15px] font-medium tracking-normal text-zinc-500">Exemplo</span>}</h1>
+          <p className="truncate text-zinc-500">Apostolado de Garabandal, só leitura. {email}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="lg-pill flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-zinc-500"><Eye className="h-3.5 w-3.5" aria-hidden /> Só leitura</span>
-          <IconButton label="Sair" onClick={onLogout}><LogOut className="h-4 w-4" aria-hidden /></IconButton>
+          <SelectField aria-label="Mês" value={ledger.period || ''} onChange={event => ledger.setPeriod(event.target.value)} className="font-semibold!">
+            {ledger.periods.map(period => <option key={period} value={period}>{formatPeriod(period)}</option>)}
+          </SelectField>
+          <IconButton label="Sair" onClick={onLogout}><LogOut className="h-[18px] w-[18px]" aria-hidden /></IconButton>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {tab !== 'documentos' && <MonthSwitcher periods={ledger.periods} period={ledger.period} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />}
-        <Segmented tabs={TABS} tab={tab} openCount={pending.length} onChange={changeTab} />
-        {ledger.mode === 'demo' && <span className="lg-pill rounded-full px-2.5 py-1 text-[12px] font-medium text-zinc-500">Exemplo</span>}
-        <div className="ml-auto"><OpenMonths counts={ledger.openByPeriod} current={ledger.period} onPick={ledger.setPeriod} /></div>
-      </div>
-
-      {ledger.error ? <ErrorState message={ledger.error} onRetry={ledger.reload} /> : ledger.loading ? <LoadingRows /> : (
+      {ledger.error ? <div className="mt-10"><ErrorState message={ledger.error} onRetry={ledger.reload} /></div> : ledger.loading ? <div className="mt-10"><LoadingRows /></div> : (
         <>
-          {(tab === 'em-falta' || tab === 'movimentos') && (
-            <Overview movements={ledger.movements} previous={ledger.previous} monthBalance={ledger.monthBalance} onOpenTodo={() => changeTab('em-falta')} />
-          )}
+          <div className="mt-9">
+            <MonthSummary period={ledger.period} left={pending.length} closed={!!ledger.closed} movements={ledger.movements} monthBalance={ledger.monthBalance} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />
+          </div>
+          <div className="mb-7 mt-8 flex flex-wrap items-center justify-between gap-x-6 border-b border-zinc-200">
+            <Tabs tabs={TABS} tab={tab} counts={{ 'em-falta': pending.length, movimentos: ledger.movements.length }} onChange={changeTab} />
+            {(tab === 'movimentos' || tab === 'documentos') && (
+              <input
+                type="search" aria-label="Pesquisar" placeholder={tab === 'documentos' ? 'Nome do ficheiro ou fatura' : 'Nome, valor ou fatura'} value={query} onChange={event => setQuery(event.target.value)}
+                className={`${FIELD} mb-2 w-full placeholder:text-muted max-md:mt-2 md:w-[290px]`}
+              />
+            )}
+          </div>
           {tab === 'em-falta' ? (
             <PendingList movements={pending} empty={ledger.movements.length === 0} selectedId={selectedId} onOpen={openMovement} />
           ) : tab === 'movimentos' ? (
-            <MovimentosTab movements={ledger.movements} selectedId={selectedId} onOpen={openMovement} monthBalance={ledger.monthBalance} />
+            <MovimentosTab movements={ledger.movements} query={query} selectedId={selectedId} onOpen={openMovement} />
           ) : tab === 'documentos' ? (
             live || ledger.mode === 'demo' ? (
               <DocumentosTab
@@ -103,12 +103,14 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
                 period={ledger.period}
                 periods={ledger.periods}
                 missing={ledger.movements.filter(needsInvoiceFile)}
+                query={query}
+                onQuery={setQuery}
                 onPeriod={ledger.setPeriod}
                 onOpenMovement={(id, period) => { if (period !== ledger.period) ledger.setPeriod(period); setSelectedId(id); }}
               />
-            ) : <Card><EmptyState title="Os documentos aparecem com os movimentos reais" /></Card>
+            ) : <EmptyState title="Os documentos aparecem com os movimentos reais" />
           ) : (
-            <FechoTab
+            <div className="max-w-[560px]"><FechoTab
               viewOnly
               period={ledger.period}
               movements={ledger.movements}
@@ -118,12 +120,10 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
               monthBalance={ledger.monthBalance}
               live={live}
               onChanged={ledger.reload}
-            />
+            /></div>
           )}
         </>
       )}
-
-      <BottomTabs tabs={TABS} tab={tab} openCount={pending.length} onChange={changeTab} />
 
       <ReaderDrawer movement={selected} live={live} onClose={() => setSelectedId(null)} />
     </div>
@@ -136,35 +136,23 @@ function PendingList({ movements, empty, selectedId, onOpen }: {
   selectedId: string | null;
   onOpen: (movement: LedgerMovement) => void;
 }) {
-  if (movements.length === 0) {
-    return (
-      <Card>
-        {empty ? <EmptyState title="Ainda não há movimentos" /> : (
-          <EmptyState
-            icon={<span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white"><Check className="h-7 w-7" strokeWidth={3} aria-hidden /></span>}
-            title="Não falta nada neste mês"
-          />
-        )}
-      </Card>
-    );
-  }
+  if (movements.length === 0) return <EmptyState title={empty ? 'Ainda não há movimentos' : 'Não falta nada neste mês'} />;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
       {GROUPS.map(group => {
         const rows = movements.filter(movement => pendingOf(movement) === group.key);
         if (!rows.length) return null;
         return (
           <section key={group.key} aria-label={group.title}>
-            <header className="mb-3 flex items-center justify-between gap-3 px-1">
-              <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em] text-zinc-900">
-                {group.title} <span className="text-[15px] font-medium tabular-nums text-zinc-400">{rows.length}</span> <Hint>{group.hint}</Hint>
-              </h2>
-              <span className="shrink-0 text-[13px] tabular-nums text-zinc-500">{formatEur(sumAmounts(rows.map(row => row.amount)), { signed: true })}</span>
+            <header className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">{group.title} <span className="font-medium text-zinc-500">{rows.length}</span></h2>
+                <p className="text-zinc-500">{group.hint}</p>
+              </div>
+              <span className="shrink-0 font-semibold text-zinc-900">{formatEur(sumAmounts(rows.map(row => row.amount)), { signed: true })}</span>
             </header>
-            <Card className="overflow-hidden">
-              {rows.map(movement => (
-                <div key={movement.id} className="group/item"><MovementRow movement={movement} onOpen={onOpen} active={movement.id === selectedId} /></div>
-              ))}
+            <Card>
+              {rows.map(movement => <MovementRow key={movement.id} movement={movement} onOpen={onOpen} active={movement.id === selectedId} />)}
             </Card>
           </section>
         );

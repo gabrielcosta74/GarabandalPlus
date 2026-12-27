@@ -1,18 +1,13 @@
 "use client";
 
 import type { ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
 
 import { formatDay } from '../../../lib/ledger/format';
 import { closeReady } from '../../../lib/ledger/terminal-close';
 import type { LedgerMovement } from './types';
-import { Amount, BADGE, CategoryPill, IconTile, StatePill, cx, effectiveCategory, movementTitle } from './ui';
+import { Amount, BADGE, CategoryPill, MovementMark, StatePill, cx, effectiveCategory, movementTitle } from './ui';
 
-/**
- * One bank movement as a list row: icon, who/what with the bank's words in
- * grey, category, state and amount. Hairlines are inset past the icon, so a
- * list reads as one sheet rather than a stack of boxes.
- */
+/** One line of the bank: who, what it is, its invoice or document, and the amount. */
 export default function MovementRow({
   movement,
   onOpen,
@@ -38,41 +33,36 @@ export default function MovementRow({
       onClick={() => onOpen(movement)}
       onKeyDown={event => { if (event.key === 'Enter') onOpen(movement); }}
       className={cx(
-        'group/row relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-4 outline-none',
-        'transition-colors duration-150 ease-out',
-        'md:grid-cols-[auto_minmax(0,1fr)_11rem_10rem_8rem_2.25rem] md:gap-x-5',
-        // Inset hairline above every row but the first.
-        'before:pointer-events-none before:absolute before:left-[76px] before:right-0 before:top-0 before:h-px before:bg-zinc-900/[0.08]',
-        'group-first/item:before:hidden',
-        active ? 'bg-zinc-900/[0.045]' : 'hover:bg-zinc-900/[0.025] focus-visible:bg-zinc-900/[0.035]',
+        'group/row grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-b border-zinc-200/70 py-3.5 outline-none last:border-0',
+        'transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand',
+        'md:grid-cols-[46px_minmax(0,1fr)_12rem_12rem_8.5rem] md:gap-x-4',
+        active ? 'bg-zinc-50' : 'hover:bg-zinc-50/70',
         movement.status === 'ignored' && 'opacity-55',
       )}
     >
-      <IconTile code={code} dashed={tentative} />
+      <MovementMark movement={movement} />
       <div className="min-w-0">
-        <p className="truncate text-[15px] font-medium tracking-[-0.012em] text-zinc-900">{movementTitle(movement)}</p>
-        <p className="mt-0.5 truncate text-[13px] text-zinc-500">
+        <p className="truncate font-semibold text-zinc-900">{movementTitle(movement)}</p>
+        <p className="truncate text-sm text-zinc-500">
           {showDate && <span className="text-zinc-500">{formatDay(movement.bookingDate)}</span>}
-          {showDate && ' · '}
+          {showDate && ', '}
           {payers || movement.description}
         </p>
       </div>
       <div className="hidden min-w-0 md:block">{movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}</div>
       <div className="hidden min-w-0 md:block"><RowBadge movement={movement} /></div>
-      <Amount value={movement.amount} className="text-right text-[15px]" />
-      <div className="col-span-3 flex items-center justify-between gap-2 pl-[56px] md:col-span-1 md:justify-end md:pl-0">
-        <div className="flex min-w-0 items-center gap-3 md:hidden">
-          {movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}
-          <span className="flex shrink-0"><RowBadge movement={movement} /></span>
-        </div>
-        {action ?? <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-[transform,color] duration-150 ease-out group-hover/row:translate-x-0.5 group-hover/row:text-zinc-400" aria-hidden />}
+      <Amount value={movement.amount} className="text-right text-base" />
+      <div className="col-start-2 col-end-4 flex min-w-0 items-center justify-between gap-3 text-sm md:hidden">
+        {movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}
+        <span className="flex shrink-0"><RowBadge movement={movement} /></span>
       </div>
+      {action && <div className="col-span-3 md:col-span-1 md:col-start-5 md:text-right">{action}</div>}
     </div>
   );
 }
 
 function SplitPill() {
-  return <span className="block truncate text-[13.5px] text-zinc-500">Doação + Quota</span>;
+  return <span className="block truncate text-zinc-900">Doação e quota</span>;
 }
 
 /**

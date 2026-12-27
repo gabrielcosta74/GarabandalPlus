@@ -2,11 +2,11 @@
 
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { useEffect, useState } from 'react';
-import { FileText, Link2, LoaderCircle, Search, X } from 'lucide-react';
+import { FileText, LoaderCircle, Search, X } from 'lucide-react';
 
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { adminFetch } from './useLedger';
-import { BADGE, IconButton, cx } from './ui';
+import { IconButton } from './ui';
 
 type PickFile = {
   id: string; fileName: string; kindLabel: string; folderPath: string[];
@@ -61,17 +61,17 @@ export default function ExistingFilePicker({ open, movementId, onClose, onLinked
 
   return (
     <Dialog open={open} onClose={onClose} className="relative z-[60]">
-      <DialogBackdrop transition className="fixed inset-0 bg-zinc-950/25 transition-opacity duration-200 data-[closed]:opacity-0" />
+      <DialogBackdrop transition className="fixed inset-0 bg-[rgb(15_27_51/0.3)] transition-opacity duration-200 data-[closed]:opacity-0" />
       <div className="fixed inset-0 flex items-end justify-center p-0 sm:items-center sm:p-4">
-        <DialogPanel transition className="lg-float flex max-h-[85vh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[24px] transition duration-200 data-[closed]:translate-y-4 data-[closed]:opacity-0 sm:rounded-[24px]">
-          <header className="flex items-start gap-3 px-5 pb-2 pt-4">
+        <DialogPanel transition className="lg-float flex max-h-[85vh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[16px] transition duration-200 data-[closed]:translate-y-4 data-[closed]:opacity-0 sm:rounded-[16px]">
+          <header className="flex items-start gap-3 px-6 pb-2 pt-4">
             <div className="min-w-0 flex-1">
-              <DialogTitle className="text-[16px] font-semibold tracking-[-0.01em] text-zinc-900">Escolher um ficheiro das pastas</DialogTitle>
-              <p className="mt-0.5 text-[12.5px] text-zinc-500">O ficheiro fica na pasta onde está e passa a justificar também este movimento.</p>
+              <DialogTitle className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-zinc-900">Escolher um ficheiro das pastas</DialogTitle>
+              <p className="mt-1 text-zinc-500">O ficheiro fica na pasta onde está e passa a justificar também este movimento.</p>
             </div>
             <IconButton label="Fechar" onClick={onClose} className="-mr-1.5"><X className="h-[18px] w-[18px]" aria-hidden /></IconButton>
           </header>
-          <div className="px-5">
+          <div className="px-6">
             <label className="relative block">
               <span className="sr-only">Procurar ficheiro</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
@@ -79,16 +79,16 @@ export default function ExistingFilePicker({ open, movementId, onClose, onLinked
                 autoFocus
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="Procure pelo nome do ficheiro ou do fornecedor"
-                className="lg-pill h-10 w-full rounded-full pl-9 pr-3 text-[13.5px] text-zinc-900 outline-none placeholder:text-zinc-400 focus-visible:ring-[3px] focus-visible:ring-zinc-900/15"
+                placeholder="Nome do ficheiro ou do fornecedor"
+                className="h-11 w-full rounded-[10px] bg-zinc-50 pl-10 pr-3 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand"
               />
             </label>
-            <p className="mb-1 mt-3 text-[12.5px] font-medium text-zinc-500">{query.trim().length >= 2 ? 'Ficheiros encontrados' : 'Ficheiros ainda por ligar'}</p>
+            <p className="mb-1 mt-3 text-zinc-500">{query.trim().length >= 2 ? 'Ficheiros encontrados' : 'Ficheiros ainda por ligar'}</p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-            {error && <p className="mx-2 rounded-2xl bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{error}</p>}
-            {!files ? <p className="flex items-center gap-2 px-2 py-6 text-[13px] text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A procurar…</p>
-              : !files.length ? <p className="px-2 py-6 text-center text-[13px] text-zinc-500">Nenhum ficheiro encontrado.</p>
+            {error && <p className="mx-2 font-medium text-rose-700">{error}</p>}
+            {!files ? <p className="flex items-center gap-2 px-2 py-6 text-sm text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A procurar</p>
+              : !files.length ? <p className="px-2 py-6 text-center text-sm text-zinc-500">Nenhum ficheiro encontrado.</p>
                 : (
                   <ul>
                     {files.map(file => {
@@ -100,16 +100,16 @@ export default function ExistingFilePicker({ open, movementId, onClose, onLinked
                             type="button"
                             disabled={already || !!busy}
                             onClick={() => void pick(file)}
-                            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left outline-none hover:bg-zinc-900/[0.03] focus-visible:bg-zinc-900/[0.05] disabled:opacity-60"
+                            className="flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left outline-none hover:bg-zinc-900/[0.03] focus-visible:bg-zinc-900/[0.05] disabled:opacity-60"
                           >
                             <FileText className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13.5px] font-medium text-zinc-900">{file.fileName}</span>
-                              <span className="block truncate text-[12px] text-zinc-500">{file.kindLabel} · {file.folderPath.join(' / ') || 'Sem pasta'}</span>
+                              <span className="block truncate font-semibold text-zinc-900">{file.fileName}</span>
+                              <span className="block truncate text-sm text-zinc-500">{file.kindLabel}, {file.folderPath.join(' / ') || 'Sem pasta'}</span>
                             </span>
-                            {already ? <span className={cx(BADGE, 'h-6 bg-emerald-50 px-2.5 text-[12px] text-emerald-800')}>Já ligado</span>
-                              : first ? <span className={cx(BADGE, 'h-6 bg-zinc-900/[0.06] px-2.5 text-[12px] text-zinc-600')} title="Já justifica outro movimento"><Link2 className="h-3 w-3" aria-hidden /> {formatDay(first.date)} · {formatEur(first.amount)}</span>
-                                : <span className={cx(BADGE, 'h-6 bg-amber-100 px-2.5 text-[12px] text-amber-800')}>Por ligar</span>}
+                            {already ? <span className="shrink-0 text-sm text-zinc-500">Já ligado</span>
+                              : first ? <span className="shrink-0 text-sm text-zinc-500" title="Já justifica outro movimento">{formatDay(first.date)}, {formatEur(first.amount)}</span>
+                                : <span className="shrink-0 text-sm text-rose-700">Por ligar</span>}
                             {busy === file.id && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-zinc-400" aria-hidden />}
                           </button>
                         </li>
