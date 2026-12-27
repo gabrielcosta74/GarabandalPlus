@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 
 import { logAdminAudit } from '../../../../../../../lib/admin-audit';
 import { MAX_DOCUMENT_BYTES, detectDocumentType, documentProblem, documentStoragePath, isDocumentKind } from '../../../../../../../lib/ledger/document-rules';
-import { fileUrl, filesReady, listFiles } from '../../../../../../../lib/ledger/files';
+import { FileActionError, fileUrl, filesReady, linkFile, listFiles } from '../../../../../../../lib/ledger/files';
 import { arrangeUnfiled, quietly } from '../../../../../../../lib/ledger/folder-years';
 import { requireLedgerReader } from '../../../../../../../lib/ledger/readers';
+import { findRepeated, freePath } from '../../../../../../../lib/ledger/repeated';
 import { db, requireAdmin } from '../../../../../../../lib/ledger/server';
 
 export const dynamic = 'force-dynamic';
@@ -90,7 +91,19 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     if (repeatedError) throw repeatedError;
     if (repeated) return Response.json({ error: 'Este ficheiro já está neste movimento.' }, { status: 409 });
 
-    const path = documentStoragePath(movement.period, id, sha256, type.extension);
+    // The same bytes are already in Documentos: link that file instead of keeping two.
+    const twin = await findRepeated({ sha256, sizeBytes: bytes.byteLength });
+    if (twin && !twin.trashed && await filesReady()) {
+      const { data: linked, error: linkedError } = await db().from('ledger_document_links').select('id')
+        .eq('document_id', twin.id).eq('target_type', 'bank_transaction').eq('target_id', id).limit(1);
+      if (linkedError) throw linkedError;
+      if (linked?.length) return Response.json({ error: 'Este ficheiro já está neste movimento.' }, { status: 409 });
+      await linkFile(twin.id, { type: 'bank_transaction', targetId: id }, admin.email);
+      await logAdminAudit({ adminEmail: admin.email, action: 'ledger.file.link', details: { bank_transaction_id: id, document_id: twin.id } });
+      return Response.json({ ok: true, id: twin.id, reused: twin.fileName });
+    }
+
+    const path = freePath(documentStoragePath(movement.period, id, sha256, type.extension), !!twin);
     const { error: uploadError } = await db().storage.from(BUCKET)
       .upload(path, bytes, { contentType: type.mime, upsert: false });
     if (uploadError) throw uploadError;
@@ -109,6 +122,6 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     await logAdminAudit({ adminEmail: admin.email, action: 'ledger.attach_document', details: { bank_transaction_id: id, document_id: saved.id, file_name: file.name } });
     return Response.json({ ok: true, id: saved.id });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível guardar o ficheiro.' }, { status: 500 });
+    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível guardar o ficheiro.' }, { status: error instanceof FileActionError ? error.status : 500 });
   }
 }

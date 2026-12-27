@@ -2,15 +2,14 @@
 
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, MenuItem } from '@headlessui/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Folder, Inbox, Link2, LoaderCircle, Search, X } from 'lucide-react';
+import { Folder, Inbox, Link2, LoaderCircle, Search, X } from 'lucide-react';
 
 import type { DocumentKind } from '../../../../lib/ledger/document-rules';
 import { descendantIds } from '../../../../lib/ledger/files-rules';
 import { formatDay, formatEur } from '../../../../lib/ledger/format';
 import { KindPicker } from '../ExpenseDocumentsField';
 import { Button, IconButton, cx } from '../ui';
-import { AREA_ICONS } from './areas-ui';
-import { LINK_LABELS, errorText, type Candidate, type FileRow, type FilesApi, type FolderRow, type Link } from './shared';
+import { LINK_LABELS, countOf, errorText, type Candidate, type FileRow, type FilesApi, type FolderRow, type Link } from './shared';
 
 export function MenuAction({ icon, children, danger = false, onClick }: { icon: ReactNode; children: ReactNode; danger?: boolean; onClick: () => void }) {
   return (
@@ -23,7 +22,9 @@ export function MenuAction({ icon, children, danger = false, onClick }: { icon: 
   );
 }
 
-export function Sheet({ open, onClose, title, subtitle, children, wide = false }: { open: boolean; onClose: () => void; title: string; subtitle?: ReactNode; children: ReactNode; wide?: boolean }) {
+export function Sheet({ open, onClose, title, subtitle, children, footer, wide = false }: {
+  open: boolean; onClose: () => void; title: string; subtitle?: ReactNode; children: ReactNode; /** Always in sight, below what scrolls. */ footer?: ReactNode; wide?: boolean;
+}) {
   return (
     <Dialog open={open} onClose={onClose} className="relative z-50">
       <DialogBackdrop transition className="fixed inset-0 bg-[rgb(15_27_51/0.3)] transition-opacity duration-200 data-[closed]:opacity-0" />
@@ -37,24 +38,20 @@ export function Sheet({ open, onClose, title, subtitle, children, wide = false }
             <IconButton label="Fechar" onClick={onClose} className="-mr-1.5"><X className="h-[18px] w-[18px]" aria-hidden /></IconButton>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+          {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-200/70 px-6 py-4">{footer}</footer>}
         </DialogPanel>
       </div>
     </Dialog>
   );
 }
 
-export function LinkDialog({ file, onClose, onLink, onUnlink, api }: {
-  file: FileRow | null; onClose: () => void; onLink: (movement: Candidate) => Promise<void>; onUnlink: (link: Link) => Promise<void>; api: FilesApi;
-}) {
+/** Finds a bank movement: what still waits for a document first, then by name or amount. */
+export function MovementPicker({ api, linked, busy, onPick }: { api: FilesApi; /** Already linked: shown, not offered. */ linked?: Set<string>; busy?: string | null; onPick: (movement: Candidate) => void }) {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<Candidate[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const fileId = file?.id;
 
-  useEffect(() => { setQuery(''); }, [fileId]);
   useEffect(() => {
-    if (!fileId) return;
     let active = true;
     setList(null);
     const timer = window.setTimeout(() => {
@@ -63,8 +60,63 @@ export function LinkDialog({ file, onClose, onLink, onUnlink, api }: {
         .catch(loadError => { if (active) setError(errorText(loadError, 'Não foi possível ler os movimentos.')); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [fileId, query, api]);
+  }, [query, api]);
 
+  return (
+    <>
+      <label className="relative block">
+        <span className="sr-only">Procurar movimento</span>
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden />
+        <input
+          autoFocus
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          placeholder="Nome ou valor, por exemplo 23,50"
+          className="h-11 w-full rounded-[10px] bg-zinc-50 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand pl-10 pr-3"
+        />
+      </label>
+      <p className="mb-2 mt-4 text-zinc-500">{query.trim() ? 'Movimentos encontrados' : 'Primeiro as despesas que ainda esperam documento'}</p>
+
+      {error ? <p className="font-medium text-rose-700">{error}</p>
+        : !list ? <p className="flex items-center gap-2 py-6 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A procurar…</p>
+          : !list.length ? <p className="py-6 text-center text-zinc-500">Nenhum movimento encontrado. Experimenta outro nome ou o valor exato.</p>
+            : (
+              <ul className="divide-y divide-zinc-200/70">
+                {list.map(movement => {
+                  const already = !!linked?.has(movement.id);
+                  const waiting = movement.needsDocument && !movement.documents;
+                  return (
+                    <li key={movement.id}>
+                      <button
+                        type="button"
+                        disabled={already || !!busy}
+                        onClick={() => onPick(movement)}
+                        className="flex w-full items-center gap-3 min-h-14 px-1 py-2.5 text-left outline-none transition-colors hover:bg-zinc-50 focus-visible:bg-zinc-50 disabled:cursor-default disabled:opacity-60"
+                      >
+                        <span className="w-14 shrink-0 text-zinc-500">{formatDay(movement.date)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-zinc-900">{movement.who}</span>
+                          <span className="block truncate text-sm text-zinc-500">{movement.category}</span>
+                        </span>
+                        {already ? <span className="shrink-0 text-sm text-zinc-500">Já ligado</span>
+                          : waiting ? <span className="shrink-0 text-sm text-rose-700">Espera documento</span>
+                            : movement.documents ? <span className="shrink-0 text-sm text-zinc-500">Tem {movement.documents}</span> : null}
+                        <span className="w-24 shrink-0 text-right font-semibold text-zinc-900">{formatEur(movement.amount)}</span>
+                        {busy === movement.id && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-zinc-400" aria-hidden />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+    </>
+  );
+}
+
+export function LinkDialog({ file, onClose, onLink, onUnlink, api }: {
+  file: FileRow | null; onClose: () => void; onLink: (movement: Candidate) => Promise<void>; onUnlink: (link: Link) => Promise<void>; api: FilesApi;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
   const linkedIds = new Set((file?.links || []).filter(link => link.type === 'bank_transaction').map(link => link.targetId));
   const run = async (key: string, work: () => Promise<void>) => { setBusy(key); try { await work(); } finally { setBusy(null); } };
 
@@ -90,62 +142,20 @@ export function LinkDialog({ file, onClose, onLink, onUnlink, api }: {
         </div>
       )}
 
-      <label className="relative block">
-        <span className="sr-only">Procurar movimento</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden />
-        <input
-          autoFocus
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-          placeholder="Nome ou valor, por exemplo 23,50"
-          className="h-11 w-full rounded-[10px] bg-zinc-50 text-zinc-900 outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-brand pl-10 pr-3"
-        />
-      </label>
-      <p className="mb-2 mt-4 text-zinc-500">{query.trim() ? 'Movimentos encontrados' : 'Primeiro as despesas que ainda esperam documento'}</p>
-
-      {error ? <p className="font-medium text-rose-700">{error}</p>
-        : !list ? <p className="flex items-center gap-2 py-6 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A procurar…</p>
-          : !list.length ? <p className="py-6 text-center text-zinc-500">Nenhum movimento encontrado. Experimenta outro nome ou o valor exato.</p>
-            : (
-              <ul className="divide-y divide-zinc-200/70">
-                {list.map(movement => {
-                  const already = linkedIds.has(movement.id);
-                  const waiting = movement.needsDocument && !movement.documents;
-                  return (
-                    <li key={movement.id}>
-                      <button
-                        type="button"
-                        disabled={already || !!busy}
-                        onClick={() => void run(movement.id, () => onLink(movement))}
-                        className="flex w-full items-center gap-3 min-h-14 px-1 py-2.5 text-left outline-none transition-colors hover:bg-zinc-50 focus-visible:bg-zinc-50 disabled:cursor-default disabled:opacity-60"
-                      >
-                        <span className="w-14 shrink-0 text-zinc-500">{formatDay(movement.date)}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-zinc-900">{movement.who}</span>
-                          <span className="block truncate text-sm text-zinc-500">{movement.category}</span>
-                        </span>
-                        {already ? <span className="shrink-0 text-sm text-zinc-500">Já ligado</span>
-                          : waiting ? <span className="shrink-0 text-sm text-rose-700">Espera documento</span>
-                            : movement.documents ? <span className="shrink-0 text-sm text-zinc-500">Tem {movement.documents}</span> : null}
-                        <span className="w-24 shrink-0 text-right font-semibold text-zinc-900">{formatEur(movement.amount)}</span>
-                        {busy === movement.id && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-zinc-400" aria-hidden />}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+      {file && <MovementPicker key={file.id} api={api} linked={linkedIds} busy={busy} onPick={movement => void run(movement.id, () => onLink(movement))} />}
     </Sheet>
   );
 }
 
 export function MoveDialog({ target, folders, childrenOf, onClose, onPick }: {
-  target: { file?: FileRow; folder?: FolderRow } | null; folders: FolderRow[]; childrenOf: (id: string | null) => FolderRow[];
+  target: { files?: FileRow[]; folder?: FolderRow } | null; folders: FolderRow[]; childrenOf: (id: string | null) => FolderRow[];
   onClose: () => void; onPick: (folderId: string | null) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const blocked = target?.folder ? descendantIds(folders, target.folder.id) : new Set<string>();
-  const currentId = target?.file ? target.file.folderId : target?.folder?.parentId ?? null;
+  const homes = new Set(target?.files?.map(file => file.folderId));
+  // Files from several folders have no single «está aqui».
+  const currentId = target?.files ? (homes.size === 1 ? target.files[0].folderId : undefined) : target?.folder?.parentId ?? null;
   const rows: Array<{ folder: FolderRow; depth: number }> = [];
   const walk = (parentId: string | null, depth: number) => {
     for (const folder of childrenOf(parentId)) { rows.push({ folder, depth }); walk(folder.id, depth + 1); }
@@ -155,7 +165,7 @@ export function MoveDialog({ target, folders, childrenOf, onClose, onPick }: {
   // The year itself is only a heading, and a finished year takes nothing new.
   const closed = (folder: FolderRow) => folder.locked || (!!folder.year && !folder.area);
   const pick = async (id: string | null) => { setBusy(true); try { await onPick(id); } finally { setBusy(false); } };
-  const name = target?.file?.fileName || target?.folder?.name || '';
+  const name = target?.files ? (target.files.length === 1 ? target.files[0].fileName : countOf(target.files.length)) : target?.folder?.name || '';
   return (
     <Sheet open={!!target} onClose={onClose} title={`Mover ${name}`} subtitle="Escolhe a pasta de destino.">
       <ul className="space-y-0.5">
@@ -249,39 +259,6 @@ export function ConfirmDialog({ open, title, text, confirm, onClose, onConfirm }
           {busy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />} {confirm}
         </Button>
       </div>
-    </Sheet>
-  );
-}
-
-/** Where should a new document go? One tap, then the camera or the file. */
-export function AreaDialog({ open, year, areas, current, missing, onClose, onPick, onCapture }: {
-  open: boolean; year: number | null; areas: FolderRow[]; /** The folder on screen, offered first. */ current: FolderRow | null; missing: number; onClose: () => void; onPick: (folder: FolderRow) => void; onCapture?: () => void;
-}) {
-  return (
-    <Sheet open={open} onClose={onClose} title="Juntar documentos" subtitle={`Em que área de ${year ?? 'documentos'}? Depois escolhes um ou vários ficheiros.`}>
-      {onCapture && missing > 0 && (
-        <button type="button" onClick={onCapture} className="mb-3 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-4 py-2.5 text-left outline-none ring-1 ring-zinc-200 hover:ring-zinc-400 focus-visible:ring-2 focus-visible:ring-brand">
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-zinc-900">Fotografar as {missing} em falta</span>
-            <span className="block text-sm text-zinc-500">Uma a uma. Cada foto fica logo no pagamento certo.</span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
-        </button>
-      )}
-      <ul>
-        {(current && !areas.some(area => area.id === current.id) ? [current, ...areas] : areas).map(folder => {
-          const Icon = folder.area ? AREA_ICONS[folder.area] : Folder;
-          return (
-            <li key={folder.id}>
-              <button type="button" onClick={() => onPick(folder)} className="flex min-h-12 w-full items-center gap-3 rounded-[10px] px-2 text-left font-medium text-zinc-900 outline-none hover:bg-zinc-50 focus-visible:bg-zinc-50">
-                <Icon className="h-5 w-5 shrink-0 text-zinc-600" strokeWidth={1.7} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-                {folder.id === current?.id && <span className="shrink-0 font-normal text-zinc-500">estás aqui</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
     </Sheet>
   );
 }

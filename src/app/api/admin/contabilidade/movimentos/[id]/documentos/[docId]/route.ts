@@ -2,6 +2,7 @@ import { logAdminAudit } from '../../../../../../../../lib/admin-audit';
 import { isDocumentKind } from '../../../../../../../../lib/ledger/document-rules';
 import { filesReady, getFile, unlinkFile, updateFile } from '../../../../../../../../lib/ledger/files';
 import { db, requireAdmin } from '../../../../../../../../lib/ledger/server';
+import { trashFiles } from '../../../../../../../../lib/ledger/trash';
 
 /** The file, when it's linked to this movement (through any link). */
 async function linkedFile(movementId: string, docId: string) {
@@ -43,31 +44,21 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
   const { id, docId } = await context.params;
   if (!UUID.test(id) || !UUID.test(docId)) return Response.json({ error: 'Documento inválido.' }, { status: 400 });
 
-  // A file that lives in a folder or justifies other movements is only unlinked here.
-  if (await filesReady().catch(() => false)) {
-    try {
-      const file = await linkedFile(id, docId);
-      if (!file) return Response.json({ error: 'Documento não encontrado.' }, { status: 404 });
-      if (file.folderId || file.links.length > 1) {
-        await unlinkFile(docId, { type: 'bank_transaction', targetId: id });
-        await logAdminAudit({ adminEmail: admin.email, action: 'ledger.file.unlink', details: { bank_transaction_id: id, document_id: docId } });
-        return Response.json({ ok: true, action: 'unlinked' });
-      }
-    } catch (error) {
-      return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível tirar o documento.' }, { status: 409 });
+  try {
+    const file = await linkedFile(id, docId);
+    if (!file) return Response.json({ error: 'Documento não encontrado.' }, { status: 404 });
+    // A file that lives in a folder or justifies other movements is only unlinked here.
+    if (file.folderId || file.links.length > 1) {
+      await unlinkFile(docId, { type: 'bank_transaction', targetId: id });
+      await logAdminAudit({ adminEmail: admin.email, action: 'ledger.file.unlink', details: { bank_transaction_id: id, document_id: docId } });
+      return Response.json({ ok: true, action: 'unlinked' });
     }
+    // Kept for 30 days: «Desfazer» and the trash bring it back to this payment.
+    const { failed } = await trashFiles([docId], admin.email);
+    if (failed.length) return Response.json({ error: failed[0].message }, { status: 409 });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : 'Não foi possível tirar o documento.' }, { status: 409 });
   }
-
-  const { data: document, error: readError } = await db().from('expense_documents')
-    .select('id, storage_path, file_name').eq('id', docId).eq('bank_transaction_id', id).maybeSingle();
-  if (readError) return Response.json({ error: readError.message }, { status: 500 });
-  if (!document) return Response.json({ error: 'Documento não encontrado.' }, { status: 404 });
-
-  // The row goes first: a closed month refuses here and the file stays untouched.
-  const { error } = await db().from('expense_documents').delete().eq('id', docId);
-  if (error) return Response.json({ error: error.message }, { status: error.code === 'P0001' ? 409 : 500 });
-  await db().storage.from('ledger-documents').remove([document.storage_path]);
-
-  await logAdminAudit({ adminEmail: admin.email, action: 'ledger.remove_document', details: { bank_transaction_id: id, document_id: docId, file_name: document.file_name } });
-  return Response.json({ ok: true, action: 'deleted' });
+  await logAdminAudit({ adminEmail: admin.email, action: 'ledger.remove_document', details: { bank_transaction_id: id, document_id: docId } });
+  return Response.json({ ok: true, action: 'trashed' });
 }

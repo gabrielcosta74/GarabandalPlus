@@ -261,6 +261,7 @@ function Contabilidade() {
                 onPeriod={ledger.setPeriod}
                 onOpenMovement={(id, docPeriod) => { if (docPeriod !== ledger.period) ledger.setPeriod(docPeriod); setSelectedId(id); }}
                 onCapture={capture}
+                onChanged={ledger.reload}
               />
             ) : <EmptyState title="Os documentos aparecem com os movimentos reais" />}
           </div>

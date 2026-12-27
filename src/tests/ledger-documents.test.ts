@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), remove: vi.fn(), audit: vi.fn(), rows: { existing: null as unknown, insertError: null as unknown, movement: null as unknown } }));
+const mocks = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), remove: vi.fn(), audit: vi.fn(), twin: vi.fn(), link: vi.fn(), linked: [] as unknown[], rows: { existing: null as unknown, insertError: null as unknown, movement: null as unknown } }));
 vi.mock('../lib/ledger/server', () => ({
   db: () => ({ from: mocks.from, storage: { from: () => ({ upload: mocks.upload, remove: mocks.remove }) } }),
   requireAdmin: async () => ({ ok: true, email: 'admin@example.com', userId: 'u' }),
 }));
 vi.mock('../lib/ledger/readers', () => ({ requireLedgerReader: async () => ({ ok: true, role: 'admin', email: 'admin@example.com', userId: 'u' }) }));
+vi.mock('../lib/ledger/repeated', async original => ({ ...await original<typeof import('../lib/ledger/repeated')>(), findRepeated: mocks.twin }));
+vi.mock('../lib/ledger/files', async original => ({ ...await original<typeof import('../lib/ledger/files')>(), filesReady: async () => true, linkFile: mocks.link }));
 vi.mock('../lib/admin-audit', () => ({ logAdminAudit: mocks.audit }));
 
 import { POST } from '../app/api/admin/contabilidade/movimentos/[id]/documentos/route';
@@ -25,11 +27,15 @@ beforeEach(() => {
   mocks.rows.movement = { id, period: '2026-10', amount: '-50.00', status: 'reconciled' };
   mocks.rows.existing = null;
   mocks.rows.insertError = null;
+  mocks.linked = [];
+  mocks.twin.mockResolvedValue(null);
+  mocks.link.mockResolvedValue(undefined);
   mocks.upload.mockResolvedValue({ error: null });
   mocks.remove.mockResolvedValue({ error: null });
   mocks.audit.mockResolvedValue(undefined);
   mocks.from.mockImplementation((table: string) => table === 'bank_transactions'
     ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.rows.movement, error: null }) }) }) }
+    : table === 'ledger_document_links' ? { select: () => ({ eq: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: mocks.linked, error: null }) }) }) }) }) }
     : {
         select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.rows.existing, error: null }) }) }) }),
         insert: () => ({ select: () => ({ single: async () => ({ data: mocks.rows.insertError ? null : { id: 'doc-1' }, error: mocks.rows.insertError }) }) }),
@@ -79,6 +85,24 @@ describe('attaching a document', () => {
     mocks.rows.existing = { id: 'doc-0' };
     expect((await POST(request(pdf), context)).status).toBe(409);
     expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it('links a file that is already in the folders instead of keeping two', async () => {
+    mocks.twin.mockResolvedValue({ id: 'doc-9', fileName: 'luz.pdf', path: '2026 / Casa', trashed: false });
+    const response = await POST(request(pdf), context);
+    expect(await response.json()).toEqual({ ok: true, id: 'doc-9', reused: 'luz.pdf' });
+    expect(mocks.link).toHaveBeenCalledWith('doc-9', { type: 'bank_transaction', targetId: id }, 'admin@example.com');
+    expect(mocks.upload).not.toHaveBeenCalled();
+
+    mocks.linked = [{ id: 'l' }];
+    expect((await POST(request(pdf), context)).status).toBe(409);
+  });
+
+  it('stores it again, in another place, when the first one is in the trash', async () => {
+    mocks.twin.mockResolvedValue({ id: 'doc-9', fileName: 'luz.pdf', path: 'Lixo', trashed: true });
+    expect((await POST(request(pdf), context)).status).toBe(200);
+    expect(mocks.link).not.toHaveBeenCalled();
+    expect(mocks.upload.mock.calls[0][0]).toMatch(/-[0-9a-f]{8}\.pdf$/);
   });
 
   it('leaves no orphan file when a closed month refuses the row', async () => {

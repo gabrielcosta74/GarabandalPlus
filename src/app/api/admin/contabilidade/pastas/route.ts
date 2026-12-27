@@ -2,6 +2,7 @@ import { logAdminAudit } from '../../../../../lib/admin-audit';
 import { createFolder, filesReady, listFolders } from '../../../../../lib/ledger/files';
 import { handle, respond } from '../../../../../lib/ledger/files-http';
 import { requireLedgerReader } from '../../../../../lib/ledger/readers';
+import { trashCount } from '../../../../../lib/ledger/trash';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -11,11 +12,14 @@ export async function GET(req: Request) {
   const access = await requireLedgerReader(req);
   if (!access.ok) return access.response;
   return respond(async () => {
-    if (!(await filesReady())) return { ready: false, years: false, folders: [], unfiled: 0, unlinked: 0, total: 0 };
+    if (!(await filesReady())) return { ready: false, years: false, folders: [], unfiled: 0, unlinked: 0, total: 0, trashed: null };
+    if (access.role === 'admin') {
+      const [tree, trashed] = await Promise.all([listFolders(), trashCount()]);
+      return { ready: true, ...tree, trashed };
+    }
     const tree = await listFolders();
-    if (access.role === 'admin') return { ready: true, ...tree };
     // Papers still without a folder are the admin's to sort out first.
-    return { ready: true, ...tree, unfiled: 0, unlinked: tree.folders.reduce((sum, folder) => sum + folder.unlinkedCount, 0), total: tree.total - tree.unfiled };
+    return { ready: true, ...tree, unfiled: 0, unlinked: tree.folders.reduce((sum, folder) => sum + folder.unlinkedCount, 0), total: tree.total - tree.unfiled, trashed: null };
   });
 }
 

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { detectDocumentType, documentProblem, isDocumentKind, MAX_DOCUMENT_BYTES, type DocumentKind } from './document-rules';
+import { findRepeated, freePath } from './repeated';
 import { db } from './server';
 
 const BUCKET = 'ledger-documents';
@@ -31,7 +32,8 @@ export async function storeAgreementDocument(req: Request, agreementId: string, 
   if (repeatedError) throw repeatedError;
   if (repeated) return { ok: false, status: 409, error: 'Este ficheiro já está neste acordo.' };
 
-  const path = `agreements/${agreementId}/${sha256.slice(0, 32)}.${type.extension}`;
+  const twin = await findRepeated({ sha256, sizeBytes: bytes.byteLength });
+  const path = freePath(`agreements/${agreementId}/${sha256.slice(0, 32)}.${type.extension}`, !!twin);
   const { error: uploadError } = await db().storage.from(BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
   if (uploadError) throw uploadError;
   const { data: saved, error } = await db().from('expense_documents').insert({

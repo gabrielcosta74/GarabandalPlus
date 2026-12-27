@@ -4,6 +4,7 @@ import { syncMontepio } from '../../../../lib/ledger/bank-sync';
 import { runLedgerFollowUps } from '../../../../lib/ledger/follow-ups';
 import { keepYearsReady, quietly } from '../../../../lib/ledger/folder-years';
 import { runMailInvoices } from '../../../../lib/ledger/mail-invoices';
+import { purgeExpired } from '../../../../lib/ledger/trash';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
     const invoices = await runMailInvoices();
     // O ano corrente existe sempre, e nada anexado fica sem pasta.
     await quietly(keepYearsReady);
+    // O que está no lixo há mais de 30 dias sai de vez.
+    await quietly(() => purgeExpired());
     const status = result.status === 'rate_limited' ? 429
       : result.status === 'failed' ? 502
         : result.status === 'not_configured' || result.status === 'not_ready' || result.status === 'expired' ? 503 : 200;

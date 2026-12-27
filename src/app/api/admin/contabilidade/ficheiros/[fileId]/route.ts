@@ -1,6 +1,7 @@
 import { logAdminAudit } from '../../../../../../lib/admin-audit';
-import { deleteFile, fileUrl, getFile, updateFile } from '../../../../../../lib/ledger/files';
+import { FileActionError, fileUrl, getFile, updateFile } from '../../../../../../lib/ledger/files';
 import { UUID, handle, invalid } from '../../../../../../lib/ledger/files-http';
+import { trashFiles } from '../../../../../../lib/ledger/trash';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -35,11 +36,13 @@ export async function PATCH(req: Request, context: Context) {
   });
 }
 
+/** To the trash, for 30 days. */
 export async function DELETE(req: Request, context: Context) {
   return handle(req, async admin => {
     const { fileId } = await context.params;
     if (!UUID.test(fileId)) return invalid('Ficheiro inválido.');
-    const removed = await deleteFile(fileId);
-    await logAdminAudit({ adminEmail: admin.email, action: 'ledger.file.delete', details: { document_id: fileId, file_name: removed.fileName } });
+    const { failed } = await trashFiles([fileId], admin.email);
+    if (failed.length) throw new FileActionError(failed[0].message);
+    await logAdminAudit({ adminEmail: admin.email, action: 'ledger.files.trash', details: { document_ids: [fileId] } });
   });
 }

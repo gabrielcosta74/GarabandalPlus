@@ -34,11 +34,11 @@ export async function GET(req: Request) {
   });
 }
 
-/** Upload: multipart with file, kind, optional folderId and movementId. */
+/** Upload: multipart with file, kind, optional folderId and movementId; repeated=keep stores a second copy. */
 export async function POST(req: Request) {
   return handle(req, async admin => {
     const saved = await storeFile(req, admin.email);
     await logAdminAudit({ adminEmail: admin.email, action: 'ledger.file.upload', details: { document_id: saved.id } });
-    return { ok: true, id: saved.id };
+    return { ok: true, ...saved };
   });
 }

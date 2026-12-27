@@ -54,3 +54,14 @@ export function descendantIds(folders: Array<{ id: string; parentId: string | nu
   }
   return result;
 }
+
+/** Days a deleted file waits in the trash before it is gone for good. */
+export const TRASH_DAYS = 30;
+/** The most files one group action takes. */
+export const MAX_GROUP = 300;
+
+/** Whole days left in the trash; 0 when it goes at the next clean-up. */
+export function trashDaysLeft(trashedAt: string, now = new Date()): number {
+  const left = Date.parse(trashedAt) + TRASH_DAYS * 86_400_000 - now.getTime();
+  return Math.max(0, Math.ceil(left / 86_400_000));
+}

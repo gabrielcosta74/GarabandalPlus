@@ -6,6 +6,7 @@ import ExistingFilePicker from './ExistingFilePicker';
 
 import { DOCUMENT_KINDS, DOCUMENT_KIND_LABELS, MAX_DOCUMENT_BYTES, type DocumentKind } from '../../../lib/ledger/document-rules';
 import { shrinkPhoto } from './compress-image';
+import { json, type GroupResult } from './files/shared';
 import { adminFetch } from './useLedger';
 import { useToast } from './Toasts';
 import { cx } from './ui';
@@ -18,19 +19,28 @@ type StoredDocument = {
 
 const sizeLabel = (bytes: number | null) => (bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : '');
 
-/** Sends files one by one; photos are shrunk first. Shared with the quick photo mode. */
-export async function uploadExpenseFiles(movementId: string, files: FileList | File[], kind: DocumentKind): Promise<number> {
-  let saved = 0;
-  for (const original of Array.from(files)) {
-    const file = await shrinkPhoto(original);
-    if (file.size > MAX_DOCUMENT_BYTES) throw new Error(`${original.name} é demasiado grande (máximo 9 MB).`);
-    const form = new FormData();
-    form.append('file', file);
-    form.append('kind', kind);
-    await adminFetch(`/api/admin/contabilidade/movimentos/${movementId}/documentos`, { method: 'POST', body: form });
-    saved += 1;
+export type UploadOutcome = { saved: number; /** Already in Documentos: linked instead of stored twice. */ reused: string[]; failed: string[] };
+
+/** Sends files one by one; photos are shrunk first. One that fails never stops the next. Shared with the quick photo mode. */
+export async function uploadExpenseFiles(movementId: string, files: FileList | File[], kind: DocumentKind): Promise<UploadOutcome> {
+  const outcome: UploadOutcome = { saved: 0, reused: [], failed: [] };
+  const all = Array.from(files);
+  for (const original of all) {
+    try {
+      const file = await shrinkPhoto(original);
+      if (file.size > MAX_DOCUMENT_BYTES) throw new Error('É demasiado grande (máximo 9 MB).');
+      const form = new FormData();
+      form.append('file', file);
+      form.append('kind', kind);
+      const result = await adminFetch(`/api/admin/contabilidade/movimentos/${movementId}/documentos`, { method: 'POST', body: form }) as { reused?: string };
+      outcome.saved += 1;
+      if (result.reused) outcome.reused.push(result.reused);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Não foi possível guardar.';
+      outcome.failed.push(all.length > 1 ? `${original.name}: ${reason}` : reason);
+    }
   }
-  return saved;
+  return outcome;
 }
 
 export function KindPicker({ value, onChange, disabled }: { value: DocumentKind; onChange: (kind: DocumentKind) => void; disabled?: boolean }) {
@@ -90,21 +100,18 @@ export default function ExpenseDocumentsField({
   const upload = async (files: FileList | File[]) => {
     setBusy(true);
     setError(null);
-    let saved = 0;
-    try {
-      saved = await uploadExpenseFiles(movementId, files, kind);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Não foi possível guardar o ficheiro.');
-    } finally {
-      if (saved > 0) {
-        await load().catch(() => undefined);
-        onChanged();
-        toast({ title: saved === 1 ? `${DOCUMENT_KIND_LABELS[kind]} guardado` : `${saved} ficheiros guardados` });
-      }
-      setBusy(false);
-      if (picker.current) picker.current.value = '';
-      if (camera.current) camera.current.value = '';
+    const { saved, reused, failed } = await uploadExpenseFiles(movementId, files, kind);
+    if (failed.length) setError(failed.join(' '));
+    if (saved > 0) {
+      await load().catch(() => undefined);
+      onChanged();
+      toast(reused.length === saved
+        ? { title: saved === 1 ? 'Já existia e ficou ligado' : 'Já existiam e ficaram ligados', description: 'Não foi guardada outra cópia.' }
+        : { title: saved === 1 ? `${DOCUMENT_KIND_LABELS[kind]} guardado` : `${saved} ficheiros guardados`, description: reused.length ? `${reused.length === 1 ? 'Um já existia' : `${reused.length} já existiam`} e não ficou outra cópia.` : undefined });
     }
+    setBusy(false);
+    if (picker.current) picker.current.value = '';
+    if (camera.current) camera.current.value = '';
   };
 
   const changeKind = async (document: StoredDocument, next: DocumentKind) => {
@@ -126,9 +133,25 @@ export default function ExpenseDocumentsField({
       const result = await adminFetch(`/api/admin/contabilidade/movimentos/${movementId}/documentos/${document.id}`, { method: 'DELETE' }) as { action?: string };
       await load();
       onChanged();
-      toast(result.action === 'unlinked'
-        ? { tone: 'info', title: 'Tirado deste movimento', description: 'O ficheiro continua guardado em Documentos.' }
-        : { tone: 'info', title: 'Documento removido' });
+      const unlinked = result.action === 'unlinked';
+      const undo = async () => {
+        try {
+          if (unlinked) await adminFetch(`/api/admin/contabilidade/ficheiros/${document.id}/ligacoes`, json('POST', { type: 'bank_transaction', targetId: movementId }));
+          else {
+            const { failed } = await adminFetch('/api/admin/contabilidade/ficheiros/grupo', json('POST', { action: 'restore', ids: [document.id] })) as GroupResult;
+            if (failed.length) throw new Error(failed[0].message);
+          }
+          await load().catch(() => undefined);
+          onChanged();
+        } catch (undoError) {
+          toast({ tone: 'error', title: 'Não foi possível desfazer', description: undoError instanceof Error ? undoError.message : undefined });
+        }
+      };
+      toast({
+        title: unlinked ? 'Tirado deste pagamento' : 'Documento no lixo',
+        description: unlinked ? 'Continua guardado em Documentos.' : 'Fica lá 30 dias.',
+        action: { label: 'Desfazer', onClick: () => void undo() },
+      });
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : 'Não foi possível remover o documento.');
     } finally {

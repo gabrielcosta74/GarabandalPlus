@@ -49,6 +49,7 @@ export default function DocumentosTab({
   onPeriod,
   onOpenMovement,
   onCapture,
+  onChanged,
   viewOnly = false,
   example = false,
 }: {
@@ -64,6 +65,8 @@ export default function DocumentosTab({
   onPeriod: (period: string) => void;
   onOpenMovement: (movementId: string, period: string) => void;
   onCapture?: () => void;
+  /** Files were added, deleted or linked: what is missing may have changed. */
+  onChanged?: () => void;
   /** The accountant: the same folders and months, nothing to attach or organise. */
   viewOnly?: boolean;
   /** Example page: invented files, folders only. */
@@ -171,7 +174,7 @@ export default function DocumentosTab({
       <FilesBrowser
         missing={missing} period={period} query={query} onQuery={onQuery} adding={adding} onAdded={onAdded}
         onByMonth={example ? undefined : () => chooseMode('meses')}
-        onOpenMovement={onOpenMovement} onCapture={onCapture} viewOnly={viewOnly}
+        onOpenMovement={onOpenMovement} onCapture={onCapture} onChanged={example ? undefined : onChanged} viewOnly={viewOnly}
         api={example ? demoFilesApi : adminFetch} example={example}
       />
     );

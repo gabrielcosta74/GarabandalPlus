@@ -52,16 +52,14 @@ export default function QuickCapture({
     if (!current) return;
     setBusy(true);
     setError(null);
-    try {
-      await uploadExpenseFiles(current.id, files, kind);
-      finish(current, 'Documento guardado');
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : 'Não foi possível guardar.');
-    } finally {
-      setBusy(false);
-      if (camera.current) camera.current.value = '';
-      if (picker.current) picker.current.value = '';
-    }
+    const { saved, reused, failed } = await uploadExpenseFiles(current.id, files, kind);
+    if (saved) {
+      finish(current, reused.length === saved ? 'Já existia e ficou ligado' : 'Documento guardado');
+      if (failed.length) toast({ tone: 'error', title: failed.length === 1 ? 'Um ficheiro não ficou guardado' : `${failed.length} ficheiros não ficaram guardados`, description: failed.join(' ') });
+    } else setError(failed.join(' ') || 'Não foi possível guardar.');
+    setBusy(false);
+    if (camera.current) camera.current.value = '';
+    if (picker.current) picker.current.value = '';
   };
 
   const paper = async () => {

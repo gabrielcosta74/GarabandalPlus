@@ -6,6 +6,7 @@ import { DOCUMENT_KIND_LABELS, MAX_DOCUMENT_BYTES, detectDocumentType, documentP
 import { FILE_TARGET_TYPES, descendantIds, fileProblem, folderNameProblem, folderPath, type FileTargetType } from './files-rules';
 import { areaForCategory, documentPeriod, fileState, type AreaCode, type FileState } from './areas';
 import { arrangeUnfiled, closedYears, quietly, yearOf, yearsReady, type FolderRow } from './folder-years';
+import { LEDGER_BUCKET, findRepeated, freePath } from './repeated';
 import { db, isMissingTableError, readAll } from './server';
 
 /**
@@ -17,7 +18,7 @@ import { db, isMissingTableError, readAll } from './server';
  * pilgrimage_payments or factpt_documents, so no invoice is ever issued from here.
  */
 
-export const LEDGER_BUCKET = 'ledger-documents';
+export { LEDGER_BUCKET };
 const BUCKETS = new Set(['ledger-documents', 'accounting-archive']);
 
 export type Folder = FolderRow & {
@@ -95,7 +96,7 @@ export class FilesNotReadyError extends Error {
   constructor() { super('Falta aplicar a migração das pastas (20261111150000) na base de dados.'); }
 }
 
-async function assertReady() {
+export async function assertReady() {
   if (!(await filesReady())) throw new FilesNotReadyError();
 }
 
@@ -104,8 +105,9 @@ export class FileActionError extends Error {
 }
 
 /** Postgres refusals (closed month, duplicate name…) carry their own wording. */
-function raise(error: { code?: string; message: string }): never {
+export function raise(error: { code?: string; message: string }): never {
   if (error.code === 'P0001') throw new FileActionError(error.message, 409);
+  if (error.code === 'P0002') throw new FileActionError(error.message, 404);
   if (error.code === '23505') throw new FileActionError('Já existe uma pasta com esse nome aqui.', 409);
   if (error.code === '23503') throw new FileActionError('A pasta ainda tem ficheiros ou subpastas.', 409);
   throw new Error(error.message);
@@ -179,7 +181,7 @@ function stateOf(doc: { file_name: string | null; doc_date: string | null; uploa
   return fileState({ links, imported: (doc.uploaded_by || '').startsWith('arquivo:'), period: documentPeriod(doc.file_name, doc.doc_date, year) });
 }
 
-const YEAR_CLOSED = 'Este ano está fechado: só dá para ver e descarregar. Para alterar, reabra um mês em Fecho.';
+export const YEAR_CLOSED = 'Este ano está fechado: só dá para ver e descarregar. Para alterar, reabra um mês em Fecho.';
 
 /** Files and folders of a finished year stay as they are. */
 async function assertYearOpen(folderIds: Array<string | null | undefined>): Promise<Map<string, FolderRow>> {
@@ -193,7 +195,7 @@ async function assertYearOpen(folderIds: Array<string | null | undefined>): Prom
 }
 
 /** Loose folders and files go inside an area, never straight into the year. */
-function assertInsideArea(folders: Map<string, FolderRow>, parentId: string | null, what: 'pasta' | 'ficheiro') {
+export function assertInsideArea(folders: Map<string, FolderRow>, parentId: string | null, what: 'pasta' | 'ficheiro') {
   const parent = parentId ? folders.get(parentId) : null;
   if (parentId && !parent) throw new FileActionError('Pasta não encontrada.', 404);
   if (parent?.year && !parent.area || what === 'pasta' && !parent && [...folders.values()].some(folder => folder.year)) {
@@ -254,7 +256,7 @@ export async function deleteFolder(id: string): Promise<void> {
 
 type FolderColumns = { id: string; parent_id: string | null; name: string; year?: number | null; area?: AreaCode | null };
 
-async function folderIndex(withYears?: boolean): Promise<Map<string, FolderRow>> {
+export async function folderIndex(withYears?: boolean): Promise<Map<string, FolderRow>> {
   const columns = withYears ?? await yearsReady() ? 'id, parent_id, name, year, area' : 'id, parent_id, name';
   const rows = await readAll<FolderColumns>((from, to) => db().from('ledger_folders').select(columns).order('name').order('id').range(from, to));
   return new Map(rows.map(row => [row.id, { id: row.id, parentId: row.parent_id, name: row.name, year: row.year ?? null, area: row.area ?? null }]));
@@ -386,7 +388,7 @@ export async function getFile(id: string): Promise<LedgerFile | null> {
 }
 
 /** Uploads one file into a folder (or none), optionally linked to a movement right away. */
-export async function storeFile(req: Request, actor: string): Promise<{ id: string }> {
+export async function storeFile(req: Request, actor: string): Promise<{ id: string; /** Kept, but this stopped it from being linked. */ notLinked?: string }> {
   await assertReady();
   const length = Number(req.headers.get('content-length'));
   if (Number.isFinite(length) && length > MAX_DOCUMENT_BYTES + 64 * 1024) throw new FileActionError('O ficheiro é demasiado grande (máximo 9 MB).', 413);
@@ -407,15 +409,13 @@ export async function storeFile(req: Request, actor: string): Promise<{ id: stri
   if (!type) throw new FileActionError('Use um PDF ou uma fotografia (JPG, PNG, WEBP ou HEIC).', 400);
 
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const { data: repeated, error: repeatedError } = await db().from('expense_documents')
-    .select('id, file_name, folder_id').eq('sha256', sha256).limit(1).maybeSingle();
-  if (repeatedError) raise(repeatedError);
-  if (repeated) {
-    const where = folderPath(await folderIndex(), repeated.folder_id as string | null).join(' / ') || 'Sem pasta';
-    throw new FileActionError(`Este ficheiro já existe (${repeated.file_name || 'documento'}, em ${where}).`);
+  // The page asks first; «keep» means the admin saw the warning and wants it anyway.
+  const repeated = await findRepeated({ sha256, sizeBytes: bytes.byteLength });
+  if (repeated && form.get('repeated') !== 'keep') {
+    throw new FileActionError(`Este ficheiro já existe (${repeated.fileName}, ${repeated.trashed ? 'no lixo' : `em ${repeated.path}`}).`);
   }
 
-  const path = `files/${folderId || 'sem-pasta'}/${sha256.slice(0, 32)}.${type.extension}`;
+  const path = freePath(`files/${folderId || 'sem-pasta'}/${sha256.slice(0, 32)}.${type.extension}`, !!repeated);
   const { error: uploadError } = await db().storage.from(LEDGER_BUCKET).upload(path, bytes, { contentType: type.mime, upsert: false });
   if (uploadError) throw uploadError;
   const { data: saved, error } = await db().from('expense_documents').insert({
@@ -426,8 +426,14 @@ export async function storeFile(req: Request, actor: string): Promise<{ id: stri
     await db().storage.from(LEDGER_BUCKET).remove([path]);
     raise(error);
   }
-  if (movementId) await linkFile(saved.id as string, { type: 'bank_transaction', targetId: movementId }, actor);
-  return { id: saved.id as string };
+  const id = saved.id as string;
+  if (!movementId) return { id };
+  try {
+    await linkFile(id, { type: 'bank_transaction', targetId: movementId }, actor);
+    return { id };
+  } catch (linkError) {
+    return { id, notLinked: linkError instanceof Error ? linkError.message : 'Não foi possível ligar ao pagamento.' };
+  }
 }
 
 export async function updateFile(id: string, input: { folderId?: unknown; kind?: unknown; fileName?: unknown }): Promise<void> {
@@ -455,21 +461,6 @@ export async function updateFile(id: string, input: { folderId?: unknown; kind?:
   if (!data) throw new FileActionError('Ficheiro não encontrado.', 404);
 }
 
-/** Deletes the row first (a closed month refuses here), then the stored bytes. */
-export async function deleteFile(id: string): Promise<{ fileName: string | null }> {
-  await assertReady();
-  const { data: row, error: readError } = await db().from('expense_documents')
-    .select('id, storage_path, storage_bucket, file_name, folder_id').eq('id', id).maybeSingle();
-  if (readError) raise(readError);
-  if (!row) throw new FileActionError('Ficheiro não encontrado.', 404);
-  await assertYearOpen([row.folder_id as string | null]);
-  const { error } = await db().from('expense_documents').delete().eq('id', id);
-  if (error) raise(error);
-  const bucket = BUCKETS.has(String(row.storage_bucket)) ? String(row.storage_bucket) : LEDGER_BUCKET;
-  await db().storage.from(bucket).remove([row.storage_path as string]);
-  return { fileName: row.file_name as string | null };
-}
-
 /** Short-lived link to open or download a file, wherever it is stored. */
 export async function fileUrl(id: string, download = false): Promise<{ url: string; fileName: string | null; mimeType: string | null } | null> {
   const ready = await filesReady();
@@ -477,11 +468,16 @@ export async function fileUrl(id: string, download = false): Promise<{ url: stri
     .select(ready ? 'storage_path, storage_bucket, file_name, mime_type' : 'storage_path, file_name, mime_type').eq('id', id).maybeSingle();
   if (error) raise(error);
   if (!data) return null;
-  const row = data as unknown as { storage_path: string; storage_bucket?: string | null; file_name: string | null; mime_type: string | null };
-  const bucket = row.storage_bucket && BUCKETS.has(row.storage_bucket) ? row.storage_bucket : LEDGER_BUCKET;
-  const { data: signed, error: signError } = await db().storage.from(bucket)
+  return signedUrl(data as unknown as StoredFile, download);
+}
+
+export type StoredFile = { storage_path: string; storage_bucket?: string | null; file_name: string | null; mime_type: string | null };
+export const bucketOf = (row: { storage_bucket?: string | null }) => (row.storage_bucket && BUCKETS.has(row.storage_bucket) ? row.storage_bucket : LEDGER_BUCKET);
+
+export async function signedUrl(row: StoredFile, download = false) {
+  const { data: signed, error } = await db().storage.from(bucketOf(row))
     .createSignedUrl(row.storage_path, 300, download ? { download: row.file_name || true } : undefined);
-  if (signError || !signed) throw new Error(signError?.message || 'Sem acesso ao ficheiro.');
+  if (error || !signed) throw new Error(error?.message || 'Sem acesso ao ficheiro.');
   return { url: signed.signedUrl, fileName: row.file_name, mimeType: row.mime_type };
 }
 

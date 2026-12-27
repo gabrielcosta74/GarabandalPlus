@@ -1,7 +1,7 @@
 import { AREAS, type AreaCode } from '../../../lib/ledger/areas';
 import { DOCUMENT_KIND_LABELS, type DocumentKind } from '../../../lib/ledger/document-rules';
 import { descendantIds, folderPath } from '../../../lib/ledger/files-rules';
-import type { FileRow, FilesApi, FolderRow, Movement, Tree } from './files/shared';
+import type { FileRow, FilesApi, FolderRow, Movement, TrashedRow, Tree } from './files/shared';
 
 /*
  * Invented folders and files for the example page. Every supplier, amount and
@@ -32,6 +32,11 @@ const SEEDS: Seed[] = [
   { area: 'impostos', sub: 'IVA', name: 'iva_1_trimestre.pdf', old: true },
   { area: 'banco', sub: 'Reduniq', name: 'extrato_terminal_outubro.pdf', kind: 'outro', old: true, month: '2026-07' },
   { area: 'compras', name: 'papelaria_central.jpg', month: '2026-11' },
+];
+
+const TRASHED: TrashedRow[] = [
+  { id: 'demo-trash-1', fileName: 'canalizador-repetida.jpg', kindLabel: 'Fatura', mimeType: 'image/jpeg', sizeBytes: 214_000, folderPath: ['2026', 'Casa e Centro'], links: 0, trashedAt: '2026-11-11T10:00:00Z', daysLeft: 29 },
+  { id: 'demo-trash-2', fileName: 'agua_setembro.pdf', kindLabel: 'Fatura', mimeType: 'application/pdf', sizeBytes: 88_000, folderPath: ['2026', 'Casa e Centro'], links: 1, trashedAt: '2026-10-14T10:00:00Z', daysLeft: 1 },
 ];
 
 const SUBFOLDERS: Partial<Record<AreaCode, string[]>> = {
@@ -82,8 +87,9 @@ export const demoFilesApi: FilesApi = async (path, init) => {
   const url = new URL(path, 'http://exemplo');
   if (url.pathname.endsWith('/pastas')) {
     const unlinked = files.filter(file => file.state === 'link').length;
-    return { ready: true, years: true, folders, unfiled: 0, unlinked, total: files.length } satisfies Tree;
+    return { ready: true, years: true, folders, unfiled: 0, unlinked, total: files.length, trashed: TRASHED.length } satisfies Tree;
   }
+  if (url.pathname.endsWith('/lixo')) return { files: TRASHED };
   if (url.pathname.endsWith('/movimentos')) return { movements: [] };
   const view = url.searchParams.get('view');
   const q = (url.searchParams.get('q') || '').toLowerCase();

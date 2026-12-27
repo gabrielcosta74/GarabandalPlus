@@ -1,29 +1,33 @@
 "use client";
 
 import { Menu, MenuButton, MenuItems } from '@headlessui/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock3, Folder, FolderInput, Inbox, Link2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock3, Folder, FolderInput, FolderOutput, Inbox, Link2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import { AREAS } from '../../../lib/ledger/areas';
-import { DOCUMENT_KIND_LABELS, MAX_DOCUMENT_BYTES } from '../../../lib/ledger/document-rules';
+import { DOCUMENT_KIND_LABELS } from '../../../lib/ledger/document-rules';
 import { descendantIds } from '../../../lib/ledger/files-rules';
 import { formatDay, formatEur, formatPeriod } from '../../../lib/ledger/format';
 import SelectField from '../SelectField';
-import { shrinkPhoto } from './compress-image';
 import DocumentPreview from './DocumentPreview';
+import AddDialog from './files/AddDialog';
 import FileItem from './files/FileItem';
-import { AreaDialog, ConfirmDialog, KindDialog, LinkDialog, MenuAction, MoveDialog, NameDialog } from './files/FileDialogs';
+import { ConfirmDialog, KindDialog, LinkDialog, MenuAction, MoveDialog, NameDialog } from './files/FileDialogs';
+import GroupBar from './files/GroupBar';
 import NavItem from './files/NavItem';
 import NewFolder from './files/NewFolder';
+import TrashView from './files/TrashView';
 import { AREA_ICONS } from './files/areas-ui';
-import { byMonth, errorText, pathFrom, toPreview, type FileRow, type FilesApi, type FolderRow, type Tree } from './files/shared';
+import { byMonth, countOf, errorText, json, pathFrom, toPreview, type FileRow, type FilesApi, type FolderRow, type Tree } from './files/shared';
+import { useGroupActions } from './files/useGroupActions';
+import { usePicked } from './files/usePicked';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
 import { Button, Card, EmptyState } from './ui';
 
 /** Where the admin is looking. Home is the latest files of the year. */
-type Place = { kind: 'home' } | { kind: 'unlinked' } | { kind: 'unfiled' } | { kind: 'folder'; id: string };
+type Place = { kind: 'home' } | { kind: 'unlinked' } | { kind: 'unfiled' } | { kind: 'trash' } | { kind: 'folder'; id: string };
 
 const LOADING = 'flex items-center gap-2 py-6 text-zinc-500';
 
@@ -31,7 +35,7 @@ const LOADING = 'flex items-center gap-2 py-6 text-zinc-500';
  * The accounting documents: at the left a year and its 8 fixed areas, at the
  * right the files of the one picked, by month. Every file has one state.
  */
-export default function FilesBrowser({ missing, period, query, onQuery, adding = false, onAdded, onByMonth, onOpenMovement, onCapture, viewOnly = false, api = adminFetch, example = false }: {
+export default function FilesBrowser({ missing, period, query, onQuery, adding = false, onAdded, onByMonth, onOpenMovement, onCapture, onChanged, viewOnly = false, api = adminFetch, example = false }: {
   /** Expenses of the loaded month still without a document. */
   missing: LedgerMovement[];
   period: string | null;
@@ -46,6 +50,8 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   onOpenMovement: (movementId: string, period: string) => void;
   /** Photographs the missing invoices one by one. */
   onCapture?: () => void;
+  /** Files were added, deleted or linked: what is missing may have changed. */
+  onChanged?: () => void;
   /** The accountant: opens and downloads, changes nothing. */
   viewOnly?: boolean;
   api?: FilesApi;
@@ -59,20 +65,20 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const [loaded, setLoaded] = useState<{ url: string; files: FileRow[] } | null>(null);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const [uploading, setUploading] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [choosingArea, setChoosingArea] = useState(false);
+  /** The window to add documents: where, and what was dropped. */
+  const [addingTo, setAddingTo] = useState<{ folderId: string | null; files: File[] | null } | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [linking, setLinking] = useState<FileRow | null>(null);
-  const [moving, setMoving] = useState<{ file?: FileRow; folder?: FolderRow } | null>(null);
+  const [moving, setMoving] = useState<{ files?: FileRow[]; folder?: FolderRow } | null>(null);
   const [naming, setNaming] = useState<{ mode: 'rename'; folder: FolderRow } | { mode: 'file'; file: FileRow } | null>(null);
   const [kindFor, setKindFor] = useState<FileRow | null>(null);
-  const [deleting, setDeleting] = useState<{ file?: FileRow; folder?: FolderRow } | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  const uploadTo = useRef<FolderRow | null>(null);
+  const [deleting, setDeleting] = useState<{ files?: FileRow[]; folder?: FolderRow } | null>(null);
   const toast = useToast();
 
   const refresh = useCallback(() => setReload(value => value + 1), []);
+  const changed = useCallback(() => { refresh(); onChanged?.(); }, [refresh, onChanged]);
+  const group = useGroupActions(api, changed);
   // A document attached in the movement panel shortens the list of what is missing.
   const missingCount = missing.length;
 
@@ -118,12 +124,14 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const locked = !!(current || yearFolder)?.locked;
   const canEdit = !viewOnly && !locked;
 
+  const inTrash = place.kind === 'trash';
   const search = query.trim();
-  const searching = search.length >= 2;
+  // In the trash, what is typed filters the trash.
+  const searching = search.length >= 2 && !inTrash;
   const base = '/api/admin/contabilidade/ficheiros?view=';
   const filesUrl = searching ? `${base}search&q=${encodeURIComponent(search)}`
     : place.kind === 'folder' ? `${base}area&folderId=${place.id}`
-      : place.kind !== 'home' ? `${base}${place.kind}`
+      : inTrash ? null : place.kind !== 'home' ? `${base}${place.kind}`
         : yearFolder ? `${base}recent&folderId=${yearFolder.id}` : null;
   const ready = !!tree?.ready;
 
@@ -143,6 +151,11 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const list = loaded && loaded.url === filesUrl ? loaded.files : null;
   const groups = useMemo(() => (home ? [{ period: null, files: list || [] }] : byMonth(list || [], year)), [home, list, year]);
   const ordered = useMemo(() => groups.flatMap(group => group.files), [groups]);
+  // A closed year is only to look at, also in a search that mixes years.
+  const editable = useMemo(() => (viewOnly ? [] : ordered.filter(file => !isLocked(file, byId))), [viewOnly, ordered, byId]);
+  const editableIds = useMemo(() => editable.map(file => file.id), [editable]);
+  const picked = usePicked(filesUrl, editableIds);
+  const pickedFiles = editable.filter(file => picked.ids.has(file.id));
 
   const go = (next: Place) => {
     setPlace(next);
@@ -158,58 +171,27 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   // Actions
   // -------------------------------------------------------------------------
 
-  const pickFilesFor = (folder: FolderRow) => { uploadTo.current = folder; setChoosingArea(false); picker.current?.click(); };
+  /** Opens the window to add, on this folder when it can take files. */
+  const openAdd = useCallback((folder: FolderRow | null, files: File[] | null) => setAddingTo({ folderId: folder && !folder.locked && !(folder.year && !folder.area) ? folder.id : null, files }), []);
 
   useEffect(() => {
     if (!adding || !ready) return;
     if (locked) toast({ tone: 'info', title: `${year} está fechado`, description: 'Escolhe outro ano ou reabre um mês, com o motivo.' });
-    else setChoosingArea(true);
+    else openAdd(current, null);
     onAdded?.();
-  }, [adding, ready, locked, year, onAdded, toast]);
-
-  const upload = async (chosen: FileList | File[], target: FolderRow | null) => {
-    if (!target) { setChoosingArea(true); return; }
-    // One bad file does not stop the others.
-    let saved = 0;
-    const failed: string[] = [];
-    const all = Array.from(chosen);
-    for (const [index, original] of all.entries()) {
-      setUploading(all.length > 1 ? `${index + 1} de ${all.length}, ${original.name}` : original.name);
-      try {
-        const file = await shrinkPhoto(original);
-        if (file.size > MAX_DOCUMENT_BYTES) throw new Error('é demasiado grande (máximo 9 MB)');
-        const form = new FormData();
-        form.append('file', file);
-        form.append('kind', 'fatura');
-        form.append('folderId', target.id);
-        await api('/api/admin/contabilidade/ficheiros', { method: 'POST', body: form });
-        saved += 1;
-      } catch (error) {
-        failed.push(`${original.name}: ${errorText(error, 'não foi possível guardar')}`);
-      }
-    }
-    setUploading(null);
-    if (picker.current) picker.current.value = '';
-    if (saved) {
-      go({ kind: 'folder', id: target.id });
-      refresh();
-    }
-    if (failed.length) toast({ tone: 'error', title: failed.length === 1 ? 'Um ficheiro não ficou guardado' : `${failed.length} ficheiros não ficaram guardados`, description: failed.join('. ') });
-    else if (saved) toast({ title: saved === 1 ? `Guardado em ${target.name}` : `${saved} ficheiros guardados em ${target.name}`, description: 'Agora liga cada um ao seu pagamento.' });
-  };
+  }, [adding, ready, locked, year, current, openAdd, onAdded, toast]);
 
   const act = async (work: () => Promise<unknown>, success: string, fallback: string) => {
     try {
       await work();
       toast({ title: success });
-      refresh();
+      changed();
       return true;
     } catch (error) {
       toast({ tone: 'error', title: fallback, description: errorText(error, 'Tenta de novo.') });
       return false;
     }
   };
-  const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   // -------------------------------------------------------------------------
   // Render
@@ -223,7 +205,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const showMissing = home && !locked && missingHere.length > 0 && (!year || year === monthYear);
   const title = searching ? `Resultados para «${search}»`
     : home ? 'Últimos documentos'
-      : place.kind === 'unlinked' ? 'Por ligar a um pagamento' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
+      : place.kind === 'unlinked' ? 'Por ligar a um pagamento' : inTrash ? 'Lixo' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
 
   /** The areas in order, with what is inside them. */
   const lines: { folder: FolderRow; depth: number }[] = [];
@@ -234,7 +216,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   // The list at the left opens only the branch being looked at; the phone's select has them all.
   const openIds = new Set(trail.map(folder => folder.id));
   const inSight = ({ folder, depth }: { folder: FolderRow; depth: number }) => depth === 0 || openIds.has(folder.parentId || '');
-  const shortcut = (kind: 'home' | 'unlinked' | 'unfiled') => !searching && place.kind === kind;
+  const shortcut = (kind: 'home' | 'unlinked' | 'unfiled' | 'trash') => !searching && place.kind === kind;
 
   const folderLine = ({ folder, depth }: { folder: FolderRow; depth: number }) => {
     const Icon = folder.area ? AREA_ICONS[folder.area] : Folder;
@@ -242,7 +224,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
       <NavItem
         key={folder.id} depth={depth} count={totals(folder.id).files} active={!searching && current?.id === folder.id} onClick={() => go({ kind: 'folder', id: folder.id })}
         icon={depth === 0 ? <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} /> : undefined}
-        onDropFiles={viewOnly || folder.locked ? undefined : dropped => { setDragging(false); void upload(dropped, folder); }}
+        onDropFiles={viewOnly || folder.locked ? undefined : dropped => { setDragging(false); openAdd(folder, [...dropped]); }}
       >
         {folder.name}
       </NavItem>
@@ -267,6 +249,8 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
       {years.map(folder => <option key={folder.id} value={String(folder.year)}>{folder.year}{folder.locked ? ', fechado' : ''}</option>)}
     </SelectField>
   );
+  // Until the trash exists in the database there is nothing to show.
+  const showTrash = !viewOnly && tree.trashed !== null;
   const byMonthLink = onByMonth && (
     <button type="button" onClick={onByMonth} className="flex h-11 items-center rounded-[10px] px-3 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">Ver por mês, como no ZIP</button>
   );
@@ -276,7 +260,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
       className="grid gap-x-12 gap-y-5 lg:grid-cols-[264px_minmax(0,1fr)]"
       onDragOver={event => { if (canEdit && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={event => { if (!canEdit) return; event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) void upload(event.dataTransfer.files, current); }}
+      onDrop={event => { if (!canEdit) return; event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) openAdd(current, [...event.dataTransfer.files]); }}
     >
       <nav className="hidden h-fit lg:block" aria-label="Pastas">
         {years.length > 1 && <div className="mb-3">{yearSelect('nav')}</div>}
@@ -288,6 +272,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
         {others.length > 0 && <p className="px-3 pb-1 pt-4 text-sm text-zinc-500">Outras pastas</p>}
         {others.filter(inSight).map(folderLine)}
         {newFolder}
+        {showTrash && <NavItem active={shortcut('trash')} count={tree.trashed || undefined} onClick={() => go({ kind: 'trash' })} icon={<Trash2 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Lixo</NavItem>}
         {byMonthLink && <div className="mt-2 border-t border-zinc-200/70 pt-2">{byMonthLink}</div>}
       </nav>
 
@@ -297,12 +282,13 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
           <div className="min-w-0 flex-1">
             <SelectField
               aria-label="Pasta" block className="font-semibold!" value={place.kind === 'folder' ? place.id : place.kind}
-              onChange={event => { const value = event.target.value; go(value === 'home' || value === 'unlinked' || value === 'unfiled' ? { kind: value } : { kind: 'folder', id: value }); }}
+              onChange={event => { const value = event.target.value; go(value === 'home' || value === 'unlinked' || value === 'unfiled' || value === 'trash' ? { kind: value } : { kind: 'folder', id: value }); }}
             >
               <option value="home">Últimos documentos</option>
               <option value="unlinked">Por ligar ({tree.unlinked})</option>
               {!viewOnly && tree.unfiled > 0 && <option value="unfiled">Sem pasta ({tree.unfiled})</option>}
               {[...lines, ...others].map(({ folder, depth }) => <option key={folder.id} value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(depth)}{folder.name} ({totals(folder.id).files})</option>)}
+              {showTrash && <option value="trash">Lixo ({tree.trashed})</option>}
             </SelectField>
           </div>
         </div>
@@ -313,13 +299,13 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
       </div>
 
       <div className="min-w-0">
-        <input ref={picker} type="file" multiple accept="application/pdf,image/*" className="hidden" aria-hidden tabIndex={-1} onChange={event => { if (event.target.files?.length) void upload(event.target.files, uploadTo.current); }} />
-
         <header className="flex min-h-11 items-center justify-between gap-3">
           <h2 className="min-w-0 break-words text-xl font-bold tracking-[-0.02em] text-zinc-900">
             {title}
             {!home && !!list?.length && <span className="ml-2 font-medium text-zinc-500">{list.length}</span>}
           </h2>
+          <div className="flex shrink-0 items-center">
+          {editable.length > 1 && <Button variant="ghost" className="px-3!" onClick={picked.picking ? picked.clear : picked.start}>{picked.picking ? 'Cancelar' : 'Selecionar'}</Button>}
           {current && canEdit && !searching && !current.year && (
             <Menu as="div" className="relative">
               <MenuButton className="flex h-11 w-11 items-center justify-center rounded-[10px] text-zinc-500 outline-none hover:bg-zinc-50 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-brand" aria-label="Opções da pasta">
@@ -332,9 +318,10 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
               </MenuItems>
             </Menu>
           )}
+          </div>
         </header>
 
-        {locked && !searching && <p className="mt-1 text-zinc-500">{year} está fechado: podes ver e descarregar.{!viewOnly && ' Para alterar, reabre um mês e escreve o motivo.'}</p>}
+        {locked && !searching && !inTrash && <p className="mt-1 text-zinc-500">{year} está fechado: podes ver e descarregar.{!viewOnly && ' Para alterar, reabre um mês e escreve o motivo.'}</p>}
         {showMissing && (
           <p className="mt-1 text-zinc-500">
             {missingHere.length === 1 ? 'Uma despesa' : `${missingHere.length} despesas`} de {formatPeriod(period!).split(' ')[0].toLowerCase()} ainda sem documento.{' '}
@@ -344,10 +331,10 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
           </p>
         )}
         {dragging && <p className="mt-4 rounded-[12px] border-2 border-dashed border-zinc-300 p-6 text-center text-zinc-600">Larga para guardar em <strong className="text-zinc-900">{current?.name || 'uma área à escolha'}</strong></p>}
-        {uploading && <p className="mt-3 flex items-center gap-2 text-zinc-600" aria-live="polite"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A guardar {uploading}</p>}
 
         <div className="mt-4 flex flex-col gap-8">
-          {!filesUrl ? <EmptyState title="Escolhe uma pasta" />
+          {inTrash ? <div><TrashView api={api} reload={reload} query={search} actions={group} /></div>
+            : !filesUrl ? <EmptyState title="Escolhe uma pasta" />
             : filesError ? <EmptyState title="Não foi possível ler os ficheiros" action={<Button onClick={refresh}>Tentar de novo</Button>}>{filesError}</EmptyState>
               : !list ? <p className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os ficheiros</p>
                 : !list.length ? (
@@ -368,9 +355,10 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
                             onPreview={() => (example ? toast({ tone: 'info', title: 'Exemplo', description: 'Este ficheiro é inventado, não há nada para abrir.' }) : setPreviewIndex(ordered.indexOf(file)))}
                             onOpenMovement={movement => onOpenMovement(movement.id, movement.period)}
                             actions={viewOnly || isLocked(file, byId) ? undefined : {
-                              onLink: () => setLinking(file), onMove: () => setMoving({ file }), onRename: () => setNaming({ mode: 'file', file }),
-                              onKind: () => setKindFor(file), onDelete: () => setDeleting({ file }),
+                              onLink: () => setLinking(file), onMove: () => setMoving({ files: [file] }), onRename: () => setNaming({ mode: 'file', file }),
+                              onKind: () => setKindFor(file), onDelete: () => setDeleting({ files: [file] }),
                             }}
+                            pick={viewOnly || isLocked(file, byId) ? undefined : { picked: picked.ids.has(file.id), picking: picked.picking, onPick: range => picked.toggle(file.id, range) }}
                           />
                         ))}
                       </ul>
@@ -378,11 +366,32 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
                   </section>
                 ))}
         </div>
+        {picked.picking && (
+          <GroupBar count={pickedFiles.length} total={editable.length} onAll={picked.all} onClear={picked.clear}>
+            <Button className="px-3! sm:px-4!" disabled={!pickedFiles.length} onClick={() => setMoving({ files: pickedFiles })}><FolderOutput className="h-4 w-4 max-sm:hidden" aria-hidden /> Mover</Button>
+            <Button className="px-3! sm:px-4!" disabled={!pickedFiles.length} onClick={() => setDeleting({ files: pickedFiles })}><Trash2 className="h-4 w-4 max-sm:hidden" aria-hidden /> Apagar</Button>
+          </GroupBar>
+        )}
       </div>
 
       {/* --------------------------------------------------------- dialogs */}
-      <AreaDialog open={choosingArea} year={year} areas={areas} current={current && !current.locked ? current : null} missing={showMissing ? missingHere.length : 0} onClose={() => setChoosingArea(false)} onPick={pickFilesFor}
-        onCapture={onCapture && (() => { setChoosingArea(false); onCapture(); })} />
+      <AddDialog
+        open={!!addingTo} dropped={addingTo?.files || null} folderId={addingTo?.folderId || null}
+        folders={[...lines, ...others].filter(({ folder }) => !folder.locked)} areaByPayment={years.length > 0}
+        missing={missingHere.length} api={api} onClose={() => setAddingTo(null)}
+        onCapture={onCapture && (() => { setAddingTo(null); onCapture(); })}
+        onAdded={({ ids, folderId, leftOut, notLinked }) => {
+          setAddingTo(null);
+          changed();
+          // Where they went; without a folder each one is in the area of its payment.
+          go(folderId ? { kind: 'folder', id: folderId } : { kind: 'home' });
+          toast({
+            title: ids.length === 1 ? 'Documento guardado' : `${ids.length} documentos guardados`,
+            description: notLinked || (leftOut ? (leftOut === 1 ? 'Um ficou de fora.' : `${leftOut} ficaram de fora.`) : folderId ? `Em ${byId.get(folderId)?.name}.` : undefined),
+            action: { label: 'Desfazer', onClick: () => void group.trash(ids) },
+          });
+        }}
+      />
       <DocumentPreview
         docs={ordered.map(toPreview)}
         index={previewIndex}
@@ -421,9 +430,12 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
         onPick={async folderId => {
           if (!moving) return;
           const name = folderId ? byId.get(folderId)?.name : 'Sem pasta';
-          const ok = moving.file
-            ? await act(() => api(`/api/admin/contabilidade/ficheiros/${moving.file!.id}`, json('PATCH', { folderId })), `Movido para ${name}`, 'Não foi possível mover')
-            : await act(() => api(`/api/admin/contabilidade/pastas/${moving.folder!.id}`, json('PATCH', { parentId: folderId })), `Pasta movida para ${name}`, 'Não foi possível mover a pasta');
+          if (moving.files) {
+            const moved = await group.move(moving.files, folderId, name || 'Sem pasta');
+            if (moved.length) { setMoving(null); picked.clear(); }
+            return;
+          }
+          const ok = await act(() => api(`/api/admin/contabilidade/pastas/${moving.folder!.id}`, json('PATCH', { parentId: folderId })), `Pasta movida para ${name}`, 'Não foi possível mover a pasta');
           if (ok) setMoving(null);
         }}
       />
@@ -455,21 +467,21 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
 
       <ConfirmDialog
         open={!!deleting}
-        title={deleting?.file ? `Apagar ${deleting.file.fileName}?` : `Apagar a pasta ${deleting?.folder?.name}?`}
-        text={deleting?.file
-          ? deleting.file.links.length
-            ? 'O ficheiro deixa de existir e sai dos movimentos a que está ligado. Não é possível desfazer.'
-            : 'O ficheiro deixa de existir. Não é possível desfazer.'
-          : 'Só é possível apagar pastas vazias. Os ficheiros nunca são apagados com a pasta.'}
+        title={deleting?.files ? `Apagar ${deleting.files.length === 1 ? deleting.files[0].fileName : countOf(deleting.files.length)}?` : `Apagar a pasta ${deleting?.folder?.name}?`}
+        text={deleting?.files ? trashText(deleting.files) : 'Só é possível apagar pastas vazias. Os ficheiros nunca são apagados com a pasta.'}
         confirm="Apagar"
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
           if (!deleting) return;
-          const ok = deleting.file
-            ? await act(() => api(`/api/admin/contabilidade/ficheiros/${deleting.file!.id}`, { method: 'DELETE' }), 'Ficheiro apagado', 'Não foi possível apagar')
-            : await act(() => api(`/api/admin/contabilidade/pastas/${deleting.folder!.id}`, { method: 'DELETE' }), 'Pasta apagada', 'Não foi possível apagar a pasta');
+          if (deleting.files) {
+            const gone = await group.trash(deleting.files.map(file => file.id));
+            if (gone.length) picked.clear();
+            setDeleting(null);
+            return;
+          }
+          const ok = await act(() => api(`/api/admin/contabilidade/pastas/${deleting.folder!.id}`, { method: 'DELETE' }), 'Pasta apagada', 'Não foi possível apagar a pasta');
           if (ok) {
-            if (deleting.folder) go(deleting.folder.parentId ? { kind: 'folder', id: deleting.folder.parentId } : { kind: 'home' });
+            go(deleting.folder?.parentId ? { kind: 'folder', id: deleting.folder.parentId } : { kind: 'home' });
             setDeleting(null);
           }
         }}
@@ -480,3 +492,11 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
 
 const areaOrder = (folder: FolderRow) => (folder.area ? AREAS.findIndex(area => area.code === folder.area) : AREAS.length);
 const isLocked = (file: FileRow, byId: Map<string, FolderRow>) => !!file.folderId && !!byId.get(file.folderId)?.locked;
+
+/** What happens to the payments, before saying yes. */
+function trashText(files: FileRow[]): string {
+  const payments = new Set(files.flatMap(file => file.links.flatMap(link => (link.movement ? [link.movement.id] : [])))).size;
+  const kept = files.length === 1 ? 'Fica 30 dias no lixo e podes repô-lo.' : 'Ficam 30 dias no lixo e podes repô-los.';
+  if (!payments) return kept;
+  return `${kept} ${payments === 1 ? 'O pagamento ligado fica' : `Os ${payments} pagamentos ligados ficam`} sem ${files.length === 1 ? 'este documento' : 'estes documentos'}.`;
+}
