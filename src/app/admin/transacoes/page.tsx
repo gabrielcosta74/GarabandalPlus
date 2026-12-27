@@ -5,7 +5,7 @@ import TransactionsUnifiedManager from '../../../components/admin/TransactionsUn
 
 export default function AdminTransacoesPage() {
   return (
-    <AdminLayout title="Gestão Financeira Unificada">
+    <AdminLayout title="Finanças" className="bg-white!">
       <TransactionsUnifiedManager />
     </AdminLayout>
   );

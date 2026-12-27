@@ -4,6 +4,8 @@ import { supabaseServer } from '../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { loadMonthlyTransactions } from '../../../../../lib/donation-monthly-transactions';
 import { isFactPtProductionEnabled } from '../../../../../lib/factpt/config';
+import { allRows } from '../../../../../lib/admin-dashboard/query';
+import { resolvePaymentMethod } from '../../../../../lib/payment-method';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,20 +70,26 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: 'Database Config Error' }, { status: 500 });
     }
 
+    const db = supabaseServer;
     try {
+        // Um pedido só devolve 1000 linhas: sem isto, os pagamentos mais antigos desapareciam dos totais.
         // 1. Fetch Donations
-        const { data: donations } = await supabaseServer
+        const donations = await allRows<any>((from, to) => db
             .from('donations')
             .select('*')
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to));
 
         const monthlyByDonation = await loadMonthlyTransactions(supabaseServer);
 
         // 2. Fetch Store Orders
-        const { data: orders } = await supabaseServer
+        const orders = await allRows<any>((from, to) => db
             .from('store_orders')
             .select('*')
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to));
 
         const orderRefs = (orders || [])
             .map(o => (typeof o.order_ref === 'string' ? o.order_ref : null))
@@ -101,17 +109,21 @@ export async function GET(req: Request) {
         });
 
         // 3. Fetch Pilgrimage Payments (receipt_url is the correct column name)
-        const { data: pilgrimagePayments } = await supabaseServer
+        const pilgrimagePayments = await allRows<any>((from, to) => db
             .from('pilgrimage_payments')
             .select('id, booking_id, amount, processing_fee_amount, charged_amount, method, status, receipt_url, proof_url, transaction_id, payment_intent_id, created_at, external_reference, notes, invoice_sent_at, bookings(id, user_id, pilgrimages(title, start_date, end_date))')
             .not('deleted', 'is', true)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to));
 
         // 4. Fetch Quota Payments
-        const { data: quotaPayments } = await supabaseServer
+        const quotaPayments = await allRows<any>((from, to) => db
             .from('pagamentos_quotas')
             .select('*')
-            .order('data_pagamento', { ascending: false });
+            .order('data_pagamento', { ascending: false })
+            .order('id')
+            .range(from, to));
 
         // FACT.pt is being introduced through a migration. Keep the financial admin usable
         // during deployment even if the API instance sees the application before that migration.
@@ -351,6 +363,13 @@ export async function GET(req: Request) {
                 customer_country: d.donor_country,
                 status: d.status,
                 method: d.method,
+                payment_method: resolvePaymentMethod({
+                    method: d.method,
+                    solution: (d.metadata as any)?.reduniqSolution,
+                    choice: (d.metadata as any)?.reduniq_method,
+                    provider: (d.metadata as any)?.provider,
+                    card: monthly ? { brand: monthly.cardBrand, last4: monthly.cardLast4 } : null,
+                }),
                 provider: donationProvider,
                 created_at: d.created_at,
                 invoice_sent_at: d.invoice_sent_at,
@@ -380,6 +399,7 @@ export async function GET(req: Request) {
                 customer_email: o.buyer_email || '—',
                 status: o.status,
                 method: o.payment_method,
+                payment_method: resolvePaymentMethod({ method: o.payment_method }),
                 provider: storeProvider,
                 created_at: o.created_at,
                 customer_nif: storeNif || null,
@@ -461,6 +481,7 @@ export async function GET(req: Request) {
                 customer_city: profile?.city || clean(accountPilgrim?.city),
                 status: p.status,
                 method: p.method,
+                payment_method: resolvePaymentMethod({ method: p.method }),
                 provider: pilgrimageProvider,
                 created_at: p.created_at,
                 proof_url: p.receipt_url || (p as any).proof_url || undefined,
@@ -520,6 +541,7 @@ export async function GET(req: Request) {
                 customer_zip: profile?.postal_code,
                 status: q.estado,
                 method: q.metodo_pagamento,
+                payment_method: resolvePaymentMethod({ method: q.metodo_pagamento }),
                 provider: quotaProvider,
                 created_at: quotaCreatedAt,
                 invoice_sent_at: q.invoice_sent_at,

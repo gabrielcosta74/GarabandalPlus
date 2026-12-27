@@ -14,7 +14,7 @@ describe('donativos mensais nas Transações', () => {
   it('mostra o cartão, o estado e o id da Reduniq', () => {
     const info = monthlyTransactions([charge('a', 'checkout', '2026-12-27T18:55:52Z', { status: 'cancelled', cancelled_by: 'donor', cancel_requested_at: '2026-12-27T18:56:15Z' })]).get('a');
     expect(info).toMatchObject({
-      card: 'Mastercard final 2270', cardExpires: '01/30', state: 'Cancelado pelo doador', how: 'Primeiro pagamento',
+      card: 'Mastercard final 2270', cardBrand: 'mastercard', cardLast4: '2270', cardExpires: '01/30', monthNumber: 1, paidMonths: ['2026-12'], state: 'Cancelado pelo doador', how: 'Primeiro pagamento',
       nextChargeOn: null, transactionId: 'tx-a', gatewayDescription: 'Donativo mensal',
     });
   });
@@ -22,7 +22,7 @@ describe('donativos mensais nas Transações', () => {
   it('distingue o primeiro pagamento das cobranças automáticas, venham por que ordem vierem', () => {
     const infos = monthlyTransactions([charge('b', 'renewal', '2027-01-27T09:00:00Z'), charge('a', 'checkout', '2026-12-27T18:55:52Z')]);
     expect(infos.get('a')).toMatchObject({ how: 'Primeiro pagamento', state: 'Ativo', nextChargeOn: '2027-01-27' });
-    expect(infos.get('b')).toMatchObject({ how: 'Cobrança automática', card: 'Mastercard final 2270' });
+    expect(infos.get('b')).toMatchObject({ how: 'Cobrança automática', monthNumber: 2, paidMonths: ['2026-12', '2027-01'], card: 'Mastercard final 2270' });
   });
 
   it('não atribui o cartão novo aos pagamentos feitos com o antigo', () => {
