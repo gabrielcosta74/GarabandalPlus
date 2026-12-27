@@ -469,6 +469,33 @@ export const renderAuthMagicLinkEmail = (payload: { magicLink: string; locale?: 
   };
 };
 
+/** Sent to the admin account each time a new session opens the admin area. No link on purpose: these emails are what a scam would copy. */
+export const renderAdminAccessEmail = (payload: { device: string; when: string; place?: string | null; mfa: boolean }) => ({
+  subject: `Novo acesso ao admin: ${payload.device}`,
+  html: Layout({
+    title: 'Novo acesso ao admin',
+    preview: `${payload.device}, ${payload.when}`,
+    children: `
+      ${Header({ title: 'Novo acesso ao admin' })}
+      ${Section({
+        children: `
+          ${Card({
+            children: `
+              ${InfoRow({ label: 'Dispositivo', value: payload.device })}
+              ${InfoRow({ label: 'Quando', value: payload.when })}
+              ${payload.place ? InfoRow({ label: 'País', value: payload.place }) : ''}
+              ${InfoRow({ label: 'Confirmado com', value: payload.mfa ? 'Palavra-passe e código' : 'Só palavra-passe', isLast: true })}
+            `,
+          })}
+          ${Text('Se foste tu ou alguém que conheces, não precisas de fazer nada.')}
+          ${NotePanel('Não reconheces este acesso?', 'Abre o admin como costumas, entra em Definições, termina as outras sessões e muda a palavra-passe.')}
+          ${Note('Nunca envies códigos de acesso a ninguém, nem por email.')}
+        `,
+      })}
+    `,
+  }),
+});
+
 export const renderAuthRecoveryEmail = (payload: {
   recoveryLink: string;
   codeEntryLink?: string | null;

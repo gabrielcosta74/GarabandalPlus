@@ -1,3 +1,4 @@
+import { adminAssurance } from '../../../../../../lib/admin-assurance';
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../../lib/supabase';
 import { sendAuctionWinnerEmail } from '../../../../../../lib/email';
@@ -22,6 +23,9 @@ async function verifyAdmin(req: Request): Promise<{ isAdmin: boolean; error?: st
     const email = (data.user.email || '').toLowerCase();
     if (!ADMIN_EMAILS.includes(email)) return { isAdmin: false, error: 'Forbidden' };
 
+    if (await adminAssurance(supabaseServer, data.user, token) !== 'ok') {
+        return { isAdmin: false, error: 'Forbidden' };
+    }
     return { isAdmin: true };
 }
 

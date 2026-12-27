@@ -69,6 +69,7 @@ export {
   renderAuctionAdminNotificationEmail,
   renderAuctionPaymentConfirmedEmail,
   renderBookingAdminNotification,
+  renderAdminAccessEmail,
   renderAuthMagicLinkEmail,
   renderAuthRecoveryEmail,
   renderVolunteerApplicationEmail,

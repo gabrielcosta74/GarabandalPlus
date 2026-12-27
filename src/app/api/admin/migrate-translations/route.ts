@@ -1,3 +1,4 @@
+import { adminAssurance } from '../../../../lib/admin-assurance';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
@@ -26,7 +27,7 @@ async function getSupabaseAdmin() {
 export async function GET(req: NextRequest) {
   const supabase = await getSupabaseAdmin();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email || !ADMIN_EMAILS.includes(user.email)) {
+  if (!user?.email || !ADMIN_EMAILS.includes(user.email) || await adminAssurance(supabase, user) !== 'ok') {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
 
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const supabase = await getSupabaseAdmin();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email || !ADMIN_EMAILS.includes(user.email)) {
+  if (!user?.email || !ADMIN_EMAILS.includes(user.email) || await adminAssurance(supabase, user) !== 'ok') {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   }
 

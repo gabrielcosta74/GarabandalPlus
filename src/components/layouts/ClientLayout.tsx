@@ -10,6 +10,7 @@ import { LocaleProvider } from '../../contexts/LocaleContext';
 import { isEnglishPathname } from '../../lib/locale-routing';
 import type { LocaleCode } from '../../i18n';
 import AuthLandingGuard from '../auth/AuthLandingGuard';
+import SecondFactorGate from '../auth/SecondFactorGate';
 import PublicAnalytics from '../analytics/PublicAnalytics';
 import CookieConsentBanner from '../privacy/CookieConsentBanner';
 import WhatsAppFloatingButton from '../site/WhatsAppFloatingButton';
@@ -100,6 +101,7 @@ export default function ClientLayout({
             <AuthProvider>
                 <PilgrimagePaymentAlertsProvider>
                     <AuthLandingGuard />
+                    <SecondFactorGate />
                     <PublicAnalytics />
                     <CurrencyProvider>
                         {!hideHeader && <SiteHeaderSwitch navV2Enabled={navV2Enabled} />}

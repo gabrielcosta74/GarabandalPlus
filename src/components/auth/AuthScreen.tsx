@@ -10,9 +10,11 @@ import { normalizeAuthNextPath } from '../../lib/auth-redirects';
 import { signInWithGoogle } from '../../lib/google-sign-in';
 import { resolveLoginTarget } from '../../lib/login-routing';
 import { isActiveMember } from '../../lib/store-discounts';
+import { needsCode } from '../../lib/second-factor';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { buttonClass } from '../home/ui';
 import AuthFrame from './AuthFrame';
+import CodeStep from './CodeStep';
 import { CheckField, Collapse, TextField } from './fields';
 import { AUTH_COPY, MIN_PASSWORD, authErrorKey, type AuthErrorKey } from './authCopy';
 
@@ -36,7 +38,7 @@ function Screen() {
     const router = useRouter();
     const pathname = usePathname();
     const search = useSearchParams();
-    const { isAuthenticated, isMember, loading: authLoading } = useAuth();
+    const { isAuthenticated, isMember, session, loading: authLoading } = useAuth();
     const { locale, t } = useLocale();
     const isEn = locale === 'en';
     const lang = isEn ? 'en' : 'pt';
@@ -59,7 +61,8 @@ function Screen() {
     // Destino depois de entrar; quem cria conta sem vir de outra página vai para a área pessoal.
     const targetFor = (member: boolean) => (creating && !next ? (isEn ? '/en/member' : '/member') : resolveLoginTarget(next, member, isEn));
     const target = targetFor(isMember);
-    const signedIn = isAuthenticated && !authLoading && !busy;
+    const awaitingCode = needsCode(session);
+    const signedIn = isAuthenticated && !authLoading && !busy && !awaitingCode;
 
     useEffect(() => {
         if (signedIn) router.replace(target);
@@ -73,6 +76,7 @@ function Screen() {
     }, []);
 
     if (signedIn) return <Waiting />;
+    if (awaitingCode) return <AuthFrame locale={lang}><CodeStep lang={lang} /></AuthFrame>;
 
     const switchTo = (create: boolean) => {
         if (create === creating || busy) return;
@@ -92,6 +96,12 @@ function Screen() {
     const logIn = async () => {
         const { data, error } = await supabaseBrowser.auth.signInWithPassword({ email: email.trim(), password: password.trim() });
         if (error) throw error;
+        if (needsCode(data.session)) {
+            // O ecrã passa sozinho para o código.
+            setPassword('');
+            setBusy(null);
+            return;
+        }
         const { data: member } = await supabaseBrowser
             .from('membros')
             .select('is_membro, estado_quota, tipo_subscricao, proxima_quota')

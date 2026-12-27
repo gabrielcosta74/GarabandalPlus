@@ -68,6 +68,19 @@ export const AUTH_COPY = {
         resendIn: (seconds: number) => `Enviar de novo em ${seconds} s`,
         resent: 'Email enviado.',
         resendFailed: 'Não foi possível enviar. Tente de novo daqui a pouco.',
+        code: {
+            title: 'Código do telemóvel',
+            text: 'Introduza o código.',
+            label: 'Código de seis dígitos',
+            confirm: 'Confirmar',
+            confirming: 'A confirmar',
+            leave: 'Entrar com outra conta',
+            failures: {
+                wrong: 'Esse código não está certo. Espere pelo próximo e tente de novo.',
+                'slow-down': 'Foram feitas muitas tentativas. Aguarde um minuto e tente de novo.',
+                offline: 'Não foi possível ligar. Confirme a internet e tente de novo.',
+            },
+        },
     },
     en: {
         modes: 'Sign in or create an account',
@@ -120,5 +133,18 @@ export const AUTH_COPY = {
         resendIn: (seconds: number) => `Send again in ${seconds}s`,
         resent: 'Email sent.',
         resendFailed: 'We could not send it. Please try again shortly.',
+        code: {
+            title: 'Code from your phone',
+            text: 'Enter the code.',
+            label: 'Six-digit code',
+            confirm: 'Confirm',
+            confirming: 'Confirming',
+            leave: 'Use another account',
+            failures: {
+                wrong: 'That code is not right. Wait for the next one and try again.',
+                'slow-down': 'Too many attempts. Wait a minute and try again.',
+                offline: 'We could not connect. Check your internet and try again.',
+            },
+        },
     },
 };

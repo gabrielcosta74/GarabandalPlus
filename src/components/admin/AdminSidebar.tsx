@@ -191,7 +191,7 @@ export default function AdminSidebar({ onLogout, className, collapsed = false }:
                 { label: 'Relatórios', icon: TrendingUp, href: '/admin/relatorios' },
                 { label: 'Conteúdo Global', icon: Settings, href: '/admin/conteudo' },
                 { label: 'Audit Logs', icon: FileText, href: '/admin/logs' },
-                { label: 'Configurações', icon: Settings, href: '/admin/configuracoes' },
+                { label: 'Definições', icon: Settings, href: '/admin/configuracoes' },
             ]
         }
     ];

@@ -1,3 +1,4 @@
+import { adminAssurance } from '../admin-assurance';
 import { cookies, headers } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { redirect } from 'next/navigation';
@@ -45,8 +46,9 @@ export async function requireAdmin(): Promise<AdminUser> {
     },
   });
 
-  const { data: { user } } = await ssr.auth.getUser();
-  if (!user?.email || !isAdminEmail(user.email)) {
+  const { data: { user } } = await ssr.auth.getUser(bearer ?? undefined);
+  if (!user?.email || !isAdminEmail(user.email)
+      || await adminAssurance(ssr, user, bearer ?? undefined) !== 'ok') {
     redirect('/admin');
   }
   return { id: user.id, email: user.email };
@@ -60,6 +62,6 @@ export async function verifyAdminToken(token: string): Promise<AdminUser | null>
   if (!supabaseServer || !token) return null;
   const { data: { user }, error } = await supabaseServer.auth.getUser(token);
   if (error || !user?.email) return null;
-  if (!isAdminEmail(user.email)) return null;
+  if (!isAdminEmail(user.email) || await adminAssurance(supabaseServer, user, token) !== 'ok') return null;
   return { id: user.id, email: user.email };
 }

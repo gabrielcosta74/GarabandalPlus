@@ -1,3 +1,4 @@
+import { adminAssurance } from '../../../../lib/admin-assurance';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
@@ -29,7 +30,7 @@ async function getCookieAdminUser() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return user;
+  return user && await adminAssurance(supabase, user) === 'ok' ? user : null;
 }
 
 async function isAuthorizedAdmin(req: NextRequest) {
