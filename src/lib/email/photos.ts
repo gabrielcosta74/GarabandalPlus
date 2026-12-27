@@ -22,6 +22,8 @@ const PHOTOS = {
   'nossa-senhora': { pt: 'Pintura de Nossa Senhora em oração', en: 'Painting of Our Lady in prayer' },
   meninas: { pt: 'As meninas de Garabandal nos anos 60', en: 'The girls of Garabandal in the 1960s' },
   'casa-hoje': { pt: 'A Casa de Acolhimento hoje, por restaurar', en: 'The Welcome House today, awaiting restoration' },
+  /** A desfazer-se em azul-noite (#0f1833), com o visto: só para o topo do donativo mensal. */
+  'casa-noite': { pt: 'A Casa de Acolhimento hoje, por restaurar', en: 'The Welcome House today, awaiting restoration' },
   /** Simulação: mostrar sempre com a legenda «projeto». */
   'casa-projeto': { pt: 'Projeto da Casa de Acolhimento depois das obras', en: 'Project of the Welcome House after the works' },
   'casa-ruina': { pt: 'A casa antes do início das obras', en: 'The house before the works began' },

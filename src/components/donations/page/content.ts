@@ -45,6 +45,22 @@ export const COPY = {
             again: 'Ver outra vez',
             close: 'Fechar o vídeo',
         },
+        monthly: {
+            title: 'Ajude todos os meses',
+            text: 'As obras duram muitos meses. Com um donativo mensal, sabemos com o que podemos contar para continuar.',
+            steps: [
+                ['Escolhe o valor', 'Paga o primeiro mês com cartão, na página segura da Reduniq.'],
+                ['Repete-se todos os meses', 'É cobrado no mesmo dia de cada mês. Recebe sempre um email com a confirmação.'],
+                ['Cancela quando quiser', 'Basta abrir a ligação que vai em cada email. Não precisa de conta nem de telefonar.'],
+            ],
+            button: 'Doar todos os meses',
+            already: 'Já ajuda todos os meses?',
+            manage: 'Gerir ou cancelar',
+            faq: [
+                ['Posso doar todos os meses?', 'Sim, com cartão Visa ou Mastercard. Escolha «Todos os meses» quando carregar em doar. MB WAY, PIX, Multibanco e transferência servem só para donativos únicos.'],
+                ['Como cancelo o donativo mensal?', 'Abra a ligação que vai em cada email, ou peça uma nova em «Gerir ou cancelar o donativo mensal». Também pode mudar o valor. Não há fidelização.'],
+            ],
+        },
         works: {
             title: 'Primeiro, é preciso salvar o telhado',
             text: 'É a obra mais urgente. É com a sua ajuda que vamos começar.',
@@ -123,6 +139,22 @@ export const COPY = {
             endText: 'Give what you can. Every donation helps give it a new roof.',
             again: 'Watch again',
             close: 'Close the video',
+        },
+        monthly: {
+            title: 'Help every month',
+            text: 'The works will take many months. With monthly donations, we know what we can count on to keep going.',
+            steps: [
+                ['Choose the amount', 'Pay the first month by card, on Reduniq’s secure page.'],
+                ['It repeats every month', 'You are charged on the same day each month, and always receive a confirmation by email.'],
+                ['Cancel whenever you like', 'Just open the link in any of our emails. No account and no phone call needed.'],
+            ],
+            button: 'Donate every month',
+            already: 'Already giving every month?',
+            manage: 'Manage or cancel',
+            faq: [
+                ['Can I donate every month?', 'Yes, with a Visa or Mastercard. Choose “Every month” when you donate. MB WAY, PIX, Multibanco and bank transfer are for single donations only.'],
+                ['How do I cancel a monthly donation?', 'Open the link in any of our emails, or request a new one under “Manage or cancel a monthly donation”. You can change the amount too. There is no commitment.'],
+            ],
         },
         works: {
             title: 'First, we must save the roof',

@@ -321,6 +321,58 @@ export const renderDonationReceiptEmail = (payload: DonationReceiptInput) => {
   };
 };
 
+/* Donativo mensal: as mesmas peças dos ecrãs de confirmação do site. */
+
+/** O azul-noite em que a fotografia `casa-noite` se desfaz: têm de ser iguais. */
+const NIGHT = '#0f1833';
+
+const wholeEuros = (value: number, locale: EmailLocale) =>
+  new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'pt-PT', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(value) ? 0 : 2 }).format(value);
+
+/** A casa iluminada, o visto e o agradecimento. Tudo na mesma célula: em duas, via-se uma risca entre elas. */
+const NightHero = ({ title, text, locale }: { title: string; text: string; locale: EmailLocale }) => {
+  const photo = emailPhoto('casa-noite', locale);
+  return `
+<table ${TABLE}><tr><td class="px" style="padding:28px 32px 0;">
+  <table ${TABLE} style="border-collapse:separate;">
+    <tr><td align="center" bgcolor="${NIGHT}" style="background:${NIGHT};border-radius:24px;padding:0 0 38px;text-align:center;"><img src="${photo.src}" width="536" alt="${photo.alt}" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:24px 24px 0 0;">
+      <h1 class="h1" style="margin:0;padding:14px 14px 0;${FONT}font-size:34px;line-height:41px;font-weight:600;letter-spacing:-0.9px;color:${T.white};">${title}</h1>
+      <p style="margin:12px 0 0;padding:0 24px;${FONT}font-size:17px;line-height:27px;color:#d5dbea;">${text}</p>
+    </td></tr>
+  </table>
+</td></tr></table>`;
+};
+
+/** O cartão que a pessoa viu ao confirmar. Sem suporte para gradientes, fica azul-noite liso. */
+const MonthlyGiftCard = ({ amount, name, cardSuffix, locale }: { amount: string; name: string; cardSuffix?: string | null; locale: EmailLocale }) => {
+  const isEn = locale === 'en';
+  return `
+<table ${TABLE} style="margin:32px 0 0;border-collapse:separate;"><tr>
+  <td bgcolor="${NIGHT}" style="background-color:${NIGHT};background-image:linear-gradient(225deg,#4164d6 0%,#1c2c5e 42%,#0b1122 100%);border-radius:20px;padding:22px 24px;">
+    <p style="margin:0;${FONT}font-size:15px;line-height:22px;color:#d5dbea;">${isEn ? 'Welcome House' : 'Casa de Acolhimento'}</p>
+    <p style="margin:26px 0 28px;${FONT}font-size:46px;line-height:52px;font-weight:600;letter-spacing:-1.6px;color:${T.white};">${amount} <span style="font-size:18px;font-weight:400;letter-spacing:0;color:#d5dbea;">${isEn ? 'a month' : 'por mês'}</span></p>
+    <table ${TABLE}><tr>
+      <td valign="bottom" style="${FONT}font-size:15px;line-height:22px;font-weight:600;color:${T.white};">${name}</td>
+      ${cardSuffix ? `<td valign="bottom" align="right" style="${FONT}font-size:15px;line-height:22px;color:#d5dbea;text-align:right;white-space:nowrap;">&bull;&bull;&bull;&bull; ${escapeHtml(cardSuffix)}</td>` : ''}
+    </tr></table>
+  </td>
+</tr></table>`;
+};
+
+/** O que já chegou, a doação seguinte e as outras: três paragens numa linha. */
+const MonthlyStops = (stops: { title: string; text: string }[]) => {
+  const width = `${Math.floor(100 / stops.length)}%`;
+  const line = (visible: boolean) => `<td valign="middle"><div style="height:2px;line-height:2px;font-size:0;background:${visible ? '#c9d3e6' : T.white};">&nbsp;</div></td>`;
+  const dot = (first: boolean) => `<td width="24" valign="middle" style="width:24px;"><div style="width:${first ? 24 : 20}px;height:${first ? 24 : 20}px;line-height:24px;border-radius:12px;${first ? `background:${T.brand};` : `background:${T.white};border:2px solid #b6c0d4;`}${FONT}font-size:14px;font-weight:700;color:${T.white};text-align:center;">${first ? '&#10003;' : '&nbsp;'}</div></td>`;
+  return `
+<table ${TABLE} style="margin:26px 0 8px;table-layout:fixed;">
+  <tr>${stops.map((_, i) => `<td width="${width}" style="width:${width};"><table ${TABLE}><tr>${line(i > 0)}${dot(i === 0)}${line(i < stops.length - 1)}</tr></table></td>`).join('')}</tr>
+  <tr>${stops.map((stop) => `<td width="${width}" valign="top" align="center" style="width:${width};padding:10px 3px 0;text-align:center;">
+    <p class="ink" style="margin:0;${FONT}font-size:15px;line-height:21px;font-weight:600;color:${T.ink};">${stop.title}</p>
+    <p style="margin:0;${FONT}font-size:15px;line-height:21px;color:${T.muted};">${stop.text}</p></td>`).join('')}</tr>
+</table>`;
+};
+
 // Donativo mensal: um email por acontecimento, sempre com a ligação para gerir
 // ou cancelar sem conta.
 export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) => {
@@ -328,20 +380,24 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
   const isEn = locale === 'en';
   const amount = formatCurrency(payload.amount, 'EUR', locale);
   const name = firstNameOf(payload.donorName);
-  const next = payload.nextChargeOn ? formatDate(payload.nextChargeOn, locale) : null;
+  // O assunto é texto simples: aqui o nome vai sem escapar.
+  const subjectName = (payload.donorName || '').trim().split(/\s+/)[0];
+  const next = payload.nextChargeOn
+    ? new Date(`${payload.nextChargeOn.slice(0, 10)}T12:00:00Z`).toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+    : null;
   const copy = {
     started: isEn
       ? {
-          subject: `Your monthly donation of ${amount} has started`,
+          subject: subjectName ? `May God reward you, ${subjectName}. Your monthly donation has started` : 'May God reward you. Your monthly donation has started',
           title: 'May God reward you',
-          text: `We have received your first donation. From now on you help rebuild the Welcome House every month.`,
+          text: 'Your first donation has arrived. From today, this house can count on you every month.',
           button: 'Manage my donation',
           note: 'You do not need to do anything each month. To change the amount or cancel, use the button above, with no account needed. Your invoice comes in a separate email.',
         }
       : {
-          subject: `Sua doação mensal de ${amount} começou`,
+          subject: subjectName ? `Deus lhe pague, ${subjectName}. Sua doação mensal começou` : 'Deus lhe pague. Sua doação mensal começou',
           title: 'Deus lhe pague',
-          text: `Recebemos sua primeira doação. A partir de agora, você ajuda todos os meses a reerguer a Casa de Acolhimento.`,
+          text: 'Sua primeira doação chegou. A partir de hoje, esta casa conta com você todos os meses.',
           button: 'Gerir minha doação',
           note: 'Você não precisa fazer nada a cada mês. Para mudar o valor ou cancelar, use o botão acima, sem precisar de conta. A fatura chega em outro email.',
         },
@@ -349,14 +405,14 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
       ? {
           subject: `We received your monthly donation of ${amount}`,
           title: 'Thank you for another month',
-          text: `Your donation for this month has arrived. Thank you for continuing to help the Welcome House.`,
+          text: 'Your donation has arrived, and this house is a little closer to opening its doors.',
           button: 'Manage my donation',
           note: 'To change the amount or cancel, use the button above. Your invoice comes in a separate email.',
         }
       : {
           subject: `Recebemos sua doação mensal de ${amount}`,
           title: 'Obrigado por mais um mês',
-          text: `Sua doação deste mês chegou. Obrigado por continuar ajudando a Casa de Acolhimento.`,
+          text: 'Sua doação chegou, e esta casa está um pouco mais perto de abrir as portas.',
           button: 'Gerir minha doação',
           note: 'Para mudar o valor ou cancelar, use o botão acima. A fatura chega em outro email.',
         },
@@ -412,32 +468,39 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
     : [];
   const rows = [
     ...(payload.kind === 'failed' ? [{ label: isEn ? 'This month' : 'Este mês', value: isEn ? 'Not charged' : 'Não cobrada' }] : []),
-    ...(charged && next ? [{ label: isEn ? 'Next donation' : 'Próxima doação', value: next }] : []),
-    ...(charged || payload.kind === 'failed' ? card : []),
+    ...(payload.kind === 'failed' ? card : []),
   ];
   const gift = GiftPanel({ label: isEn ? 'Your monthly donation' : 'Sua doação mensal', amount, rows });
   const button = Button({ label: copy.button, url: escapeHtml(payload.manageUrl), size: 'lg' });
-  const title = payload.kind === 'started' || payload.kind === 'paid' ? (name ? `${copy.title}, ${name}` : copy.title) : copy.title;
+  const giftCard = `
+    ${MonthlyGiftCard({ amount: wholeEuros(payload.amount, locale), name: escapeHtml((payload.donorName || '').trim()), cardSuffix: payload.cardSuffix, locale })}
+    ${MonthlyStops([
+      { title: payload.kind === 'started' ? (isEn ? 'First gift' : 'Primeira') : (isEn ? 'This month' : 'Este mês'), text: isEn ? 'received' : 'recebida' },
+      ...(next ? [{ title: next, text: isEn ? 'next' : 'próxima' }] : []),
+      { title: isEn ? 'Every month' : 'Cada mês', text: isEn ? 'until cancelled' : 'até cancelar' },
+    ])}`;
+  const title = charged ? (name ? `${copy.title}, ${name}` : copy.title) : copy.title;
 
   // Cada momento tem a sua composição: começar e continuar mostram a casa; o cartão
   // recusado e o link vão direto ao que é preciso fazer; o cancelamento só agradece.
   const body = {
     started: () => `
-      ${Header({ title, ...photoHeader('casa-hoje', locale) })}
+      ${NightHero({ title, text: copy.text, locale })}
       ${Section({ children: `
-        ${Text(copy.text)}
-        ${gift}
         ${signedByRui(isEn
-          ? 'This house near Garabandal will welcome those who come to pray to Our Lady. Thank you for walking with us, month after month.'
-          : 'Esta casa, perto de Garabandal, vai acolher quem vem rezar a Nossa Senhora. Obrigado por caminhar conosco, mês após mês.', locale)}
+          ? 'Thank you for walking with us, month after month. May Our Lady of Garabandal intercede for you and your family.'
+          : 'Obrigado por caminhar conosco, mês após mês. Que Nossa Senhora de Garabandal interceda por você e pela sua família.', locale)}
+        ${giftCard}
         ${button}
         ${Note(copy.note)}
       ` })}`,
     paid: () => `
-      ${Header({ title })}
+      ${NightHero({ title, text: copy.text, locale })}
       ${Section({ children: `
-        ${Text(copy.text)}
-        ${gift}
+        ${signedByRui(isEn
+          ? 'Another month, and you are still here with us. It is through the faithfulness of people like you that this house will open its doors again. May Our Lady of Garabandal intercede for you and your family.'
+          : 'Mais um mês, e você continua aqui conosco. É com a fidelidade de pessoas como você que esta casa vai voltar a abrir as portas. Que Nossa Senhora de Garabandal interceda por você e pela sua família.', locale)}
+        ${giftCard}
         ${HeadingSmall(isEn ? 'What you are helping to build' : 'O que você está ajudando a construir')}
         ${Figure('casa-projeto', locale, isEn ? 'Project' : 'Projeto')}
         ${button}
@@ -462,7 +525,7 @@ export const renderDonationMonthlyEmail = (payload: DonationMonthlyEmailInput) =
 
   return {
     subject: copy.subject,
-    html: Layout({ title: copy.title, preview: copy.subject, locale, children: body }),
+    html: Layout({ title: copy.title, preview: charged ? copy.text : copy.subject, locale, children: body }),
   };
 };
 

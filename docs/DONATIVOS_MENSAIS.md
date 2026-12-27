@@ -1,6 +1,14 @@
 # Donativos mensais
 
-Estado em 2026-12-16: construído e escondido do público. Falta o piloto com um cartão real (nunca houve uma segunda cobrança automática confirmada).
+Estado em 2026-12-27: em produção, mas desligado (`NEXT_PUBLIC_DONATION_MONTHLY_ENABLED` não existe no Railway). Falta o piloto com um cartão real: nunca houve uma segunda cobrança automática confirmada.
+
+O que já se provou: a 2026-12-02, com o Rezar+, a Reduniq guardou o cartão, aceitou marcar a cobrança seguinte e aceitou cancelá-la. A tentativa de piloto de 2026-12-19 não falhou: foi cancelada pela pessoa na página da Reduniq (`00600000`).
+
+## Onde se vê no site
+Tudo depende da mesma variável:
+- `/donations`: «Doar todos os meses» no topo, secção «Ajude todos os meses» e duas perguntas nas dúvidas.
+- Janela de donativo: «Uma vez» ou «Todos os meses».
+- `/donations?donate=1&frequency=monthly` abre a janela já em «Todos os meses» (para emails e redes).
 
 ## Como funciona
 1. A pessoa escolhe «Todos os meses» e paga o primeiro mês com cartão na Reduniq, que guarda o cartão.
@@ -19,7 +27,8 @@ Só cartão. O manual v7.11 (`createPaymentToken`) não permite guardar MB WAY, 
 | Endereços | `src/app/api/donations/monthly/` (`manage`, `link`, `notify`, `return`) |
 | Página da pessoa | `src/components/donations/monthly/` |
 | Admin | `/admin/doacoes`, separador «Mensais»: estado, cartão, próxima cobrança e, em «Ver histórico», cada cobrança com a fatura. Em «Todos os donativos» há o filtro «Frequência» |
-| Emails | `renderDonationMonthlyEmail` em `src/lib/email-renderer.ts` |
+| Confirmação depois de pagar | `src/components/donations/thanks/` (a mesma para o donativo único e o mensal) |
+| Emails | `renderDonationMonthlyEmail` em `src/lib/email/donations-store.ts`; ver com `npx tsx scripts/email-contact-sheet.ts <pasta>` |
 | Verificação periódica | dentro do cron `reduniq-reconcile` |
 | Testes | `src/tests/monthly-donations.test.ts` |
 

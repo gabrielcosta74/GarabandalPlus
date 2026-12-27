@@ -71,7 +71,11 @@ async function main() {
   add('Transacionais', 'tx-booking', 'Confirmação de inscrição', () => r.renderBookingConfirmationEmail({ bookingId: '1', email: 'a@b.pt', pilgrimageName: 'Caminho Mariano 2027', amount: 500, totalAmount: 2350, paymentMethod: 'card', magicLink: `${APP}/a`, directBookingUrl: `${APP}/b`, locale }));
   add('Transacionais', 'tx-plan', 'Pagamento parcelado', () => r.renderBookingPaymentPlanUpdatedEmail({ recipientName: 'Maria Silva', pilgrimageName: 'Caminho Mariano 2027', bookingUrl: `${APP}/b`, totalAmount: 2350, depositAmount: 500, depositPending: true, pilgrimCount: 1, installments: [{ date: '2027-02-15', amount: 925 }, { date: '2027-03-15', amount: 925 }], locale }));
   add('Transacionais', 'tx-factpt', 'Fatura', () => r.renderFactPtFiscalDocumentEmail({ recipientName: 'Maria Silva', documentLabel: 'Fatura-Recibo', documentNumber: 'FR 2026Q/12', sourceLabel: 'Quota de membro', sandbox: true, locale } as any));
-  add('Transacionais', 'tx-donation-monthly', 'Doação mensal', () => r.renderDonationMonthlyEmail({ kind: 'started', donorName: 'Maria Silva', amount: 20, nextChargeOn: '2027-01-20', cardSuffix: '1234', manageUrl: `${APP}/d`, locale }));
+  for (const kind of ['started', 'paid', 'failed', 'cancelled', 'link'] as const) {
+    for (const language of ['pt', 'en'] as const) {
+      add('Transacionais', `tx-donation-monthly-${kind}-${language}`, `Doação mensal: ${kind} (${language})`, () => r.renderDonationMonthlyEmail({ kind, donorName: 'Maria Silva', amount: 50, nextChargeOn: '2027-01-27', cardSuffix: '4242', manageUrl: `${APP}/d`, locale: language }));
+    }
+  }
   add('Transacionais', 'tx-diploma', 'Diploma', () => r.renderMemberDiplomaEmail({ memberName: 'Maria Silva', locale } as any));
   add('Transacionais', 'tx-abandon', 'Inscrição por concluir', () => r.renderAbandonmentRecoveryEmail({ name: 'Maria Silva', pilgrimageName: 'Caminho Mariano 2027', recoveryLink: `${APP}/r` } as any));
 

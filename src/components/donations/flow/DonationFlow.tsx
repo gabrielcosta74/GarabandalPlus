@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { captureAnalyticsEvent } from '../../../lib/analytics';
 import type { AppDonationAttribution } from '../../../lib/app-donation-attribution';
 import { BANK_TRANSFER_SITE_CONTENT_KEY, normalizeBankTransferDetails, type BankTransferDetails } from '../../../lib/bank-transfer-details';
-import { monthlyDayLabel } from '../../../lib/donation-monthly';
 import { formatPostalCode } from '../../../lib/country-utils';
 import { fiscalBillingMissingFields, type FiscalBillingField } from '../../../lib/fiscal-billing';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
@@ -16,12 +15,13 @@ import { ProofError, registerTransfer, startCheckout, startMonthlyDonation, uplo
 import { FLOW_COPY, methodsFor, type MethodId } from './copy';
 import { AddressStep, PersonStep } from './DetailsSteps';
 import { FrequencyChoice } from './FrequencyChoice';
-import { PaymentStep } from './PaymentStep';
+import { MonthlyConfirm, PaymentStep } from './PaymentStep';
 import { ProofStep, TransferStep } from './TransferSteps';
-import { ThanksPhoto } from '../thanks/ThanksDialog';
+import { ThanksScene } from '../thanks/ThanksDialog';
+import thanks from '../thanks/thanks.module.css';
 import { MONTHLY_VISIBLE, type DetailField, type Frequency, type StepName } from './types';
 import { useDonationUnit } from './useDonationUnit';
-import { rememberDetails, rememberDonation, useDonorDetails } from './useDonorDetails';
+import { rememberDetails, rememberDonation, rememberMonthlyCheckout, useDonorDetails } from './useDonorDetails';
 import styles from './flow.module.css';
 
 const ORDER: StepName[] = ['amount', 'person', 'address', 'payment', 'transfer', 'proof', 'done'];
@@ -38,12 +38,15 @@ export default function DonationFlow({
     isOpen,
     onClose,
     initialAmount,
+    initialFrequency = 'once',
     appAttribution,
 }: {
     isEn: boolean;
     isOpen: boolean;
     onClose: () => void;
     initialAmount: number | null;
+    /** Escolhida na página ou na ligação; a pessoa pode sempre mudar no 1.º passo. */
+    initialFrequency?: Frequency;
     appAttribution: AppDonationAttribution | null;
 }) {
     const copy = isEn ? FLOW_COPY.en : FLOW_COPY.pt;
@@ -88,13 +91,14 @@ export default function DonationFlow({
             setChoice('euros');
             setEntry({ text: String(initialAmount), currency: 'EUR' });
         }
+        setFrequency(MONTHLY_VISIBLE ? initialFrequency : 'once');
         setBackwards(false);
         setError(null);
         setInvalid([]);
         setBusy(false);
         setApplePay('ApplePaySession' in window);
         setStep(!initialAmount || MONTHLY_VISIBLE ? 'amount' : complete ? 'payment' : 'person');
-        captureAnalyticsEvent('donation_modal_opened', { locale });
+        captureAnalyticsEvent('donation_modal_opened', { locale, frequency: MONTHLY_VISIBLE ? initialFrequency : 'once' });
         // Só quando abre: os dados que chegam depois não podem mudar o passo.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
@@ -155,15 +159,6 @@ export default function DonationFlow({
         setError(null);
     };
 
-    const chooseFrequency = (next: Frequency) => {
-        setFrequency(next);
-        // Em ecrãs baixos, o cartão do mensal empurra os valores para fora: desliza até eles.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-            const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-        }));
-    };
-
     const change = (field: DetailField, value: string) => {
         setInvalid((current) => current.filter((name) => name !== field));
         if (field === 'country') {
@@ -196,6 +191,7 @@ export default function DonationFlow({
         setError(null);
         rememberDetails(details);
         rememberDonation(amount, details);
+        if (monthly) rememberMonthlyCheckout();
         try {
             const donation = { amount, details, locale, appAttribution } as const;
             window.location.href = monthly ? await startMonthlyDonation(donation) : await startCheckout(donation, method);
@@ -264,7 +260,7 @@ export default function DonationFlow({
     const screens: Record<StepName, { title: string; text: string; button: string; body: ReactNode }> = {
         amount: {
             ...copy.amount,
-            button: copy.next,
+            button: monthly && amount ? copy.amount.nextMonthly(formatMoney(chosen, unit.currency, isEn)) : copy.next,
             body: (
                 <>
                     {MONTHLY_VISIBLE && (
@@ -272,8 +268,7 @@ export default function DonationFlow({
                             copy={copy}
                             name={`${formId}-frequency`}
                             value={frequency}
-                            yearTotal={amount ? formatMoney(chosen * 12, unit.currency, isEn) : null}
-                            onChange={chooseFrequency}
+                            onChange={setFrequency}
                         />
                     )}
                     <AmountPicker copy={isEn ? COPY.en : COPY.pt} isEn={isEn} value={amountText} onChange={chooseAmount} inputRef={amountInput} presets={PRESETS[unit.currency][frequency]} unit={unit} />
@@ -312,9 +307,19 @@ export default function DonationFlow({
         },
         payment: {
             title: monthly ? copy.payment.monthlyTitle : copy.payment.title,
-            text: monthly ? copy.payment.monthlyNote(formatAmount(amount, isEn), monthlyDayLabel(isEn)) : copy.payment.methods[method][2],
+            text: monthly ? '' : copy.payment.methods[method][2],
             button: busy ? copy.payment.opening : `${copy.payment.donate} ${amountLabel}`,
-            body: (
+            body: monthly ? (
+                <MonthlyConfirm
+                    copy={copy}
+                    isEn={isEn}
+                    amount={formatAmount(amount, isEn)}
+                    note={inEuros ? null : `${(isEn ? COPY.en : COPY.pt).give.about} ${formatMoney(chosen, unit.currency, isEn)}`}
+                    details={details}
+                    onEditAmount={() => go('amount')}
+                    onEditDetails={() => go('person')}
+                />
+            ) : (
                 <PaymentStep
                     copy={copy}
                     formId={formId}
@@ -341,8 +346,8 @@ export default function DonationFlow({
             text: `${copy.done.text} ${details.email}.`,
             button: copy.done.close,
             body: (
-                <div className="[&>div>div]:rounded-3xl">
-                    <ThanksPhoto state="paid" />
+                <div className={thanks.night}>
+                    <ThanksScene state="paid" />
                 </div>
             ),
         },
@@ -375,7 +380,7 @@ export default function DonationFlow({
 
                 <div ref={scroller} className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-5 sm:px-10 sm:pt-6 ${step === 'amount' ? 'pb-5' : 'pb-8'}`}>
                     {/* O que está em causa, sempre à vista: a casa e o valor. */}
-                    {step !== 'amount' && step !== 'done' && (
+                    {step !== 'amount' && step !== 'done' && !(monthly && step === 'payment') && (
                         <div className="mb-7 flex shrink-0 items-center gap-4">
                             <div className="relative h-14 w-[4.75rem] shrink-0 overflow-hidden rounded-xl bg-paper">
                                 <Image src="/images/casaantes2.webp" alt="" fill sizes="76px" className="object-cover" />
@@ -396,7 +401,7 @@ export default function DonationFlow({
 
                     <div key={step} className={`flex grow shrink-0 flex-col ${backwards ? styles.enterBack : styles.enter}`}>
                         <h2 ref={heading} tabIndex={-1} className="text-[2rem] font-semibold leading-[1.1] tracking-[-0.035em] text-balance outline-none">{screen.title}</h2>
-                        <p className="mt-3 text-[17px] leading-relaxed text-muted text-pretty">{screen.text}</p>
+                        {screen.text && <p className={`mt-3 text-[17px] leading-relaxed text-muted text-pretty ${step === 'amount' ? styles.amountText : ''}`}>{screen.text}</p>}
                         <form id={formId} noValidate onSubmit={(event) => { event.preventDefault(); submit(); }} className={step === 'amount' ? 'mt-auto pt-5' : 'mt-7'}>
                             {screen.body}
                         </form>
@@ -408,6 +413,7 @@ export default function DonationFlow({
                     <button type="submit" form={formId} disabled={busy || uploading || (step === 'transfer' && !bank)} className={styles.primary}>
                         <span className="text-lg font-semibold tracking-[-0.015em] tabular-nums">{screen.button}</span>
                     </button>
+                    {monthly && step === 'payment' && <p className="mt-3 text-center text-[15px] leading-snug text-muted text-balance">{copy.payment.secure}</p>}
                 </div>
             </div>
         </dialog>

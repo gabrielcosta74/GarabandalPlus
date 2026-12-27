@@ -96,3 +96,25 @@ export function useDonorDetails(isEn: boolean) {
 
     return { details, complete, update };
 }
+
+const MONTHLY_CHECKOUT_KEY = 'garabandal.monthly-checkout.v1';
+
+/** Marca que a pessoa saiu para pagar o mensal: no regresso, a confirmação aparece logo. */
+export function rememberMonthlyCheckout() {
+    try {
+        window.sessionStorage.setItem(MONTHLY_CHECKOUT_KEY, '1');
+    } catch {
+        // Sem armazenamento, a confirmação abre só quando houver resposta.
+    }
+}
+
+/** `true` uma só vez, ao voltar da página de pagamento. */
+export function takeMonthlyCheckout() {
+    try {
+        const returned = window.sessionStorage.getItem(MONTHLY_CHECKOUT_KEY) === '1';
+        window.sessionStorage.removeItem(MONTHLY_CHECKOUT_KEY);
+        return returned;
+    } catch {
+        return false;
+    }
+}

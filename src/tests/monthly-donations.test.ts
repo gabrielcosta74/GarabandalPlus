@@ -14,8 +14,10 @@ vi.mock('../lib/admin-notifications', () => ({ createAdminNotification: vi.fn() 
 vi.mock('../lib/payment-handlers', () => ({ handleDonationSuccess: mocks.donation }));
 vi.mock('../lib/reduniq-reconcile', () => ({ canAutoIssueReconciledFactPt: vi.fn().mockResolvedValue(true) }));
 
-import { monthlyDayLabel } from '../lib/donation-monthly';
+import { monthlyDayLabel, nextMonthlyDate } from '../lib/donation-monthly';
 import { createMonthlyToken, verifyMonthlyToken } from '../lib/donation-monthly-link';
+import { renderDonationMonthlyEmail } from '../lib/email/donations-store';
+import { billingQuote } from '../lib/reduniq/rezar-plus';
 import {
   acceptMonthlyNotification, cancelMonthly, changeMonthlyAmount, monthlySnapshot, reconcileMonthly, reconcileMonthlyBatch, retryMonthlyCheckout, startMonthlyDonation,
 } from '../lib/reduniq/monthly-donations';
@@ -275,5 +277,36 @@ describe('donativos mensais', () => {
   it('explica o dia da cobrança nos meses mais curtos', () => {
     expect(monthlyDayLabel(false, new Date('2027-01-16T12:00:00Z'))).toBe('no dia 16 de cada mês');
     expect(monthlyDayLabel(false, new Date('2027-01-31T12:00:00Z'))).toContain('último dia');
+  });
+});
+
+describe('data mostrada antes de pagar', () => {
+  it('é sempre a mesma que o servidor marca, também no fim do mês', () => {
+    for (let day = 0; day < 800; day += 1) {
+      const date = new Date(Date.UTC(2027, 0, 1 + day, 12));
+      expect(nextMonthlyDate(date)).toBe(billingQuote(date).renewalOn);
+    }
+    expect(nextMonthlyDate(new Date('2027-01-31T12:00:00Z'))).toBe('2027-02-28');
+  });
+});
+
+describe('email do donativo mensal', () => {
+  const base = { donorName: 'Zé <b>Silva</b>', amount: 50, nextChargeOn: '2027-01-27', cardSuffix: '4242', manageUrl: 'https://example.test/gerir?a=1&b=2' };
+
+  it('agradece pelo nome, diz a data seguinte e leva sempre a ligação para cancelar', () => {
+    const pt = renderDonationMonthlyEmail({ ...base, kind: 'started', locale: 'pt' });
+    expect(pt.subject).toBe('Deus lhe pague, Zé. Sua doação mensal começou');
+    expect(pt.html).toContain('27 de janeiro');
+    expect(pt.html).toContain('4242');
+    expect(pt.html).toContain('https://example.test/gerir?a=1&amp;b=2');
+    expect(pt.html).not.toContain('<b>Silva');
+    const en = renderDonationMonthlyEmail({ ...base, kind: 'paid', locale: 'en' });
+    expect(en.html).toContain('27 January');
+  });
+
+  it('aguenta sem nome, sem cartão e sem data', () => {
+    const { subject, html } = renderDonationMonthlyEmail({ ...base, kind: 'started', donorName: '', cardSuffix: null, nextChargeOn: null });
+    expect(subject).toBe('Deus lhe pague. Sua doação mensal começou');
+    expect(html).not.toMatch(/undefined|null|Invalid/);
   });
 });

@@ -15,9 +15,8 @@ export const FLOW_COPY = {
             frequency: 'Com que frequência?',
             once: 'Uma vez',
             monthly: 'Todos os meses',
-            hints: { once: 'Um só donativo', monthly: 'Ajuda o ano inteiro' },
-            year: (total: string) => `${total} para a casa, ao fim de um ano`,
-            monthlyNote: 'Só com cartão. Cancela quando quiser.',
+            hints: { once: 'Cartão ou outros métodos', monthly: 'Só com cartão\nCancela quando quiser' },
+            nextMonthly: (amount: string) => `Continuar com ${amount} por mês`,
             missing: 'Escreva um valor a partir de 1 €.',
         },
         person: {
@@ -43,7 +42,9 @@ export const FLOW_COPY = {
             donate: 'Doar',
             opening: 'A abrir a página segura…',
             monthlyTitle: 'Confirme o donativo mensal',
-            monthlyNote: (amount: string, day: string) => `Paga ${amount} hoje. Depois, cobramos ${amount} no seu cartão ${day}, até cancelar. Para cancelar, basta a ligação que vai em todos os emails.`,
+            monthlyNote: (amount: string, day: string) => `Cobramos ${amount} no seu cartão hoje e ${day}, até cancelar. Para cancelar, basta a ligação que vai em cada email.`,
+            card: 'Visa ou Mastercard',
+            secure: 'Paga na página segura da Reduniq.',
             /** [nome, pista curta, o que acontece a seguir] */
             methods: {
                 reduniq_mbway: ['MB WAY', 'Confirma no telemóvel', 'Último passo. A seguir escreve o seu número na página segura da Reduniq e confirma na app MB WAY.'],
@@ -112,9 +113,8 @@ export const FLOW_COPY = {
             frequency: 'How often?',
             once: 'Once',
             monthly: 'Every month',
-            hints: { once: 'A single gift', monthly: 'Help all year round' },
-            year: (total: string) => `${total} for the house after one year`,
-            monthlyNote: 'By card only. Cancel whenever you like.',
+            hints: { once: 'Card or other methods', monthly: 'By card only\nCancel any time' },
+            nextMonthly: (amount: string) => `Continue with ${amount} a month`,
             missing: 'Enter an amount of €1 or more.',
         },
         person: {
@@ -140,7 +140,9 @@ export const FLOW_COPY = {
             donate: 'Donate',
             opening: 'Opening the secure page…',
             monthlyTitle: 'Confirm your monthly donation',
-            monthlyNote: (amount: string, day: string) => `You pay ${amount} today. After that, we charge ${amount} to your card ${day}, until you cancel. To cancel, just use the link in any of our emails.`,
+            monthlyNote: (amount: string, day: string) => `We charge ${amount} to your card today and ${day}, until you cancel. To cancel, just use the link in any of our emails.`,
+            card: 'Visa or Mastercard',
+            secure: 'You pay on the secure Reduniq page.',
             methods: {
                 reduniq_mbway: ['MB WAY', 'Confirm on your phone', 'Last step. Next, you enter your number on the secure Reduniq page and confirm in the MB WAY app.'],
                 reduniq_multibanco: ['Multibanco', 'Pay with a reference', 'Last step. Next, Reduniq shows you the entity and reference to pay.'],

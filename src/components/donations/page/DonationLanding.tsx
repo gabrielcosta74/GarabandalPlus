@@ -3,8 +3,11 @@
 import { MONTHLY_PATH } from '../../../lib/donation-monthly';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { MotionConfig, motion } from 'framer-motion';
 import { CONTAINER, H2_CLASS, Section, TextLink } from '../../home/ui';
+import { BankCard } from '../flow/BankCard';
+import { MONTHLY_VISIBLE } from '../flow/types';
 import { COPY, formatAmount, type DonationProgress } from './content';
 import HouseComparison from './HouseComparison';
 import HouseFilm from './HouseFilm';
@@ -37,11 +40,14 @@ export default function DonationLanding({
     progress,
     modalOpen,
     onDonate,
+    onDonateMonthly,
 }: {
     isEn: boolean;
     progress: DonationProgress;
     modalOpen: boolean;
     onDonate: () => void;
+    /** Abre o DonationFlow já em «Todos os meses». */
+    onDonateMonthly: () => void;
 }) {
     const copy = isEn ? COPY.en : COPY.pt;
     const percent = progress.goal > 0 ? Math.min(100, Math.round((progress.raised / progress.goal) * 100)) : 0;
@@ -56,14 +62,22 @@ export default function DonationLanding({
                 <div className={styles.intro}>
                     <h1 id="donation-title" className="text-[clamp(3rem,1.9rem+4.6vw,6rem)] font-semibold leading-[1] tracking-[-0.045em] text-balance">{copy.hero.title}</h1>
                     <p className="mt-5 max-w-[36rem] text-lg font-medium leading-relaxed text-pretty lg:text-xl lg:leading-relaxed">{copy.hero.text}</p>
-                    {/* No telemóvel, o botão é o que está fixo no ecrã. */}
-                    <button
-                        type="button"
-                        onClick={onDonate}
-                        className="mt-7 hidden h-16 min-w-56 cursor-pointer rounded-full bg-white px-12 text-ink transition-[background-color,transform] duration-200 hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98] lg:block"
-                    >
-                        <span className="text-lg font-semibold tracking-[-0.015em]">{copy.give.button}</span>
-                    </button>
+                    {/* No telemóvel, «Doar» é o botão fixo no ecrã; aqui fica só o mensal. */}
+                    <div className="mt-7 flex flex-wrap items-center gap-4 lg:justify-center">
+                        <button
+                            type="button"
+                            onClick={onDonate}
+                            className="hidden h-16 min-w-56 cursor-pointer rounded-full bg-white px-12 text-ink transition-[background-color,transform] duration-200 hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98] lg:block"
+                        >
+                            <span className="text-lg font-semibold tracking-[-0.015em]">{copy.give.button}</span>
+                        </button>
+                        {MONTHLY_VISIBLE && (
+                            <button type="button" onClick={onDonateMonthly} className={styles.monthlyLink}>
+                                <BankCard className="w-9 shrink-0" />
+                                <span className="text-[17px] font-semibold tracking-[-0.015em] lg:text-lg">{copy.monthly.button}</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
             </section>
 
@@ -88,6 +102,42 @@ export default function DonationLanding({
                     ))}
                 </dl>
             </Section>
+
+            {MONTHLY_VISIBLE && (
+                <section aria-labelledby="donation-monthly" className={`${styles.closing} py-20 text-white md:py-28`}>
+                    <div className={`${CONTAINER} grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-20`}>
+                        <Reveal>
+                            <h2 id="donation-monthly" className={`${H2_CLASS} max-w-[14ch]`}>{copy.monthly.title}</h2>
+                            <p className="mt-5 max-w-md text-lg font-medium leading-relaxed text-pretty">{copy.monthly.text}</p>
+                        </Reveal>
+                        <div>
+                            <ol className="border-t border-white/25">
+                                {copy.monthly.steps.map(([title, text], index) => (
+                                    <li key={title} className="flex gap-5 border-b border-white/25 py-5">
+                                        <span className="w-5 shrink-0 text-[17px] font-semibold tabular-nums" aria-hidden>{index + 1}</span>
+                                        <div>
+                                            <p className="text-[17px] font-semibold tracking-[-0.01em]">{title}</p>
+                                            <p className="mt-1 text-[17px] leading-relaxed text-white/90">{text}</p>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ol>
+                            <button
+                                type="button"
+                                onClick={onDonateMonthly}
+                                className="mt-8 flex h-16 w-full cursor-pointer items-center justify-center gap-3.5 rounded-full bg-white px-10 text-ink transition-[background-color,transform] duration-200 hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white active:scale-[0.98] sm:w-auto"
+                            >
+                                <BankCard className="w-10 shrink-0" />
+                                <span className="text-lg font-semibold tracking-[-0.015em]">{copy.monthly.button}</span>
+                            </button>
+                            <p className="mt-6 text-[17px] leading-relaxed">
+                                {copy.monthly.already}{' '}
+                                <Link href={MONTHLY_PATH[isEn ? 'en' : 'pt']} className="font-semibold underline decoration-white/50 underline-offset-[6px] transition-colors hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{copy.monthly.manage}</Link>
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            )}
 
             <Section tone="paper" labelledBy="donation-works">
                 <div className="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-20">
@@ -128,11 +178,11 @@ export default function DonationLanding({
                         <div className="mt-7 flex flex-col items-start gap-4">
                             <a href={`mailto:${CONTACT_EMAIL}`} className="break-all text-lg font-semibold underline decoration-ink/25 underline-offset-[6px] transition-colors hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{CONTACT_EMAIL}</a>
                             {copy.faq.href && copy.faq.link && <TextLink href={copy.faq.href}>{copy.faq.link}</TextLink>}
-                            {process.env.NEXT_PUBLIC_DONATION_MONTHLY_ENABLED === '1' && <TextLink href={MONTHLY_PATH[isEn ? 'en' : 'pt']}>{copy.faq.monthly}</TextLink>}
+                            {MONTHLY_VISIBLE && <TextLink href={MONTHLY_PATH[isEn ? 'en' : 'pt']}>{copy.faq.monthly}</TextLink>}
                         </div>
                     </div>
                     <div className="border-t border-ink/10">
-                        {copy.faq.items.map(([question, answer]) => (
+                        {[...(MONTHLY_VISIBLE ? copy.monthly.faq : []), ...copy.faq.items].map(([question, answer]) => (
                             <details key={question} name="donation-faq" className={`${styles.faq} border-b border-ink/10`}>
                                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-lg font-semibold tracking-[-0.015em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
                                     {question}

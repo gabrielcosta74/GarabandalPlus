@@ -85,7 +85,7 @@ export default function PaymentReturn({ isEn, params, onPaid, onRetry }: {
     const retry = () => { close(); onRetry(); };
 
     const given = last?.amount ?? amount;
-    const words = state === 'paid' ? { title: copy.paid.title(last?.firstName ?? ''), text: copy.paid.text } : copy[state];
+    const words = state === 'paid' ? { title: copy.paid.title(last?.firstName ?? ''), text: copy.paid.text } : { title: copy[state].title, text: copy[state].text };
 
     return (
         <ThanksDialog
@@ -94,10 +94,13 @@ export default function PaymentReturn({ isEn, params, onPaid, onRetry }: {
             state={state}
             {...words}
             amount={given ? formatAmount(given, isEn) : null}
-            rows={[
-                { label: copy.date, value: new Date().toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }) },
-                { label: copy.receipt, value: last?.email || copy.receiptSoon },
-            ]}
+            aside={(
+                <p className="text-right text-[15px] leading-snug text-muted">
+                    {new Date().toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long' })}
+                    <span className="block">{new Date().getFullYear()}</span>
+                </p>
+            )}
+            note={last?.email ? copy.receipt(last.email) : copy.receiptSoon}
             primary={state === 'failed'
                 ? { label: copy.retry, onClick: retry }
                 : state === 'unknown' && (token || orderRef)

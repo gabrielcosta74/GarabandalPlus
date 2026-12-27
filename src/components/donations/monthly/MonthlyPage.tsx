@@ -5,12 +5,17 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { MONTHLY_MAX_CENTS } from '../../../lib/donation-monthly';
 import type { MonthlySnapshot } from '../../../lib/reduniq/monthly-donations';
+import { BankCard } from '../flow/BankCard';
 import flow from '../flow/flow.module.css';
+import { MonthlyCard } from '../flow/MonthlyCard';
+import { MonthlyTimeline } from '../flow/MonthlyTimeline';
+import { rememberMonthlyCheckout, takeMonthlyCheckout } from '../flow/useDonorDetails';
 import AmountPicker from '../page/AmountPicker';
 import { parseAmount } from '../page/money';
 import { COPY, formatAmount } from '../page/content';
 import { THANKS_COPY } from '../thanks/copy';
-import ThanksDialog from '../thanks/ThanksDialog';
+import ThanksDialog, { type ThanksState } from '../thanks/ThanksDialog';
+import thanksStyles from '../thanks/thanks.module.css';
 import { MONTHLY_COPY, type MonthlyCopy } from './copy';
 
 const STORAGE_KEY = 'garabandal.monthly-link.v1';
@@ -59,6 +64,10 @@ function firstTimeSeen(paymentId: string) {
 
 const isToday = (value: string) => new Date(value).toDateString() === new Date().toDateString();
 
+/** O pagamento que acabou de começar este donativo mensal, se for o caso. */
+const firstPaymentOf = (data: MonthlySnapshot | null) =>
+    data?.status === 'active' && !data.cancelling && data.payments.length === 1 && isToday(data.payments[0].paidOn) ? data.payments[0].id : null;
+
 /** Depois de pagar, e sempre que a pessoa abre a ligação do email. */
 export default function MonthlyPage({ isEn }: { isEn: boolean }) {
     const copy = isEn ? MONTHLY_COPY.en : MONTHLY_COPY.pt;
@@ -67,6 +76,9 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
     const [needsLink, setNeedsLink] = useState<'ask' | 'expired' | null>(null);
     const [checks, setChecks] = useState(0);
     const [loadFailed, setLoadFailed] = useState(false);
+    /** A confirmação: abre ao voltar da Reduniq e enquanto o pagamento não responde. */
+    const [confirming, setConfirming] = useState(false);
+    const [retrying, setRetrying] = useState(false);
 
     const load = useCallback(async (value: string) => {
         setLoadFailed(false);
@@ -83,6 +95,7 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
             const value = readToken();
             setToken(value);
             if (!value) return setNeedsLink('ask');
+            if (takeMonthlyCheckout()) setConfirming(true);
             setNeedsLink(null);
             setChecks(0);
             void load(value);
@@ -104,9 +117,42 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
         return () => clearTimeout(timer);
     }, [checks, data, load, token]);
 
+    const waiting = checks >= CHECKS;
+    const firstPayment = firstPaymentOf(data);
+    const status = data?.status;
+    useEffect(() => {
+        if (status === 'pending') setConfirming(true);
+        else if (firstPayment) {
+            if (firstTimeSeen(firstPayment)) setConfirming(true);
+        } else if (status && status !== 'failed') setConfirming(false);
+    }, [firstPayment, status]);
+    useEffect(() => {
+        if (loadFailed || needsLink) setConfirming(false);
+    }, [loadFailed, needsLink]);
+
+    const state: ThanksState = firstPayment ? 'paid' : status === 'failed' ? 'failed' : status === 'pending' && waiting ? 'pending' : 'checking';
+    const thanks = isEn ? THANKS_COPY.en : THANKS_COPY.pt;
+    const words = state === 'paid'
+        ? { title: thanks.paid.title(data?.firstName ?? ''), text: thanks.monthly.text }
+        : state === 'failed' ? { title: copy.unpaid, text: copy.unpaidText } : { title: copy.waiting, text: copy.waitingText };
+
+    /** Volta à página da Reduniq. Se não der, a página por baixo tem o mesmo botão e explica o erro. */
+    const payAgain = async () => {
+        if (!token) return;
+        setRetrying(true);
+        try {
+            const { url } = await manage<{ url: string }>(token, { action: 'card' });
+            rememberMonthlyCheckout();
+            window.location.href = url;
+        } catch {
+            setRetrying(false);
+            setConfirming(false);
+        }
+    };
+
     let body: ReactNode;
     if (needsLink) body = <AskLink copy={copy} expired={needsLink === 'expired'} />;
-    else if (data && token) body = <Manage key={data.status} copy={copy} isEn={isEn} token={token} data={data} waiting={checks >= CHECKS} onData={setData} />;
+    else if (data && token) body = <Manage key={data.status} copy={copy} isEn={isEn} token={token} data={data} waiting={waiting} onData={setData} />;
     else if (loadFailed && token) {
         body = (
             <>
@@ -119,11 +165,34 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
     return (
         <main className="home-page min-h-screen bg-white text-ink">
             <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 pt-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:items-start lg:gap-20 lg:pt-36">
-                <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-paper lg:sticky lg:top-32 lg:aspect-[4/3]">
+                <div className={`relative aspect-[16/10] overflow-hidden rounded-3xl bg-paper lg:sticky lg:top-32 lg:aspect-[4/3] ${data ? 'max-lg:hidden' : ''}`}>
                     <Image src="/images/casaantes2.webp" alt="" fill priority sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
                 </div>
                 <div className="min-w-0">{body}</div>
             </div>
+            <ThanksDialog
+                isEn={isEn}
+                open={confirming}
+                state={state}
+                {...words}
+                amount={data ? formatAmount(data.amountCents / 100, isEn) : null}
+                per={data?.testIntervalDays ? copy.perDays(data.testIntervalDays) : copy.perMonth}
+                aside={(
+                    <div className="flex shrink-0 flex-col items-center gap-1.5">
+                        <span className={thanksStyles.saved}><BankCard className="block w-full" /></span>
+                        {data?.card?.suffix && <span className="text-sm text-muted tabular-nums">•••• {data.card.suffix}</span>}
+                    </div>
+                )}
+                details={data?.nextChargeOn && <MonthlyTimeline isEn={isEn} amount={formatAmount(data.amountCents / 100, isEn)} next={data.nextChargeOn} done />}
+                note={data ? thanks.monthly.note(data.email) : undefined}
+                primary={state === 'paid'
+                    ? { label: thanks.monthly.button, onClick: () => setConfirming(false) }
+                    : state === 'failed'
+                        ? { label: retrying ? copy.opening : copy.retry, onClick: payAgain, disabled: retrying }
+                        : { label: thanks.back, onClick: () => setConfirming(false) }}
+                secondary={state === 'pending' ? { label: retrying ? copy.opening : copy.notPaid, onClick: payAgain, disabled: retrying } : undefined}
+                onClose={() => setConfirming(false)}
+            />
         </main>
     );
 }
@@ -154,6 +223,8 @@ function Secondary({ children, disabled, onClick }: { children: ReactNode; disab
     );
 }
 
+const brandName = (brand: string | null) => brand && brand[0].toUpperCase() + brand.slice(1).toLowerCase();
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="flex items-baseline justify-between gap-6 border-t border-line py-4">
@@ -176,18 +247,12 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const [thanks, setThanks] = useState(false);
     const amountInput = useRef<HTMLInputElement>(null);
     const area = useRef<HTMLDivElement>(null);
 
     const money = (cents: number) => formatAmount(cents / 100, isEn);
     const date = (value: string) => new Date(value.length === 10 ? `${value}T12:00:00` : value)
         .toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
-
-    const firstPayment = data.status === 'active' && !data.cancelling && data.payments.length === 1 && isToday(data.payments[0].paidOn) ? data.payments[0].id : null;
-    useEffect(() => {
-        if (firstPayment && firstTimeSeen(firstPayment)) setThanks(true);
-    }, [firstPayment]);
 
     const open = (next: typeof mode) => {
         setMode(next);
@@ -203,7 +268,9 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
         setError(null);
         try {
             if (action.action === 'card') {
-                window.location.href = (await manage<{ url: string }>(token, action)).url;
+                const { url } = await manage<{ url: string }>(token, action);
+                rememberMonthlyCheckout();
+                window.location.href = url;
                 return;
             }
             const next = await manage<MonthlySnapshot>(token, action);
@@ -289,61 +356,39 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
         );
     } else {
         const late = data.status === 'past_due';
-        const first = Boolean(firstPayment);
+        const first = Boolean(firstPaymentOf(data));
+        const card = data.card?.suffix ? data.card : null;
         content = (
             <>
                 <Intro
-                    title={late ? copy.failed : first ? copy.started : copy.title}
+                    title={late ? copy.failed : copy.title}
                     text={late ? copy.failedText : first ? copy.startedText(data.firstName, data.email) : copy.activeText(data.firstName)}
                 />
                 {notice && <p role="status" className="mb-6 rounded-2xl bg-brand-50 px-5 py-4 text-[17px] font-medium leading-snug">{notice}</p>}
-                <p className="mb-5 flex flex-wrap items-baseline gap-x-3">
-                    <span className="text-[3.25rem] font-semibold leading-none tracking-[-0.045em] tabular-nums">{money(data.amountCents)}</span>
-                    <span className="text-xl text-muted">{data.testIntervalDays ? copy.perDays(data.testIntervalDays) : copy.perMonth}</span>
-                </p>
-                <dl className="border-b border-line">
-                    {data.nextChargeOn && <Row label={copy.next}>{date(data.nextChargeOn)}</Row>}
-                    {data.card?.suffix && (
-                        <Row label={copy.card}>
-                            {copy.cardEnding(data.card.brand ? data.card.brand[0].toUpperCase() + data.card.brand.slice(1).toLowerCase() : copy.card, data.card.suffix)}
-                            {data.card.expires && <span className="block text-[15px] font-normal text-muted">{copy.cardExpires(data.card.expires)}</span>}
-                        </Row>
-                    )}
-                </dl>
+                <MonthlyCard
+                    label={isEn ? 'Welcome House' : 'Casa de Acolhimento'}
+                    amount={money(data.amountCents)}
+                    per={data.testIntervalDays ? copy.perDays(data.testIntervalDays) : copy.perMonth}
+                    name={card ? `${brandName(card.brand) ?? copy.card} •••• ${card.suffix}` : data.firstName}
+                    detail={card?.expires ? copy.cardExpires(card.expires) : ''}
+                />
+                {data.nextChargeOn && <dl className="mt-5 border-b border-line"><Row label={copy.next}>{date(data.nextChargeOn).replace(/ (de )?\d{4}$/, '')}</Row></dl>}
                 <div className="mt-8 space-y-3">
                     {problem}
                     {late
                         ? <Primary disabled={busy} onClick={() => run({ action: 'card' })}>{busy ? copy.opening : copy.newCard(money(data.amountCents))}</Primary>
                         : <Secondary onClick={() => open('amount')}>{copy.change}</Secondary>}
-                    <Secondary disabled={busy} onClick={() => open('cancel')}>{copy.cancel}</Secondary>
+                    {/* Mais discreto do que mudar o valor, mas sempre escrito por extenso. */}
+                    <button type="button" disabled={busy} onClick={() => open('cancel')} className={`${flow.link} w-full`}>
+                        <span className="text-[17px] font-semibold">{copy.cancel}</span>
+                    </button>
                 </div>
                 {history}
             </>
         );
     }
 
-    const thanksCopy = isEn ? THANKS_COPY.en : THANKS_COPY.pt;
-    return (
-        <>
-            <div ref={area} key={mode} tabIndex={-1} className={`${mode === 'view' ? '' : flow.enter} outline-none`}>{content}</div>
-            <ThanksDialog
-                isEn={isEn}
-                open={thanks}
-                state="paid"
-                title={thanksCopy.paid.title(data.firstName)}
-                text={thanksCopy.monthly.text}
-                amount={money(data.amountCents)}
-                per={data.testIntervalDays ? copy.perDays(data.testIntervalDays) : copy.perMonth}
-                rows={[
-                    ...(data.nextChargeOn ? [{ label: copy.next, value: date(data.nextChargeOn) }] : []),
-                    { label: thanksCopy.receipt, value: data.email },
-                    { label: thanksCopy.monthly.cancel, value: thanksCopy.monthly.cancelHow },
-                ]}
-                primary={{ label: thanksCopy.monthly.button, onClick: () => setThanks(false) }}
-                onClose={() => setThanks(false)}
-            />
-        </>
-    );
+    return <div ref={area} key={mode} tabIndex={-1} className={`${mode === 'view' ? '' : flow.enter} outline-none`}>{content}</div>;
 }
 
 function AskLink({ copy, expired }: { copy: MonthlyCopy; expired: boolean }) {

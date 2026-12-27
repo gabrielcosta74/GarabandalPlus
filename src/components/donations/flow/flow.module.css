@@ -167,89 +167,158 @@
   accent-color: var(--color-brand);
 }
 
-/* «Uma vez» ou «Todos os meses»: um só fundo desliza de um lado para o outro e
-   ganha a cor do céu quando a ajuda é mensal. */
-.frequency {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 0.375rem;
-  border-radius: 1.375rem;
-  background: var(--color-paper);
-}
-
-.frequency::before,
-.frequency::after {
-  content: '';
-  position: absolute;
-  top: 0.375rem;
-  bottom: 0.375rem;
-  left: 0.375rem;
-  width: calc(50% - 0.375rem);
-  border-radius: 1.0625rem;
-  background: #fff;
-  box-shadow: 0 2px 10px -2px rgb(15 27 51 / 0.18);
-  transition:
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s;
-}
-
-.frequency::after {
-  background: linear-gradient(160deg, #1f5a9b, #2f71b5);
-  box-shadow: 0 8px 20px -8px rgb(31 90 155 / 0.8);
-  opacity: 0;
-}
-
-.frequency[data-value='monthly']::before,
-.frequency[data-value='monthly']::after {
-  transform: translateX(100%);
-}
-
-.frequency[data-value='monthly']::after {
-  opacity: 1;
-}
-
+/* O mensal vem primeiro, com o cartão bancário; escolhido, fica escuro e o cartão endireita-se. */
 .option {
-  position: relative;
-  z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 3.75rem;
-  border-radius: 1.0625rem;
-  color: var(--color-muted);
-  text-align: center;
-  transition: color 0.25s;
+  gap: 0.875rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 1.125rem;
+  border-radius: 1.375rem;
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s,
+    color 0.25s,
+    transform 0.2s;
 }
 
-.option[data-option='monthly'] {
-  color: #1f5a9b;
+.option:hover {
+  box-shadow: inset 0 0 0 1.5px #8b95a8;
+}
+
+.option:active {
+  transform: scale(0.985);
 }
 
 .option:has(input:checked) {
-  color: var(--color-ink);
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.option[data-option='monthly'] {
+  position: relative;
+  min-height: 6rem;
+  background-color: #fff;
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-brand),
+    0 12px 28px -18px rgb(53 99 233 / 0.7);
+}
+
+/* O fundo escuro entra por cima, para a mudança ser suave. */
+.option[data-option='monthly']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgb(83 126 255 / 0.55), rgb(83 126 255 / 0) 58%),
+    linear-gradient(135deg, #16203a, #0b1122);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 20px 36px -18px rgb(11 17 34 / 0.75);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.option[data-option='monthly'] > span {
+  position: relative;
 }
 
 .option[data-option='monthly']:has(input:checked) {
   color: #fff;
+  box-shadow: none;
+}
+
+.option[data-option='monthly']:has(input:checked)::before {
+  opacity: 1;
+}
+
+.bankCard {
+  flex-shrink: 0;
+  width: 4.25rem;
+  overflow: hidden;
+  border-radius: 0.45rem;
+  box-shadow: 0 10px 18px -8px rgb(15 27 51 / 0.55);
+  transform: rotate(-9deg);
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.option:has(input:checked) .bankCard {
+  transform: rotate(0deg) scale(1.08);
+}
+
+/* Reflexo que atravessa o cartão uma vez, ao escolher. */
+.bankCard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.65) 50%, transparent 65%);
+  transform: translateX(-110%);
+}
+
+.optionTitle {
+  display: block;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 .optionHint {
-  margin-top: 0.125rem;
-  font-size: 0.875rem;
-  line-height: 1.2;
+  display: block;
+  margin-top: 0.1875rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  white-space: pre-line;
+  color: var(--color-muted);
+  transition: color 0.25s;
 }
 
-.monthly {
+.option[data-option='monthly']:has(input:checked) .optionHint {
+  color: rgb(255 255 255 / 0.82);
+}
+
+.check {
   display: flex;
   align-items: center;
-  gap: 1.125rem;
-  margin-top: 0.5rem;
-  padding: 1rem 1.125rem;
-  border-radius: 1.375rem;
-  background: linear-gradient(160deg, #1f5a9b, #2f71b5);
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: #fff;
+  color: transparent;
+  box-shadow: inset 0 0 0 1.5px #8b95a8;
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.option:has(input:checked) .check {
+  background: var(--color-ink);
   color: #fff;
+  box-shadow: none;
+}
+
+.option[data-option='monthly']:has(input:checked) .check {
+  background: #fff;
+  color: #0f1b33;
+}
+
+/* Ecrãs baixos: mais compacto, para a escolha e o valor ficarem à vista. */
+@media (max-height: 740px) {
+  .option {
+    min-height: 3.75rem;
+    padding-block: 0.5rem;
+  }
+
+  .option[data-option='monthly'] {
+    min-height: 5.25rem;
+  }
+
+  .amountText {
+    display: none;
+  }
 }
 
 .copy {
@@ -303,12 +372,8 @@
     animation: forward 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .monthly {
-    animation: unfold 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .stone {
-    animation: lay 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  .option:has(input:checked) .bankCard::after {
+    animation: shine 0.9s 0.2s ease-out;
   }
 
   .enterBack {
@@ -343,16 +408,8 @@
   }
 }
 
-@keyframes unfold {
-  from {
-    transform: translateY(-0.75rem);
-    opacity: 0;
-  }
-}
-
-@keyframes lay {
-  from {
-    transform: translateY(-14px);
-    opacity: 0;
+@keyframes shine {
+  to {
+    transform: translateX(110%);
   }
 }

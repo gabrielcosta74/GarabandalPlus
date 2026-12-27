@@ -41,6 +41,36 @@
   box-shadow: 0 12px 30px -8px rgb(15 27 51 / 0.5);
 }
 
+/* Telemóvel: branco cheio, porque é o único botão do topo. Computador: ao lado de «Doar», só contorno. */
+.monthlyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0 1.5rem 0 1.125rem;
+  border: 1.5px solid #fff;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+}
+
+.monthlyLink:hover {
+  background: rgb(255 255 255 / 0.9);
+}
+
+.monthlyLink:active {
+  transform: scale(0.98);
+}
+
+.monthlyLink:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
 .closing {
   background: linear-gradient(180deg, #1f5a9b, #2f71b5);
 }
@@ -66,6 +96,17 @@
     align-items: center;
     padding: 7rem 2.5rem 0;
     text-align: center;
+  }
+
+  .monthlyLink {
+    min-height: 4rem;
+    padding: 0 2rem 0 1.5rem;
+    background: transparent;
+    color: #fff;
+  }
+
+  .monthlyLink:hover {
+    background: rgb(255 255 255 / 0.14);
   }
 
   .float {

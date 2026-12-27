@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { monthlyDayLabel, nextMonthlyDate } from '../../../lib/donation-monthly';
 import type { FlowCopy, MethodId } from './copy';
+import { MonthlyCard } from './MonthlyCard';
+import { MonthlyTimeline } from './MonthlyTimeline';
 import type { Details } from './types';
 import styles from './flow.module.css';
 
@@ -8,6 +11,48 @@ const LOGOS: Partial<Record<MethodId, string>> = {
     reduniq_multibanco: '/payment-icons/multibanco.svg',
     reduniq_pix: '/payment-icons/pix-original.png',
 };
+
+function InvoiceRow({ copy, details, onEdit }: { copy: FlowCopy; details: Details; onEdit: () => void }) {
+    return (
+        <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-5">
+            <p className="min-w-0 text-[15px] leading-snug text-muted">
+                {copy.payment.invoice} <span className="font-semibold text-ink">{details.name}</span>
+                <span className="block truncate">{details.email}</span>
+            </p>
+            <button type="button" onClick={onEdit} className={styles.link}>
+                <span className="text-base font-semibold">{copy.change}</span>
+            </button>
+        </div>
+    );
+}
+
+/** Donativo mensal: não há método a escolher, por isso mostra-se o que vai acontecer. */
+export function MonthlyConfirm({ copy, isEn, amount, note, details, onEditAmount, onEditDetails }: {
+    copy: FlowCopy;
+    isEn: boolean;
+    amount: string;
+    note: string | null;
+    details: Details;
+    onEditAmount: () => void;
+    onEditDetails: () => void;
+}) {
+    return (
+        <>
+            <MonthlyCard
+                label={copy.house}
+                amount={amount}
+                per={copy.perMonth}
+                note={note}
+                name={details.name}
+                detail={copy.payment.card}
+                action={{ label: copy.change, onClick: onEditAmount }}
+            />
+            <div className="mt-6"><MonthlyTimeline isEn={isEn} amount={amount} next={nextMonthlyDate()} /></div>
+            <p className="mt-5 text-[15px] leading-relaxed text-muted text-pretty">{copy.payment.monthlyNote(amount, monthlyDayLabel(isEn))}</p>
+            <InvoiceRow copy={copy} details={details} onEdit={onEditDetails} />
+        </>
+    );
+}
 
 export function PaymentStep({
     copy,
@@ -54,15 +99,7 @@ export function PaymentStep({
                     <span className="text-base font-semibold">{copy.payment.more}</span>
                 </button>
             )}
-            <div className="mt-5 flex items-center justify-between gap-4 border-t border-line pt-5">
-                <p className="min-w-0 text-[15px] leading-snug text-muted">
-                    {copy.payment.invoice} <span className="font-semibold text-ink">{details.name}</span>
-                    <span className="block truncate">{details.email}</span>
-                </p>
-                <button type="button" onClick={onEditDetails} className={styles.link}>
-                    <span className="text-base font-semibold">{copy.change}</span>
-                </button>
-            </div>
+            <InvoiceRow copy={copy} details={details} onEdit={onEditDetails} />
         </>
     );
 }
