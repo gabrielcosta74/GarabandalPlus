@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
+import { PROOF_ANSWERS, readProof } from '../../../../lib/payment-proofs';
+import { checkRateLimit } from '../../../../lib/rate-limit';
 import { supabaseServer } from '../../../../lib/supabase';
 
 /**
  * POST /api/auction/winner
- * Winner submits shipping details and/or receipt URL.
- * Body: { item_id, shipping_name?, shipping_address?, shipping_city?,
- *         shipping_postal?, shipping_phone?, receipt_url?, receipt_file? (base64) }
+ * Winner submits shipping details, as JSON:
+ *   { item_id, shipping_name, shipping_address, shipping_city, shipping_postal, shipping_phone? }
+ * or the proof of the bank transfer, with the file as the body and ?item_id= in the address.
  */
 export async function POST(req: Request) {
     if (!supabaseServer) {
@@ -26,14 +28,17 @@ export async function POST(req: Request) {
 
     const userId = authData.user.id;
 
-    let body: any;
-    try {
-        body = await req.json();
-    } catch {
-        return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+    const receiptFor = new URL(req.url).searchParams.get('item_id');
+    let body: any = {};
+    if (!receiptFor) {
+        try {
+            body = await req.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+        }
     }
 
-    const { item_id } = body;
+    const item_id = receiptFor || body.item_id;
     if (!item_id) {
         return NextResponse.json({ error: 'item_id required' }, { status: 400 });
     }
@@ -68,26 +73,21 @@ export async function POST(req: Request) {
         };
     }
 
-    // Receipt: client may either upload first and send the URL, or send base64 file
-    if (body.receipt_url && typeof body.receipt_url === 'string') {
-        updates.receipt_url = body.receipt_url.slice(0, 1024);
-    } else if (body.receipt_file) {
-        const buffer = Buffer.from(body.receipt_file, 'base64');
-        const MAX_SIZE = 10 * 1024 * 1024;
-
-        if (buffer.length > MAX_SIZE) {
-            return NextResponse.json({ error: 'Ficheiro demasiado grande (máx 10MB).' }, { status: 413 });
+    if (receiptFor) {
+        if (!checkRateLimit(req, { keyPrefix: 'auction-receipt', windowMs: 10 * 60_000, max: 10 }).allowed) {
+            return NextResponse.json({ error: 'Muitos pedidos seguidos. Tente daqui a uns minutos.' }, { status: 429 });
         }
 
-        const safeName = String(body.receipt_filename || 'receipt').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
-        const filePath = `auction-receipts/${userId}/${item_id}/${Date.now()}_${safeName}`;
+        const receipt = await readProof(req);
+        if (typeof receipt === 'string') {
+            const { status, message } = PROOF_ANSWERS[receipt];
+            return NextResponse.json({ error: message }, { status });
+        }
 
+        const filePath = `auction-receipts/${userId}/${item.id}/${Date.now()}.${receipt.extension}`;
         const { error: uploadError } = await supabaseServer.storage
             .from('receipts')
-            .upload(filePath, buffer, {
-                contentType: body.receipt_type || 'application/octet-stream',
-                upsert: true
-            });
+            .upload(filePath, receipt.bytes, { contentType: receipt.mime });
 
         if (uploadError) {
             console.error('[Auction Winner] Upload error:', uploadError);

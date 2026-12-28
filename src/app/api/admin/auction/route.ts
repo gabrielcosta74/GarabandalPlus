@@ -1,5 +1,6 @@
 import { adminAssurance } from '../../../../lib/admin-assurance';
 import { NextResponse } from 'next/server';
+import { signReceipts } from '../../../../lib/receipt-utils';
 import { supabaseServer } from '../../../../lib/supabase';
 
 const ADMIN_EMAILS = [
@@ -47,7 +48,11 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: 'Failed to fetch items' }, { status: 500 });
     }
 
-    return NextResponse.json({ items: data || [] });
+    const items = data || [];
+    const receipts = await signReceipts(items.map(item => item.receipt_url));
+    return NextResponse.json({
+        items: items.map(item => ({ ...item, receipt_url: receipts.get(item.receipt_url) ?? null })),
+    });
 }
 
 /**

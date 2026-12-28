@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { verifyAdmin } from '../../../../lib/admin-auth';
+import { PROOFS_BUCKET } from '../../../../lib/payment-proofs';
+import { signReceipts } from '../../../../lib/receipt-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +64,13 @@ export async function GET(req: Request) {
 
         if (error) throw error;
 
-        return NextResponse.json(donations || []);
+        const rows = donations || [];
+        const proofs = await signReceipts(rows.map(row => row.proof_url), PROOFS_BUCKET);
+        return NextResponse.json(rows.map(row => ({
+            ...row,
+            has_proof: Boolean(row.proof_url),
+            proof_url: proofs.get(row.proof_url) ?? null,
+        })));
 
     } catch (error) {
         console.error("Admin Donations API Error:", error);

@@ -10,6 +10,7 @@ import {
     normalizeFiscalBilling,
 } from '../../../../lib/fiscal-billing';
 import { sanitizeAttribution } from '../../../../lib/app-donation-attribution';
+import { isDonationProof } from '../../../../lib/payment-proofs';
 
 export async function POST(request: Request) {
     if (!checkRateLimit(request, { keyPrefix: 'donation-manual', windowMs: 10 * 60_000, max: 20 }).allowed) {
@@ -80,6 +81,11 @@ export async function POST(request: Request) {
             }, { status: 400 });
         }
 
+        // The admin opens this file, so it has to be one that this site stored.
+        if (!await isDonationProof(proofUrl)) {
+            return NextResponse.json({ message: "Não encontrámos o comprovativo. Envie-o outra vez." }, { status: 400 });
+        }
+
         const finalName = billing.name;
         const finalEmail = billing.email;
 
@@ -99,7 +105,7 @@ export async function POST(request: Request) {
                 donor_country: billing.country,
                 donor_nif: billing.nif,
                 description: 'Doação - Associação do Apostolado de Garabandal',
-                proof_url: proofUrl || null,
+                proof_url: proofUrl,
                 receipt_required: billing.taxIdRequested,
                 metadata: {
                     provider: 'bank_transfer',

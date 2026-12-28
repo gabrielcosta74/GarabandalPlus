@@ -20,6 +20,8 @@ import {
 } from '../../lib/bank-transfer-details';
 import { useLocale } from '../../contexts/LocaleContext';
 import { captureAnalyticsEvent } from '../../lib/analytics';
+import { ProofError, uploadProof } from './flow/api';
+import { FLOW_COPY } from './flow/copy';
 
 const impactOptions = [
     { value: 25, label: "Argamassas", impact: "Sacos de cimento para sanear paredes", icon: BrickWall },
@@ -179,68 +181,14 @@ export default function DonationModal({ isOpen, onClose }: DonationModalProps) {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        if (!supabaseBrowser) {
-            setError(isEn ? 'Error: Supabase client not initialized.' : "Erro: Cliente Supabase não inicializado.");
-            return;
-        }
-
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
-        if (!allowedTypes.includes(file.type)) {
-            setError(isEn ? 'Invalid file type. Use JPG, PNG, WEBP, HEIC or PDF.' : "Tipo de ficheiro inválido. Use JPG, PNG, WEBP, HEIC ou PDF.");
-            return;
-        }
-
-        // Limit to 10MB just in case
-        if (file.size > 10 * 1024 * 1024) {
-            setError(isEn ? 'The file is too large (maximum 10MB).' : "O ficheiro é demasiado grande (máximo 10MB).");
-            return;
-        }
-
         setUploadingProof(true);
         setError(null);
 
         try {
-            console.log('Iniciando upload de:', file.name, file.type, file.size);
-            const ext = file.name.split('.').pop() || 'file';
-            // Simplify filename: remove folder and keep it short
-            const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${ext}`;
-
-            // Create a timeout to prevent infinite loading
-            const uploadWithTimeout = async () => {
-                const uploadPromise = supabaseBrowser.storage
-                    .from('payment-proofs')
-                    .upload(fileName, file, {
-                        cacheControl: '3600',
-                        upsert: true,
-                        contentType: file.type // Explicitly set content type
-                    });
-
-                const timeout = new Promise<never>((_, reject) =>
-                    setTimeout(() => reject(new Error(isEn ? 'The upload took too long (timeout). Please check your connection.' : "O envio demorou demasiado tempo (timeout). Verifique a sua ligação.")), 45000)
-                );
-
-                return await Promise.race([uploadPromise, timeout]);
-            };
-
-            const { error: uploadError } = await uploadWithTimeout();
-
-            if (uploadError) {
-                console.error('Erro no upload Storage:', uploadError);
-                throw new Error(uploadError.message || (isEn ? 'Error while saving the file on the server.' : "Erro ao guardar o ficheiro no servidor."));
-            }
-
-            console.log('Upload bem sucedido, obtendo URL pública...');
-            const { data } = supabaseBrowser.storage
-                .from('payment-proofs')
-                .getPublicUrl(fileName);
-
-            if (!data?.publicUrl) throw new Error(isEn ? 'Could not generate a file link.' : "Não foi possível gerar link para o ficheiro.");
-
-            setProofUrl(data.publicUrl);
-            console.log('URL de prova definida:', data.publicUrl);
+            setProofUrl(await uploadProof(file));
         } catch (err: unknown) {
-            console.error('Erro fatal no upload:', err);
-            setError(getErrorMessage(err, isEn ? 'Failed to upload proof of payment. Please try again or use another format.' : "Falha ao carregar comprovativo. Tente novamente ou use outro formato."));
+            const problem = err instanceof ProofError ? err.problem : 'failed';
+            setError(FLOW_COPY[isEn ? 'en' : 'pt'].errors.proof[problem]);
         } finally {
             setUploadingProof(false);
             if (e.target) e.target.value = '';

@@ -6,6 +6,8 @@ import { loadMonthlyTransactions } from '../../../../../lib/donation-monthly-tra
 import { isFactPtProductionEnabled } from '../../../../../lib/factpt/config';
 import { allRows } from '../../../../../lib/admin-dashboard/query';
 import { resolvePaymentMethod } from '../../../../../lib/payment-method';
+import { PROOFS_BUCKET } from '../../../../../lib/payment-proofs';
+import { signReceipts } from '../../../../../lib/receipt-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -379,6 +381,7 @@ export async function GET(req: Request) {
                 external_reference: clean(d.external_reference),
                 gateway_transaction_id: clean((d.metadata as any)?.reduniqTransactionId) ?? monthly?.transactionId ?? null,
                 payment_token: clean(d.payment_intent_id),
+                proof_url: d.proof_url || undefined,
                 details_link: `/admin/doacoes?id=${d.id}`
             });
         });
@@ -578,6 +581,15 @@ export async function GET(req: Request) {
             // fiscal state for the unified transactions admin.
             transaction.legacy_invoice_sent_at = transaction.invoice_sent_at || null;
             delete transaction.invoice_sent_at;
+        });
+
+        // The page opens proofs through links that expire, never by path or permanent address.
+        const [donationProofs, pilgrimageProofs] = await Promise.all([
+            signReceipts((donations || []).map(d => d.proof_url), PROOFS_BUCKET),
+            signReceipts(transactions.filter(t => t.category === 'pilgrimage').map(t => t.proof_url)),
+        ]);
+        transactions.forEach(t => {
+            if (t.proof_url) t.proof_url = (t.category === 'donation' ? donationProofs : pilgrimageProofs).get(t.proof_url);
         });
 
         // Sort globally by date descending
