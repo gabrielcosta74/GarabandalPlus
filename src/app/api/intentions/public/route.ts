@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '../../../../lib/rate-limit';
 import { supabaseServer } from '../../../../lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -9,6 +10,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   if (!supabaseServer) {
     return NextResponse.json({ error: 'Erro de configuração' }, { status: 500 });
+  }
+
+  if (!checkRateLimit(req, { keyPrefix: 'intention', windowMs: 10 * 60_000, max: 10 }).allowed) {
+    return NextResponse.json({ error: 'Muitos pedidos seguidos. Tente daqui a uns minutos.' }, { status: 429 });
   }
 
   let body: { intention_text?: string; guest_name?: string };

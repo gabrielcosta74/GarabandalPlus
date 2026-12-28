@@ -7,6 +7,7 @@ import { isActiveReader } from '../../../../lib/ledger/readers';
 import { db } from '../../../../lib/ledger/server';
 import { normalizeEmail } from '../../../../lib/normalize';
 import { checkRateLimit } from '../../../../lib/rate-limit';
+import { canEmailLogin } from '../../../../lib/shared-limits';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: 'Escreva um email válido.' }, { status: 400 });
 
   try {
-    if (await isActiveReader(email)) {
+    if (await isActiveReader(email) && await canEmailLogin(email)) {
       const existing = await findAuthUser(email);
       const { data, error } = existing?.email_confirmed_at
         ? await db().auth.admin.generateLink({ type: 'magiclink', email })

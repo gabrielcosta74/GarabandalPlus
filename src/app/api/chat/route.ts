@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getRequestIp } from '../../../lib/rate-limit';
 import { createClient } from '@supabase/supabase-js';
 import { loadGeneralKb, buildPilgrimageContext } from '../../../lib/chat-kb';
 import { convertReferencePrice, formatReferencePrice } from '../../../lib/currency';
@@ -562,11 +563,7 @@ A ÚLTIMA linha de TODAS as respostas é sempre: [[SUGESTOES: pergunta 1 | pergu
 // --- Main handler ---
 export async function POST(req: Request) {
     try {
-        const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-            || req.headers.get('x-real-ip')
-            || 'unknown';
-
-        if (!checkRateLimit(ip)) {
+        if (!checkRateLimit(getRequestIp(req))) {
             return NextResponse.json({
                 role: 'assistant',
                 content: 'Recebemos muitas mensagens deste dispositivo num curto espaço de tempo. Por favor aguarde alguns minutos. Para dúvidas urgentes: geral@apostoladodegarabandal.com.'

@@ -32,8 +32,8 @@ export const buildBookingAccessUrl = (
 };
 
 /**
- * Generates a reusable, signed first-party link. Each visit creates a fresh
- * one-time Supabase token, so email security scanners cannot consume the
+ * Generates a signed first-party link that logs in once, within 7 days. Opening
+ * it only shows a button, so email security scanners cannot consume the
  * recipient's login before they open the message.
  *
  * The permanent booking URL remains separate and must always be included in the

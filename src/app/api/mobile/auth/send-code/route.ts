@@ -4,6 +4,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { normalizeEmail } from '../../../../../lib/normalize';
 import { checkRateLimit } from '../../../../../lib/rate-limit';
+import { canEmailLogin } from '../../../../../lib/shared-limits';
 import { sendAuthCodeEmail } from '../../../../../lib/email';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,13 @@ export async function POST(req: Request) {
     const locale: 'pt' | 'en' = body?.locale === 'en' ? 'en' : 'pt';
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ success: false, message: 'Email inválido.' }, { status: 400 });
+    }
+
+    if (!(await canEmailLogin(email))) {
+      return NextResponse.json(
+        { success: false, message: 'Já enviámos vários emails há pouco. Veja a pasta de spam ou tente daqui a uns minutos.' },
+        { status: 429 },
+      );
     }
 
     const existing = await findAuthUser(email);

@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '../../../../lib/rate-limit';
 import { supabaseServer } from '../../../../lib/supabase';
 
 export async function POST(req: Request) {
     if (!supabaseServer) {
         return NextResponse.json({ error: "Server Configuration Error" }, { status: 500 });
+    }
+
+    if (!checkRateLimit(req, { keyPrefix: 'waitlist', windowMs: 10 * 60_000, max: 10 }).allowed) {
+        return NextResponse.json({ error: 'Muitos pedidos seguidos. Tente daqui a uns minutos.' }, { status: 429 });
     }
 
     try {

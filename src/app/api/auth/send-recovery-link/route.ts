@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { normalizeEmail } from '../../../../lib/normalize';
 import { checkRateLimit } from '../../../../lib/rate-limit';
+import { canEmailLogin } from '../../../../lib/shared-limits';
 import { sendAuthRecoveryEmail } from '../../../../lib/email';
 import { getAuthPublicUrl } from '../../../../lib/config';
 import {
@@ -79,7 +80,7 @@ export async function POST(req: Request) {
       max: 1,
     });
 
-    if (!emailRateLimit.allowed) {
+    if (!emailRateLimit.allowed || !(await canEmailLogin(email))) {
       return genericSuccess(startedAt);
     }
 

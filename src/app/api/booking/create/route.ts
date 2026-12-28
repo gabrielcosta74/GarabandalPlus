@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '../../../../lib/rate-limit';
 import { DIETARY_MAX_LENGTH } from '../../../../lib/pilgrimage-dietary';
 import { supabaseServer } from '../../../../lib/supabase';
 import { sendBookingConfirmationEmail, sendBookingAdminNotification } from '../../../../lib/email';
@@ -52,6 +53,10 @@ async function findAuthUserByEmail(
 
 export async function POST(req: Request) {
     console.log("🚀 [API] Booking Create Request Received");
+
+    if (!checkRateLimit(req, { keyPrefix: 'booking-create', windowMs: 10 * 60_000, max: 20 }).allowed) {
+        return NextResponse.json({ error: 'Muitos pedidos seguidos. Tente daqui a uns minutos.' }, { status: 429 });
+    }
 
     if (!supabaseServer) {
         console.error("❌ [API] Supabase Server client not initialized");

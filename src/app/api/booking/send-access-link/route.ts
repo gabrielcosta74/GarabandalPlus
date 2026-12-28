@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { normalizeEmail } from '../../../../lib/normalize';
 import { checkRateLimit } from '../../../../lib/rate-limit';
+import { canEmailLogin } from '../../../../lib/shared-limits';
 import { sendBookingAccessLinkEmail } from '../../../../lib/email';
 import { getAppUrl } from '../../../../lib/config';
 import {
@@ -49,6 +50,13 @@ export async function POST(req: Request) {
 
     if (!email || !pilgrimageId || !UUID_REGEX.test(pilgrimageId)) {
       return NextResponse.json({ success: false, message: 'Dados inválidos.' }, { status: 400 });
+    }
+
+    if (!(await canEmailLogin(email))) {
+      return NextResponse.json(
+        { success: false, message: 'Já enviámos vários emails há pouco. Veja a pasta de spam ou tente daqui a uns minutos.' },
+        { status: 429 },
+      );
     }
 
     const { data: pilgrims, error: pilgrimsError } = await supabaseServer

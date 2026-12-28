@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit } from '../../../../lib/rate-limit';
 import { supabaseServer } from '../../../../lib/supabase';
 import {
     isValidDonationEmail,
@@ -11,6 +12,10 @@ import {
 import { sanitizeAttribution } from '../../../../lib/app-donation-attribution';
 
 export async function POST(request: Request) {
+    if (!checkRateLimit(request, { keyPrefix: 'donation-manual', windowMs: 10 * 60_000, max: 20 }).allowed) {
+        return NextResponse.json({ message: 'Muitos pedidos seguidos. Tenta daqui a uns minutos.' }, { status: 429 });
+    }
+
     try {
         const authorization = request.headers.get('authorization') || '';
         const accessToken = authorization.toLowerCase().startsWith('bearer ')

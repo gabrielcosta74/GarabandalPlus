@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { normalizeEmail } from '../../../../../lib/normalize';
 import { checkRateLimit } from '../../../../../lib/rate-limit';
+import { canEmailLogin } from '../../../../../lib/shared-limits';
 import { sendAuthRecoveryEmail } from '../../../../../lib/email';
 
 export const dynamic = 'force-dynamic';
@@ -124,8 +125,7 @@ export async function POST(req: Request) {
 
     // Never reveal whether an account exists. Return a generic success so the
     // app always shows the "check your email" step.
-    const exists = await authUserExists(email);
-    if (!exists) {
+    if (!(await canEmailLogin(email)) || !(await authUserExists(email))) {
       return NextResponse.json({ success: true });
     }
 

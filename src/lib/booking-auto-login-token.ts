@@ -9,7 +9,7 @@ type BookingAutoLoginTokenInput = {
 };
 
 const PURPOSE = 'booking-auto-login';
-const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const getSecret = () =>
   process.env.BOOKING_AUTO_LOGIN_SECRET?.trim()

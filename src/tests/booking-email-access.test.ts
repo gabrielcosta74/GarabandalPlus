@@ -37,7 +37,7 @@ describe('booking email access links', () => {
     expect(enUrl.pathname).toBe('/en/pilgrimages/registration/booking-1');
   });
 
-  it('generates a reusable first-party link for just-in-time login', async () => {
+  it('generates a first-party link for just-in-time login', async () => {
     const bookingUrl = buildBookingAccessUrl(
       'https://apostoladodegarabandal.com',
       '11111111-1111-4111-8111-111111111111',

@@ -19,17 +19,16 @@ function cleanup(now: number) {
   }
 }
 
+/**
+ * Cloudflare sets `cf-connecting-ip` and refuses requests that bring their own.
+ * `x-forwarded-for` starts with whatever the visitor wrote, so it only counts
+ * where there is no Cloudflare, such as on a developer's machine.
+ */
 export function getRequestIp(request: Request): string {
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0].trim();
-
-  const cfIp = request.headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
-
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-
-  return 'unknown';
+  return request.headers.get('cf-connecting-ip')?.trim()
+    || request.headers.get('x-real-ip')?.trim()
+    || request.headers.get('x-forwarded-for')?.split(',')[0].trim()
+    || 'unknown';
 }
 
 export function checkRateLimit(request: Request, options: RateLimitOptions) {
