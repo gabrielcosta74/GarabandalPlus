@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { replacedObjectPath } from '../../lib/storage-path';
 
 interface ImageUploadProps {
     value?: string;
@@ -43,12 +44,10 @@ export default function ImageUpload({ value, onChange, bucket, path, label = "Im
 
             if (data?.publicUrl) {
                 // Cleanup: Delete old image if it exists and belongs to the same bucket
-                if (value && value.includes(bucket)) {
+                const oldPath = replacedObjectPath(value, bucket, filename);
+                if (oldPath) {
                     try {
-                        const oldPath = value.split(`${bucket}/`)[1];
-                        if (oldPath) {
-                            await supabaseBrowser.storage.from(bucket).remove([oldPath]);
-                        }
+                        await supabaseBrowser.storage.from(bucket).remove([oldPath]);
                     } catch (cleanupErr) {
                         console.error('Failed to cleanup old image:', cleanupErr);
                     }
