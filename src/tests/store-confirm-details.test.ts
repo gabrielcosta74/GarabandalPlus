@@ -19,7 +19,7 @@ vi.mock('../lib/reduniq/client', () => ({
   reduniqClient: {
     getResult: async () => ({
       ok: true,
-      data: { result: { code: '00000000' }, transaction: { status: '4', id: 'tx' }, payment: {} },
+      data: { result: { code: '00000000' }, transaction: { status: '4', id: 'tx' }, payment: { amount: '500' } },
     }),
     searchTransactions: async () => ({ ok: false }),
   },

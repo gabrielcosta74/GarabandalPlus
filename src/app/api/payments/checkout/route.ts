@@ -310,7 +310,6 @@ export async function POST(req: Request) {
             console.error('[Reduniq][Pilgrimage] Init failed', {
                 error: initResult?.error,
                 resultCode: initResult?.resultCode,
-                raw: initResult?.raw,
                 bookingId: booking.id,
                 orderRef,
                 baseAmount: safeAmountToPay,

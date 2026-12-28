@@ -1,5 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { reduniqClient } from './reduniq/client';
+import { findTransaction } from './reduniq/find-transaction';
+import { acceptableSettlement, gatewayAmountCents as amountCentsFromGateway, gatewayOrderRef as orderRefFromGateway, storeChargeCents } from './reduniq/settlement';
 import {
     handleDonationSuccess,
     handleMembershipSuccess,
@@ -138,7 +140,7 @@ export async function loadPendingRows(
     if (kinds.includes('store')) {
         let query = supabase
             .from('store_orders')
-            .select('id, order_ref, buyer_email, buyer_name, total_amount, status, payment_provider, payment_reference, currency, created_at, buyer_user_id')
+            .select('id, order_ref, buyer_email, buyer_name, total_amount, store_credits_used, status, payment_provider, payment_reference, currency, created_at, buyer_user_id')
             .eq('status', 'pending')
             .eq('payment_provider', 'reduniq')
             .lte('created_at', minAgeIso);
@@ -150,7 +152,7 @@ export async function loadPendingRows(
             throw new Error(`Falha ao carregar encomendas pendentes: ${error.message}`);
         }
         for (const r of data || []) {
-            rows.push({ kind: 'store', id: String(r.id), user_id: r.buyer_user_id, order_ref: r.order_ref, token: r.payment_reference, amount: Number(r.total_amount), email: r.buyer_email, name: r.buyer_name, raw: r });
+            rows.push({ kind: 'store', id: String(r.id), user_id: r.buyer_user_id, order_ref: r.order_ref, token: r.payment_reference, amount: Number(r.total_amount), gatewayAmount: storeChargeCents(r) / 100, email: r.buyer_email, name: r.buyer_name, raw: r });
         }
     }
 
@@ -165,30 +167,6 @@ function parseGatewayDate(raw: any): Date | undefined {
     return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-function amountCentsFromGateway(value: any): number | null {
-    const candidates = [
-        value?.order?.amount,
-        value?.payment?.amount,
-        value?.transaction?.amount,
-        value?.amount,
-    ];
-    for (const candidate of candidates) {
-        const numeric = Number(candidate);
-        if (Number.isFinite(numeric) && numeric >= 0) return Math.round(numeric);
-    }
-    return null;
-}
-
-function orderRefFromGateway(value: any): string | null {
-    const privateData = Array.isArray(value?.privateData) ? value.privateData : [];
-    return String(
-        value?.order?.ref
-        || value?.orderRef
-        || privateData.find((item: any) => item?.name === 'orderRef')?.value
-        || '',
-    ).trim() || null;
-}
-
 export function reconciledPrincipalAmountCents(row: ReconcileRow): number {
     return Math.round(row.amount * 100);
 }
@@ -197,37 +175,9 @@ export function reconciledGatewayAmountCents(row: ReconcileRow): number {
     return Math.round((row.gatewayAmount ?? row.amount) * 100);
 }
 
-function bestFromSearch(search: any): {
-    status: string;
-    transactionId: string | null;
-    date: string | null;
-    amountCents: number | null;
-    orderRef: string | null;
-} | null {
-    if (!search) return null;
-    const list: any[] = [];
-    const push = (n: any) => {
-        if (!n || typeof n !== 'object') return;
-        if (Array.isArray(n)) { for (const v of n) push(v); return; }
-        if (n.transaction?.status || n.status) list.push(n);
-        for (const v of Object.values(n)) if (v && typeof v === 'object') push(v);
-    };
-    push(search);
-    const normalized = list.map((n) => ({
-        status: String(n?.transaction?.status ?? n?.status ?? ''),
-        transactionId: n?.transaction?.id || n?.transactionId || n?.id || null,
-        date: n?.transaction?.date || n?.date || null,
-        amountCents: amountCentsFromGateway(n),
-        orderRef: orderRefFromGateway(n),
-    })).filter((n) => n.status);
-    if (!normalized.length) return null;
-    const score = (s: string) => (s === '4' ? 4 : s === '3' ? 3 : s === '2' ? 2 : s === '1' ? 1 : 0);
-    normalized.sort((a, b) => score(b.status) - score(a.status) || String(b.date || '').localeCompare(String(a.date || '')));
-    return normalized[0];
-}
-
 export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
     try {
+        let raw: unknown = null;
         let gatewayStatus: string | null = null;
         let gatewayTxId: string | null = null;
         let gatewayDate: string | null = null;
@@ -242,8 +192,9 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
                 gatewayStatus = gs.status === 'success' ? '4' : gs.status === 'failed' ? '3' : gs.status === 'pending' ? '2' : null;
                 gatewayTxId = gs.transactionId || null;
                 gatewayDate = (gs.raw as any)?.transaction?.date || null;
+                raw = gs.raw;
                 gatewayAmountCents = amountCentsFromGateway(gs.raw);
-                gatewayOrderRef = gs.orderRef || orderRefFromGateway(gs.raw);
+                gatewayOrderRef = orderRefFromGateway(gs.raw);
             } else {
                 reduniqError = gs.error || 'getOrderStatus failed';
                 errorDisposition = gs.resultCode === '00100007'
@@ -255,22 +206,20 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
 
         const hasTerminalTokenStatus = gatewayStatus === '4' || gatewayStatus === '3';
         if (!hasTerminalTokenStatus) {
-            const search = await reduniqClient.searchTransactions({ orderRef: row.order_ref, limit: 25 });
+            const search = await findTransaction(row.order_ref);
 
             if (search.ok) {
-                const best = bestFromSearch(search.data);
-                if (best) {
-                    const searchIsTerminal = best.status === '4' || best.status === '3';
-                    if (!gatewayStatus || searchIsTerminal) {
-                        gatewayStatus = best.status;
-                        gatewayTxId = best.transactionId;
-                        gatewayDate = best.date;
-                        gatewayAmountCents = best.amountCents;
-                        gatewayOrderRef = best.orderRef || row.order_ref;
-                    }
+                const best = search.found;
+                if (best && (!gatewayStatus || best.status === '4' || best.status === '3')) {
+                    raw = best.raw;
+                    gatewayStatus = best.status;
+                    gatewayTxId = best.transactionId;
+                    gatewayDate = best.date;
+                    gatewayAmountCents = amountCentsFromGateway(best.raw);
+                    gatewayOrderRef = best.orderRef;
                 }
             } else {
-                reduniqError = search.error || `searchTransactions failed (${search.status})`;
+                reduniqError = search.error;
                 // A failed fallback search is an operational failure even when
                 // getResult previously reported a permanently invalid token.
                 errorDisposition = 'retry';
@@ -284,7 +233,7 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
         else if (reduniqError) classification = 'REDUNIQ_ERROR';
 
         if (
-            classification === 'CONFIRMED_PAID'
+            (classification === 'CONFIRMED_PAID' || classification === 'FAILED')
             && gatewayOrderRef
             && gatewayOrderRef !== row.order_ref
         ) {
@@ -295,13 +244,18 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
         const expectedAmountCents = reconciledGatewayAmountCents(row);
         if (
             classification === 'CONFIRMED_PAID'
-            && gatewayAmountCents !== null
             && gatewayAmountCents !== expectedAmountCents
         ) {
             classification = 'REDUNIQ_ERROR';
             reduniqError =
-                `Montante Reduniq divergente: ${gatewayAmountCents} cêntimos; `
+                `Montante Reduniq divergente: ${gatewayAmountCents ?? 'sem valor'} cêntimos; `
                 + `esperado ${expectedAmountCents}.`;
+            errorDisposition = 'review';
+        }
+
+        if (classification === 'CONFIRMED_PAID' && (!gatewayTxId || !acceptableSettlement(raw))) {
+            classification = 'REDUNIQ_ERROR';
+            reduniqError = 'Confirmação Reduniq incompleta, noutra moeda ou marcada como fraude.';
             errorDisposition = 'review';
         }
 
@@ -461,13 +415,14 @@ export async function applyConfirmed(supabase: SupabaseClient, res: ReconcileRes
 export async function markFailed(supabase: SupabaseClient, res: ReconcileResult): Promise<void> {
     if (res.classification !== 'FAILED') return;
     const { kind, id } = res.row;
+    // Paid in the meantime: leave it alone.
     const result = kind === 'donation'
-        ? await supabase.from('donations').update({ status: 'failed' }).eq('id', id)
+        ? await supabase.from('donations').update({ status: 'failed' }).eq('id', id).eq('status', 'pending')
         : kind === 'quota'
-            ? await supabase.from('pagamentos_quotas').update({ estado: 'failed' }).eq('id', id)
+            ? await supabase.from('pagamentos_quotas').update({ estado: 'failed' }).eq('id', id).in('estado', ['pendente', 'pending'])
             : kind === 'pilgrimage'
-                ? await supabase.from('pilgrimage_payments').update({ status: 'failed' }).eq('id', id)
-                : await supabase.from('store_orders').update({ status: 'failed' }).eq('id', id);
+                ? await supabase.from('pilgrimage_payments').update({ status: 'failed' }).eq('id', id).in('status', ['pending', 'pending_payment'])
+                : await supabase.from('store_orders').update({ status: 'failed' }).eq('id', id).eq('status', 'pending');
     if (result.error) {
         throw new Error(`Falha ao marcar ${kind} como falhado: ${result.error.message}`);
     }

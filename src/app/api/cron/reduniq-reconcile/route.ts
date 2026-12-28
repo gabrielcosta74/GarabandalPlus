@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { runReconcile } from '../../../../lib/reduniq-reconcile';
+import { notifyPaymentReview } from '../../../../lib/admin-notifications';
 import { reconcileMonthlyBatch } from '../../../../lib/reduniq/monthly-donations';
 
 export const runtime = 'nodejs';
@@ -54,6 +55,9 @@ export async function GET(req: Request) {
                 markedFailed: r.markedFailed,
                 gatewayTxId: r.gatewayTxId,
             }));
+        for (const r of results) {
+            if (r.errorDisposition === 'review' && r.gatewayStatus === '4') await notifyPaymentReview(r.row.kind, r.row.id, r.row.order_ref);
+        }
         const failures = results
             .filter((r) => Boolean(r.error))
             .map((r) => ({

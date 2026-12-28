@@ -119,6 +119,12 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
                     return;
                 }
 
+                if (data?.review) {
+                    setConfirmStatus('pending');
+                    setError(data.message);
+                    return;
+                }
+
                 // Cancelled, declined, or could not validate → back to payment flow.
                 setConfirmStatus('failed');
                 if (userCancelled) {
@@ -279,15 +285,14 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
                 <Loader2 className="w-9 h-9 text-blue-500 mb-4" />
                 <h3 className="font-bold text-blue-900 text-lg mb-2">Pagamento em processamento</h3>
                 <p className="text-blue-700 text-sm mb-4">
-                    O banco ainda está a processar a transação. Não foi cobrado nada em duplicado.
-                    Atualize esta página dentro de alguns minutos para ver o estado final.
+                    {error || 'O banco ainda está a processar a transação. Não foi cobrado nada em duplicado. Atualize esta página dentro de alguns minutos para ver o estado final.'}
                 </p>
-                <button
+                {!error && <button
                     onClick={() => { setConfirmStatus('idle'); setError(null); }}
                     className="px-5 py-2.5 bg-white border border-blue-200 text-blue-700 rounded-xl font-bold text-sm hover:bg-blue-100 transition-colors"
                 >
                     Voltar às opções de pagamento
-                </button>
+                </button>}
             </div>
         );
     }

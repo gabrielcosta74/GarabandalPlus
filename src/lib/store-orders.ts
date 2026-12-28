@@ -102,7 +102,9 @@ export const processPaidStoreOrder = async ({
     : { exists: false, userId: null };
   const resolvedBuyerUserId = existingOrder.buyer_user_id || authUserMatch.userId || null;
 
-  await supabaseServer
+  // The browser and the notification can both arrive here at once. Only the one that marks
+  // the order as paid takes the credits and the stock, and sends the emails.
+  const { data: firstTime, error: paidError } = await supabaseServer
     .from('store_orders')
     .update({
       status: 'paid',
@@ -116,10 +118,14 @@ export const processPaidStoreOrder = async ({
       total_amount: totalAmount,
       shipping_status: shouldSetShippingStatus,
     })
-    .eq('order_ref', orderRef);
+    .eq('order_ref', orderRef)
+    .neq('status', 'paid')
+    .select('order_ref')
+    .maybeSingle();
+  if (paidError) throw paidError;
 
   // If the order was just paid for the first time, deduct the reserved store credits permanently.
-  if (existingOrder.status !== 'paid' && Number(existingOrder.store_credits_used) > 0 && resolvedBuyerUserId) {
+  if (firstTime && Number(existingOrder.store_credits_used) > 0 && resolvedBuyerUserId) {
     try {
       const { data: deductSuccess, error: deductError } = await supabaseServer.rpc('deduct_store_credits', {
         p_user_id: resolvedBuyerUserId,
@@ -135,7 +141,7 @@ export const processPaidStoreOrder = async ({
     }
   }
 
-  if (existingOrder.status === 'paid') {
+  if (!firstTime) {
     const siteUrl = getAppUrl();
     let hasDigitalExisting = false;
     let digitalDownloadLinks: Array<{ name: string; url: string }> = [];

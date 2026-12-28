@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { reduniqClient } from '../../../../lib/reduniq/client';
+import { findTransaction } from '../../../../lib/reduniq/find-transaction';
+import { gatewayAmountCents, gatewayOrderRef, isSettled, settlementProblem, type PaymentKind } from '../../../../lib/reduniq/settlement';
+import { notifyPaymentReview } from '../../../../lib/admin-notifications';
 import { supabaseServer } from '../../../../lib/supabase';
 import { checkRateLimit } from '../../../../lib/rate-limit';
 import { isRecentStoreOrder } from '../../../../lib/store-files';
@@ -84,14 +87,6 @@ async function findTokenByOrderRef(orderRef: string) {
   return null;
 }
 
-function extractOrderRefFromResult(data: any): string | null {
-  if (data?.order?.ref) return String(data.order.ref);
-  const privateData = Array.isArray(data?.privateData) ? data.privateData : [];
-  const fromPrivate = privateData.find((item: any) => item?.name === 'orderRef')?.value;
-  if (fromPrivate) return String(fromPrivate);
-  return null;
-}
-
 function parsePaymentDate(data: any): Date | undefined {
   const raw = data?.transaction?.date;
   if (!raw || typeof raw !== 'string') return undefined;
@@ -114,101 +109,6 @@ function normalizeGatewayStatus(value: any): string {
   if (normalized === 'failed' || normalized === 'error' || normalized === 'canceled' || normalized === 'cancelled') return '3';
   if (normalized === 'pending' || normalized === 'processing' || normalized === 'in_progress') return '2';
   return '';
-}
-
-function parseGatewayDate(value: any): number {
-  if (!value) return 0;
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? 0 : value.getTime();
-  if (typeof value !== 'string') return 0;
-  const normalized = value.trim().replace(' ', 'T');
-  const dt = new Date(normalized);
-  if (Number.isNaN(dt.getTime())) return 0;
-  return dt.getTime();
-}
-
-type SearchTxCandidate = {
-  status: string;
-  transactionId: string | null;
-  orderRef: string | null;
-  at: number;
-};
-
-function collectSearchTxCandidates(node: any, bucket: SearchTxCandidate[] = [], depth = 0): SearchTxCandidate[] {
-  if (!node || depth > 6) return bucket;
-  if (Array.isArray(node)) {
-    for (const item of node) collectSearchTxCandidates(item, bucket, depth + 1);
-    return bucket;
-  }
-  if (typeof node !== 'object') return bucket;
-
-  const rawStatus =
-    node.status ??
-    node.transactionStatus ??
-    node.state ??
-    node.transaction?.status ??
-    null;
-  const status = normalizeGatewayStatus(rawStatus);
-  if (status) {
-    const privateData = Array.isArray(node.privateData) ? node.privateData : [];
-    const orderRef =
-      node.orderRef ||
-      node.order_ref ||
-      node.order?.ref ||
-      node.ref ||
-      privateData.find((item: any) => item?.name === 'orderRef')?.value ||
-      privateData.find((item: any) => item?.name === 'order.ref')?.value ||
-      null;
-    const transactionId = node.transactionId || node.transaction_id || node.transaction?.id || node.id || null;
-    const at = parseGatewayDate(
-      node.date ||
-      node.createdAt ||
-      node.created_at ||
-      node.transactionDate ||
-      node.updatedAt ||
-      node.updated_at ||
-      node.transaction?.date ||
-      null,
-    );
-    bucket.push({
-      status,
-      transactionId: transactionId ? String(transactionId) : null,
-      orderRef: orderRef ? String(orderRef) : null,
-      at,
-    });
-  }
-
-  for (const value of Object.values(node)) {
-    if (value && typeof value === 'object') {
-      collectSearchTxCandidates(value, bucket, depth + 1);
-    }
-  }
-  return bucket;
-}
-
-async function findBestStatusByOrderRef(orderRef: string): Promise<SearchTxCandidate | null> {
-  const lookup = await reduniqClient.searchTransactions({ orderRef, limit: 25 });
-  if (!lookup.ok) return null;
-
-  const all = collectSearchTxCandidates(lookup.data);
-  if (!all.length) return null;
-
-  const sameRef = all.filter((candidate) => !candidate.orderRef || candidate.orderRef === orderRef);
-  const pool = sameRef.length ? sameRef : all;
-
-  const score = (status: string) => {
-    if (status === '4') return 4;
-    if (status === '3') return 3;
-    if (status === '2') return 2;
-    if (status === '1') return 1;
-    return 0;
-  };
-
-  const [best] = [...pool].sort((a, b) => {
-    const scoreDiff = score(b.status) - score(a.status);
-    if (scoreDiff !== 0) return scoreDiff;
-    return b.at - a.at;
-  });
-  return best || null;
 }
 
 export async function POST(request: Request) {
@@ -248,34 +148,35 @@ export async function POST(request: Request) {
     if (!result.ok) {
       return NextResponse.json({
         success: false,
-        message: result.error || `Erro ao contactar Reduniq (HTTP ${result.status}).`,
+        message: 'Não foi possível contactar a Reduniq.',
       }, { status: 502 });
     }
 
-    const data = result.data || {};
+    let data = result.data || {};
     let transactionStatus = normalizeGatewayStatus(data?.transaction?.status);
     let transactionId = data?.transaction?.id ? String(data.transaction.id) : null;
-    const paymentSolution = data?.payment?.solution ? String(data.payment.solution) : null;
-    const paymentAmount = data?.payment?.amount ? String(data.payment.amount) : null;
     let resultCode = data?.result?.code ? String(data.result.code) : null;
     let resultMessage = data?.result?.message ? String(data.result.message) : null;
-    const extraData = Array.isArray(data?.transaction?.extraData) ? data.transaction.extraData : [];
-    let orderRefFromResult = extractOrderRefFromResult(data);
+    let orderRefFromResult = gatewayOrderRef(data);
     const shouldTrySearchFallback = Boolean(orderRefParam) && (
       resultCode === '00100007' ||
       resultCode === '10000000999' ||
       !transactionStatus
     );
     if (shouldTrySearchFallback && orderRefParam) {
-      const fallback = await findBestStatusByOrderRef(orderRefParam);
+      const lookup = await findTransaction(orderRefParam);
+      const fallback = lookup.ok ? lookup.found : null;
       if (fallback) {
         const fallbackImprovesStatus =
           fallback.status === '4' ||
           (!transactionStatus && ['0', '1', '2', '3'].includes(fallback.status));
         if (fallbackImprovesStatus) {
           transactionStatus = fallback.status;
-          if (fallback.transactionId) transactionId = fallback.transactionId;
-          if (!orderRefFromResult && fallback.orderRef) orderRefFromResult = fallback.orderRef;
+          // One transaction answers for everything: its id, order and amount are never mixed with another's.
+          tokenToUse = fallback.token;
+          transactionId = fallback.transactionId;
+          orderRefFromResult = fallback.orderRef;
+          data = fallback.raw;
           if (resultCode === '00100007' || resultCode === '10000000999') {
             resultCode = '00000000';
             if (fallback.status === '4') {
@@ -291,7 +192,6 @@ export async function POST(request: Request) {
     if (transactionStatus === '3') {
       console.warn('[Reduniq][Confirm] Pagamento devolvido como falha.', {
         orderRef: orderRefParam || orderRefFromResult || null,
-        token: tokenToUse,
         resultCode,
         resultMessage,
       });
@@ -305,6 +205,27 @@ export async function POST(request: Request) {
     const isSuccess = transactionStatus === '4';
     const isFailed = transactionStatus === '3';
     const paymentDate = parsePaymentDate(data);
+    // Multibanco entity and reference, shown on the return page.
+    const extraData = Array.isArray(data?.transaction?.extraData) ? data.transaction.extraData : [];
+    const paymentSolution = data?.payment?.solution ? String(data.payment.solution) : null;
+    const amountCents = gatewayAmountCents(data);
+    const proof = { token: tokenToUse, transactionId, orderRef: orderRefFromResult, paid: isSuccess, raw: data };
+    const needsReview = async (kind: PaymentKind, row: Record<string, any>) => {
+      const problem = settlementProblem(kind, row, proof);
+      if (!problem) return null;
+      // Nothing left to decide on a payment already recorded: an old return page just shows its state.
+      if (problem === 'amount' && isSettled(kind, row)) {
+        return NextResponse.json({ success: true, updated: false, orderRef: resolvedReference, resultCode, resultMessage, transactionStatus, statusLabel: statusLabels[transactionStatus] || 'Desconhecido', transactionId, paymentSolution });
+      }
+      console.error('[Reduniq][Confirm] Payment needs review', { kind, id: row.id, problem });
+      if (isSuccess) await notifyPaymentReview(kind, row.id, proof.orderRef);
+      return NextResponse.json({
+        success: false,
+        updated: false,
+        review: true,
+        message: 'O pagamento está em verificação. Não voltes a pagar; se precisares, contacta o suporte.',
+      }, { status: 409 });
+    };
 
     let updated = false;
     let storePayload: {
@@ -318,6 +239,8 @@ export async function POST(request: Request) {
     // 1) Store Orders
     const { data: storeOrder } = await supabaseServer.from('store_orders').select('*').eq('order_ref', resolvedReference).maybeSingle();
     if (storeOrder) {
+      const review = await needsReview('store', storeOrder);
+      if (review) return review;
       const ctx: PaymentHandlerContext = {
         supabaseServer,
         amountCents: Math.round((storeOrder.total_amount || 0) * 100),
@@ -357,6 +280,8 @@ export async function POST(request: Request) {
     if (!updated) {
       const { data: donation } = await supabaseServer.from('donations').select('*').eq('external_reference', resolvedReference).maybeSingle();
       if (donation) {
+        const review = await needsReview('donation', donation);
+        if (review) return review;
         const ctx: PaymentHandlerContext = {
           supabaseServer,
           amountCents: donation.amount_cents,
@@ -378,6 +303,7 @@ export async function POST(request: Request) {
             locale: (donation.metadata as any)?.locale || 'pt',
             reduniq_method: (donation.metadata as any)?.reduniq_method || null,
             reduniqTransactionId: transactionId,
+            reduniqSolution: paymentSolution,
           },
           paymentDate,
         };
@@ -388,11 +314,11 @@ export async function POST(request: Request) {
         } else if (isFailed) {
           await handlePaymentFailedOrCanceled(ctx, 'failed');
           updated = true;
-        }
-
-        if (transactionId && supabaseServer) {
-          const nextMeta = { ...(donation.metadata || {}), reduniqTransactionId: transactionId, reduniqToken: tokenToUse, reduniqSolution: paymentSolution };
-          await supabaseServer.from('donations').update({ metadata: nextMeta }).eq('id', donation.id);
+          if (transactionId) {
+            await supabaseServer.from('donations')
+              .update({ metadata: { ...(donation.metadata || {}), reduniqTransactionId: transactionId, reduniqSolution: paymentSolution } })
+              .eq('id', donation.id).eq('status', 'failed');
+          }
         }
       }
     }
@@ -401,6 +327,8 @@ export async function POST(request: Request) {
     if (!updated) {
       const { data: quota } = await supabaseServer.from('pagamentos_quotas').select('*').eq('external_reference', resolvedReference).maybeSingle();
       if (quota) {
+        const review = await needsReview('quota', quota);
+        if (review) return review;
         const ctx: PaymentHandlerContext = {
           supabaseServer,
           amountCents: Math.round((quota.valor || 0) * 100),
@@ -431,6 +359,8 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (pilgrimagePayment) {
+        const review = await needsReview('pilgrimage', pilgrimagePayment);
+        if (review) return review;
         const ctx: PaymentHandlerContext = {
           supabaseServer,
           amountCents: Math.round((pilgrimagePayment.amount || 0) * 100),
@@ -466,6 +396,8 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (auctionItem) {
+        const review = await needsReview('auction', auctionItem);
+        if (review) return review;
         // current_bid / starting_price are already stored in cents.
         const ctx: PaymentHandlerContext = {
           supabaseServer,
@@ -500,6 +432,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: false,
         updated: false,
+        review: true,
         message: 'A Reduniq confirmou o pagamento, mas a reserva ainda não foi atualizada. Não repitas o pagamento; contacta o suporte.',
         orderRef: resolvedReference,
         transactionStatus,
@@ -510,7 +443,6 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       updated,
-      token: tokenToUse,
       orderRef: resolvedReference,
       resultCode,
       resultMessage,
@@ -518,16 +450,19 @@ export async function POST(request: Request) {
       statusLabel: statusLabels[transactionStatus] || 'Desconhecido',
       transactionId,
       paymentSolution,
-      paymentAmount,
+      paymentAmount: amountCents === null ? null : String(amountCents),
       extraData,
       ...(storePayload || {}),
-      ...(process.env.NODE_ENV !== 'production' ? { raw: data } : {}),
     });
 
   } catch (error: any) {
+    if (error instanceof z.ZodError || error instanceof SyntaxError) {
+      return NextResponse.json({ success: false, message: 'Pedido inválido.' }, { status: 400 });
+    }
+    console.error('[Reduniq][Confirm] Failed:', error?.message);
     return NextResponse.json({
       success: false,
-      message: error?.message || 'Erro inesperado.',
+      message: 'Não foi possível verificar o pagamento.',
     }, { status: 500 });
   }
 }

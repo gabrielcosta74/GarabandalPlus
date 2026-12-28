@@ -236,6 +236,8 @@ export async function handleDonationSuccess(ctx: PaymentHandlerContext) {
     const mergedMetadata = {
         ...(existingDonation?.metadata || {}),
         accounting_v2: true,
+        ...(metadata.reduniqTransactionId ? { reduniqTransactionId: metadata.reduniqTransactionId } : {}),
+        ...(metadata.reduniqSolution ? { reduniqSolution: metadata.reduniqSolution } : {}),
         provider: method === 'reduniq' ? 'reduniq' : ((existingDonation?.metadata as any)?.provider || 'stripe'),
         locale: emailLocale,
         reduniq_method: reduniqMethodHint || (existingDonation?.metadata as any)?.reduniq_method || null,
@@ -716,16 +718,17 @@ export async function handlePaymentFailedOrCanceled(ctx: PaymentHandlerContext, 
         ? { external_reference: externalReference }
         : { payment_intent_id: paymentReference };
 
-    if (type === 'donation') {
-        await supabaseServer.from('donations').update({ status }).match(matchQuery);
-    } else if (type === 'membership') {
-        await supabaseServer.from('pagamentos_quotas').update({ estado: status }).match(matchQuery);
-    } else if (type === 'store') {
-        const orderRef = metadata.orderRef;
-        if (orderRef) await supabaseServer.from('store_orders').update({ status }).eq('order_ref', orderRef);
-    } else if (type === 'pilgrimage_payment') {
-        await supabaseServer.from('pilgrimage_payments').update({ status: 'failed' }).match(matchQuery);
-    }
+    // Only what is still waiting can fail: a late refusal must never undo a payment already received.
+    const { error } = type === 'donation'
+        ? await supabaseServer.from('donations').update({ status }).match(matchQuery).eq('status', 'pending')
+        : type === 'membership'
+            ? await supabaseServer.from('pagamentos_quotas').update({ estado: status }).match(matchQuery).in('estado', ['pendente', 'pending'])
+            : type === 'store' && metadata.orderRef
+                ? await supabaseServer.from('store_orders').update({ status }).eq('order_ref', metadata.orderRef).eq('status', 'pending')
+                : type === 'pilgrimage_payment'
+                    ? await supabaseServer.from('pilgrimage_payments').update({ status: 'failed' }).match(matchQuery).in('status', ['pending', 'pending_payment'])
+                    : { error: null };
+    if (error) throw error;
 }
 
 /* -------------------------------------------------------------------------- */

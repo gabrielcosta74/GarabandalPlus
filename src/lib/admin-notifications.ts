@@ -108,3 +108,17 @@ export async function createAdminNotification(
         console.error('Error creating admin notification:', err);
     }
 }
+
+const REVIEW = {
+    store: ['order', '/admin/encomendas'],
+    donation: ['donation', '/admin/doacoes'],
+    quota: ['member', '/admin/membros'],
+    pilgrimage: ['booking', '/admin/peregrinacoes'],
+    auction: ['auction', '/admin/leilao'],
+} as const;
+
+/** Money may be at Reduniq for a payment we could not match. Told once per payment, however often it is checked. */
+export const notifyPaymentReview = (kind: keyof typeof REVIEW, id: unknown, reference?: string | null) =>
+    createAdminNotification(REVIEW[kind][0], 'Pagamento por verificar',
+        `A Reduniq diz que foi pago, mas os dados não coincidem. Ref: ${reference || id}`,
+        REVIEW[kind][1], `payment-review:${kind}:${id}`);

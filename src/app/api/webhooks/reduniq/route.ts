@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { reduniqClient } from '../../../../lib/reduniq/client';
+import { gatewayOrderRef, isSettled, settlementProblem, type PaymentKind } from '../../../../lib/reduniq/settlement';
+import { notifyPaymentReview } from '../../../../lib/admin-notifications';
 import { supabaseServer } from '../../../../lib/supabase';
 import {
     handleDonationSuccess,
@@ -16,8 +18,9 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
     try {
-        const body = await request.json();
-        console.log('Reduniq Webhook Received:', body);
+        const body = await request.json().catch(() => null);
+        const identifier = (value: unknown) =>
+            typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 
         // Helper function to find token from DB if webhook omitted it
         async function findTokenByOrderRef(orderRef: string) {
@@ -44,22 +47,11 @@ export async function POST(request: Request) {
             return null;
         }
 
-        // Payload usually contains: token (preferred), id, status, etc.
-        // We MUST verify with Reduniq API to be secure.
-        let token =
-            body.token ||
-            body?.payment?.token ||
-            body?.transaction?.token;
-
-        const fallbackRef = body?.order_id || body?.id || body?.reference;
-
-        if (!token && fallbackRef) {
-            token = await findTokenByOrderRef(fallbackRef);
-        }
-
-        if (!token) {
-            token = fallbackRef;
-        }
+        // The notification only says which payment to look up. What was paid, and for
+        // which order, is always read back from Reduniq.
+        const fallbackRef = identifier(body?.order_id || body?.id || body?.reference);
+        let token = identifier(body?.token || body?.payment?.token || body?.transaction?.token);
+        if (!token && fallbackRef) token = await findTokenByOrderRef(fallbackRef) || fallbackRef;
 
         if (!token) {
             return NextResponse.json({ message: 'Missing token' }, { status: 400 });
@@ -69,7 +61,7 @@ export async function POST(request: Request) {
         const manualCheck = await reduniqClient.getOrderStatus(token);
 
         if (!manualCheck.success) {
-            console.error(`Unable to verify Reduniq payment token ${token}`);
+            console.error('[Reduniq Webhook] Verification failed', { resultCode: manualCheck.resultCode });
             return NextResponse.json({ message: 'Verification failed' }, { status: 500 });
         }
 
@@ -77,30 +69,30 @@ export async function POST(request: Request) {
         const isSuccess = verifiedStatus === 'success';
         const isFailed = verifiedStatus === 'failed';
 
-        // We need to retrieve metadata to know what type it is (Donation, Store, etc.)
-        // Strategy: Look up the referenced internal ID in our DB?
-        // Or, hopefully Reduniq passed back our "order_id" (externalRef) as a reference field.
-        // If the webhook identifier is a Reduniq ID/token, we need to find our internal record using orderRef/privateData.
+        if (!isSuccess && !isFailed) return NextResponse.json({ received: true });
 
-        // Let's assume we store the "Reduniq ID" (transactionId) in our tables when we initiate? 
-        // Problem: logic initiated -> we get URL -> user pays -> webhook.
-        // We might not have the Reduniq ID stored yet if we only redirect.
-        // BUT we sent our 'orderRef' as 'order.ref' and also in privateData.
-        // We will try to pull it from getResult (privateData.orderRef).
-
-        // Assumption: Reduniq returns the 'order_id' we sent them in a field like 'merchant_order_id' or we use their ID if we got it at init.
-        // Based on `initiatePayment`, we sent `order_id: params.orderRef`.
-        // Let's try to find the record in our DBs to determine type and hydrate context.
-
-        const referenceToMatch = manualCheck.orderRef || body.order_id || body.id || null;
+        const referenceToMatch = gatewayOrderRef(manualCheck.raw);
+        const transactionId = identifier(manualCheck.transactionId) || null;
+        const proof = { token, transactionId, orderRef: referenceToMatch, paid: isSuccess, raw: manualCheck.raw };
+        // Answered with 202 so that Reduniq stops retrying: the payment stays pending for a person to look at.
+        const needsReview = async (kind: PaymentKind, row: Record<string, any>) => {
+            const problem = settlementProblem(kind, row, proof);
+            if (!problem) return null;
+            if (problem === 'amount' && isSettled(kind, row)) return NextResponse.json({ received: true });
+            console.error('[Reduniq Webhook] Payment needs review', { kind, id: row.id, problem });
+            if (isSuccess) await notifyPaymentReview(kind, row.id, proof.orderRef);
+            return NextResponse.json({ received: true, status: 'review' }, { status: 202 });
+        };
 
         if (!supabaseServer) return NextResponse.json({ message: 'Db unavailable' }, { status: 500 });
 
         // 1. Try Store Orders
         const { data: storeOrder } = referenceToMatch
             ? await supabaseServer.from('store_orders').select('*').eq('order_ref', referenceToMatch).maybeSingle()
-            : { data: null };
+            : await supabaseServer.from('store_orders').select('*').eq('payment_reference', token).maybeSingle();
         if (storeOrder) {
+            const review = await needsReview('store', storeOrder);
+            if (review) return review;
             if (isSuccess) {
                 const context: PaymentHandlerContext = {
                     supabaseServer,
@@ -109,7 +101,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: storeOrder.order_ref,
                     method: 'reduniq',
-                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: manualCheck.transactionId },
+                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId },
                     customerDetails: {
                         name: storeOrder.buyer_name,
                         email: storeOrder.buyer_email
@@ -124,7 +116,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: storeOrder.order_ref,
                     method: 'reduniq',
-                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: manualCheck.transactionId },
+                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId },
                     customerDetails: {
                         name: storeOrder.buyer_name,
                         email: storeOrder.buyer_email
@@ -140,6 +132,8 @@ export async function POST(request: Request) {
             ? await supabaseServer.from('donations').select('*').eq('external_reference', referenceToMatch).maybeSingle()
             : await supabaseServer.from('donations').select('*').eq('payment_intent_id', token).maybeSingle();
         if (donation) {
+            const review = await needsReview('donation', donation);
+            if (review) return review;
             if (isSuccess) {
                 const context: PaymentHandlerContext = {
                     supabaseServer,
@@ -161,8 +155,8 @@ export async function POST(request: Request) {
                         receiptRequired: donation.receipt_required,
                         locale: (donation.metadata as any)?.locale || 'pt',
                         reduniq_method: (donation.metadata as any)?.reduniq_method || null,
-                        reduniqTransactionId: manualCheck.transactionId
-                        // ... other meta if needed
+                        reduniqTransactionId: transactionId,
+                        reduniqSolution: manualCheck.raw?.payment?.solution ?? null,
                     }
                 };
                 await handleDonationSuccess(context);
@@ -174,7 +168,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: donation.external_reference,
                     method: 'reduniq',
-                    metadata: { type: 'donation', userId: donation.user_id, reduniqTransactionId: manualCheck.transactionId }
+                    metadata: { type: 'donation', userId: donation.user_id, reduniqTransactionId: transactionId }
                 };
                 await handlePaymentFailedOrCanceled(context, 'failed');
             }
@@ -186,6 +180,8 @@ export async function POST(request: Request) {
             ? await supabaseServer.from('pagamentos_quotas').select('*').eq('external_reference', referenceToMatch).maybeSingle()
             : await supabaseServer.from('pagamentos_quotas').select('*').eq('payment_intent_id', token).maybeSingle();
         if (quota) {
+            const review = await needsReview('quota', quota);
+            if (review) return review;
             if (isSuccess) {
                 const context: PaymentHandlerContext = {
                     supabaseServer,
@@ -197,6 +193,7 @@ export async function POST(request: Request) {
                     metadata: {
                         type: 'membership',
                         userId: quota.user_id,
+                        reduniqTransactionId: transactionId,
                         locale: /\[locale:en\]/i.test(String(quota.notes || '')) ? 'en' : 'pt',
                     }
                 };
@@ -209,7 +206,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: quota.external_reference,
                     method: 'reduniq',
-                    metadata: { type: 'membership', userId: quota.user_id, reduniqTransactionId: manualCheck.transactionId }
+                    metadata: { type: 'membership', userId: quota.user_id, reduniqTransactionId: transactionId }
                 };
                 await handlePaymentFailedOrCanceled(context, 'failed');
             }
@@ -221,6 +218,8 @@ export async function POST(request: Request) {
             ? await supabaseServer.from('pilgrimage_payments').select('*').eq('external_reference', referenceToMatch).maybeSingle()
             : await supabaseServer.from('pilgrimage_payments').select('*').eq('payment_intent_id', token).maybeSingle();
         if (pilgrimagePayment) {
+            const review = await needsReview('pilgrimage', pilgrimagePayment);
+            if (review) return review;
             const context: PaymentHandlerContext = {
                 supabaseServer,
                 amountCents: Math.round((pilgrimagePayment.amount || 0) * 100),
@@ -231,7 +230,7 @@ export async function POST(request: Request) {
                 metadata: {
                     type: 'pilgrimage_payment',
                     booking_id: pilgrimagePayment.booking_id,
-                    reduniqTransactionId: manualCheck.transactionId,
+                    reduniqTransactionId: transactionId,
                     existingNotes: pilgrimagePayment.notes || null,
                 }
             };
@@ -250,13 +249,15 @@ export async function POST(request: Request) {
         // the verified token, so match on that. (The previous orderRef-based `.or()`
         // never matched and could even abort the query with an invalid-uuid cast.)
         const auctionCandidates = Array.from(
-            new Set([token, manualCheck.transactionId].filter(Boolean).map(String)),
+            new Set([token, transactionId].filter(Boolean).map(String)),
         );
         const { data: auctionItem } = auctionCandidates.length
             ? await supabaseServer.from('auction_items').select('*').in('payment_intent_id', auctionCandidates).maybeSingle()
             : { data: null };
 
         if (auctionItem) {
+            const review = await needsReview('auction', auctionItem);
+            if (review) return review;
             // current_bid / starting_price are already stored in cents.
             const context: PaymentHandlerContext = {
                 supabaseServer,
@@ -268,7 +269,7 @@ export async function POST(request: Request) {
                 metadata: {
                     type: 'auction',
                     auctionItemId: auctionItem.id,
-                    reduniqTransactionId: manualCheck.transactionId
+                    reduniqTransactionId: transactionId
                 }
             };
 
@@ -283,12 +284,12 @@ export async function POST(request: Request) {
             return NextResponse.json({ received: true });
         }
 
-        console.warn('Reduniq Webhook: Reference not found in DB', referenceToMatch || '(none)');
+        console.warn('[Reduniq Webhook] Reference not found', referenceToMatch || '(none)');
 
         return NextResponse.json({ received: true, status: 'ignored_unknown_ref' });
 
     } catch (err: any) {
-        console.error('Reduniq Webhook Error:', err);
-        return NextResponse.json({ message: 'Internal Error', error: err.message }, { status: 500 });
+        console.error('[Reduniq Webhook] Failed:', err?.message);
+        return NextResponse.json({ message: 'Internal Error' }, { status: 500 });
     }
 }

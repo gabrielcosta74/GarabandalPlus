@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Check, Download, Home, ArrowRight, Loader2, CreditCard, ShoppingBag, ShieldCheck, Heart, Mail, ScrollText } from 'lucide-react';
+import { Check, Clock, Download, Home, ArrowRight, Loader2, CreditCard, ShoppingBag, ShieldCheck, Heart, Mail, ScrollText } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
@@ -147,6 +147,12 @@ export default function ThankYouPage() {
           }),
         });
         const data = await res.json();
+        if (data?.review) {
+          // Money may have been received: say it is being checked, never ask to pay again.
+          setReduniqConfirm({ review: true, transactionStatus: '2' });
+          setReduniqConfirmStatus('done');
+          return;
+        }
         if (!res.ok || !data?.success) {
           throw new Error(data?.message || 'Falha ao confirmar pagamento Reduniq.');
         }
@@ -242,14 +248,18 @@ export default function ThankYouPage() {
   const isReduniqSuccess = isReduniq && reduniqConfirmStatus === 'done' && reduniqTxStatus === '4';
   const headerFailed = isStoreFailed || isReduniqFailed || isGenericFailed;
 
+  const inReview = isReduniq && reduniqConfirm?.review === true;
+
   const title = useMemo(() => {
+    if (inReview) return isEn ? 'We Are Checking Your Payment' : 'Estamos a verificar o pagamento';
     if (headerFailed) return isEn ? 'Payment Not Completed' : 'Pagamento Não Concluído';
     if (type === 'membership') return isEn ? 'Welcome to the Family' : 'Bem-vindo à Família';
     if (type === 'store') return isEn ? 'Order Confirmed' : 'Compra Confirmada';
     return isEn ? 'Thank You for Your Support' : 'Obrigado pelo Apoio';
-  }, [headerFailed, isEn, type]);
+  }, [headerFailed, inReview, isEn, type]);
 
   const description = useMemo(() => {
+    if (inReview) return isEn ? 'Please do not pay again. If you do not hear from us soon, contact us with the reference below.' : 'Não voltes a pagar. Se não receberes notícias em breve, contacta-nos com a referência em baixo.';
     if (headerFailed) {
       if (type === 'membership') return isEn ? 'Your annual fee was not completed. You can safely try again.' : 'A quota não foi concluída. Podes tentar novamente em segurança.';
       if (type === 'store') return isEn ? 'Your order was not completed. Check the payment details and try again.' : 'A compra não foi concluída. Verifica os dados de pagamento e tenta de novo.';
@@ -261,7 +271,7 @@ export default function ThankYouPage() {
       return isEn ? 'Order confirmed. We sent you an email with a link to create an account or sign in and attach this order.' : 'Compra confirmada. Enviámos um email com um link para criar conta ou entrar e associar esta encomenda.';
     }
     return isEn ? 'Your donation helps keep the message of Garabandal alive. Our Lady of Garabandal, pray for us.' : 'O teu donativo ajuda a manter viva a mensagem de Garabandal. Nossa Senhora de Garabandal rogai por nós.';
-  }, [accountExists, headerFailed, isEn, type]);
+  }, [accountExists, headerFailed, inReview, isEn, type]);
 
   if (!ready) {
     return (
@@ -309,19 +319,21 @@ export default function ThankYouPage() {
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
-              className={`w-24 h-24 rounded-full flex items-center justify-center ${headerFailed ? 'bg-red-500/20 text-red-500' : 'bg-green-500/20 text-green-500'} mb-4 relative z-10`}
+              className={`w-24 h-24 rounded-full flex items-center justify-center ${headerFailed ? 'bg-red-500/20 text-red-500' : inReview ? 'bg-white/10 text-white/70' : 'bg-green-500/20 text-green-500'} mb-4 relative z-10`}
             >
               {isStoreConfirming || (isReduniq && reduniqConfirmStatus === 'confirming') ? (
                 <Loader2 className="w-10 h-10 animate-spin" />
               ) : headerFailed ? (
                 <div className="w-10 h-10 font-bold text-3xl">!</div>
+              ) : inReview ? (
+                <Clock className="w-10 h-10" />
               ) : (
                 <Check className="w-10 h-10" />
               )}
             </motion.div>
 
             {/* Pulsing ring behind */}
-            {!headerFailed && (
+            {!headerFailed && !inReview && (
               <motion.div
                 animate={{ scale: [1, 1.5], opacity: [0.5, 0] }}
                 transition={{ duration: 2, repeat: Infinity }}
@@ -352,7 +364,7 @@ export default function ThankYouPage() {
 
         {/* Details / Next Steps */}
         <div className={`bg-[#111] ${type === 'membership' ? 'p-4 sm:p-8' : 'p-8'} md:p-10`}>
-          {type === 'store' && !headerFailed && !accountExists && (
+          {type === 'store' && !headerFailed && !inReview && !accountExists && (
             <div className="mb-8 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6">
               <div className="font-bold text-amber-200 mb-2">{isEn ? 'Next step to attach your order' : 'Próximo passo para associar a encomenda'}</div>
               <div className="text-sm text-amber-100/90 leading-relaxed space-y-1">
@@ -397,6 +409,8 @@ export default function ThankYouPage() {
                       ? (isEn ? 'We are validating the real transaction status (via getResult).' : 'Estamos a validar o estado real da transação (via getResult).')
                       : isReduniqSuccess
                         ? (isEn ? 'The transaction was confirmed by Reduniq.' : 'A transação foi confirmada pela Reduniq.')
+                        : inReview
+                          ? (isEn ? 'The money may already have arrived. We will check it and confirm it to you.' : 'O dinheiro pode já ter chegado. Vamos verificar e confirmar-te.')
                         : isReduniqPending
                           ? (isEn ? 'The transaction is still in progress. If it is a service payment/MB, it may take a few minutes.' : 'A transação ainda está em curso. Se for Pagamento de Serviços/MB, pode demorar alguns minutos.')
                           : isReduniqFailed
@@ -503,7 +517,7 @@ export default function ThankYouPage() {
             </div>
           )}
 
-          {type === 'membership' && !headerFailed && (
+          {type === 'membership' && !headerFailed && !inReview && (
             <div className="mb-8 space-y-4">
               <div className="bg-yellow-500/10 p-6 rounded-2xl border border-yellow-500/30">
                 <div className="flex items-start gap-4">
