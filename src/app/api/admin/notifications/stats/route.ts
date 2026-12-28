@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { getAdminCounts } from '../../../../../lib/admin-notifications';
 import { bookingId, paymentActivity, type BookingSummary } from '../../../../../lib/admin-dashboard/payment-activity';
+import { noticeMethods } from '../../../../../lib/admin-dashboard/notification-methods';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -39,15 +40,16 @@ export async function GET(req: Request) {
         if (ids.length) {
             const { data, error: bookingError } = await supabaseServer
                 .from('bookings')
-                .select('id,pilgrimage_id,pilgrimage:pilgrimages(title,start_date),pilgrims(full_name,created_at),payments:pilgrimage_payments(external_reference,payment_intent_id,billing_name,amount)')
+                .select('id,pilgrimage_id,pilgrimage:pilgrimages(title,start_date),pilgrims(full_name,created_at),payments:pilgrimage_payments(external_reference,payment_intent_id,billing_name,amount,method,transaction_id)')
                 .in('id', ids)
                 .returns<BookingSummary[]>();
             if (bookingError) console.error('Booking summaries unavailable:', bookingError.message);
             for (const booking of data || []) trips.set(booking.id, booking);
         }
+        const extras = await noticeMethods(supabaseServer, notifications);
         const items = notifications.map(({ dedupe_key, ...n }) => {
             const id = bookingId(n.link);
-            if (!id) return n;
+            if (!id) return { ...n, ...extras.get(n.id) };
             const booking = trips.get(id);
             if (!booking) return { ...n, link: '/admin/transacoes' };
             return { ...n, ...paymentActivity(booking, dedupe_key, n.message) };

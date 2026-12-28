@@ -1,0 +1,544 @@
+.menu {
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --chosen: #f0f0f2;
+  --near: #f6f6f8;
+  --rest: #474e5c;
+  /* Springs that pass the target a little and come back */
+  --spring: linear(0, 0.091, 0.303, 0.553, 0.787, 0.97, 1.09, 1.15, 1.162, 1.143, 1.106, 1.065, 1.028, 1.001, 0.983, 0.975, 0.974, 0.978, 0.984, 0.991, 0.996, 1.001, 1.003, 1);
+  --spring-soft: linear(0, 0.076, 0.251, 0.459, 0.657, 0.821, 0.943, 1.023, 1.066, 1.083, 1.081, 1.068, 1.051, 1.034, 1.019, 1.008, 1, 0.995, 0.993, 0.994, 0.997, 1);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--color-ink);
+  background: white;
+  font:
+    500 15px/1.3 var(--font-admin-sans),
+    system-ui,
+    sans-serif;
+}
+.column {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  flex: none;
+  width: 72px;
+  height: 100dvh;
+}
+.column > .menu {
+  width: 252px;
+  border-radius: 0 24px 24px 0;
+  box-shadow:
+    1px 0 0 #0f1b330f,
+    20px 0 60px #0f1b3324;
+}
+.column,
+.column > .menu {
+  transition:
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.42s,
+    border-radius 0.42s;
+}
+/* Only the icons, until the cursor comes near */
+.column[data-rail] > .menu {
+  width: 72px;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Kept open: it makes room for itself */
+.column[data-pinned] {
+  width: 252px;
+}
+.column[data-pinned] > .menu {
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (max-width: 767px) {
+  .column {
+    display: none;
+  }
+}
+.menu svg {
+  flex: none;
+}
+.menu :is(a, button) {
+  cursor: pointer;
+}
+.menu :is(a, button):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+
+/* Search and the button that folds the menu */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px 10px;
+}
+.search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  color: var(--color-muted);
+  transition: opacity 0.2s;
+}
+.search > svg {
+  position: absolute;
+  left: 13px;
+  pointer-events: none;
+}
+.search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 38px;
+  color: var(--color-ink);
+  background: var(--near);
+  border-radius: 20px;
+  outline: none;
+  transition:
+    background-color 0.16s,
+    box-shadow 0.16s;
+}
+.search input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+.search input:focus {
+  background: white;
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.search kbd,
+.search button {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 50%;
+}
+.search kbd {
+  pointer-events: none;
+}
+.search input:focus ~ kbd {
+  opacity: 0;
+}
+.toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-muted);
+  border-radius: 50%;
+  transition:
+    color 0.12s,
+    background-color 0.16s,
+    transform 0.5s var(--spring);
+}
+.toggle svg {
+  transition:
+    fill 0.2s,
+    transform 0.5s var(--spring);
+}
+.toggle[aria-pressed="false"] svg {
+  transform: rotate(40deg);
+}
+.toggle[aria-pressed="true"] {
+  color: var(--color-ink);
+}
+.toggle[aria-pressed="true"] svg {
+  fill: #0f1b331f;
+}
+
+/* Rows */
+.nav {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    transparent,
+    black 8px,
+    black calc(100% - 14px),
+    transparent
+  );
+}
+.nav::-webkit-scrollbar {
+  display: none;
+}
+.nav h2 {
+  height: 20px;
+  margin: 12px 14px 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  position: relative;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+/* In the folded menu a line takes the place of the title, at the same height */
+.nav h2::before {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 20px;
+  height: 1px;
+  content: "";
+  background: var(--color-line);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.row,
+.page {
+  position: relative;
+  display: flex;
+  border-radius: 12px;
+}
+.mark {
+  position: absolute;
+  inset: 0;
+  background: var(--chosen);
+  border-radius: 12px;
+}
+.main,
+.page a {
+  position: relative;
+  /* The mark of the chosen page passes behind the names on its way */
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  color: var(--rest);
+  text-align: left;
+  white-space: nowrap;
+  border-radius: 12px;
+  transition:
+    color 0.12s,
+    transform 0.5s var(--spring);
+}
+.main:active,
+.page a:active {
+  transform: scale(0.965);
+  transition:
+    color 0.12s,
+    transform 0.09s ease-out;
+}
+.main {
+  gap: 12px;
+  height: 38px;
+  padding: 0 14px;
+  font-weight: 500 !important;
+}
+.main > svg:first-child {
+  color: #7a8292;
+  fill: transparent;
+  transition:
+    color 0.12s,
+    fill 0.2s,
+    transform 0.6s var(--spring);
+}
+.row[data-on] .main {
+  color: var(--color-ink);
+  font-weight: 600 !important;
+}
+.row[data-on] .main > svg:first-child {
+  color: var(--color-ink);
+  fill: #0f1b331f;
+}
+.main:active > svg:first-child {
+  transform: scale(0.8);
+  transition-duration: 0.09s;
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: left center;
+  transition:
+    opacity 0.2s,
+    transform 0.5s var(--spring);
+}
+.count {
+  flex: none;
+  min-width: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  background: var(--color-brand);
+  border-radius: 11px;
+  transition: opacity 0.2s;
+}
+.more {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  border-radius: 12px;
+}
+.chevron {
+  color: #8b95a7;
+  transition: transform 0.55s var(--spring);
+}
+.main .chevron {
+  margin-left: auto;
+  margin-right: -2px;
+}
+[aria-expanded="true"] > .chevron {
+  transform: rotate(90deg);
+}
+
+/* Pages inside an entry */
+.fold {
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0.24s;
+}
+.fold[data-open] {
+  visibility: visible;
+}
+.fold > ul {
+  position: relative;
+}
+.fold > ul::before {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 23px;
+  width: 1px;
+  content: "";
+  background: var(--color-line);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.24s ease-in;
+}
+.fold[data-open] > ul::before {
+  transform: none;
+  transition: transform 0.5s var(--out);
+}
+.page {
+  margin-left: 34px;
+  opacity: 0;
+  transform: translateY(-14px) scale(0.94);
+  transform-origin: left center;
+  transition:
+    opacity 0.14s,
+    transform 0.22s ease-in;
+}
+.page:first-child {
+  margin-top: 2px;
+}
+.page:last-child {
+  margin-bottom: 4px;
+}
+.fold[data-open] .page {
+  opacity: 1;
+  transform: none;
+  /* One after the other, each with its own small bounce */
+  transition:
+    opacity 0.18s ease-out calc(var(--i) * 0.035s + 0.04s),
+    transform 0.55s var(--spring-soft) calc(var(--i) * 0.035s + 0.04s);
+}
+.page a {
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--color-muted);
+  font-size: 14px;
+  transform-origin: left center;
+}
+.page a svg {
+  opacity: 0.7;
+}
+.page[data-on] a {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Search results */
+.results a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 12px;
+}
+.results svg {
+  color: var(--color-muted);
+}
+.results li:first-child a {
+  background: var(--chosen);
+}
+.results small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.empty {
+  padding: 12px 14px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Leaving the admin */
+.foot {
+  padding: 4px 12px 12px;
+}
+.foot :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 36px;
+  padding: 0 15px;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  border-radius: 12px;
+  transform-origin: 24px center;
+  transition:
+    color 0.12s,
+    transform 0.5s var(--spring);
+}
+
+/* Folded: only the icons stay, in the same place */
+.column[data-rail] .search {
+  flex: 0 0 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.column[data-rail] .head {
+  gap: 0;
+  padding-left: 16px;
+}
+.column[data-rail] :is(.label, .chevron) {
+  opacity: 0;
+}
+.column[data-rail] .nav h2 {
+  color: transparent;
+}
+.column[data-rail] .nav h2::before {
+  opacity: 1;
+}
+.column[data-rail] .main {
+  overflow: hidden;
+}
+.column[data-rail] .more {
+  display: none;
+}
+.column[data-rail] .count {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  width: 9px;
+  min-width: 0;
+  height: 9px;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  box-shadow: 0 0 0 2px white;
+}
+/* On small screens it slides in from the left */
+.sheet {
+  width: min(316px, 86vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto 0 0;
+  background: white;
+  border-radius: 0 24px 24px 0;
+  transform: translateX(-100%);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 0.34s allow-discrete,
+    display 0.34s allow-discrete;
+}
+.sheet[open] {
+  transform: none;
+  box-shadow: 20px 0 60px #0f1b3324;
+}
+.sheet::backdrop {
+  background: #0f1b3300;
+  transition:
+    background-color 0.34s,
+    overlay 0.34s allow-discrete,
+    display 0.34s allow-discrete;
+}
+.sheet[open]::backdrop {
+  background: #0f1b334d;
+}
+@starting-style {
+  .sheet[open] {
+    transform: translateX(-100%);
+  }
+  .sheet[open]::backdrop {
+    background: #0f1b3300;
+  }
+}
+.sheet .main,
+.sheet .results a {
+  height: 46px;
+  font-size: 16px;
+}
+.sheet .page a {
+  height: 42px;
+  font-size: 15px;
+}
+.sheet .search input {
+  font-size: 16px;
+}
+
+@media (hover: hover) {
+  .main:hover,
+  .main:hover > svg:first-child,
+  .page a:hover,
+  .foot :is(a, button):hover,
+  .toggle:hover,
+  .more:hover .chevron {
+    color: var(--color-ink);
+  }
+  /* The name and its icon grow a little; nothing lights up behind them */
+  .main:hover:not(:active) > svg:first-child {
+    transform: scale(1.14);
+  }
+  .main:hover:not(:active) > .label,
+  .page a:hover:not(:active),
+  .foot :is(a, button):hover:not(:active) {
+    transform: scale(1.045);
+  }
+  .toggle:hover:not(:active) {
+    transform: scale(1.08);
+  }
+  .toggle:hover,
+  .results a:hover,
+  .search button:hover {
+    background: var(--near);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu *,
+  .menu *::before,
+  .sheet,
+  .sheet::backdrop {
+    transition: none !important;
+  }
+}

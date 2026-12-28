@@ -94,7 +94,7 @@ export async function GET(
         const bookingIds = safeBookings.map((b) => b.id);
         const { data: payments, error: paymentsError } = await supabaseServer
             .from('pilgrimage_payments')
-            .select('id, booking_id, amount, method, status, receipt_url, notes, created_at, verified_at')
+            .select('id, booking_id, amount, method, status, receipt_url, notes, transaction_id, created_at, verified_at')
             .in('booking_id', bookingIds);
 
         if (paymentsError) {

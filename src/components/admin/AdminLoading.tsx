@@ -12,9 +12,10 @@ export function AdminSpinner() {
   );
 }
 
-export default function AdminLoading() {
+/** `fill` takes the space of its parent instead of the whole screen. */
+export default function AdminLoading({ fill = false }: { fill?: boolean }) {
   return (
-    <div role="status" className="grid min-h-dvh place-items-center bg-white [font-family:var(--font-admin-sans)]">
+    <div role="status" className={`grid ${fill ? 'h-full' : 'min-h-dvh'} place-items-center bg-white [font-family:var(--font-admin-sans)]`}>
       <span className="size-9 text-brand motion-reduce:hidden"><AdminSpinner /></span>
       <span className="text-[15px] text-muted motion-safe:sr-only">A carregar o painel…</span>
     </div>

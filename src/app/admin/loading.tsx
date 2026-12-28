@@ -1,1 +1,1 @@
-export { default } from '../../components/admin/AdminLoading';
+export { default } from '../../components/admin/AdminRouteLoading';

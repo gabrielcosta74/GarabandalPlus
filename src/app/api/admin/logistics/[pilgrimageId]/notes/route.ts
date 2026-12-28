@@ -7,11 +7,30 @@ import { supabaseServer } from '../../../../../../lib/supabase';
  * Nota interna de seguimento de cobrança, uma por pessoa.
  *
  *   PUT { personId, kind: 'pilgrim'|'seat', note }
+ *   GET → { notes: { [personId]: note } }
  *
  * Nota vazia apaga a linha. Estas notas nunca são vistas pelo peregrino e não
  * tocam em `bookings.notes`, que pertence ao sistema de inscrições.
  */
 export const dynamic = 'force-dynamic';
+
+export async function GET(
+    req: Request,
+    { params }: { params: Promise<{ pilgrimageId: string }> },
+) {
+    const denied = await guardAdmin(req);
+    if (denied) return denied;
+
+    const { pilgrimageId } = await params;
+    const { data, error } = await supabaseServer!
+        .from('pilgrimage_collection_notes')
+        .select('pilgrim_id, seat_id, note')
+        .eq('pilgrimage_id', pilgrimageId);
+    if (error) return NextResponse.json({ error: 'Não foi possível ler as notas.' }, { status: 500 });
+    return NextResponse.json({
+        notes: Object.fromEntries((data || []).map((row) => [row.pilgrim_id || row.seat_id, row.note])),
+    });
+}
 
 export async function PUT(
     req: Request,

@@ -31,6 +31,19 @@ export async function PUT(
 
     const column = kind === 'seat' ? 'seat_id' : 'pilgrim_id';
 
+    if (roomId) {
+        // O quarto tem de ser desta peregrinação. Ver primeiro: um quarto errado
+        // não pode tirar a pessoa do lugar onde estava.
+        const { data: room, error: roomError } = await supabaseServer!
+            .from('pilgrimage_rooms')
+            .select('id')
+            .eq('id', roomId)
+            .eq('pilgrimage_id', pilgrimageId)
+            .maybeSingle();
+        if (roomError) return NextResponse.json({ error: roomError.message }, { status: 400 });
+        if (!room) return NextResponse.json({ error: 'Quarto não encontrado nesta peregrinação.' }, { status: 404 });
+    }
+
     // Tirar da colocação atual, seja ela qual for.
     const { error: delError } = await supabaseServer!
         .from('pilgrimage_room_members')
@@ -39,16 +52,6 @@ export async function PUT(
     if (delError) return NextResponse.json({ error: delError.message }, { status: 400 });
 
     if (!roomId) return NextResponse.json({ ok: true, roomId: null });
-
-    // O quarto tem de ser desta peregrinação — impede mover para outra viagem.
-    const { data: room, error: roomError } = await supabaseServer!
-        .from('pilgrimage_rooms')
-        .select('id')
-        .eq('id', roomId)
-        .eq('pilgrimage_id', pilgrimageId)
-        .maybeSingle();
-    if (roomError) return NextResponse.json({ error: roomError.message }, { status: 400 });
-    if (!room) return NextResponse.json({ error: 'Quarto não encontrado nesta peregrinação.' }, { status: 404 });
 
     const { count } = await supabaseServer!
         .from('pilgrimage_room_members')

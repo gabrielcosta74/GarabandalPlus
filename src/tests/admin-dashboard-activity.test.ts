@@ -29,13 +29,29 @@ describe("dashboard activity", () => {
     const donation = { ...event, type: "donation" as const };
     const item = notificationItem({
       ...donation,
+      title: "Nova Doação",
       message: "Pedro - EUR 42.50",
+      method: { key: "mbway", label: "MB WAY" },
     });
-    expect(item.detail).toBe("Pedro");
+    expect(item.title).toBe("Pedro");
+    expect(item.detail).toBe("Donativo");
+    expect(item.paid).toBe(true);
+    expect(item.method?.key).toBe("mbway");
     expect(item.amount).toContain("42,50");
     expect(
       notificationItem({ ...donation, message: "Ana - BRL 150.00" }).detail,
     ).toBe("Ana - BRL 150.00");
+  });
+  it("does not present a cancelled donation as money received", () => {
+    const item = notificationItem({
+      ...event,
+      type: "donation",
+      title: "Donativo mensal cancelado",
+      message: "Ana - EUR 10.00",
+    });
+    expect(item.title).toBe("Donativo mensal cancelado");
+    expect(item.detail).toBe("Ana");
+    expect(item.paid).toBe(false);
   });
   it("does not interrupt the first visit or repeat the same notice", () => {
     expect(arrivals(undefined, [first])).toEqual([]);

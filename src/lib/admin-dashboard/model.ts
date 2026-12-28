@@ -1,3 +1,5 @@
+import type { PaymentMethodInfo } from "../payment-method";
+
 export const sources = [
   { key: "pilgrimages", label: "Peregrinações", color: "#255bb5" },
   { key: "store", label: "Loja", color: "#14816f" },
@@ -15,6 +17,7 @@ export type Transaction = {
   amount: number;
   date: string;
   href: string;
+  method?: PaymentMethodInfo;
 };
 export type FinanceData = {
   revenue: Metric;
@@ -35,10 +38,15 @@ export type FinanceData = {
 };
 export type TaskGroup =
   | "receipts"
+  | "failed"
   | "shipping"
-  | "invoices"
   | "overdue"
-  | "members";
+  | "monthly"
+  | "invoices"
+  | "renewals"
+  | "members"
+  | "leads"
+  | "stock";
 export type AttentionItem = {
   id: string;
   group: TaskGroup;
@@ -48,11 +56,15 @@ export type AttentionItem = {
   action: string;
   since: string;
   amount?: number;
+  email?: string;
+  /** What went wrong, in the words of the source system. */
+  note?: string;
 };
 export type UpcomingPilgrimage = {
   id: string;
   title: string;
   startDate: string;
+  cover: string | null;
   status: string;
   capacity: number;
   confirmed: number;
@@ -63,21 +75,44 @@ export type UpcomingPilgrimage = {
   pendingReceipts: number | null;
   overdueBookings: number | null;
 };
+/** The bank account as last read, and what is left to do in it. */
+export type AccountingData = {
+  balance: number | null;
+  balanceAt: string | null;
+  /** Latest month with movements, "2026-12". */
+  period: string | null;
+  income: number;
+  expenses: number;
+  /** Movements waiting for a decision, by month. */
+  toConfirm: Record<string, number>;
+  /** Approved expenses without their invoice, by month. */
+  noInvoice: Record<string, number>;
+};
 export type OperationsData = {
+  /** Instalments past their date, and the ones due in the next 30 days. */
+  due: {
+    overdueAmount: number;
+    soonCount: number;
+    soonAmount: number;
+    soon: AttentionItem[];
+  } | null;
   tasks: AttentionItem[];
   counts: Record<TaskGroup, number | null>;
   upcoming: UpcomingPilgrimage[];
   activeMembers: number | null;
   outstanding: number | null;
+  /** Confirmed bookings in trips that have not left yet. */
   confirmedBookings: number | null;
-  lowStock: { id: string; name: string; stock: number }[] | null;
+  monthlyDonations: { count: number; amount: number } | null;
   errors: string[];
   updatedAt: string;
 };
 export const money = (value: number) =>
-  new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(
-    value,
-  );
+  new Intl.NumberFormat("pt-PT", {
+    style: "currency",
+    currency: "EUR",
+    useGrouping: true,
+  }).format(value);
 export const civilDay = (date: Date) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Lisbon",
@@ -86,7 +121,9 @@ export const civilDay = (date: Date) =>
     day: "2-digit",
   }).format(date);
 export const isTestPilgrimage = (title?: string | null) =>
-  /^\s*\[TESTE PRIVADO FACT\.pt\]/i.test(title || "");
+  /^\s*\[(TESTE PRIVADO FACT\.pt|REVIS[ÃA]O GOOGLE PLAY)\]/i.test(
+    (title || "").normalize("NFC"),
+  );
 export const metric = (value: number, previous: number): Metric => ({
   value,
   previous,
@@ -236,7 +273,7 @@ export function buildFinance(
     series: [...daily.values()],
     transactions: current
       .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-      .slice(0, 12),
+      .slice(0, 60),
     period,
     updatedAt,
     excludedTests,

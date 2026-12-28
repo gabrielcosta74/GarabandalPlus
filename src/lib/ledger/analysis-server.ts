@@ -12,6 +12,7 @@ import {
 import { db, getMontepioAccount, isMissingTableError } from './server';
 import { categoryShares, splitPartsOf } from './split';
 import { costTotalOf, getPilgrimageAccounts, stayCostOf } from '../logistics-accounts';
+import { scheduleOf } from '../logistics/hotel-rules';
 
 const PAGE = 1000;
 const PAID_PAYMENT = ['verified', 'succeeded', 'paid', 'manual'];
@@ -98,11 +99,18 @@ async function loadTrips(today: string): Promise<AnalysisTripInput[]> {
     const totalDue = confirmed.reduce((total, person) => total + person.totalAmount, 0);
     const paid = confirmed.reduce((total, person) => total + person.paidAmount, 0);
     const costLines = [
-      ...accounts.stays.map(stay => ({
-        amount: stayCostOf(stay, accounts.roomMix).total,
-        paid: stay.paidAmount,
-        dueDate: stay.dueDate,
-      })),
+      ...accounts.stays.flatMap(stay => {
+        const amount = stayCostOf(stay, accounts.roomMix).total;
+        if (!stay.installments.length) return [{ amount, paid: stay.paidAmount, dueDate: stay.dueDate }];
+        // With a payment plan each instalment falls on its own date; what the
+        // plan does not cover stays without one.
+        const plan = scheduleOf(stay.installments, stay.paidAmount, today);
+        const rest = Math.round((amount - plan.sum) * 100) / 100;
+        return [
+          ...plan.items.map(item => ({ amount: item.amount, paid: item.paidPart, dueDate: item.dueDate as string | null })),
+          ...(rest > 0 ? [{ amount: rest, paid: Math.min(rest, Math.max(0, stay.paidAmount - plan.sum)), dueDate: null }] : []),
+        ];
+      }),
       ...accounts.costs.filter(cost => cost.kind !== 'flight').map(cost => ({
         amount: costTotalOf(cost, accounts.revenue.beds),
         paid: cost.paidAmount,

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import AdminSidebar from '../../components/admin/AdminSidebar';
 import { Menu } from 'lucide-react';
@@ -25,6 +25,7 @@ export default function AdminShell({
   children,
 }: AdminShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMobileMenuOpen(false), []);
   const router = useRouter();
 
   useEffect(() => {
@@ -46,29 +47,9 @@ export default function AdminShell({
     };
   }, [router]);
 
-  const handleLogout = async () => {
-    if (supabaseBrowser) {
-      await supabaseBrowser.auth.signOut();
-      router.replace('/');
-    }
-  };
-
   return (
     <div className="flex min-h-screen bg-gray-50">
-      {/* Sidebar (Desktop) */}
-      <div className="hidden md:block">
-        <AdminSidebar onLogout={handleLogout} />
-      </div>
-
-      {/* Sidebar (Mobile) */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden font-sans">
-          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative h-full w-[264px] shadow-xl">
-            <AdminSidebar onLogout={handleLogout} />
-          </div>
-        </div>
-      )}
+      <AdminSidebar open={mobileMenuOpen} onClose={closeMenu} />
 
       {/* Content */}
       <div className="flex-1 flex flex-col min-w-0">

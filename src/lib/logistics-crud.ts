@@ -115,4 +115,8 @@ export function makeLogisticsCrud(config: CrudConfig) {
 
 export const STATUSES = new Set(['idea', 'requested', 'prebooked', 'confirmed', 'paid']);
 export const isStatus = (v: unknown) => STATUSES.has(String(v));
+export const isPriceSource = (v: unknown) => v === null || v === 'estimate' || v === 'supplier';
+/** Chaves curtas do que o preço inclui ('tax', 'water'…). */
+export const isIncludes = (v: unknown) =>
+    Array.isArray(v) && v.length <= 20 && v.every((item) => typeof item === 'string' && /^[a-z]{2,20}$/.test(item));
 export { guard as guardAdmin };
