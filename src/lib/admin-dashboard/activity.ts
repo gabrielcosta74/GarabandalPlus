@@ -1,3 +1,4 @@
+import type { PaymentMethodInfo } from "../payment-method";
 import { money } from "./model";
 import type { AdminNotification } from "../../context/AdminNotificationContext";
 
@@ -9,7 +10,16 @@ export type Activity = {
   href: string;
   type: AdminNotification["type"];
   amount?: string;
+  method?: PaymentMethodInfo;
+  /** Money that came in. False for cancellations, failures and other notices. */
+  paid: boolean;
   unread: boolean;
+};
+// The titles payment-handlers.ts and monthly-donations.ts write for real income.
+const income: Record<string, string> = {
+  "Nova Doação": "Donativo",
+  "Novo donativo mensal": "Primeiro donativo mensal",
+  "Donativo mensal recebido": "Donativo mensal",
 };
 export function notificationItem(n: AdminNotification): Activity {
   let href = n.link?.startsWith("/admin/") ? n.link : "/admin/transacoes";
@@ -33,14 +43,22 @@ export function notificationItem(n: AdminNotification): Activity {
   const amount = euros
     ? money(Number((euros[1] || euros[2]).replace(",", ".")))
     : n.paymentAmount;
+  const paid =
+    n.type === "donation" ? n.title in income : n.type !== "system" && !!amount;
+  // For money that came in, who paid is the headline and what for comes after.
+  const name = paid && euros ? n.message.slice(0, euros.index).trim() : "";
   return {
     id: n.id,
     type: n.type,
     amount,
-    title,
-    detail: euros
-      ? n.message.slice(0, euros.index)
-      : n.message.replace(/#([\da-f]{8})-[\da-f-]{27}/gi, "#$1"),
+    paid,
+    method: paid ? n.method : undefined,
+    title: name || title,
+    detail: name
+      ? income[n.title] || title
+      : euros
+        ? n.message.slice(0, euros.index)
+        : n.message.replace(/#([\da-f]{8})-[\da-f-]{27}/gi, "#$1"),
     href,
     date: n.created_at,
     unread: !n.read_at,

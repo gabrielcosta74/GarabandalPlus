@@ -1,3 +1,4 @@
+import { resolvePaymentMethod } from "../payment-method";
 import { bookingHref, money } from "./model";
 
 export type BookingSummary = {
@@ -10,6 +11,8 @@ export type BookingSummary = {
     payment_intent_id: string | null;
     billing_name: string | null;
     amount: number;
+    method?: string | null;
+    transaction_id?: string | null;
   }[];
 };
 
@@ -50,6 +53,10 @@ export function paymentActivity(
     paymentAmount: payment
       ? money(Number(payment.amount))
       : message.match(/€\s*[\d.,]+|[\d.,]+\s*€/)?.[0],
+    method: payment && resolvePaymentMethod({
+        method: payment.method,
+        transactionId: payment.transaction_id,
+      }),
     link: bookingHref(booking.pilgrimage_id, booking.id),
   };
 }

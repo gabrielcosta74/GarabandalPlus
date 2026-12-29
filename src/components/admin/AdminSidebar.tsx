@@ -1,535 +1,572 @@
 "use client";
-
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { cn } from '../../lib/utils';
 import {
-    type LucideIcon,
-    LayoutDashboard,
-    Users,
-    CreditCard,
-    ShoppingBag,
-    Settings,
-    LogOut,
-    FileText,
-    TrendingUp,
-    GraduationCap,
-    BookOpen,
-    Flame,
-    Sparkles,
-    Home,
-    Plane,
-    Target,
-    Video,
-    Mail,
-    Heart,
-    HeartHandshake,
-    Gavel,
-    UserPlus,
-    ChevronDown,
-    FolderLock,
-    Bot,
-    Megaphone,
-    Activity,
-    Search,
-    Star,
-    ReceiptText,
-    BellRing,
-    Smartphone,
-    ShieldAlert,
-    Church,
-    X,
-    Landmark,
-    LineChart,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useAdminNotifications } from '../../context/AdminNotificationContext';
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent,
+} from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowUpRight,
+  ChevronRight,
+  ExternalLink,
+  LogOut,
+  PanelLeft,
+  Pin,
+  Search,
+  X,
+} from "lucide-react";
+import { useAdminNotifications } from "../../context/AdminNotificationContext";
+import { supabaseBrowser } from "../../lib/supabase-browser";
+import {
+  MENU,
+  currentPage,
+  entryWith,
+  searchMenu,
+  type MenuEntry,
+} from "./sidebar/menu";
+import s from "./sidebar/sidebar.module.css";
 
-type NavItem = {
-    label: string;
-    icon: LucideIcon;
-    href: string;
-    badge?: number;
-    target?: string;
-    /** Sub-itens: abrem indentados sob o item pai. */
-    children?: NavItem[];
+// Every page draws its own menu. What it remembers here makes it look like one.
+const memory = { open: null as string | null, scroll: 0, peek: false };
+
+const PIN_KEY = "admin:sidebar-pinned";
+const pinListeners = new Set<() => void>();
+let pinFallback = false;
+const readPin = () => {
+  try {
+    return localStorage.getItem(PIN_KEY) === "1";
+  } catch {
+    return pinFallback;
+  }
+};
+function setPin(pinned: boolean) {
+  pinFallback = pinned;
+  try {
+    localStorage.setItem(PIN_KEY, pinned ? "1" : "0");
+  } catch {}
+  pinListeners.forEach((listener) => listener());
+}
+const watchPin = (listener: () => void) => {
+  pinListeners.add(listener);
+  return () => void pinListeners.delete(listener);
 };
 
-type NavGroup = {
-    label: string;
-    items: NavItem[];
+// Below this width the open menu always goes over the page.
+const MEDIUM = "(min-width: 768px) and (max-width: 1279px)";
+const watchMedium = (listener: () => void) => {
+  const media = matchMedia(MEDIUM);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
 };
 
-const DEFAULT_OPEN_GROUPS = ['Gestão', 'Finanças'];
+const isPlainClick = (e: MouseEvent) =>
+  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-/** Compara ignorando acentos e maiúsculas para o filtro rápido. */
-const normalize = (value: string) =>
-    value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Follows an area while it unfolds, so its pages never open out of sight. */
+function follow(row: HTMLElement) {
+  const nav = row.closest("nav");
+  const item = row.closest("li");
+  if (!nav || !item) return;
+  const end = performance.now() + 700;
+  const step = () => {
+    const view = nav.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    const hidden = box.bottom + 24 - view.bottom;
+    const room = box.top - 8 - view.top;
+    if (hidden > 0 && room > 0) nav.scrollTop += Math.min(hidden, room);
+    if (performance.now() < end) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
-export default function AdminSidebar({ onLogout, className, collapsed = false }: { onLogout: () => void; className?: string; collapsed?: boolean }) {
-    const pathname = usePathname();
-    const { counts } = useAdminNotifications();
-    const [openGroups, setOpenGroups] = useState<string[]>(DEFAULT_OPEN_GROUPS);
-    const [openItems, setOpenItems] = useState<string[]>([]);
-    const [query, setQuery] = useState('');
-    const searchRef = useRef<HTMLInputElement>(null);
+function Count({ value }: { value: number }) {
+  return value > 0 ? (
+    <span className={s.count}>{value > 99 ? "99+" : value}</span>
+  ) : null;
+}
 
-    // Tooltip da barra recolhida: posição fixa para não ser cortada pelo scroll.
-    const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
-    const showTip = (label: string, el: HTMLElement) => {
-        const rect = el.getBoundingClientRect();
-        setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
+function Menu({
+  rail,
+  pinned,
+  onPin,
+  onOpen,
+  onLeave,
+  onGo,
+}: {
+  /** Only the icons are showing. */
+  rail: boolean;
+  pinned?: boolean;
+  /** Missing where there is no room to keep it open. */
+  onPin?: () => void;
+  onOpen?: () => void;
+  /** Set when the menu can be closed: the sheet, or the column on tablets. */
+  onLeave?: () => void;
+  onGo?: () => void;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const reduced = useReducedMotion();
+  const group = useId();
+  const { counts } = useAdminNotifications();
+  const here = currentPage(pathname);
+  // The mark moves with the click, before the page has loaded.
+  const [going, setGoing] = useState<string | null>(null);
+  const active = going ?? here;
+  const [open, setOpen] = useState(() =>
+    rail ? null : (entryWith(here) ?? memory.open),
+  );
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const results = searchMenu(query);
+  const railNow = useRef(rail);
+  useEffect(() => {
+    railNow.current = rail;
+    if (!rail) return;
+    // It opens folded, so nothing moves away from under the cursor.
+    setOpen(null);
+    setQuery("");
+    search.current?.blur();
+  }, [rail]);
+
+  useEffect(() => {
+    setGoing(null);
+    const owner = entryWith(currentPage(pathname));
+    if (owner && !railNow.current) setOpen(owner);
+  }, [pathname]);
+  useEffect(() => {
+    memory.open = open;
+  }, [open]);
+  useEffect(() => {
+    if (!onOpen) return;
+    const focusSearch = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        e.key !== "/" ||
+        e.metaKey ||
+        e.ctrlKey ||
+        target?.closest("input, textarea, select, dialog") ||
+        target?.isContentEditable ||
+        !search.current?.offsetParent
+      )
+        return;
+      e.preventDefault();
+      onOpen();
+      search.current.focus();
     };
-    const hideTip = () => setTip(null);
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [onOpen]);
 
-    const toggleItem = (href: string) => {
-        setOpenItems(prev =>
-            prev.includes(href) ? prev.filter(item => item !== href) : [...prev, href]
-        );
+  function go(href: string, newTab?: boolean) {
+    return (e: MouseEvent) => {
+      if (!isPlainClick(e)) return;
+      if (!newTab) setGoing(href);
+      setQuery("");
+      onGo?.();
     };
+  }
+  async function logout() {
+    await supabaseBrowser.auth.signOut();
+    router.replace("/");
+  }
+  const mark = (
+    <motion.i
+      layoutId="mark"
+      layoutDependency={active}
+      className={s.mark}
+      transition={
+        reduced
+          ? { duration: 0 }
+          : { type: "spring", stiffness: 480, damping: 30 }
+      }
+    />
+  );
 
-    const toggleGroup = (label: string) => {
-        setOpenGroups(prev =>
-            prev.includes(label)
-                ? prev.filter(g => g !== label)
-                : [...prev, label]
-        );
-    };
-
-    const primaryItems: NavItem[] = [
-        { label: 'Dashboard', icon: LayoutDashboard, href: '/admin/dashboard' },
-    ];
-
-    const navGroups: NavGroup[] = [
-        {
-            label: 'Gestão',
-            items: [
-                { label: 'Peregrinações', icon: Plane, href: '/admin/peregrinacoes', badge: counts.bookings },
-                { label: 'Encomendas', icon: FileText, href: '/admin/encomendas', badge: counts.orders },
-                {
-                    label: 'Membros',
-                    icon: Users,
-                    href: '/admin/membros',
-                    badge: counts.members,
-                    children: [
-                        { label: 'Lista de membros', icon: Users, href: '/admin/membros', badge: counts.members },
-                        { label: 'Atividade', icon: Activity, href: '/admin/membros/atividade' },
-                        { label: 'Voluntariado', icon: HeartHandshake, href: '/admin/membros/voluntariado' },
-                        { label: 'Casa do Apostolado', icon: Home, href: '/admin/casa' },
-                    ],
-                },
-                { label: 'Loja & Stock', icon: ShoppingBag, href: '/admin/loja' },
-            ]
-        },
-        {
-            label: 'Finanças',
-            items: [
-                { label: 'Análise', icon: LineChart, href: '/admin/financas' },
-                { label: 'Contabilidade', icon: Landmark, href: '/admin/contabilidade' },
-                { label: 'Transações', icon: CreditCard, href: '/admin/transacoes' },
-                { label: 'Faturação', icon: ReceiptText, href: '/admin/faturacao', badge: counts.factpt },
-                { label: 'Doações', icon: Heart, href: '/admin/doacoes' },
-            ]
-        },
-        {
-            label: 'Comunidade',
-            items: [
-                { label: 'Leads & Inscrições', icon: Target, href: '/admin/leads' },
-                { label: 'Interessados (Novembro)', icon: Star, href: '/admin/leads/interessados' },
-                { label: 'Acesso Antecipado (Out 2027)', icon: Sparkles, href: '/admin/leads/acesso-antecipado' },
-                { label: 'Convites de Membros', icon: UserPlus, href: '/admin/convites' },
-                { label: 'Leilão', icon: Gavel, href: '/admin/leilao' },
-                { label: 'Email geral', icon: Mail, href: '/admin/email' },
-                { label: 'Emails do Sistema', icon: Mail, href: '/admin/emails' },
-                { label: 'Atividade Email', icon: Mail, href: '/admin/notificacoes-email' },
-                { label: 'Análise da app', icon: Activity, href: '/admin/app-metrics' },
-                { label: 'Push da app', icon: BellRing, href: '/admin/push-notifications' },
-                { label: 'Avisos da app', icon: Smartphone, href: '/admin/avisos' },
-            ]
-        },
-        {
-            label: 'Marketing',
-            items: [
-                { label: 'Marketing Platform', icon: Megaphone, href: '/admin/marketing', target: '_blank' },
-                { label: 'Search Console', icon: Search, href: '/admin/search-console' },
-                { label: 'Conversão (site)', icon: TrendingUp, href: '/admin/conversao' },
-            ]
-        },
-        {
-            label: 'CMS · Site',
-            items: [
-                { label: 'Dashboard CMS', icon: BookOpen, href: '/admin/cms' },
-                { label: 'Páginas', icon: FileText, href: '/admin/cms/pages' },
-                { label: 'Artigos', icon: FileText, href: '/admin/cms/posts' },
-                { label: 'Categorias', icon: Target, href: '/admin/cms/categories' },
-            ]
-        },
-        {
-            label: 'Espiritualidade',
-            items: [
-                { label: 'Doc. Privada', icon: FolderLock, href: '/admin/membros/documentacao' },
-                { label: 'Novenas', icon: Sparkles, href: '/admin/novenas' },
-                { label: 'Intenções', icon: Flame, href: '/admin/intentions' },
-                { label: 'Moderação', icon: ShieldAlert, href: '/admin/moderacao' },
-                { label: 'Padres', icon: Church, href: '/admin/padres' },
-                { label: 'Salas de oração', icon: Users, href: '/admin/salas' },
-                { label: 'Orações', icon: BookOpen, href: '/admin/prayers' },
-                { label: 'Cursos & Vídeos', icon: GraduationCap, href: '/admin/academy' },
-                { label: 'Eventos Online', icon: Video, href: '/admin/events' },
-            ]
-        },
-        {
-            label: 'Assistente IA',
-            items: [
-                { label: 'Base de Conhecimento', icon: Bot, href: '/admin/chat-kb' },
-            ]
-        },
-        {
-            label: 'Sistema',
-            items: [
-                { label: 'Relatórios', icon: TrendingUp, href: '/admin/relatorios' },
-                { label: 'Conteúdo Global', icon: Settings, href: '/admin/conteudo' },
-                { label: 'Audit Logs', icon: FileText, href: '/admin/logs' },
-                { label: 'Definições', icon: Settings, href: '/admin/configuracoes' },
-            ]
-        }
-    ];
-
-    // O href activo é o mais específico que casa com a rota actual, para que
-    // páginas de detalhe (/admin/cms/posts/123) continuem a marcar o menu.
-    const activeHref = useMemo(() => {
-        const hrefs = [...primaryItems, ...navGroups.flatMap(g => g.items)]
-            .flatMap(item => [item.href, ...(item.children || []).map(child => child.href)]);
-        return hrefs
-            .filter(href => pathname === href || pathname?.startsWith(`${href}/`))
-            .sort((a, b) => b.length - a.length)[0] ?? null;
-    }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    // Abre automaticamente o grupo (e o sub-menu) da página em que estamos.
-    useEffect(() => {
-        if (!activeHref) return;
-        const owner = navGroups.find(group => group.items.some(item =>
-            item.href === activeHref || (item.children || []).some(child => child.href === activeHref)
-        ));
-        if (owner) setOpenGroups(prev => (prev.includes(owner.label) ? prev : [...prev, owner.label]));
-
-        const parent = navGroups
-            .flatMap(group => group.items)
-            .find(item => (item.children || []).some(child => child.href === activeHref));
-        if (parent) setOpenItems(prev => (prev.includes(parent.href) ? prev : [...prev, parent.href]));
-    }, [activeHref]); // eslint-disable-line react-hooks/exhaustive-deps
-
-    // "/" foca o filtro rápido, Esc limpa.
-    useEffect(() => {
-        if (collapsed) return;
-        const onKeyDown = (event: KeyboardEvent) => {
-            const target = event.target as HTMLElement | null;
-            const typing = target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
-            if (event.key === '/' && !typing && !target?.isContentEditable) {
-                event.preventDefault();
-                searchRef.current?.focus();
-            }
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [collapsed]);
-
-    const isFiltering = !collapsed && query.trim().length > 0;
-    const needle = normalize(query.trim());
-    const labelMatches = (item: NavItem) => normalize(item.label).includes(needle);
-
-    /** A filtrar, um pai fica visível se ele ou algum filho casar com a procura. */
-    const filterItem = (item: NavItem): NavItem | null => {
-        if (!isFiltering) return item;
-        const children = (item.children || []).filter(labelMatches);
-        if (labelMatches(item)) return item;
-        return children.length > 0 ? { ...item, children } : null;
-    };
-
-    const visibleItems = (items: NavItem[]) =>
-        items.map(filterItem).filter((item): item is NavItem => item !== null);
-
-    const visiblePrimary = visibleItems(primaryItems);
-    const visibleGroups = navGroups
-        .map(group => ({ ...group, items: visibleItems(group.items) }))
-        .filter(group => group.items.length > 0);
-
-    const renderItem = (item: NavItem): React.ReactNode => {
-        // Item com sub-menu: o pai passa a ser o interruptor do grupo.
-        if (item.children && item.children.length > 0 && !collapsed) {
-            const isOpen = isFiltering || openItems.includes(item.href);
-            const hasActiveChild = item.children.some(child => child.href === activeHref);
-            const badge = item.badge || 0;
-            return (
-                <div key={item.href}>
-                    <button
-                        type="button"
-                        onClick={() => toggleItem(item.href)}
-                        aria-expanded={isOpen}
-                        className={cn(
-                            'group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] leading-none transition-[background-color,color] duration-200',
-                            hasActiveChild && !isOpen
-                                ? 'bg-slate-900/[0.055] font-semibold text-slate-900'
-                                : 'font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                        )}
-                    >
-                        <item.icon
-                            strokeWidth={1.75}
-                            className={cn(
-                                'h-[19px] w-[19px] flex-shrink-0 transition-colors duration-200',
-                                hasActiveChild ? 'text-slate-900' : 'text-slate-400 group-hover:text-slate-700'
-                            )}
-                        />
-                        <span className="truncate">{item.label}</span>
-                        {badge > 0 && (
-                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-none text-white">
-                                {badge > 99 ? '99+' : badge}
-                            </span>
-                        )}
-                        <motion.span
-                            animate={{ rotate: isOpen ? 0 : -90 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            className="ml-auto flex text-slate-300 transition-colors group-hover:text-slate-500"
-                        >
-                            <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
-                        </motion.span>
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                        {isOpen && (
-                            <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                                className="overflow-hidden"
-                            >
-                                <div className="relative ml-[22px] mt-1 space-y-1 border-l border-slate-200 pl-3">
-                                    {item.children.map(child => renderItem(child))}
-                                </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
-            );
-        }
-
-        const isActive = item.href === activeHref;
-        const badge = item.badge || 0;
-        return (
-            <Link
-                key={item.href}
-                href={item.href}
-                target={item.target || '_self'}
-                aria-current={isActive ? 'page' : undefined}
-                aria-label={collapsed ? item.label : undefined}
-                onMouseEnter={collapsed ? (e) => showTip(item.label, e.currentTarget) : undefined}
-                onMouseLeave={collapsed ? hideTip : undefined}
-                onFocus={collapsed ? (e) => showTip(item.label, e.currentTarget) : undefined}
-                onBlur={collapsed ? hideTip : undefined}
-                className={cn(
-                    'group relative flex items-center rounded-xl text-[15px] leading-none transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.985]',
-                    collapsed ? 'h-11 w-11 justify-center' : 'gap-3 px-3 py-2.5',
-                    isActive
-                        ? 'bg-slate-900/[0.055] font-semibold text-slate-900'
-                        : cn(
-                            'font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900',
-                            !collapsed && 'hover:translate-x-[2px]'
-                        )
-                )}
-            >
-                {isActive && (
-                    <span
-                        aria-hidden
-                        className={cn(
-                            'absolute rounded-full bg-garabandal-gold',
-                            collapsed
-                                ? 'inset-x-3 bottom-1 h-[2.5px]'
-                                : 'left-0 top-1/2 h-5 w-[3px] -translate-y-1/2'
-                        )}
-                    />
-                )}
-                <item.icon
-                    strokeWidth={1.75}
-                    className={cn(
-                        'h-[19px] w-[19px] flex-shrink-0 transition-colors duration-200',
-                        isActive ? 'text-slate-900' : 'text-slate-400 group-hover:text-slate-700'
-                    )}
-                />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-                {badge > 0 && (collapsed ? (
-                    <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-                ) : (
-                    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-bold leading-none text-white">
-                        {badge > 99 ? '99+' : badge}
-                    </span>
-                ))}
-            </Link>
-        );
-    };
-
-    return (
-        <aside className={cn(
-            "font-admin sticky top-0 flex h-screen flex-shrink-0 flex-col border-r border-slate-200/70 bg-white text-slate-900 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            collapsed ? "w-[76px]" : "w-[288px]",
-            className
-        )}>
-            {/* Filtro rápido — substitui o antigo bloco de marca */}
-            {collapsed ? (
-                <div className="h-5" />
-            ) : (
-                <div className="px-4 pb-1 pt-5">
-                    <div className="relative">
-                        <Search
-                            strokeWidth={1.75}
-                            className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
-                        />
-                        <input
-                            ref={searchRef}
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Escape') {
-                                    setQuery('');
-                                    searchRef.current?.blur();
-                                }
-                            }}
-                            placeholder="Procurar"
-                            aria-label="Procurar no menu"
-                            className="h-11 w-full rounded-xl bg-slate-100/80 pl-10 pr-9 text-[14.5px] font-medium text-slate-800 outline-none transition-all duration-200 placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-900/10"
-                        />
-                        {query ? (
-                            <button
-                                type="button"
-                                onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-                                aria-label="Limpar procura"
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        ) : (
-                            <kbd className="pointer-events-none absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md bg-white/80 text-[11px] font-semibold text-slate-400 ring-1 ring-slate-200">
-                                /
-                            </kbd>
-                        )}
-                    </div>
-                </div>
-            )}
-
-            {/* Navegação */}
-            <nav className={cn(
-                "admin-nav-scroll flex-1 overflow-y-auto",
-                collapsed ? "flex flex-col items-center gap-1 px-4 pb-3" : "px-4 pb-3"
-            )}>
-                {visiblePrimary.length > 0 && (
-                    <div className={cn("space-y-1", !collapsed && "pt-3")}>
-                        {visiblePrimary.map(renderItem)}
-                    </div>
-                )}
-
-                {visibleGroups.map((group, idx) => {
-                    // Recolhida ou a filtrar, os grupos ficam sempre abertos.
-                    const isOpen = collapsed || isFiltering || openGroups.includes(group.label);
-                    // Fechado, o cabeçalho resume os pendentes que estão lá dentro.
-                    const groupBadge = group.items.reduce((sum, item) => sum + (item.badge || 0), 0);
-                    return (
-                        <div key={group.label} className={cn(!collapsed && (idx === 0 && visiblePrimary.length === 0 ? "pt-3" : "pt-5"))}>
-                            {collapsed ? (
-                                (idx > 0 || visiblePrimary.length > 0) && <div className="mx-auto my-2 h-px w-6 bg-slate-200" />
-                            ) : (
-                                <button
-                                    onClick={() => toggleGroup(group.label)}
-                                    aria-expanded={isOpen}
-                                    className="group/header mb-1.5 flex w-full items-center gap-2 rounded-lg px-3 py-1 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 transition-colors hover:text-slate-700"
-                                >
-                                    <span className="truncate">{group.label}</span>
-                                    {!isOpen && groupBadge > 0 && (
-                                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none tracking-normal text-white">
-                                            {groupBadge > 99 ? '99+' : groupBadge}
-                                        </span>
-                                    )}
-                                    <motion.span
-                                        animate={{ rotate: isOpen ? 0 : -90 }}
-                                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                                        className="ml-auto flex text-slate-300 transition-colors group-hover/header:text-slate-500"
-                                    >
-                                        <ChevronDown className="h-4 w-4" strokeWidth={2.25} />
-                                    </motion.span>
-                                </button>
-                            )}
-
-                            <AnimatePresence initial={false}>
-                                {isOpen && (
-                                    <motion.div
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: 'auto', opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                                        className="space-y-1 overflow-hidden"
-                                    >
-                                        {group.items.map(renderItem)}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
-                    );
-                })}
-
-                {isFiltering && visiblePrimary.length === 0 && visibleGroups.length === 0 && (
-                    <p className="px-3 pt-8 text-[14px] text-slate-400">Sem resultados para “{query.trim()}”.</p>
-                )}
-            </nav>
-
-            {/* Rodapé */}
-            <div className={cn(
-                "border-t border-slate-200/70",
-                collapsed ? "flex flex-col items-center gap-1 px-4 py-3" : "space-y-1 px-4 py-3"
-            )}>
-                <Link
-                    href="/"
-                    aria-label={collapsed ? 'Voltar ao Site' : undefined}
-                    onMouseEnter={collapsed ? (e) => showTip('Voltar ao Site', e.currentTarget) : undefined}
-                    onMouseLeave={collapsed ? hideTip : undefined}
-                    className={cn(
-                        "group flex items-center rounded-xl text-[15px] font-medium leading-none text-slate-500 transition-[background-color,color,transform] duration-200 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.985]",
-                        collapsed ? "h-11 w-11 justify-center" : "gap-3 px-3 py-2.5"
-                    )}
-                >
-                    <Home strokeWidth={1.75} className="h-[19px] w-[19px] flex-shrink-0 text-slate-400 transition-colors group-hover:text-slate-700" />
-                    {!collapsed && 'Voltar ao Site'}
-                </Link>
-                <button
-                    onClick={onLogout}
-                    aria-label={collapsed ? 'Terminar Sessão' : undefined}
-                    onMouseEnter={collapsed ? (e) => showTip('Terminar Sessão', e.currentTarget) : undefined}
-                    onMouseLeave={collapsed ? hideTip : undefined}
-                    className={cn(
-                        "group flex items-center rounded-xl text-[15px] font-medium leading-none text-slate-500 transition-[background-color,color,transform] duration-200 hover:bg-rose-50 hover:text-rose-600 active:scale-[0.985]",
-                        collapsed ? "h-11 w-11 justify-center" : "w-full gap-3 px-3 py-2.5"
-                    )}
-                >
-                    <LogOut strokeWidth={1.75} className="h-[19px] w-[19px] flex-shrink-0 text-slate-400 transition-colors group-hover:text-rose-500" />
-                    {!collapsed && 'Terminar Sessão'}
-                </button>
-            </div>
-
-            {/* Tooltip da barra recolhida (fixa, para escapar ao scroll da nav) */}
-            <AnimatePresence>
-                {collapsed && tip && (
-                    <motion.span
-                        role="tooltip"
-                        initial={{ opacity: 0, x: -4 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -4 }}
-                        transition={{ duration: 0.14, ease: 'easeOut' }}
-                        style={{ top: tip.top, left: tip.left }}
-                        className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-[13px] font-medium text-white shadow-lg shadow-slate-900/15"
-                    >
-                        {tip.label}
-                    </motion.span>
-                )}
-            </AnimatePresence>
-        </aside>
+  function entryRow(entry: MenuEntry) {
+    const { icon: Icon, label, href, pages } = entry;
+    const isOpen = !rail && open === label;
+    const inside = pages?.some((page) => page.href === active);
+    const marked = active === href || (!!inside && !isOpen);
+    const badge = entry.count ? counts[entry.count] : 0;
+    const content = (
+      <>
+        <Icon size={20} strokeWidth={1.75} />
+        <span className={s.label}>{label}</span>
+        <Count value={badge} />
+      </>
     );
+    const toggle = (e: MouseEvent<HTMLElement>) => {
+      if (!isOpen) follow(e.currentTarget);
+      if (rail) {
+        onOpen?.();
+        setOpen(label);
+      } else setOpen(isOpen ? null : label);
+    };
+    return (
+      <li key={label}>
+        <div
+          className={s.row}
+          data-on={marked || inside || undefined}
+        >
+          {marked && mark}
+          {href ? (
+            <Link
+              href={href}
+              className={s.main}
+              aria-current={active === href ? "page" : undefined}
+              onClick={go(href)}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className={s.main}
+              aria-expanded={isOpen}
+              onClick={toggle}
+            >
+              {content}
+              <ChevronRight size={16} className={s.chevron} />
+            </button>
+          )}
+          {href && pages && (
+            <button
+              type="button"
+              className={s.more}
+              tabIndex={rail ? -1 : undefined}
+              aria-expanded={isOpen}
+              aria-label={`Mais em ${label}`}
+              onClick={toggle}
+            >
+              <ChevronRight size={16} className={s.chevron} />
+            </button>
+          )}
+        </div>
+        {pages && (
+          <motion.div
+            className={s.fold}
+            data-open={isOpen || undefined}
+            initial={false}
+            animate={{ height: isOpen ? "auto" : 0 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : isOpen
+                  ? // The rows below give a little and settle.
+                    { type: "spring", stiffness: 340, damping: 21, mass: 0.9 }
+                  : { duration: 0.24, ease: [0.4, 0, 0.2, 1] }
+            }
+          >
+            <ul>
+              {pages.map((page, i) => (
+                <li
+                  key={page.href}
+                  className={s.page}
+                  data-on={page.href === active || undefined}
+                  style={{ "--i": i } as CSSProperties}
+                >
+                  {page.href === active && isOpen && mark}
+                  <Link
+                    href={page.href}
+                    target={page.newTab ? "_blank" : undefined}
+                    aria-current={page.href === active ? "page" : undefined}
+                    onClick={go(page.href, page.newTab)}
+                  >
+                    {page.label}
+                    {page.newTab && <ArrowUpRight size={14} />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <LayoutGroup id={group}>
+      <div className={s.head}>
+        <div className={s.search}>
+          <Search size={17} strokeWidth={2} />
+          <input
+            ref={search}
+            value={query}
+            tabIndex={rail ? -1 : undefined}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                setQuery("");
+              }
+              const first = results[0];
+              if (e.key !== "Enter" || !first) return;
+              setQuery("");
+              onGo?.();
+              if (first.newTab) window.open(first.href, "_blank", "noopener");
+              else {
+                setGoing(first.href);
+                router.push(first.href);
+              }
+            }}
+            placeholder="Procurar"
+            aria-label="Procurar no menu"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Limpar"
+              onClick={() => {
+                setQuery("");
+                search.current?.focus();
+              }}
+            >
+              <X size={15} />
+            </button>
+          ) : (
+            onOpen && <kbd>/</kbd>
+          )}
+        </div>
+        {rail ? (
+          <button
+            type="button"
+            className={s.toggle}
+            aria-label="Abrir menu"
+            onClick={onOpen}
+          >
+            <PanelLeft size={19} strokeWidth={1.75} />
+          </button>
+        ) : onPin ? (
+          <button
+            type="button"
+            className={s.toggle}
+            aria-pressed={pinned}
+            aria-label="Manter o menu aberto"
+            title={pinned ? "Encolher sozinho" : "Manter aberto"}
+            onClick={onPin}
+          >
+            <Pin size={18} strokeWidth={1.75} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={s.toggle}
+            aria-label="Fechar menu"
+            onClick={onLeave}
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
+
+      <motion.nav
+        layoutScroll
+        className={s.nav}
+        aria-label="Menu do admin"
+        ref={(element) => {
+          if (element && !element.dataset.ready) {
+            element.dataset.ready = "1";
+            element.scrollTop = memory.scroll;
+          }
+        }}
+        onScroll={(e) => {
+          memory.scroll = e.currentTarget.scrollTop;
+        }}
+      >
+        {query.trim() ? (
+          results.length ? (
+            <ul className={s.results}>
+              {results.map(({ entry, ...page }) => (
+                <li key={page.href}>
+                  <Link
+                    href={page.href}
+                    target={page.newTab ? "_blank" : undefined}
+                    onClick={go(page.href, page.newTab)}
+                  >
+                    <entry.icon size={20} strokeWidth={1.75} />
+                    <span>
+                      {page.label}
+                      {page.label !== entry.label && (
+                        <small>{entry.label}</small>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={s.empty}>Nada com “{query.trim()}”.</p>
+          )
+        ) : (
+          MENU.map((section, i) => (
+            <section key={i} aria-label={section.label ?? "Principal"}>
+              {section.label && <h2>{section.label}</h2>}
+              <ul>{section.entries.map(entryRow)}</ul>
+            </section>
+          ))
+        )}
+      </motion.nav>
+
+      <div className={s.foot}>
+        <Link href="/" title="Ver o site">
+          <ExternalLink size={18} strokeWidth={1.75} />
+          <span className={s.label}>Ver o site</span>
+        </Link>
+        <button type="button" onClick={() => void logout()} title="Sair">
+          <LogOut size={18} strokeWidth={1.75} />
+          <span className={s.label}>Sair</span>
+        </button>
+      </div>
+
+    </LayoutGroup>
+  );
+}
+
+/** The admin menu: a column on wide screens, a sheet from the left on small ones. */
+export default function AdminSidebar({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const wantsPin = useSyncExternalStore(watchPin, readPin, () => false);
+  const medium = useSyncExternalStore(
+    watchMedium,
+    () => matchMedia(MEDIUM).matches,
+    () => false,
+  );
+  const pinned = wantsPin && !medium;
+  // A page change draws the menu again: it must not close under the cursor.
+  const [peek, setPeek] = useState(() => memory.peek);
+  const rail = !pinned && !peek;
+  const column = useRef<HTMLElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const show = useCallback(() => {
+    clearTimeout(timer.current);
+    setPeek(true);
+  }, []);
+  const hide = useCallback(() => {
+    clearTimeout(timer.current);
+    setPeek(false);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    memory.peek = peek;
+    if (!peek || pinned) return;
+    let away = false;
+    const leave = () => {
+      if (away) return;
+      away = true;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        // Someone typing in the search has moved the mouse out of the way.
+        if (!column.current?.querySelector("input:focus")) setPeek(false);
+      }, 280);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      if (!column.current?.contains(e.target as Node)) return leave();
+      if (away) clearTimeout(timer.current);
+      away = false;
+    };
+    const press = (e: PointerEvent) => {
+      if (!column.current?.contains(e.target as Node)) hide();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) hide();
+    };
+    const root = document.documentElement;
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("keydown", escape);
+    root.addEventListener("mouseleave", leave);
+    return () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("keydown", escape);
+      root.removeEventListener("mouseleave", leave);
+    };
+  }, [peek, pinned, hide]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [used, setUsed] = useState(false);
+  if (open && !used) setUsed(true);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) element.showModal();
+    if (!open && element.open) element.close();
+    if (!open) return;
+    // On a wide screen the column is back and the sheet would only block the page.
+    const wide = matchMedia("(min-width: 768px)");
+    wide.addEventListener("change", onClose);
+    return () => wide.removeEventListener("change", onClose);
+  }, [open, onClose]);
+  return (
+    <>
+      <aside
+        ref={column}
+        className={s.column}
+        data-rail={rail || undefined}
+        data-pinned={pinned || undefined}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse" || !rail) return;
+          // A short wait, so that crossing the edge does not open it.
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setPeek(true), 110);
+        }}
+        onPointerLeave={() => {
+          if (rail) clearTimeout(timer.current);
+        }}
+        onFocus={(e) => {
+          if (rail && e.target.matches(":focus-visible")) show();
+        }}
+        onBlur={(e) => {
+          const next = e.relatedTarget;
+          if (peek && next && !e.currentTarget.contains(next)) hide();
+        }}
+      >
+        <div className={s.menu}>
+          <Menu
+            rail={rail}
+            pinned={pinned}
+            onPin={
+              medium
+                ? undefined
+                : () => {
+                    setPin(!pinned);
+                    setPeek(pinned);
+                  }
+            }
+            onOpen={show}
+            onLeave={hide}
+            onGo={() => {
+              // With a mouse it closes when the cursor leaves.
+              if (!matchMedia("(hover: hover)").matches) hide();
+            }}
+          />
+        </div>
+      </aside>
+      <dialog
+        ref={dialog}
+        className={s.sheet}
+        aria-label="Menu"
+        onClose={onClose}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className={s.menu}>
+          {used && <Menu rail={false} onLeave={onClose} onGo={onClose} />}
+        </div>
+      </dialog>
+    </>
+  );
 }

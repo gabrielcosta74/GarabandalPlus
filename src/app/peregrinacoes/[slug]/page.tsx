@@ -331,7 +331,7 @@ export default function PilgrimageDetailPage() {
                     .from('pilgrimage_itinerary_items')
                     .select('*')
                     .eq('pilgrimage_id', pData.id)
-                    .order('day_number');
+                    .order('day_number').order('display_order');
                 if (iData) setItineraryItems(iData);
 
                 const { data: teamData } = await supabaseBrowser
@@ -543,7 +543,7 @@ export default function PilgrimageDetailPage() {
             : `${format(startDate, "d 'de' MMMM", { locale: dateLocale })} – ${format(endDate, "d 'de' MMMM 'de' yyyy", { locale: dateLocale })}`;
     const showScarcity = scarcityPct > 0 && !isClosed && !isWaitlist && remainingSpots > 6;
     const back = {
-        href: isAdminPreview && previewId ? `/admin/peregrinacoes/${previewId}` : listPath,
+        href: isAdminPreview && previewId ? `/admin/peregrinacoes/${previewId}?tab=site` : listPath,
         label: isAdminPreview ? 'Voltar ao editor' : (isEn ? 'All pilgrimages' : 'Todas as peregrinações'),
     };
 

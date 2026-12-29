@@ -34,6 +34,8 @@ export type ReconcileResult = {
     classification: ReconcileClassification;
     gatewayStatus: string | null;
     gatewayTxId: string | null;
+    /** `payment.solution`, only from the token's own result. */
+    gatewaySolution?: string | null;
     gatewayDate: string | null;
     gatewayAmountCents?: number | null;
     gatewayOrderRef?: string | null;
@@ -180,6 +182,7 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
         let raw: unknown = null;
         let gatewayStatus: string | null = null;
         let gatewayTxId: string | null = null;
+        let gatewaySolution: string | null = null;
         let gatewayDate: string | null = null;
         let gatewayAmountCents: number | null = null;
         let gatewayOrderRef: string | null = null;
@@ -191,6 +194,7 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
             if (gs.success) {
                 gatewayStatus = gs.status === 'success' ? '4' : gs.status === 'failed' ? '3' : gs.status === 'pending' ? '2' : null;
                 gatewayTxId = gs.transactionId || null;
+                gatewaySolution = (gs.raw as any)?.payment?.solution ? String((gs.raw as any).payment.solution) : null;
                 gatewayDate = (gs.raw as any)?.transaction?.date || null;
                 raw = gs.raw;
                 gatewayAmountCents = amountCentsFromGateway(gs.raw);
@@ -214,6 +218,7 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
                     raw = best.raw;
                     gatewayStatus = best.status;
                     gatewayTxId = best.transactionId;
+                    gatewaySolution = null;
                     gatewayDate = best.date;
                     gatewayAmountCents = amountCentsFromGateway(best.raw);
                     gatewayOrderRef = best.orderRef;
@@ -264,6 +269,7 @@ export async function classifyRow(row: ReconcileRow): Promise<ReconcileResult> {
             classification,
             gatewayStatus,
             gatewayTxId,
+            gatewaySolution,
             gatewayDate,
             gatewayAmountCents,
             gatewayOrderRef,
@@ -399,13 +405,14 @@ export async function applyConfirmed(supabase: SupabaseClient, res: ReconcileRes
                 booking_id: row.raw?.booking_id,
                 userId: row.user_id,
                 reduniqTransactionId: res.gatewayTxId,
+                reduniqSolution: res.gatewaySolution,
                 existingNotes: row.raw?.notes || null,
             },
         });
     } else if (row.kind === 'store') {
         await handleStoreSuccess({
             ...base,
-            metadata: { type: 'store', orderRef: row.order_ref, reduniqTransactionId: res.gatewayTxId },
+            metadata: { type: 'store', orderRef: row.order_ref, reduniqTransactionId: res.gatewayTxId, reduniqSolution: res.gatewaySolution },
             customerDetails: { name: row.name || null, email: row.email || null },
         });
     }

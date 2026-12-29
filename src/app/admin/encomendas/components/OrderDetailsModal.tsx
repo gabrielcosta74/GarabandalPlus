@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import ShipOrderModal from './ShipOrderModal';
+import { resolveStorePaymentMethod } from '../../../../lib/payment-method';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 
 // --- Types (Matched from page.tsx) ---
@@ -163,7 +164,7 @@ export default function OrderDetailsModal({ order, onClose, onToggleInvoice, onM
                         <p className="text-sm text-gray-500 flex items-center gap-2">
                             {formatDate(order.created_at)}
                             <span className="w-1 h-1 bg-gray-300 rounded-full" />
-                            {order.payment_method}
+                            {order.payment_method && resolveStorePaymentMethod(order.payment_method).label}
                         </p>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full text-gray-400 hover:text-gray-900 transition-colors">

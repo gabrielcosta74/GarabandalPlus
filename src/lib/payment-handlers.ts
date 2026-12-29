@@ -6,6 +6,7 @@ import {
     sendAuctionPaymentConfirmedEmail,
 } from './email'; // Assume these exist and are exported
 import { ensureNotificationRecord, markNotificationSent } from './email-notifications';
+import { confirmedReduniqMethod } from './payment-method';
 import { processPaidStoreOrder } from './store-orders';
 import { generateMemberDiplomaPdf } from './member-diploma';
 import { createAdminNotification } from './admin-notifications';
@@ -615,10 +616,18 @@ export async function handlePilgrimageSuccess(ctx: PaymentHandlerContext) {
         existingStatus: existingPayment?.status,
         existingVerifiedAt: existingPayment?.verified_at,
     });
+    // What the person really used on the Reduniq page, when Reduniq says so.
+    const confirmedMethod = method === 'reduniq'
+        ? confirmedReduniqMethod({
+            solution: (metadata as any)?.reduniqSolution,
+            transactionId: (metadata as any)?.reduniqTransactionId,
+        })
+        : null;
     const persistedPaymentMethod =
-        method === 'reduniq' && String(existingPayment?.method || '').startsWith('reduniq_')
+        confirmedMethod
+        ?? (method === 'reduniq' && String(existingPayment?.method || '').startsWith('reduniq_')
             ? String(existingPayment?.method)
-            : method;
+            : method);
 
     const { error: paymentUpsertError } = await supabaseServer.from('pilgrimage_payments').upsert({
         booking_id: bookingId,
@@ -700,7 +709,10 @@ export async function handleStoreSuccess(ctx: PaymentHandlerContext) {
         buyerEmail: customerDetails?.email,
         buyerPhone: customerDetails?.phone,
         paymentProvider: method.includes('reduniq') ? 'reduniq' : 'stripe',
-        paymentMethod: method
+        paymentMethod: (method === 'reduniq' && confirmedReduniqMethod({
+            solution: metadata.reduniqSolution,
+            transactionId: metadata.reduniqTransactionId,
+        })) || method
     });
 
     await createAdminNotification('order', 'Nova Encomenda', `Ref: ${orderRef}`, `/admin/encomendas?search=${orderRef}`);

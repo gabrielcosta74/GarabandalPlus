@@ -53,7 +53,7 @@ export async function GET(
             .from('pilgrimage_itinerary_items')
             .select('*')
             .eq('pilgrimage_id', pilgrimageId)
-            .order('day_number'),
+            .order('day_number').order('display_order'),
         supabaseServer
             .from('pilgrimage_team_members')
             .select('*')

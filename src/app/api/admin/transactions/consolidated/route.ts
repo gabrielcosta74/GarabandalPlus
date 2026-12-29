@@ -5,7 +5,7 @@ import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { loadMonthlyTransactions } from '../../../../../lib/donation-monthly-transactions';
 import { isFactPtProductionEnabled } from '../../../../../lib/factpt/config';
 import { allRows } from '../../../../../lib/admin-dashboard/query';
-import { resolvePaymentMethod } from '../../../../../lib/payment-method';
+import { resolvePaymentMethod, resolveStorePaymentMethod } from '../../../../../lib/payment-method';
 import { PROOFS_BUCKET } from '../../../../../lib/payment-proofs';
 import { signReceipts } from '../../../../../lib/receipt-utils';
 
@@ -368,6 +368,7 @@ export async function GET(req: Request) {
                 payment_method: resolvePaymentMethod({
                     method: d.method,
                     solution: (d.metadata as any)?.reduniqSolution,
+                    transactionId: (d.metadata as any)?.reduniqTransactionId,
                     choice: (d.metadata as any)?.reduniq_method,
                     provider: (d.metadata as any)?.provider,
                     card: monthly ? { brand: monthly.cardBrand, last4: monthly.cardLast4 } : null,
@@ -402,7 +403,7 @@ export async function GET(req: Request) {
                 customer_email: o.buyer_email || '—',
                 status: o.status,
                 method: o.payment_method,
-                payment_method: resolvePaymentMethod({ method: o.payment_method }),
+                payment_method: resolveStorePaymentMethod(o.payment_method),
                 provider: storeProvider,
                 created_at: o.created_at,
                 customer_nif: storeNif || null,
@@ -484,7 +485,7 @@ export async function GET(req: Request) {
                 customer_city: profile?.city || clean(accountPilgrim?.city),
                 status: p.status,
                 method: p.method,
-                payment_method: resolvePaymentMethod({ method: p.method }),
+                payment_method: resolvePaymentMethod({ method: p.method, transactionId: p.transaction_id }),
                 provider: pilgrimageProvider,
                 created_at: p.created_at,
                 proof_url: p.receipt_url || (p as any).proof_url || undefined,

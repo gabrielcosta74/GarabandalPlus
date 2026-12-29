@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolvePaymentMethod } from '../lib/payment-method';
+import { confirmedReduniqMethod, resolvePaymentMethod, resolveStorePaymentMethod } from '../lib/payment-method';
 
 const key = (input: Parameters<typeof resolvePaymentMethod>[0]) => resolvePaymentMethod(input).key;
 
@@ -17,6 +17,30 @@ describe('método de pagamento', () => {
   it('não diz que foi cartão quando só sabe que foi pela Reduniq', () => {
     expect(['reduniq', 'reduniq_card'].map((method) => key({ method }))).toEqual(['reduniq', 'reduniq']);
     expect(key({ method: 'stripe_card', provider: 'reduniq' })).toBe('reduniq');
+  });
+
+  const PIX = '0b2c4d6e-1111-4222-8333-444455556666', CARD = '1234567890123456789012', NATIONAL = 's2ABCDEFGHIJKLMNOP12';
+
+  it('grava só valores que a base de dados aceita, e nada quando não há certeza', () => {
+    expect([110, '111', '115', '116', '117'].map((solution) => confirmedReduniqMethod({ solution })))
+      .toEqual(['reduniq_mbway', 'reduniq_multibanco', 'reduniq_card', 'reduniq_pix', 'reduniq_card']);
+    expect(confirmedReduniqMethod({ transactionId: PIX })).toBe('reduniq_pix');
+    expect(confirmedReduniqMethod({ transactionId: CARD })).toBe('reduniq_card');
+    expect(confirmedReduniqMethod({ transactionId: NATIONAL })).toBeNull();
+    expect(confirmedReduniqMethod({ solution: '999', transactionId: null })).toBeNull();
+  });
+
+  it('reconhece pagamentos antigos pelo id da transação, só se passaram pela Reduniq', () => {
+    expect(key({ method: 'reduniq_card', transactionId: PIX })).toBe('pix');
+    expect(key({ method: 'reduniq', transactionId: CARD })).toBe('card');
+    expect(key({ method: 'reduniq_card', transactionId: NATIONAL })).toBe('reduniq');
+    expect(key({ method: 'reduniq_mbway', transactionId: NATIONAL })).toBe('mbway');
+    expect(key({ method: 'bank_transfer', transactionId: PIX })).toBe('transfer');
+  });
+
+  it('na loja, «reduniq_card» é cartão confirmado', () => {
+    expect(['reduniq', 'reduniq_card', 'reduniq_mbway', 'store_credits'].map((m) => resolveStorePaymentMethod(m).key))
+      .toEqual(['reduniq', 'card', 'mbway', 'other']);
   });
 
   it('percebe os textos livres das quotas antigas', () => {

@@ -1,3 +1,7 @@
+import { linesSummary, type HotelInstallment, type HotelLine } from './logistics/hotel-rules';
+import { keptOf, type WithdrawalRow } from './logistics/withdrawals';
+import { getCivilDateInputValue } from './utils';
+
 /**
  * Contas e cobranças de uma peregrinação, lidas da base de dados.
  *
@@ -26,6 +30,9 @@ export type LogisticsPerson = {
     bookingStatus: string | null;
     dietary: string | null;
     notes: string | null;
+    sex?: string | null;
+    /** Com quem a pessoa disse que quer ficar, tal como o escreveu. */
+    roommate?: string | null;
     /** Só para lugares guardados. */
     holdUntil?: string | null;
     /** Só para cortesias. */
@@ -42,6 +49,8 @@ export type LogisticsAccounts = {
         basePrice: number;
         depositValue: number;
         singleSupplement: number;
+        startDate: string | null;
+        endDate: string | null;
     };
     people: LogisticsPerson[];
     revenue: {
@@ -61,6 +70,8 @@ export type LogisticsAccounts = {
         avgTicket: number;
         /** Quanto entra se os lugares guardados confirmarem. */
         heldValue: number;
+        /** O que ficou de quem pagou e desistiu. Não está em `expected` nem em `received`. */
+        kept?: number;
     };
     /** Distribuição real de tipologias — alimenta o orçamento dos hotéis. */
     roomMix: {
@@ -91,17 +102,25 @@ export type LogisticsAccounts = {
         paid: number;
         due: number;
     };
-    /** Receita menos despesa. Calculado no servidor para não divergir entre ecrãs. */
+    /** Receita (com o que ficou das desistências) menos despesa. Calculado no servidor para não divergir entre ecrãs. */
     balance: { revenue: number; expense: number; result: number; margin: number; perPax: number };
     rooms: RoomRow[];
     quotes: QuoteRow[];
     /** Nota de cobrança por pessoa, indexada pelo id do peregrino ou do lugar. */
     notes: Record<string, string>;
+    /** Quem desistiu depois de pagar. null = a base de dados ainda não guarda isto. */
+    withdrawals?: WithdrawalRow[] | null;
+    /** A base de dados já guarda de onde vem cada preço e o que inclui. */
+    pricing: boolean;
 };
 
-/** Total de uma linha de custo. `pax` a null segue o número de camas. */
+/** Total de uma linha de custo. `pax` a null segue o número de camas. Com
+ *  acordo na Contabilidade manda a proforma, como nos hotéis. */
 export const costTotalOf = (cost: CostRow, beds: number) =>
-    cost.unitPrice * (cost.pax ?? beds) - cost.discount;
+    cost.agreement ? cost.agreement.total : cost.unitPrice * (cost.pax ?? beds) - cost.discount;
+
+/** Quem deu o preço. null = ainda não se disse. */
+export type PriceSource = 'estimate' | 'supplier';
 
 export type CostRow = {
     id: string;
@@ -117,6 +136,10 @@ export type CostRow = {
     paidAmount: number;
     dueDate: string | null;
     notes: string | null;
+    priceSource?: PriceSource | null;
+    includes?: string[];
+    /** Proforma na Contabilidade: o total é o dela e o pago vem do banco. */
+    agreement?: StayAgreement | null;
 };
 
 export type QuoteRow = {
@@ -160,6 +183,31 @@ export type HotelStayRow = {
     paidAmount: number;
     dueDate: string | null;
     notes: string | null;
+    /**
+     * Acordo (proforma) da Contabilidade ligado a esta estadia. Quando existe,
+     * o total é o da proforma e o pago vem dos movimentos do banco.
+     */
+    agreement: StayAgreement | null;
+    /** Linhas da proforma, escritas pelo admin. Vazio = ainda só a fórmula. */
+    lines: HotelLine[];
+    /** Plano de pagamentos ao hotel. O estado de cada uma vem do pago. */
+    installments: HotelInstallment[];
+    contactName: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+    optionUntil: string | null;
+    roomingListDue: string | null;
+    priceSource?: PriceSource | null;
+    /** O que o preço já inclui: 'tax', 'water', 'wine'… */
+    includes?: string[];
+};
+
+export type StayAgreement = {
+    id: string;
+    supplier: string;
+    total: number;
+    hasProforma: boolean;
+    hasFinalInvoice: boolean;
 };
 
 export const eur = (v: number) =>
@@ -181,12 +229,20 @@ export const STATUS_LABEL: Record<LogisticsStatus, string> = {
     paid: 'Paga',
 };
 
+const isMissingTable = (error: { code?: string; message?: string }) =>
+    error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message || '');
+
 const num = (v: unknown) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
 };
 
 const SHARED_TYPES = new Set(['double', 'twin', 'double_bed', 'triple', 'quadruple', 'family']);
+
+const mapPrice = (row: { price_source?: string | null; includes?: string[] | null }) => ({
+    priceSource: row.price_source === 'estimate' || row.price_source === 'supplier' ? row.price_source as PriceSource : null,
+    includes: Array.isArray(row.includes) ? row.includes : [],
+});
 
 const mapStay = (row: any): HotelStayRow => ({
     id: row.id,
@@ -205,6 +261,15 @@ const mapStay = (row: any): HotelStayRow => ({
     paidAmount: num(row.paid_amount),
     dueDate: row.due_date || null,
     notes: row.notes || null,
+    agreement: null,
+    lines: [],
+    installments: [],
+    contactName: row.contact_name || null,
+    contactEmail: row.contact_email || null,
+    contactPhone: row.contact_phone || null,
+    optionUntil: row.option_until || null,
+    roomingListDue: row.rooming_list_due || null,
+    ...mapPrice(row),
 });
 
 export const nightsBetween = (checkIn: string, checkOut: string) => {
@@ -216,8 +281,12 @@ export const nightsBetween = (checkIn: string, checkOut: string) => {
 /**
  * Custo de uma estadia.
  *
- * `paxShared`/`paxSingle` a null seguem a distribuição real das inscrições —
- * é isto que faz o orçamento acompanhar quem muda de tipologia.
+ * Por ordem de confiança:
+ *   1. acordo na Contabilidade: o total da proforma (o que se transfere);
+ *   2. linhas escritas pelo admin a partir da proforma;
+ *   3. a fórmula (preço por pessoa × inscrições), só como estimativa.
+ * O que se paga no hotel (linhas `payOnSite`) soma-se ao custo mas fica fora
+ * do que se transfere.
  */
 export function stayCostOf(stay: HotelStayRow, mix: { shared: number; single: number }) {
     const nights = nightsBetween(stay.checkIn, stay.checkOut);
@@ -230,8 +299,22 @@ export function stayCostOf(stay: HotelStayRow, mix: { shared: number; single: nu
     const cityTax = stay.cityTaxPerPersonNight * pax * nights;
     const freeRooms = stay.freePerN > 0 ? Math.floor(pax / stay.freePerN) : 0;
     const freeValue = freeRooms * stay.sharedPricePerNight * nights;
-    const total = accommodation + cityTax - freeValue;
-    return { nights, pax, accommodation, cityTax, freeRooms, freeValue, total, due: total - stay.paidAmount };
+    const estimate = accommodation + cityTax - freeValue;
+
+    const lines = stay.lines ?? [];
+    const fromLines = lines.length > 0;
+    const summary = linesSummary(lines);
+    const fromProforma = !!stay.agreement;
+    const transferTotal = stay.agreement ? stay.agreement.total : fromLines ? summary.transfer : estimate;
+    const onSite = fromLines ? summary.onSite : 0;
+    const total = transferTotal + onSite;
+    return {
+        nights, pax, accommodation, cityTax, freeRooms, freeValue,
+        estimate, fromProforma, fromLines,
+        linesTransfer: fromLines ? summary.transfer : null,
+        transferTotal, onSite, total,
+        due: total - stay.paidAmount,
+    };
 }
 
 const hotelTotals = (rows: HotelStayRow[], shared: number, single: number) => {
@@ -256,81 +339,142 @@ export async function getPilgrimageAccounts(
     supabase: any,
     pilgrimageId: string,
 ): Promise<LogisticsAccounts> {
-    const { data: pilgrimage, error: pErr } = await supabase
-        .from('pilgrimages')
-        .select('id,title,status,total_vacancies,current_vacancies,base_price,deposit_value,pricing_config')
-        .eq('id', pilgrimageId)
-        .single();
+    // Duas rondas em paralelo em vez de catorze consultas seguidas: o ecrã dos
+    // hotéis recarrega isto depois de cada gravação.
+    const none = { data: [], error: null };
+    const [
+        { data: pilgrimage, error: pErr },
+        { data: bookings, error: bErr },
+        { data: seats, error: sErr },
+        { data: stays, error: stErr },
+        { data: costRows, error: cErr },
+        { data: roomRows, error: rErr },
+        { data: agreementRows, error: aErr },
+        { data: quoteRows, error: qErr },
+        { data: noteRows, error: nErr },
+        { error: priceErr },
+        { data: withdrawalRows, error: wErr },
+    ] = await Promise.all([
+        supabase.from('pilgrimages')
+            .select('id,title,status,total_vacancies,current_vacancies,base_price,deposit_value,pricing_config,start_date,end_date')
+            .eq('id', pilgrimageId).single(),
+        supabase.from('bookings')
+            .select('id,status,total_amount,paid_amount,notes,created_at')
+            .eq('pilgrimage_id', pilgrimageId).neq('status', 'cancelled'),
+        supabase.from('pilgrimage_seats')
+            .select('id,kind,full_name,role,room_type,amount_due,hold_until,hold_reason,notes')
+            .eq('pilgrimage_id', pilgrimageId).order('display_order'),
+        supabase.from('pilgrimage_hotel_stays')
+            .select('*').eq('pilgrimage_id', pilgrimageId).order('check_in').order('display_order'),
+        supabase.from('pilgrimage_costs')
+            .select('*').eq('pilgrimage_id', pilgrimageId).order('kind').order('display_order'),
+        supabase.from('pilgrimage_rooms')
+            .select('id,label,room_type,capacity,notes,display_order,pilgrimage_room_members(pilgrim_id,seat_id,position)')
+            .eq('pilgrimage_id', pilgrimageId).order('display_order'),
+        // Acordos da Contabilidade. Antes da migração dos acordos a tabela não
+        // existe: a logística continua a funcionar só com a fórmula.
+        supabase.from('supplier_agreements')
+            .select('id,hotel_stay_id,cost_id,supplier,total_amount')
+            .eq('pilgrimage_id', pilgrimageId).eq('status', 'open'),
+        supabase.from('pilgrimage_hotel_quotes')
+            .select('*').eq('pilgrimage_id', pilgrimageId).order('city').order('display_order'),
+        supabase.from('pilgrimage_collection_notes')
+            .select('pilgrim_id,seat_id,note').eq('pilgrimage_id', pilgrimageId),
+        // Só para saber se a base de dados já guarda a origem dos preços.
+        supabase.from('pilgrimage_costs').select('price_source').limit(1),
+        supabase.from('pilgrimage_withdrawals')
+            .select('*').eq('pilgrimage_id', pilgrimageId).order('left_on', { ascending: false }),
+    ]);
     if (pErr) throw pErr;
-
-    const { data: bookings, error: bErr } = await supabase
-        .from('bookings')
-        .select('id,status,total_amount,paid_amount,notes,created_at')
-        .eq('pilgrimage_id', pilgrimageId)
-        .neq('status', 'cancelled');
     if (bErr) throw bErr;
+    if (sErr) throw sErr;
+    if (stErr) throw stErr;
+    if (cErr) throw cErr;
+    if (rErr) throw rErr;
+    if (aErr && !isMissingTable(aErr)) throw aErr;
+    if (qErr) throw qErr;
+    if (nErr) throw nErr;
+    if (wErr && !isMissingTable(wErr)) throw wErr;
+
+    const withdrawals: WithdrawalRow[] | null = wErr ? null : (withdrawalRows || []).map((row: Record<string, unknown>) => ({
+        id: String(row.id),
+        bookingId: row.booking_id ? String(row.booking_id) : null,
+        name: String(row.name || ''),
+        people: num(row.people) || 1,
+        paid: num(row.paid_amount),
+        refunded: num(row.refunded_amount),
+        leftOn: row.left_on ? String(row.left_on) : null,
+        notes: row.notes ? String(row.notes) : null,
+    }));
+    const kept = keptOf(withdrawals);
 
     const bookingIds = (bookings || []).map((b: any) => b.id);
+    const agreementIds = (aErr ? [] : agreementRows || []).map((a: { id: string }) => a.id);
+    const stayIds = (stays || []).map((row: { id: string }) => row.id);
 
-    const { data: pilgrims, error: piErr } = bookingIds.length
-        ? await supabase
-            .from('pilgrims')
-            .select('id,booking_id,full_name,email,country,room_type,dietary_restrictions,allergies,notes')
-            .in('booking_id', bookingIds)
-        : { data: [], error: null };
+    // Linhas e prestações: antes da migração as tabelas não existem, e os
+    // hotéis continuam com a fórmula e sem plano.
+    const [
+        { data: pilgrims, error: piErr },
+        { data: payments, error: payErr },
+        { data: agreementDocs, error: adErr },
+        { data: lineRows, error: lErr },
+        { data: installmentRows, error: iErr },
+    ] = await Promise.all([
+        bookingIds.length
+            ? supabase.from('pilgrims')
+                .select('id,booking_id,full_name,email,country,room_type,dietary_restrictions,allergies,notes,sex,roommate_name')
+                .in('booking_id', bookingIds)
+            : none,
+        bookingIds.length
+            ? supabase.from('pilgrimage_payments').select('booking_id,amount,status,deleted').in('booking_id', bookingIds)
+            : none,
+        agreementIds.length
+            ? supabase.from('expense_documents').select('agreement_id,doc_kind').in('agreement_id', agreementIds)
+            : none,
+        stayIds.length ? supabase.from('pilgrimage_hotel_lines').select('*').in('stay_id', stayIds).order('display_order') : none,
+        stayIds.length ? supabase.from('pilgrimage_hotel_installments').select('*').in('stay_id', stayIds).order('due_date') : none,
+    ]);
     if (piErr) throw piErr;
-
-    const { data: payments, error: payErr } = bookingIds.length
-        ? await supabase
-            .from('pilgrimage_payments')
-            .select('booking_id,amount,status,deleted')
-            .in('booking_id', bookingIds)
-        : { data: [], error: null };
     if (payErr) throw payErr;
+    if (adErr && !isMissingTable(adErr)) throw adErr;
+    if (lErr && !isMissingTable(lErr)) throw lErr;
+    if (iErr && !isMissingTable(iErr)) throw iErr;
 
-    const { data: seats, error: sErr } = await supabase
-        .from('pilgrimage_seats')
-        .select('id,kind,full_name,role,room_type,amount_due,hold_until,hold_reason,notes')
-        .eq('pilgrimage_id', pilgrimageId)
-        .order('display_order');
-    if (sErr) throw sErr;
+    const docKinds = new Map<string, Set<string>>();
+    for (const doc of (adErr ? [] : agreementDocs || []) as { agreement_id: string; doc_kind: string }[]) {
+        const set = docKinds.get(doc.agreement_id) || new Set<string>();
+        set.add(doc.doc_kind);
+        docKinds.set(doc.agreement_id, set);
+    }
 
-    const { data: stays, error: stErr } = await supabase
-        .from('pilgrimage_hotel_stays')
-        .select('*')
-        .eq('pilgrimage_id', pilgrimageId)
-        .order('check_in')
-        .order('display_order');
-    if (stErr) throw stErr;
-
-    const { data: costRows, error: cErr } = await supabase
-        .from('pilgrimage_costs')
-        .select('*')
-        .eq('pilgrimage_id', pilgrimageId)
-        .order('kind')
-        .order('display_order');
-    if (cErr) throw cErr;
-
-    const { data: roomRows, error: rErr } = await supabase
-        .from('pilgrimage_rooms')
-        .select('id,label,room_type,capacity,notes,display_order,pilgrimage_room_members(pilgrim_id,seat_id,position)')
-        .eq('pilgrimage_id', pilgrimageId)
-        .order('display_order');
-    if (rErr) throw rErr;
-
-    const { data: quoteRows, error: qErr } = await supabase
-        .from('pilgrimage_hotel_quotes')
-        .select('*')
-        .eq('pilgrimage_id', pilgrimageId)
-        .order('city')
-        .order('display_order');
-    if (qErr) throw qErr;
-
-    const { data: noteRows, error: nErr } = await supabase
-        .from('pilgrimage_collection_notes')
-        .select('pilgrim_id,seat_id,note')
-        .eq('pilgrimage_id', pilgrimageId);
-    if (nErr) throw nErr;
+    const linesByStay = new Map<string, HotelLine[]>();
+    for (const row of (lErr ? [] : lineRows || []) as Record<string, unknown>[]) {
+        const list = linesByStay.get(String(row.stay_id)) || [];
+        list.push({
+            id: String(row.id),
+            kind: (['room', 'supplement', 'discount', 'tax', 'other'].includes(String(row.kind)) ? row.kind : 'other') as HotelLine['kind'],
+            label: String(row.label || ''),
+            qty: num(row.qty),
+            nights: num(row.nights),
+            unitPrice: num(row.unit_price),
+            payOnSite: !!row.pay_on_site,
+            notes: (row.notes as string) || null,
+        });
+        linesByStay.set(String(row.stay_id), list);
+    }
+    const installmentsByStay = new Map<string, HotelInstallment[]>();
+    for (const row of (iErr ? [] : installmentRows || []) as Record<string, unknown>[]) {
+        const list = installmentsByStay.get(String(row.stay_id)) || [];
+        list.push({
+            id: String(row.id),
+            label: String(row.label || ''),
+            dueDate: String(row.due_date),
+            amount: num(row.amount),
+            notes: (row.notes as string) || null,
+        });
+        installmentsByStay.set(String(row.stay_id), list);
+    }
 
     // --- Pagamentos por reserva -------------------------------------------
     const verifiedBy = new Map<string, number>();
@@ -370,6 +514,8 @@ export async function getPilgrimageAccounts(
             bookingStatus: booking?.status || null,
             dietary,
             notes: p.notes || booking?.notes || null,
+            sex: p.sex || null,
+            roommate: p.roommate_name || null,
         };
     });
 
@@ -414,7 +560,22 @@ export async function getPilgrimageAccounts(
     }
 
     const beds = paying.length + courtesy.length + held.length;
-    const mappedStays = (stays || []).map(mapStay);
+    const agreementByLine = new Map<string, StayAgreement>(
+        ((aErr ? [] : agreementRows || []) as { id: string; hotel_stay_id: string | null; cost_id: string | null; supplier: string | null; total_amount: number | string }[]).map(a => [
+            String(a.hotel_stay_id || a.cost_id),
+            {
+                id: a.id, supplier: a.supplier || '', total: num(a.total_amount),
+                hasProforma: !!docKinds.get(a.id)?.has('proforma'),
+                hasFinalInvoice: !!(docKinds.get(a.id)?.has('fatura') || docKinds.get(a.id)?.has('recibo')),
+            },
+        ]),
+    );
+    const mappedStays = (stays || []).map(mapStay).map((stay: HotelStayRow) => ({
+        ...stay,
+        agreement: agreementByLine.get(stay.id) ?? null,
+        lines: linesByStay.get(stay.id) ?? [],
+        installments: installmentsByStay.get(stay.id) ?? [],
+    }));
     const costs: CostRow[] = (costRows || []).map((c: any) => ({
         id: c.id,
         kind: c.kind,
@@ -428,6 +589,8 @@ export async function getPilgrimageAccounts(
         paidAmount: num(c.paid_amount),
         dueDate: c.due_date || null,
         notes: c.notes || null,
+        agreement: agreementByLine.get(c.id) ?? null,
+        ...mapPrice(c),
     }));
 
     // Despesa por rubrica. Os voos ficam de fora: o bilhete é comprado por cada
@@ -460,6 +623,9 @@ export async function getPilgrimageAccounts(
             basePrice: num(pilgrimage.base_price),
             depositValue: num(pilgrimage.deposit_value),
             singleSupplement: num(config?.room_supplements?.single),
+            // Estas duas vêm com horas; as contas de dias só aceitam a data.
+            startDate: getCivilDateInputValue(pilgrimage.start_date) || null,
+            endDate: getCivilDateInputValue(pilgrimage.end_date) || null,
         },
         people,
         revenue: {
@@ -476,6 +642,7 @@ export async function getPilgrimageAccounts(
             nothingPaid: (bookings || []).filter((b: any) => (verifiedBy.get(b.id) || 0) <= 0.005).length,
             avgTicket: paying.length ? expected / paying.length : 0,
             heldValue,
+            kept,
         },
         roomMix: { shared, single, byType },
         stays: mappedStays,
@@ -496,10 +663,10 @@ export async function getPilgrimageAccounts(
             ),
         expenses,
         balance: {
-            revenue: expected,
+            revenue: expected + kept,
             expense: expenses.total,
-            result: expected - expenses.total,
-            margin: expected > 0 ? ((expected - expenses.total) / expected) * 100 : 0,
+            result: expected + kept - expenses.total,
+            margin: expected + kept > 0 ? ((expected + kept - expenses.total) / (expected + kept)) * 100 : 0,
             perPax: beds > 0 ? expenses.total / beds : 0,
         },
         quotes: (quoteRows || []).map((q: any) => ({
@@ -531,5 +698,7 @@ export async function getPilgrimageAccounts(
                 .map((n: any) => [n.pilgrim_id || n.seat_id, n.note])
                 .filter(([key]: any[]) => Boolean(key)),
         ),
+        withdrawals,
+        pricing: !priceErr,
     };
 }

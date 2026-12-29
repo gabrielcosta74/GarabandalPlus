@@ -41,7 +41,7 @@ export async function getPilgrimageDetailsAction(slug: string) {
             // Stages
             supabase.from('pilgrimage_stages').select('*').eq('pilgrimage_id', pilgrimageId).order('display_order'),
             // Itinerary
-            supabase.from('pilgrimage_itinerary_items').select('*').eq('pilgrimage_id', pilgrimageId).order('day_number'),
+            supabase.from('pilgrimage_itinerary_items').select('*').eq('pilgrimage_id', pilgrimageId).order('day_number').order('display_order'),
             // Team
             supabase.from('pilgrimage_team_members').select('*').eq('pilgrimage_id', pilgrimageId).order('display_order')
         ]);

@@ -109,7 +109,10 @@ export const processPaidStoreOrder = async ({
     .update({
       status: 'paid',
       payment_provider: paymentProvider,
-      payment_method: paymentMethod,
+      // A later confirmation without the detail must not erase the one that had it.
+      payment_method: paymentMethod === 'reduniq' && String(existingOrder.payment_method || '').startsWith('reduniq_')
+        ? existingOrder.payment_method
+        : paymentMethod,
       payment_reference: paymentReference || existingOrder.payment_reference,
       buyer_name: existingOrder.buyer_name || buyerName || null,
       buyer_email: normalizedBuyerEmail,
