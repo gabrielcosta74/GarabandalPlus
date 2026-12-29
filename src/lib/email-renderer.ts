@@ -19,6 +19,8 @@ export type {
   RegistrationRecoveryStep,
   BookingPaymentPlanUpdatedInput,
   DonationMonthlyEmailInput,
+  BookingAutopayEmailInput,
+  BookingAutopayEmailKind,
   MarketingTemplateKey,
   MarketingTemplateProduct,
   MarketingTemplateArticle,
@@ -39,6 +41,7 @@ export {
 export {
   renderBookingConfirmationEmail,
   renderPilgrimagePaymentReminderEmail,
+  renderBookingAutopayEmail,
   renderBookingPaymentPlanUpdatedEmail,
   renderAbandonmentRecoveryEmail,
   renderBookingAccessLinkEmail,

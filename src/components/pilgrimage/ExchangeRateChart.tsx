@@ -35,13 +35,13 @@ export default function ExchangeRateChart({
     isEn,
 }: ExchangeRateChartProps) {
     return (
-        <div className="h-[260px] min-h-[260px] w-full min-w-0 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/70 sm:h-[300px] sm:min-h-[300px]">
+        <div className="h-[260px] min-h-[260px] w-full min-w-0 overflow-hidden rounded-2xl sm:h-[300px] sm:min-h-[300px]">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <AreaChart data={points} margin={{ top: 18, right: 16, left: 4, bottom: 8 }}>
                     <defs>
                         <linearGradient id="exchangeRateFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#d97706" stopOpacity={0.28} />
-                            <stop offset="95%" stopColor="#d97706" stopOpacity={0.02} />
+                            <stop offset="5%" stopColor="#3563e9" stopOpacity={0.28} />
+                            <stop offset="95%" stopColor="#3563e9" stopOpacity={0.02} />
                         </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -77,10 +77,10 @@ export default function ExchangeRateChart({
                     <Area
                         type="monotone"
                         dataKey="rate"
-                        stroke="#d97706"
+                        stroke="#3563e9"
                         strokeWidth={3}
                         fill="url(#exchangeRateFill)"
-                        activeDot={{ r: 5, fill: '#d97706', stroke: '#fff', strokeWidth: 2 }}
+                        activeDot={{ r: 5, fill: '#3563e9', stroke: '#fff', strokeWidth: 2 }}
                     />
                 </AreaChart>
             </ResponsiveContainer>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../../lib/admin-logger';
+import { liveAutopayId, reconcileAutopay } from '../../../../../../lib/reduniq/booking-autopay';
 
 /**
  * DELETE /api/admin/bookings/[bookingId]
@@ -46,6 +47,8 @@ export async function DELETE(
             return NextResponse.json({ error: bookingError.message }, { status: 500 });
         }
 
+        const autopayId = await liveAutopayId(supabaseServer, bookingId);
+
         // 2. Perform Delete
         // RELIES ON CASCADE DELETE in Postgres for pilgrims and payments
         const { error } = withdrawal
@@ -64,6 +67,13 @@ export async function DELETE(
                 );
             }
             return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+
+        // A inscrição já não existe: desmarca a prestação automática e apaga o cartão.
+        // Se a Reduniq não responder agora, o cron insiste.
+        if (autopayId) {
+            await reconcileAutopay(supabaseServer, autopayId)
+                .catch((problem) => console.error('Autopay still to stop after booking delete:', autopayId, problem));
         }
 
         if (bookingRow?.pilgrimage_id) {

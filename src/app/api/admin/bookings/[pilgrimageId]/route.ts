@@ -9,6 +9,7 @@ import { toSignedReceiptUrl } from '../../../../../lib/receipt-utils';
  * Uses service role to bypass RLS
  */
 import { verifyAdmin } from '../../../../../lib/admin-auth';
+import { adminAutopay } from '../../../../../lib/reduniq/booking-autopay';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -115,6 +116,8 @@ export async function GET(
 
         const verifiedStatuses = new Set(['verified', 'succeeded', 'paid', 'manual']);
 
+        const autopay = await adminAutopay(supabaseServer, bookingIds);
+
         const hydratedBookings = safeBookings.map((booking) => {
             const bookingPayments = paymentsByBookingId[booking.id] || [];
             const verifiedTotal = bookingPayments
@@ -125,6 +128,7 @@ export async function GET(
             return {
                 ...booking,
                 payments: bookingPayments,
+                autopay: autopay[booking.id] ?? null,
                 paid_amount: Math.max(currentPaid, verifiedTotal)
             };
         });

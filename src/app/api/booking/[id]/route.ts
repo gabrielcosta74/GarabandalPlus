@@ -3,6 +3,7 @@ import { supabaseServer } from '../../../../lib/supabase';
 import { createSupabaseServerClient } from '../../../../lib/auth-utils';
 import { toSignedReceiptUrl } from '../../../../lib/receipt-utils';
 import { loadPilgrimageBillingProfile } from '../../../../lib/pilgrimage-billing';
+import { autopayView } from '../../../../lib/reduniq/booking-autopay';
 
 type BookingPaymentRecord = {
     id: string;
@@ -150,7 +151,7 @@ export async function GET(
 
                 const { data: itinerary, error: itineraryError } = await supabaseServer!
                     .from('pilgrimage_itinerary_items')
-                    .select('id, title, title_en, description, description_en, day_number, display_order')
+                    .select('id, title, title_en, description, description_en, day_number, display_order, image_url, images')
                     .eq('pilgrimage_id', pilgrimageId)
                     .order('day_number', { ascending: true })
                     .order('display_order', { ascending: true });
@@ -235,6 +236,7 @@ export async function GET(
             await attachFactPtStatus(booking);
             await attachBillingProfile(booking);
             await attachItinerary(booking);
+            booking.autopay = await autopayView(supabaseServer, booking);
 
             console.log("✅ [API] Booking found with token, returning data");
             return NextResponse.json(booking);
@@ -302,6 +304,7 @@ export async function GET(
         await attachFactPtStatus(booking);
         await attachBillingProfile(booking);
         await attachItinerary(booking);
+        booking.autopay = await autopayView(supabaseServer, booking);
 
         return NextResponse.json(booking);
 

@@ -66,6 +66,9 @@ export default function VIPLayout({ children, allowPublic, requireMember = true,
         if (!ready) setReady(true);
     }, [allowPublic, joinPath, loading, loginPath, memberData, pathname, quotaPath, ready, router, user]);
 
+    // Quem traz o seu próprio fundo não pode piscar a escuro enquanto carrega.
+    if (!ready && className) return <div className={className} />;
+
     if (!ready) {
         return (
             <div className="min-h-screen bg-slate-950 flex items-center justify-center">

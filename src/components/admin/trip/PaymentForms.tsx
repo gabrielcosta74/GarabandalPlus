@@ -411,6 +411,43 @@ export function DeletePayment({
   );
 }
 
+export function StopAutopay({ entry, onBusy, onCancel, onDone }: Form) {
+  const { busy, error, send } = useSend(onBusy);
+  return (
+    <form
+      className={s.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        let message = "Pagamento automático desligado";
+        void send(
+          async () => {
+            const result = await adminFetch<{ stopped: boolean }>(
+              "/api/admin/bookings/autopay",
+              json({ bookingId: entry.id }),
+            );
+            if (!result.stopped) message = "Pedido feito. Falta a Reduniq confirmar";
+          },
+          () => onDone(message),
+        );
+      }}
+    >
+      <h2>Desligar o pagamento automático?</h2>
+      <p>
+        O cartão de {entry.title} é apagado e as prestações deixam de sair
+        sozinhas. O plano fica igual, e a pessoa recebe um email.
+      </p>
+      {error && (
+        <p role="alert" className={s.problem}>
+          {error}
+        </p>
+      )}
+      <Actions busy={busy} danger onCancel={onCancel}>
+        Desligar
+      </Actions>
+    </form>
+  );
+}
+
 export function DeleteBooking({ entry, onBusy, onCancel, onDone }: Form) {
   const { busy, error, send } = useSend(onBusy);
   const [typed, setTyped] = useState("");

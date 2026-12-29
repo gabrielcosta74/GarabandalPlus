@@ -5,6 +5,7 @@ import { ensureNotificationRecord, markNotificationSent } from '../../../../lib/
 import { sendPilgrimagePaymentReminderEmail } from '../../../../lib/email';
 import { resolveReminderCandidate, type ReminderBooking } from '../../../../lib/pilgrimage-payment-reminders';
 import { generateBookingAutoLoginLink } from '../../../../lib/booking-email-access';
+import { bookingsOnAutopay } from '../../../../lib/reduniq/booking-autopay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -120,11 +121,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'Erro ao carregar reservas', error: error.message }, { status: 500 });
   }
 
+  const onAutopay = await bookingsOnAutopay(supabaseServer);
   const appUrl = getAppUrl();
   const userEmailCache = new Map<string, string | null>();
   const results: Array<Record<string, unknown>> = [];
 
   for (const booking of (bookings || []) as ReminderBooking[]) {
+    // A prestação sai sozinha do cartão, com o seu próprio aviso.
+    if (onAutopay.has(booking.id)) continue;
     try {
       const email = await resolveContactEmail(booking, userEmailCache);
       const recipientName = resolveRecipientName(booking);

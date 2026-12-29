@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { reduniqClient } from './client';
+import { findPaid } from './find-transaction';
 
 export const SUBSCRIPTION_PATH = '/api/mobile/rezar-plus-subscription';
 export const CONSENT_VERSION = 'rezar-plus-monthly-v1';
@@ -107,14 +108,8 @@ async function recordCharge(db: SupabaseClient, row: Subscription, proof: Proof,
 }
 
 async function searchPaid(reference: string) {
-  const result = await reduniqClient.searchTransactions({ orderRef: reference, status: 4, limit: 10 });
-  if (!result.ok || result.data?.result?.code !== '00000000' || !Array.isArray(result.data.transactions)) return undefined;
-  for (const transaction of result.data.transactions) {
-    if (String(transaction?.transaction?.status) !== '4' || typeof transaction.token !== 'string') continue;
-    const proof = await reduniqClient.getOrderStatus(transaction.token);
-    if (proof.success && proof.status === 'success' && proof.orderRef === reference) return proof;
-  }
-  return result.data.transactions.length ? undefined : null;
+  const found = await findPaid(reference);
+  return found && found.proof;
 }
 
 async function verifyInitial(db: SupabaseClient, row: Subscription, token = row.checkout_token) {

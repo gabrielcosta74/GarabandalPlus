@@ -74,7 +74,7 @@ export default function PaymentConfirmationModal({
                     leaveFrom="opacity-100"
                     leaveTo="opacity-0"
                 >
-                    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm" />
+                    <div className="fixed inset-0 bg-[#0f1b3345]" />
                 </Transition.Child>
 
                 <div className="fixed inset-0 overflow-y-auto">
@@ -89,40 +89,40 @@ export default function PaymentConfirmationModal({
                             leaveTo="translate-y-full opacity-0 sm:translate-y-4 sm:scale-[0.98]"
                         >
                             <Dialog.Panel
-                                className="max-h-[calc(100dvh-0.5rem)] w-full overflow-y-auto rounded-t-[28px] bg-[#0d1117] text-white shadow-2xl ring-1 ring-white/10 sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-3xl"
+                                className="max-h-[calc(100dvh-0.5rem)] w-full overflow-y-auto rounded-t-[28px] bg-white text-ink shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:rounded-3xl"
                                 style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
                             >
-                                <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" />
+                                <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-line sm:hidden" />
 
                                 <div className="relative px-5 pb-2 pt-6 text-center sm:px-7 sm:pt-7">
                                     <button
                                         type="button"
                                         onClick={onClose}
-                                        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-white/40 transition-colors hover:bg-white/[0.07] hover:text-white"
+                                        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-[#f6f6f8] hover:text-ink"
                                         aria-label={isEn ? 'Close confirmation' : 'Fechar confirmação'}
                                     >
                                         <X className="h-5 w-5" />
                                     </button>
 
-                                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400 ring-1 ring-emerald-400/20">
+                                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1f9d6e] text-white">
                                         <Check className="h-8 w-8" strokeWidth={2.5} />
                                     </div>
                                     <Dialog.Title className="mt-5 text-2xl font-bold tracking-tight">
                                         {isEn ? 'Payment confirmed' : 'Pagamento confirmado'}
                                     </Dialog.Title>
-                                    <p className="mt-2 text-sm leading-relaxed text-white/50">
+                                    <p className="mt-2 text-[15px] leading-relaxed text-muted">
                                         {isEn
                                             ? 'Everything is recorded correctly in your booking.'
                                             : 'Ficou tudo registado corretamente na tua reserva.'}
                                     </p>
                                     {amountLabel ? (
-                                        <p className="mt-3 font-mono text-xl font-bold text-[#b9dcff]">
+                                        <p className="mt-3 font-mono text-xl font-bold text-ink">
                                             {amountLabel}
                                         </p>
                                     ) : null}
                                 </div>
 
-                                <div className="mx-5 mt-5 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-white/[0.07] sm:mx-7">
+                                <div className="mx-5 mt-5 overflow-hidden rounded-2xl bg-[#f6f6f8] ring-1 ring-line sm:mx-7">
                                     <ConfirmationStep
                                         icon={<Check className="h-4 w-4" />}
                                         title={isEn ? 'Payment received' : 'Pagamento recebido'}
@@ -156,11 +156,11 @@ export default function PaymentConfirmationModal({
                                     <button
                                         type="button"
                                         onClick={onClose}
-                                        className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-white px-5 text-base font-bold text-[#0b1220] transition-colors hover:bg-[#eef3ff] active:bg-blue-500"
+                                        className="flex min-h-[54px] w-full items-center justify-center rounded-2xl bg-ink px-5 text-[17px] font-semibold text-white"
                                     >
                                         {isEn ? 'Continue to booking' : 'Continuar na reserva'}
                                     </button>
-                                    <p className="mt-3 text-center text-xs leading-relaxed text-white/30">
+                                    <p className="mt-3 text-center text-[14.5px] leading-relaxed text-muted">
                                         {isEn
                                             ? 'You can close this window safely. The invoice process continues automatically.'
                                             : 'Podes fechar esta janela. O processo da fatura continua automaticamente.'}
@@ -193,14 +193,14 @@ function ConfirmationStep({
     isLast?: boolean;
 }) {
     const tone = complete
-        ? 'bg-emerald-400/15 text-emerald-300'
+        ? 'bg-[#1f9d6e] text-white'
         : pending
-            ? 'bg-[#4ea4f6]/15 text-[#b9dcff]'
-            : 'bg-white/10 text-white/50';
+            ? 'bg-[#f6f6f8] text-ink'
+            : 'bg-[#f6f6f8] text-muted';
 
     return (
         <div
-            className={`flex gap-3.5 px-4 py-4 ${isLast ? '' : 'border-b border-white/[0.07]'}`}
+            className={`flex gap-3.5 px-4 py-4 ${isLast ? '' : 'border-b border-line'}`}
             role={announce ? 'status' : undefined}
             aria-live={announce ? 'polite' : undefined}
         >
@@ -208,8 +208,8 @@ function ConfirmationStep({
                 {icon}
             </span>
             <div className="min-w-0">
-                <p className="text-sm font-semibold text-white">{title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-white/40">{description}</p>
+                <p className="text-[15px] font-semibold text-ink">{title}</p>
+                <p className="mt-0.5 text-[14.5px] leading-relaxed text-muted">{description}</p>
             </div>
         </div>
     );

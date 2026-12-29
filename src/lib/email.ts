@@ -8,6 +8,7 @@ import {
   renderDonationMonthlyEmail,
   renderQuotaReminderEmail,
   renderPilgrimagePaymentReminderEmail,
+  renderBookingAutopayEmail,
   renderFactPtFiscalDocumentEmail,
   renderStoreOwnerEmail,
   renderStoreBuyerEmail,
@@ -39,6 +40,7 @@ import {
   MemberDiplomaInput,
   DonationReceiptInput,
   DonationMonthlyEmailInput,
+  BookingAutopayEmailInput,
   QuotaReminderInput,
   PilgrimagePaymentReminderInput,
   StoreItem,
@@ -295,6 +297,16 @@ export const sendQuotaReminderEmail = async (payload: QuotaReminderInput) => {
     html: content.html,
     attachments: [], // Fix: ensure attachments is passed or undefined, but rendering doesn't need it.
   });
+};
+
+export const sendBookingAutopayEmail = async (payload: BookingAutopayEmailInput & { toEmail: string }) => {
+  if (!resendClient) {
+    console.warn('Resend nao configurado. Ignorar envio de email.');
+    return false;
+  }
+
+  const content = renderBookingAutopayEmail(payload);
+  return deliver({ from: notifyFrom, to: [payload.toEmail], subject: content.subject, html: content.html });
 };
 
 export const sendPilgrimagePaymentReminderEmail = async (payload: PilgrimagePaymentReminderInput) => {

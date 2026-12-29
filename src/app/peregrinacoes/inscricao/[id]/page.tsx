@@ -1,48 +1,33 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
 import VIPLayout from '../../../../components/member/VIPLayout';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
-import {
-    CreditCard,
-    // ... rest of imports
-    Upload,
-    CheckCircle2,
-    Clock,
-    AlertCircle,
-    ChevronRight,
-    Users,
-    Check,
-    Loader2,
-    Package,
-    Landmark,
-    X,
-    QrCode,
-    ShieldCheck,
-    UserRound,
-    Bus,
-    Wallet,
-    Plane,
-    CircleHelp,
-} from 'lucide-react';
-import { format } from 'date-fns';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Loader2, Mail, UserRound } from 'lucide-react';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { enUS, pt } from 'date-fns/locale';
 import BookingOnboardingModal from '../../../../components/booking/BookingOnboardingModal';
-import BankTransferModal from '../../../../components/booking/BankTransferModal'; // Imported BankTransferModal
+import BankTransferModal from '../../../../components/booking/BankTransferModal';
 import BillingDetailsModal from '../../../../components/booking/BillingDetailsModal';
 import {
     hasCompleteFiscalBilling,
     type FiscalBillingDetails,
 } from '../../../../lib/fiscal-billing';
 import PaymentConfirmationModal, {
+    resolvePaymentConfirmationInvoiceState,
     type PaymentConfirmationFiscalDocument,
 } from '../../../../components/booking/PaymentConfirmationModal';
 import CustomPaymentAmount, { buildPaymentPreview } from '../../../../components/booking/CustomPaymentAmount';
 import DietaryPanel from '../../../../components/booking/DietaryPanel';
 import { getDietaryInfo } from '../../../../lib/pilgrimage-dietary';
+import { AutopayChoice, AutopayStatus, type Autopay } from '../../../../components/booking/Autopay';
+import { resolvePaymentMethod } from '../../../../lib/payment-method';
 import BookingTabs, { type BookingTabId } from '../../../../components/booking/BookingTabs';
 import TripInfoPanel, {
+    tripMeeting,
+    tripPhoto,
     type TripItineraryItem,
     type TripPilgrimage,
 } from '../../../../components/booking/TripInfoPanel';
@@ -55,13 +40,26 @@ import {
 import { calculatePilgrimageReduniqCharge } from '../../../../lib/pilgrimage-reduniq-fees';
 import { useLocale } from '../../../../contexts/LocaleContext';
 import { useCurrency } from '../../../../components/providers/CurrencyProvider';
-import PaymentCurrencyDisplay, {
-    LocalizedPilgrimageAmount,
-} from '../../../../components/pilgrimage/PaymentCurrencyDisplay';
+import PaymentCurrencyDisplay from '../../../../components/pilgrimage/PaymentCurrencyDisplay';
 import {
     getInstallmentPaymentState,
     resolveOutstandingInstallment,
 } from '../../../../lib/pilgrimage-payment-selection';
+import { getRegistrationFeeDueDate } from '../../../../lib/pilgrimage-payment-deadlines';
+import { parseCivilDate } from '../../../../lib/utils';
+import { bookingInstallments } from '../../../../lib/booking-autopay-plan';
+import { multibancoReference } from '../../../../lib/multibanco-reference';
+import PaymentPanel, { SAVED_CARD, TRANSFER } from '../../../../components/booking/PaymentPanel';
+import PaymentOverview, { type PlanStep } from '../../../../components/booking/PaymentOverview';
+import PilgrimPassPanel, { type PassesProps, type PilgrimPass } from '../../../../components/booking/PilgrimPassPanel';
+import s from '../../../../components/booking/booking.module.css';
+
+const PAID_COVER = <div className="fixed inset-0 z-[9999] bg-white" />;
+/** Só se carrega no dia em que fica tudo pago; até abrir, tapa a página de branco. */
+const PaidCelebration = dynamic(() => import('../../../../components/booking/PaidCelebration'), {
+    ssr: false,
+    loading: () => PAID_COVER,
+});
 
 /* -------------------------------------------------------------------------- */
 /*                                    Types                                   */
@@ -88,6 +86,8 @@ type Booking = {
     payment_plan?: { date: string; amount: number }[];
     itinerary?: TripItineraryItem[];
     billing_profile?: FiscalBillingDetails | null;
+    /** Só existe quando o servidor permite prestações automáticas nesta inscrição. */
+    autopay?: Autopay | null;
 };
 
 type BookingPayment = {
@@ -100,22 +100,6 @@ type BookingPayment = {
     external_reference?: string | null;
     factpt_document?: PaymentConfirmationFiscalDocument;
     [key: string]: unknown;
-};
-
-type PilgrimPass = {
-    id: string;
-    status: 'active' | 'revoked';
-    issued_at: string;
-    pilgrim: {
-        id: string;
-        full_name: string;
-        email?: string | null;
-        phone?: string | null;
-        room_type?: string | null;
-        flight_option?: string | null;
-    };
-    qrSvg: string;
-    qrPayload: string;
 };
 
 type PaymentOption = {
@@ -137,6 +121,15 @@ const paymentOptions: PaymentOption[] = UNIFIED_ONLINE_PAYMENT_OPTIONS
         iconSrc: option.iconSrc,
         iconAlt: option.iconAlt,
     }));
+paymentOptions.push({ id: 'reduniq_apple_pay', label: 'Apple Pay', description: 'Apple Pay', provider: 'reduniq' });
+
+/** A ordem de cada país. O primeiro já vem escolhido; o Apple Pay só aparece onde funciona. */
+const METHOD_ORDER: Record<string, string[]> = {
+    PT: ['reduniq_mbway', 'reduniq_card', 'reduniq_apple_pay', 'reduniq_multibanco', 'reduniq_pix'],
+    BR: ['reduniq_pix', 'reduniq_card', 'reduniq_apple_pay', 'reduniq_mbway', 'reduniq_multibanco'],
+};
+const CARD_THEN_PIX = ['reduniq_card', 'reduniq_pix'];
+const METHODS_ELSEWHERE = ['reduniq_card', 'reduniq_apple_pay', 'reduniq_pix', 'reduniq_mbway', 'reduniq_multibanco'];
 
 const findConfirmedPayment = (
     booking: Booking | null,
@@ -160,27 +153,30 @@ const findConfirmedPayment = (
 };
 
 const getBookingApiUrl = (bookingId: string, provider: string): string => {
-    const token = resolveBookingViewToken(provider);
+    const token = resolveBookingViewToken(provider, bookingId);
 
     return token
         ? `/api/booking/${bookingId}?token=${encodeURIComponent(token)}`
         : `/api/booking/${bookingId}`;
 };
 
-const resolveBookingViewToken = (provider: string): string | null => {
+/**
+ * Quem abre a inscrição pela ligação privada, sem sessão, volta da Reduniq sem essa
+ * ligação no endereço. Fica guardada neste separador, e nunca é enviada à Reduniq.
+ */
+const resolveBookingViewToken = (provider: string, bookingId: string): string | null => {
     const urlParams = new URLSearchParams(window.location.search);
     const directViewToken = urlParams.get('viewToken');
     const tokenValues = urlParams.getAll('token');
-    const legacyViewTokenFromDuplicate =
-        provider === 'reduniq'
-        && !directViewToken
-        && tokenValues.length > 1
-            ? tokenValues[0]
-            : null;
     const legacyToken = provider === 'reduniq'
-        ? legacyViewTokenFromDuplicate
+        ? (tokenValues.length > 1 ? tokenValues[0] : null)
         : (tokenValues[0] || null);
     const token = directViewToken || legacyToken;
+    const key = `inscricao-ligacao:${bookingId}`;
+    try {
+        if (token) window.sessionStorage.setItem(key, token);
+        else if (provider === 'reduniq') return window.sessionStorage.getItem(key);
+    } catch { /* Sem armazenamento, fica como antes. */ }
 
     return token;
 };
@@ -211,9 +207,19 @@ export default function BookingDashboardPage() {
     const canceledParam = (searchParams?.get('canceled') || '').toLowerCase();
     const sessionId = searchParams?.get('session_id');
     const [selectedPaymentId, setSelectedPaymentId] = useState(paymentOptions[0].id);
-    // Which method the pay button acts on. Purely presentational — both branches
-    // call the exact same handlers as before.
-    const [payMethod, setPayMethod] = useState<'card' | 'transfer'>('card');
+    /** O método em que a pessoa tocou. Até lá vale o sugerido. */
+    const [pickedMethod, setPickedMethod] = useState<string | null>(null);
+    const [applePay, setApplePay] = useState(false);
+    const [wantsAutopay, setWantsAutopay] = useState(false);
+    const [paidWithCard, setPaidWithCard] = useState(false);
+    const [payingNow, setPayingNow] = useState(false);
+    useEffect(() => { setApplePay('ApplePaySession' in window); }, []);
+    // «Pagar já» abre o pagamento por baixo do cartão guardado: leva a pessoa até lá.
+    useEffect(() => {
+        if (!payingNow) return;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById('pay-title')?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    }, [payingNow]);
     const [reduniqConfirming, setReduniqConfirming] = useState(false);
     const [reduniqHandledKey, setReduniqHandledKey] = useState<string | null>(null);
     const [showPaymentConfirmation, setShowPaymentConfirmation] = useState(false);
@@ -332,6 +338,23 @@ export default function BookingDashboardPage() {
                         break;
                     }
 
+                    // Uma referência Multibanco paga-se mais tarde: não vale a pena ficar à espera.
+                    const reference = txStatus === '2' ? multibancoReference(data?.extraData) : null;
+                    if (reference) {
+                        gotTerminalStatus = true;
+                        const until = reference.until ? format(parseCivilDate(reference.until), isEn ? 'd MMMM' : "d 'de' MMMM", { locale: dateLocale }) : null;
+                        setReduniqFeedback({
+                            kind: 'info',
+                            title: isEn ? 'Now pay this Multibanco reference' : 'Falta pagares esta referência Multibanco',
+                            message: [
+                                `${isEn ? 'Entity' : 'Entidade'} ${reference.entity} · ${isEn ? 'Reference' : 'Referência'} ${reference.reference}${reference.amount === null ? '' : ` · ${formatEUR(reference.amount)}`}.`,
+                                until && (isEn ? `Pay by ${until}.` : `Paga até ${until}.`),
+                                isEn ? 'Your registration updates by itself afterwards.' : 'Depois, a tua inscrição atualiza-se sozinha.',
+                            ].filter(Boolean).join(' '),
+                        });
+                        break;
+                    }
+
                     if (attempt < REDUNIQ_CONFIRM_MAX_ATTEMPTS) {
                         await delay(REDUNIQ_CONFIRM_RETRY_MS);
                     }
@@ -348,7 +371,7 @@ export default function BookingDashboardPage() {
                         setReduniqFeedback({
                             kind: 'info',
                             title: isEn ? 'Payment processing' : 'Pagamento em processamento',
-                            message: isEn ? 'The payment was received and is being confirmed by Reduniq. We will update the values automatically.' : 'O pagamento foi recebido e está a ser confirmado pela Reduniq. Vamos atualizar os valores automaticamente.',
+                            message: isEn ? 'We are still waiting for the confirmation. If you have already paid, do not pay again: this page updates by itself.' : 'Ainda estamos à espera da confirmação. Se já pagaste, não pagues outra vez: esta página atualiza-se sozinha.',
                         });
                     }
                 }
@@ -461,6 +484,27 @@ export default function BookingDashboardPage() {
     const paidAmount = Math.max(booking?.paid_amount || 0, successfulPaidFromPayments);
 
     const isFullyPaid = totalAmount > 0 && paidAmount >= totalAmount;
+    /** null enquanto não se sabe se esta pessoa já viu a animação. */
+    const [celebrating, setCelebrating] = useState<boolean | null>(null);
+    // Uma vez por inscrição em cada aparelho, seja qual for a forma como ficou paga.
+    useEffect(() => {
+        if (!booking || !isFullyPaid) return;
+        const over = ['cancelled', 'canceled', 'expired'].includes(booking.status)
+            || differenceInCalendarDays(parseCivilDate(booking.pilgrimage.end_date), new Date()) < 0;
+        const key = `inscricao-paga:${booking.id}`;
+        let first = false;
+        try {
+            first = !over && !window.localStorage.getItem(key);
+            if (first) window.localStorage.setItem(key, '1');
+        } catch {
+            // Sem armazenamento (navegação privada antiga), repetia-se em cada visita.
+            first = false;
+        }
+        // Em desenvolvimento o efeito corre duas vezes: a segunda não desfaz a primeira.
+        setCelebrating((current) => current || first);
+    }, [booking?.id, booking?.status, isFullyPaid]);
+    // Com tudo pago, a confirmação é a animação com o passe.
+    const confirmationOpen = showPaymentConfirmation && (!isFullyPaid || celebrating === true);
     const isDepositPaid = depositValue > 0 && paidAmount >= depositValue;
     const isVerifying = booking?.payments?.some((payment) => payment.status === 'verifying' || payment.status === 'pending_verification');
     const verifyingAmount = (booking?.payments || [])
@@ -471,7 +515,6 @@ export default function BookingDashboardPage() {
         !isDepositPaid
         && registrationFeeRemaining > 0
         && verifyingAmount >= registrationFeeRemaining - 0.01;
-    const percentPaid = totalAmount > 0 ? (paidAmount / totalAmount) * 100 : 0;
 
     useEffect(() => {
         if (tutorialRequested && !loading && booking && totalAmount > 0) {
@@ -602,7 +645,7 @@ export default function BookingDashboardPage() {
 
     useEffect(() => {
         if (
-            !showPaymentConfirmation
+            !confirmationOpen
             || confirmedPayment?.factpt_document?.email_sent_at
         ) {
             return;
@@ -633,22 +676,14 @@ export default function BookingDashboardPage() {
             canceled = true;
         };
     }, [
-        showPaymentConfirmation,
+        confirmationOpen,
         id,
         orderRefParam,
         providerParam,
         confirmedPayment?.factpt_document?.email_sent_at,
     ]);
 
-    const getBookingViewToken = () => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const directViewToken = urlParams.get('viewToken');
-        const tokenValues = urlParams.getAll('token');
-        const legacyViewTokenFromDuplicate = providerParam === 'reduniq' && !directViewToken && tokenValues.length > 1
-            ? tokenValues[0]
-            : null;
-        return directViewToken || (providerParam === 'reduniq' ? legacyViewTokenFromDuplicate : (tokenValues[0] || null));
-    };
+    const getBookingViewToken = () => resolveBookingViewToken(providerParam || '', id);
 
     const fetchPilgrimPasses = async () => {
         setPassesLoading(true);
@@ -721,84 +756,57 @@ export default function BookingDashboardPage() {
     // ... (rest of logic)
 
     // Check if we have a token in URL - if so, don't show auth errors
-    const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    const tokenValuesForAuth = urlParams?.getAll('token') || [];
-    const hasLegacyViewTokenInReduniq = providerParam === 'reduniq' && !urlParams?.get('viewToken') && tokenValuesForAuth.length > 1
-        ? tokenValuesForAuth[0]
-        : null;
-    const hasToken = urlParams?.get('viewToken') || (providerParam === 'reduniq' ? hasLegacyViewTokenInReduniq : (tokenValuesForAuth[0] || null));
+    const hasToken = typeof window !== 'undefined' && Boolean(getBookingViewToken());
 
     // Inline Login Prompt if Auth Failed (but NOT if we have a valid token)
     if (authError && !booking && !hasToken) {
         // If it's a fresh booking (Guest Flow), show Success Message instead of potentially confusing Auth Prompt
         if (isSuccess) {
             return (
-                <VIPLayout allowPublic={true}>
-                    <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                        <div className="w-full max-w-lg rounded-3xl bg-[#0c1426] p-7 ring-1 ring-white/10 md:p-8">
-                            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
-                                <CheckCircle2 className="h-7 w-7" />
-                            </div>
-                            <h2 className="text-2xl font-bold text-white">{isEn ? 'ALMOST THERE!' : 'QUASE LÁ!'}</h2>
-
-                            <div className="my-6 rounded-2xl bg-[#4ea4f6]/10 p-5 text-left ring-1 ring-[#4ea4f6]/25">
-                                <div className="flex items-start gap-3.5">
-                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]"><Clock className="h-5 w-5" /></div>
-                                    <div>
-                                        <h3 className="text-base font-bold text-white">{isEn ? '1 Step Left: Validation & Payment' : 'Falta 1 Passo: Validação & Pagamento'}</h3>
-                                        <p className="mt-1.5 text-sm leading-relaxed text-white/55">{isEn ? <>We have just sent you an email. <strong className="text-white/85">You must open that email</strong> and click the link to access your account and pay, otherwise the booking will not become valid.</> : <>Enviámos agora mesmo um email para ti. <strong className="text-white/85">Tens de abrir esse email</strong> e clicar no link para acederes à tua conta e pagares, senão a reserva não fica válida.</>}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="mb-7 rounded-2xl bg-white/[0.04] p-5 text-left">
-                                <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.16em] text-white/35">{isEn ? 'Reference (save this number)' : 'Referência (Guarda este número)'}</p>
-                                <p className="font-mono text-2xl font-bold tracking-wider text-white">#{id.slice(0, 8).toUpperCase()}</p>
-                            </div>
-
-                            <p className="mb-6 text-sm leading-relaxed text-white/40">
-                                {isEn ? 'You can access this area later through the secure link we sent to your email.' : 'Podes aceder a esta área mais tarde através do link seguro que enviámos para o teu email.'}
-                            </p>
-
-                            <button
-                                onClick={() => window.location.href = homePath}
-                                className="min-h-[52px] w-full rounded-2xl bg-white px-6 text-base font-bold text-slate-950 transition-colors hover:bg-white/90"
-                            >
-                                {isEn ? 'Back to Home Page' : 'Voltar à Página Inicial'}
-                            </button>
-                        </div>
+                <VIPLayout allowPublic={true} className={s.page}>
+                    <div className={s.center}>
+                        <span className={s.badge}><Mail size={26} /></span>
+                        <h2>{isEn ? 'Open the email we just sent you' : 'Abre o email que te enviámos'}</h2>
+                        <p>{isEn
+                            ? 'The link in that email takes you to your account, where you pay. Until then the booking is not valid.'
+                            : 'O link desse email leva-te à tua conta, onde fazes o pagamento. Até lá, a reserva não fica válida.'}</p>
+                        <p>{isEn ? 'Keep your reference:' : 'Guarda a tua referência:'} <strong className="font-semibold text-ink">#{id.slice(0, 8).toUpperCase()}</strong></p>
+                        <button type="button" onClick={() => window.location.href = homePath} className={s.solid}>
+                            {isEn ? 'Back to the home page' : 'Voltar à página inicial'}
+                        </button>
                     </div>
                 </VIPLayout>
             );
         }
 
         return (
-            <VIPLayout allowPublic={true}>
-                <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-full max-w-md rounded-3xl bg-[#0c1426] p-7 ring-1 ring-white/10 md:p-8">
-                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
-                            <Users className="h-7 w-7" />
-                        </div>
-                        <h2 className="text-2xl font-bold text-white">{isEn ? 'Confirm Your Identity' : 'Confirma a tua Identidade'}</h2>
-                        <p className="mb-7 mt-2 text-base leading-relaxed text-white/45">{isEn ? 'To view your booking details, please sign in with the account you used.' : 'Para veres os detalhes da tua reserva, por favor faz login com a conta que usaste.'}</p>
-
-                        <button
-                            onClick={() => window.location.href = `${loginPath}?next=${encodeURIComponent(window.location.pathname)}`}
-                            className="min-h-[52px] w-full rounded-full bg-white px-6 text-base font-semibold text-[#0b1220] transition-colors hover:bg-[#eef3ff]"
-                        >
-                            {isEn ? 'Sign In to My Account' : 'Entrar na Minha Conta'}
-                        </button>
-                    </div>
+            <VIPLayout allowPublic={true} className={s.page}>
+                <div className={s.center}>
+                    <span className={s.badge}><UserRound size={26} /></span>
+                    <h2>{isEn ? 'Sign in to see your registration' : 'Entra para veres a tua inscrição'}</h2>
+                    <p>{isEn ? 'Use the account you registered with.' : 'Usa a conta com que te inscreveste.'}</p>
+                    <button type="button" onClick={() => window.location.href = `${loginPath}?next=${encodeURIComponent(window.location.pathname)}`} className={s.solid}>
+                        {isEn ? 'Sign in' : 'Entrar'}
+                    </button>
                 </div>
             </VIPLayout>
         );
     }
 
-    if (loading) return <VIPLayout allowPublic={true}><div className="flex justify-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[#4ea4f6] border-t-transparent" /></div></VIPLayout>;
+    if (loading) return (
+        <VIPLayout allowPublic={true} className={s.page}>
+            <div className={s.center} role="status" aria-label={isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={s.spin} /></div>
+        </VIPLayout>
+    );
 
     if (!booking) return (
-        <VIPLayout allowPublic={true}>
-            <div className="flex justify-center py-20 text-white/40">{isEn ? 'Booking not found.' : 'Reserva não encontrada.'}</div>
+        <VIPLayout allowPublic={true} className={s.page}>
+            <div className={s.center}>
+                <h2>{isEn ? 'Registration not found' : 'Inscrição não encontrada'}</h2>
+                <button type="button" onClick={() => router.push(registrationsPath)} className={s.solid}>
+                    {isEn ? 'My registrations' : 'As minhas inscrições'}
+                </button>
+            </div>
         </VIPLayout>
     );
 
@@ -883,6 +891,7 @@ export default function BookingDashboardPage() {
                     amountToPay: effectiveAmountToPay,
                     viewToken: getBookingViewToken(),
                     ...(billing ? { billing } : {}),
+                    ...(canAutopay && wantsAutopay && selectedOption.id === 'reduniq_card' ? { autopay: true } : {}),
                 }),
             });
             const data = await res.json();
@@ -964,51 +973,43 @@ export default function BookingDashboardPage() {
 
         setUploading(true);
         try {
-            // Read file as base64
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = async () => {
-                const base64Content = reader.result?.toString().split(',')[1];
+            const base64Content = await new Promise<string | undefined>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result?.toString().split(',')[1]);
+                reader.onerror = () => reject(new Error(isEn ? 'Could not read the file.' : 'Não foi possível ler o ficheiro.'));
+                reader.readAsDataURL(file);
+            });
 
-                // Get booking view token from URL if present
-                const urlParams = new URLSearchParams(window.location.search);
-                const tokenValues = urlParams.getAll('token');
-                const legacyViewTokenFromDuplicate = providerParam === 'reduniq' && !urlParams.get('viewToken') && tokenValues.length > 1
-                    ? tokenValues[0]
-                    : null;
-                const viewToken = urlParams.get('viewToken') || (providerParam === 'reduniq' ? legacyViewTokenFromDuplicate : (tokenValues[0] || null));
+            const res = await fetch('/api/payments/upload-receipt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    bookingId: id,
+                    fileData: base64Content,
+                    fileName: file.name,
+                    fileType: file.type,
+                    installmentLabel: effectiveLabel,
+                    installmentAmount: effectiveAmountToPay,
+                    token: getBookingViewToken(), // Send token for authentication if present
+                    ...(billingOverride ? { billing: billingOverride } : {}),
+                })
+            });
 
-                const res = await fetch('/api/payments/upload-receipt', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bookingId: id,
-                        fileData: base64Content,
-                        fileName: file.name,
-                        fileType: file.type,
-                        installmentLabel: effectiveLabel,
-                        installmentAmount: effectiveAmountToPay,
-                        token: viewToken, // Send token for authentication if present
-                        ...(billingOverride ? { billing: billingOverride } : {}),
-                    })
-                });
-
-                const data = await res.json();
-                if (!res.ok) {
-                    if (res.status === 400 && Array.isArray(data.fields) && data.fields.length > 0) {
-                        setUploading(false);
-                        requestBillingDetails({ kind: 'upload' }, data.error);
-                        return;
-                    }
-                    throw new Error(data.error || (isEn ? 'Upload error' : 'Erro no upload'));
+            const data = await res.json();
+            if (!res.ok) {
+                if (res.status === 400 && Array.isArray(data.fields) && data.fields.length > 0) {
+                    setUploading(false);
+                    requestBillingDetails({ kind: 'upload' }, data.error);
+                    return;
                 }
+                throw new Error(data.error || (isEn ? 'Upload error' : 'Erro no upload'));
+            }
 
-                setUploadSuccess(true);
-                // Clean up success message after 5 seconds or keep it until reload
-                setTimeout(() => {
-                    window.location.reload();
-                }, 3000);
-            };
+            setUploadSuccess(true);
+            // Clean up success message after 5 seconds or keep it until reload
+            setTimeout(() => {
+                window.location.reload();
+            }, 3000);
         } catch (e: any) {
             alert((isEn ? 'Error sending: ' : 'Erro ao enviar: ') + e.message);
         } finally {
@@ -1045,6 +1046,54 @@ export default function BookingDashboardPage() {
         });
     };
 
+    // As prestações que este pagamento não cobre: são essas que podem sair sozinhas do cartão.
+    // A mesma conta que o servidor faz para cobrar.
+    const autopayUpcoming = bookingInstallments(booking, Math.round(effectiveAmountToPay * 100)).map((step) => ({
+        key: String(step.index),
+        day: format(parseCivilDate(step.date), isEn ? 'd MMMM' : "d 'de' MMMM", { locale: dateLocale }),
+        amount: calculatePilgrimageReduniqCharge(step.amountCents / 100).chargedAmount,
+    }));
+    const canAutopay = booking.autopay?.status === 'available' && !isFullPaymentFlow && autopayUpcoming.length > 0;
+
+    const handleAutopay = async (action: 'change_card' | 'stop' | 'pay_now') => {
+        const res = await fetch('/api/booking/autopay', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                bookingId: id,
+                token: getBookingViewToken(),
+                action,
+                ...(action === 'pay_now' ? { amountToPay: effectiveAmountToPay } : {}),
+            }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || (isEn ? 'That did not work. Please try again.' : 'Não foi possível. Tenta outra vez.'));
+        if (data?.url) window.location.assign(String(data.url));
+        else await fetchBooking(true);
+        return data as { url?: string; confirming?: boolean };
+    };
+
+    const payWithSavedCard = async () => {
+        setProcessing(true);
+        setReduniqFeedback(null);
+        try {
+            const { confirming } = await handleAutopay('pay_now');
+            // Pago: volta a mostrar a próxima prestação. Sem resposta, é o cartão guardado que o diz.
+            setPayingNow(false);
+            setPickedMethod(null);
+            setCustomAmount(null);
+            if (!confirming) setPaidWithCard(true);
+        } catch (error) {
+            setReduniqFeedback({
+                kind: 'error',
+                title: isEn ? 'Payment not made' : 'O pagamento não foi feito',
+                message: error instanceof Error ? error.message : '',
+            });
+        } finally {
+            setProcessing(false);
+        }
+    };
+
     const paymentPreview = buildPaymentPreview({
         amount: effectiveAmountToPay,
         paymentPlan,
@@ -1053,305 +1102,221 @@ export default function BookingDashboardPage() {
         maxAmount: totalRemaining,
         isEn,
     });
+    /* ------------------------------ Só apresentação ------------------------------ */
+    const longDay = (date: Date) => format(date, isEn ? 'd MMMM yyyy' : "d 'de' MMMM 'de' yyyy", { locale: dateLocale });
+    const isPast = (date: Date) => new Date(date).setHours(23, 59, 59, 999) < Date.now();
+    const dueNote = (date: Date | null) => {
+        if (!date || Number.isNaN(date.getTime())) return null;
+        if (isPast(date)) return `${isEn ? 'Was due on' : 'Venceu a'} ${longDay(date)}`;
+        return `${isEn ? 'By' : 'Até'} ${longDay(date)}`;
+    };
 
-    // Reusable payment panel (used both in desktop sticky aside and in the mobile inline view).
+    const feeDueDate = getRegistrationFeeDueDate(booking.created_at);
+    const feeDue = feeDueDate ? new Date(feeDueDate) : null;
+    const underReview = isEn ? 'Under review' : 'Em análise';
+    const paidNote = isEn ? 'Paid' : 'Pago';
+
+    const planRows = isFullPaymentFlow
+        ? [{
+            key: 'total',
+            label: isEn ? 'Full payment' : 'Pagamento total',
+            amount: totalAmount,
+            state: isFullyPaid ? 'paid' : isVerifying ? 'verifying' : 'pending',
+            due: null as Date | null,
+        }]
+        : [
+            {
+                key: 'fee',
+                label: isEn ? 'Registration fee' : 'Taxa de inscrição',
+                amount: depositValue,
+                state: isDepositPaid ? 'paid' : isVerifying ? 'verifying' : 'pending',
+                due: feeDue,
+            },
+            ...paymentPlan.map((step, index) => ({
+                key: `step-${index}`,
+                label: `${isEn ? 'Installment' : 'Prestação'} ${index + 1}`,
+                amount: Number(step.amount),
+                state: getInstallmentPaymentState({ index, paidAmount, pendingAmount: verifyingAmount, depositValue, paymentPlan }) as string,
+                due: new Date(step.date) as Date | null,
+            })),
+        ];
+    const firstPending = planRows.findIndex((row) => row.state === 'pending');
+    const planSteps: PlanStep[] = planRows.map((row, index) => ({
+        key: row.key,
+        label: row.label,
+        amount: row.amount,
+        note: row.state === 'paid' ? paidNote
+            : row.state === 'verifying' ? underReview
+                : dueNote(row.due) || (isEn ? 'To pay' : 'Por pagar'),
+        state: row.state === 'paid' || row.state === 'verifying' ? row.state
+            : row.due && isPast(row.due) ? 'late'
+                : index === firstPending ? 'next' : 'ahead',
+    }));
+
+    const currentDue = isFullPaymentFlow || useCustomAmount
+        ? null
+        : !isDepositPaid
+            ? feeDue
+            : outstandingInstallment ? new Date(paymentPlan[outstandingInstallment.index].date) : null;
+
+    const shownPayments = (booking.payments || [])
+        .filter((payment) => [...successfulStatuses, 'verifying', 'pending_verification'].includes(String(payment.status || '').toLowerCase()))
+        .map((payment) => ({
+            id: payment.id,
+            amount: Number(payment.amount) || 0,
+            method: payment.method,
+            created_at: payment.created_at,
+            reviewing: !successfulStatuses.includes(String(payment.status || '').toLowerCase()),
+        }));
+
+    const currency = <PaymentCurrencyDisplay amountInEur={effectiveAmountToPay} label={effectiveLabel} isEn={isEn} />;
+    // Vem já escolhido o método do último pagamento ou, sem ele, o mais usado no país.
+    const methodOrder = METHOD_ORDER[booking.billing_profile?.country || ''] || METHODS_ELSEWHERE;
+    const lastPayment = (booking.payments || [])
+        .filter((payment) => successfulStatuses.includes(String(payment.status || '').toLowerCase()))
+        .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+    const lastMethod = lastPayment ? resolvePaymentMethod({ method: lastPayment.method }).key : null;
+    const livePlan = booking.autopay && (booking.autopay.status === 'active' || booking.autopay.status === 'failed') ? booking.autopay : null;
+    const savedCard = livePlan?.status === 'active' && !livePlan.confirming ? livePlan.card : null;
+    const suggestedMethod = savedCard ? SAVED_CARD : canAutopay ? 'reduniq_card' : lastMethod === 'transfer' && !isVerifying
+        ? TRANSFER
+        : methodOrder.find((method) => method === `reduniq_${lastMethod}`) || methodOrder[0];
+    const currentMethod = pickedMethod ?? suggestedMethod;
+    const byTransfer = currentMethod === TRANSFER;
+    const withFee = !byTransfer && showReduniqFeePreview;
+    const dietaryPending = (booking.pilgrims || []).some((person) => getDietaryInfo(person).status === 'pending');
+    const tripDates = [booking.pilgrimage.start_date, booking.pilgrimage.end_date]
+        .map((value) => parseCivilDate(value))
+        .filter((date) => !Number.isNaN(date.getTime()));
+
+    // Uma frase no lugar da data, quando o valor não é o da próxima prestação.
+    const settled = (paymentPreview?.steps || []).filter((step) => step.settles);
+    const partial = (paymentPreview?.steps || []).find((step) => !step.settles);
+    const coversNote = paymentPreview && [
+        settled.length > 1 && (isEn ? `Pays ${settled.length} installments` : `Paga ${settled.length} prestações`),
+        settled.length === 1 && (isEn ? `Pays ${settled[0].label.toLowerCase()}` : `Paga a ${settled[0].label.toLowerCase()}`),
+        partial && (isEn
+            ? `${formatEUR(partial.applied)} towards ${partial.label.toLowerCase()}`
+            : `${formatEUR(partial.applied)} para a ${partial.label.toLowerCase()}`),
+    ].filter(Boolean).join(isEn ? ' and ' : ' e ')
+        + (paymentPreview.balanceAfter > 0
+            ? (isEn ? `. ${formatEUR(paymentPreview.balanceAfter)} left.` : `. Ficam a faltar ${formatEUR(paymentPreview.balanceAfter)}.`)
+            : (isEn ? '. Nothing left to pay.' : '. Fica tudo pago.'));
+
+    // Com o cartão guardado, ou quando se pode guardar, o cartão vem no topo da lista.
+    const cardFirst = Boolean(canAutopay || livePlan);
+    const showPayPanel = !livePlan || payingNow;
+
     const paymentPanel = (
-        <div className="relative overflow-hidden rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
-            {uploadSuccess && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-green-600 p-6 text-white animate-in fade-in zoom-in duration-300">
-                    <CheckCircle2 className="mb-4 h-16 w-16 animate-bounce" />
-                    <h3 className="text-2xl font-bold">{isEn ? 'Uploaded!' : 'Enviado!'}</h3>
-                    <p className="mt-2 max-w-xs text-center text-base text-green-100">{isEn ? 'Your receipt was received. We will validate it shortly.' : 'Comprovativo recebido. Vamos validar em breve.'}</p>
-                    <button onClick={() => window.location.reload()} className="mt-6 rounded-xl bg-white px-6 py-3 text-sm font-bold text-green-700 shadow-lg transition-colors hover:bg-green-50">{isEn ? 'Understood' : 'Entendido'}</button>
-                </div>
+        <PaymentPanel
+            isEn={isEn}
+            title={useCustomAmount ? (isEn ? 'Your payment' : 'O teu pagamento') : nextLabel}
+            due={useCustomAmount ? coversNote : dueNote(currentDue)}
+            late={Boolean(currentDue && isPast(currentDue))}
+            amount={canUseCustomAmount ? (
+                <CustomPaymentAmount
+                    suggestedAmount={amountToPay}
+                    minAmount={customMinAmount}
+                    maxAmount={totalRemaining}
+                    minLabel={nextLabel}
+                    remainingInstallmentAmounts={outstandingInstallment?.remainingAmounts || []}
+                    formatPrice={formatEUR}
+                    active={useCustomAmount}
+                    customAmount={customAmount}
+                    onChange={setCustomAmount}
+                    belowAmount={currency}
+                />
+            ) : (
+                <>
+                    <p className={s.amount} data-long="true">{formatEUR(effectiveAmountToPay)}</p>
+                    <div className={s.under}>{currency}</div>
+                </>
             )}
-
-            {/* ---------- 1. HOW MUCH ---------- */}
-            <div className="px-5 pb-6 pt-6 text-center md:px-7">
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/35">
-                    {effectiveLabel}
-                </p>
-
-                <div className="mt-4">
-                    {canUseCustomAmount ? (
-                        <CustomPaymentAmount
-                            suggestedAmount={amountToPay}
-                            minAmount={customMinAmount}
-                            maxAmount={totalRemaining}
-                            minLabel={nextLabel}
-                            remainingInstallmentAmounts={outstandingInstallment?.remainingAmounts || []}
-                            formatPrice={formatEUR}
-                            active={useCustomAmount}
-                            customAmount={customAmount}
-                            onChange={setCustomAmount}
-                            belowAmount={
-                                <PaymentCurrencyDisplay
-                                    amountInEur={effectiveAmountToPay}
-                                    label={effectiveLabel}
-                                    isEn={isEn}
-                                />
-                            }
-                        />
-                    ) : (
-                        <>
-                            <p className="text-5xl font-black tracking-tight text-white">
-                                {formatEUR(effectiveAmountToPay)}
-                            </p>
-                            <div className="mt-1 flex justify-center">
-                                <PaymentCurrencyDisplay
-                                    amountInEur={effectiveAmountToPay}
-                                    label={effectiveLabel}
-                                    isEn={isEn}
-                                />
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            {/* ---------- 2. HOW TO PAY ---------- */}
-            <div className="border-t border-white/[0.07] px-5 py-5 md:px-7">
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-white/35">
-                    {isEn ? 'How to pay' : 'Como pagar'}
-                </p>
-
-                <div className="space-y-2.5">
-                    <button
-                        type="button"
-                        onClick={() => setPayMethod('card')}
-                        aria-pressed={payMethod === 'card'}
-                        className={`w-full rounded-2xl border p-4 text-left transition-all ${payMethod === 'card'
-                            ? 'border-[#4ea4f6]/70 bg-[#4ea4f6]/[0.1]'
-                            : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
-                            }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'card' ? 'border-[#4ea4f6]' : 'border-white/25'
-                                }`}>
-                                {payMethod === 'card' && <span className="h-2.5 w-2.5 rounded-full bg-[#4ea4f6]" />}
-                            </span>
-                            <span className="min-w-0 flex-1 text-base font-semibold text-white">
-                                {isEn ? 'Pay Online' : 'Pagar Online'}
-                            </span>
-                            <span className="shrink-0 text-sm text-white/40">
-                                {isEn ? 'Instant' : 'Imediato'}
-                            </span>
-                        </div>
-
-                        {/* Everything the gateway accepts */}
-                        <div className="mt-3 flex flex-wrap items-center gap-2 pl-8">
-                            {paymentOptions.map((opt) => (
-                                <span
-                                    key={opt.id}
-                                    title={opt.label}
-                                    className="flex h-8 w-12 items-center justify-center rounded-md bg-white p-1.5"
-                                >
-                                    {opt.iconSrc ? (
-                                        <img
-                                            src={opt.iconSrc}
-                                            alt={opt.iconAlt || opt.label}
-                                            className="max-h-full max-w-full object-contain"
-                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                        />
-                                    ) : (
-                                        <CreditCard className="h-4 w-4 text-slate-700" />
-                                    )}
-                                </span>
-                            ))}
-                        </div>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setPayMethod('transfer')}
-                        aria-pressed={payMethod === 'transfer'}
-                        disabled={isVerifying}
-                        className={`w-full rounded-2xl border p-4 text-left transition-all disabled:opacity-40 ${payMethod === 'transfer'
-                            ? 'border-[#4ea4f6]/70 bg-[#4ea4f6]/[0.1]'
-                            : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'
-                            }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${payMethod === 'transfer' ? 'border-[#4ea4f6]' : 'border-white/25'
-                                }`}>
-                                {payMethod === 'transfer' && <span className="h-2.5 w-2.5 rounded-full bg-[#4ea4f6]" />}
-                            </span>
-                            <span className="min-w-0 flex-1 text-base font-semibold text-white">
-                                {isEn ? 'Bank Transfer' : 'Transferência Bancária'}
-                            </span>
-                            <span className="shrink-0 text-sm text-white/40">
-                                {isEn ? '1–2 days' : '1–2 dias'}
-                            </span>
-                        </div>
-                        <p className="mt-2 pl-8 text-sm text-white/40">
-                            <Landmark className="mr-1.5 inline h-4 w-4 align-text-bottom" />
-                            {isEn ? 'IBAN + upload receipt' : 'IBAN + envio de comprovativo'}
-                        </p>
-                    </button>
-                </div>
-            </div>
-
-            {/* ---------- 3. SUMMARY ---------- */}
-            <div className="border-t border-white/[0.07] px-5 py-5 md:px-7">
-                {payMethod === 'card' && showReduniqFeePreview ? (
-                    <div className="space-y-2.5">
-                        <div className="flex items-baseline justify-between gap-3 text-sm">
-                            <span className="text-white/45">{isEn ? 'Payment' : 'Pagamento'}</span>
-                            <span className="font-medium text-white/70">{formatEUR(reduniqChargePreview.baseAmount)}</span>
-                        </div>
-                        <div className="flex items-baseline justify-between gap-3 text-sm">
-                            <span className="text-white/45">{isEn ? 'Processing fee' : 'Taxa de processamento'}</span>
-                            <span className="font-medium text-white/70">{formatEUR(reduniqChargePreview.feeAmount)}</span>
-                        </div>
-                        <div className="flex items-baseline justify-between gap-3 border-t border-white/[0.07] pt-3">
-                            <span className="text-base font-semibold text-white">{isEn ? 'Total' : 'Total'}</span>
-                            <LocalizedPilgrimageAmount
-                                amountInEur={reduniqChargePreview.chargedAmount}
-                                isEn={isEn}
-                                className="items-end text-right"
-                                eurClassName="text-xl font-black text-white"
-                                convertedClassName="text-white/35"
-                            />
-                        </div>
-                    </div>
-                ) : (
-                    <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-base font-semibold text-white">{isEn ? 'Total' : 'Total'}</span>
-                        <LocalizedPilgrimageAmount
-                            amountInEur={effectiveAmountToPay}
-                            isEn={isEn}
-                            className="items-end text-right"
-                            eurClassName="text-xl font-black text-white"
-                            convertedClassName="text-white/35"
-                        />
-                    </div>
-                )}
-
-                {paymentPreview && paymentPreview.steps.length > 0 && (
-                    <details className="group mt-3">
-                        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-white/40 transition-colors hover:text-white/70">
-                            <span>{isEn ? 'What this settles' : 'O que este valor liquida'}</span>
-                            <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
-                        </summary>
-                        <ul className="mt-3 space-y-2 border-l border-white/10 pl-3.5">
-                            {paymentPreview.steps.map((step, i) => (
-                                <li key={i} className="text-sm leading-snug text-white/60">
-                                    {step.settles
-                                        ? (isEn
-                                            ? `Settles ${step.label} (${formatEUR(step.expected)})`
-                                            : `Liquida ${step.label} (${formatEUR(step.expected)})`)
-                                        : (isEn
-                                            ? `Advances ${formatEUR(step.applied)} of ${step.label} — ${formatEUR(Math.round((step.expected - step.paidAfter) * 100) / 100)} still due`
-                                            : `Adianta ${formatEUR(step.applied)} de ${step.label} — falta ${formatEUR(Math.round((step.expected - step.paidAfter) * 100) / 100)}`)}
-                                </li>
-                            ))}
-                            <li className="pt-1 text-sm text-white/40">
-                                {isEn
-                                    ? `Balance afterwards: ${formatEUR(paymentPreview.balanceAfter)}`
-                                    : `Saldo depois: ${formatEUR(paymentPreview.balanceAfter)}`}
-                            </li>
-                        </ul>
-                    </details>
-                )}
-            </div>
-
-            {/* ---------- 4. PAY ---------- */}
-            <div className="px-5 pb-6 md:px-7">
-                {isVerifying && payMethod === 'transfer' ? (
-                    <div className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-[#4ea4f6]/10 px-4 text-sm font-semibold text-[#b9dcff]">
-                        <Clock className="h-5 w-5 animate-pulse" />
-                        <span>{isEn ? 'Receipt under review' : 'Comprovativo em análise'}</span>
-                    </div>
-                ) : payMethod === 'card' ? (
-                    <button
-                        onClick={() => handleOnlinePayment(paymentOptions[0].id)}
-                        disabled={processing}
-                        className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-full bg-white text-lg font-semibold text-[#0b1220] transition-all hover:bg-[#eef3ff] active:scale-[0.99] disabled:opacity-50"
-                    >
-                        {processing ? (
-                            <>
-                                <Loader2 className="h-5 w-5 animate-spin" />
-                                <span>{isEn ? 'Opening…' : 'A abrir…'}</span>
-                            </>
-                        ) : (
-                            <span>
-                                {isEn ? 'Pay' : 'Pagar'} {formatEUR(showReduniqFeePreview ? reduniqChargePreview.chargedAmount : effectiveAmountToPay)}
-                            </span>
-                        )}
-                    </button>
-                ) : (
-                    <button
-                        onClick={() => { setShowMobilePaySheet(false); setShowBankModal(true); }}
-                        className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl bg-white text-lg font-bold text-slate-950 transition-all hover:bg-white/90 active:scale-[0.99]"
-                    >
-                        <span>{isEn ? 'View IBAN details' : 'Ver dados do IBAN'}</span>
-                    </button>
-                )}
-
-                <div className="mt-4 flex items-center justify-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-white/25" />
-                    <span className="text-sm text-white/30">
-                        {payMethod === 'card'
-                            ? (isEn ? 'Secure payment · you pick the method next' : 'Pagamento seguro · escolhes o método a seguir')
-                            : (isEn ? 'Reviewed within 1–2 business days' : 'Validamos em 1–2 dias úteis')}
-                    </span>
-                </div>
-
-                <div className="mt-3 text-center">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setBillingSavedNotice(null);
-                            setPendingBillingAction(null);
-                            setBillingNotice(null);
-                            setShowMobilePaySheet(false);
-                            setShowBilling(true);
-                        }}
-                        className="text-sm font-semibold text-white/45 underline underline-offset-4 transition-colors hover:text-white/80"
-                    >
-                        {isEn ? 'Edit invoice details' : 'Editar dados de faturação'}
-                    </button>
-                    {billingSavedNotice && (
-                        <p className="mt-2 text-sm text-white/60">{billingSavedNotice}</p>
-                    )}
-                </div>
-
-                {/* Reduniq feedback */}
-                {(reduniqConfirming || reduniqFeedback) && (
-                    <div className={`mt-4 rounded-2xl px-4 py-3 text-sm ${reduniqConfirming
-                        ? 'bg-blue-500/10 text-blue-200'
-                        : reduniqFeedback?.kind === 'success'
-                            ? 'bg-green-500/10 text-green-200'
-                            : reduniqFeedback?.kind === 'info'
-                                ? 'bg-[#4ea4f6]/10 text-[#b9dcff]'
-                                : 'bg-red-500/10 text-red-200'
-                        }`}>
-                        <p className="flex items-center gap-2 font-semibold">
-                            {reduniqConfirming && <Loader2 className="h-4 w-4 animate-spin" />}
-                            {reduniqConfirming ? (isEn ? 'Confirming…' : 'A confirmar…') : reduniqFeedback?.title}
-                        </p>
-                        <p className="mt-1 leading-relaxed opacity-80">
-                            {reduniqConfirming ? (isEn ? 'Please wait while we verify your payment.' : 'Aguarde enquanto verificamos o pagamento.') : reduniqFeedback?.message}
-                        </p>
-                    </div>
-                )}
-            </div>
-
-            {/* Hidden file input */}
-            <input
-                id="receipt-upload"
-                type="file"
-                accept="image/*,.pdf"
-                className="hidden"
-                onChange={handleReceiptUpload}
-            />
-        </div>
+            methods={[
+                ...(savedCard ? [SAVED_CARD] : []),
+                ...(cardFirst ? CARD_THEN_PIX : []),
+                // O PIX fica sempre logo por baixo do cartão, em todos os países.
+                ...methodOrder
+                    .filter((method) => method !== 'reduniq_pix' && (method !== 'reduniq_apple_pay' || applePay))
+                    .flatMap((method) => (method !== 'reduniq_card' ? [method] : cardFirst ? [] : CARD_THEN_PIX)),
+                TRANSFER,
+            ]}
+            automatic={canAutopay ? (
+                <AutopayChoice
+                    isEn={isEn}
+                    on={wantsAutopay}
+                    onChange={setWantsAutopay}
+                    upcoming={autopayUpcoming}
+                    formatPrice={formatEUR}
+                />
+            ) : null}
+            method={currentMethod}
+            onMethod={(method) => {
+                setPickedMethod(method);
+                if (method !== 'reduniq_card') setWantsAutopay(false);
+            }}
+            transferDisabled={Boolean(isVerifying)}
+            savedCard={savedCard}
+            fee={withFee ? reduniqChargePreview.feeAmount : null}
+            total={withFee ? reduniqChargePreview.chargedAmount : effectiveAmountToPay}
+            formatPrice={formatEUR}
+            reviewing={Boolean(isVerifying)}
+            processing={processing}
+            uploading={uploading}
+            uploaded={uploadSuccess}
+            notice={reduniqConfirming
+                ? {
+                    kind: 'loading',
+                    title: isEn ? 'Confirming your payment…' : 'A confirmar o teu pagamento…',
+                    message: isEn ? 'This only takes a moment.' : 'É só um momento.',
+                }
+                : reduniqFeedback}
+            invoiceName={(billingOverride ?? booking.billing_profile)?.name || null}
+            invoiceNote={billingSavedNotice}
+            onEditInvoice={() => {
+                setBillingSavedNotice(null);
+                setPendingBillingAction(null);
+                setBillingNotice(null);
+                setShowMobilePaySheet(false);
+                setShowBilling(true);
+            }}
+            onPay={() => (currentMethod === SAVED_CARD ? payWithSavedCard() : handleOnlinePayment(currentMethod))}
+            onTransfer={() => { setShowMobilePaySheet(false); setShowBankModal(true); }}
+            onReload={() => window.location.reload()}
+        />
     );
 
+    const dateRange = tripDates.length === 2
+        ? `${format(tripDates[0], tripDates[0].getMonth() === tripDates[1].getMonth() ? 'd' : (isEn ? 'd MMMM' : "d 'de' MMMM"), { locale: dateLocale })} ${isEn ? 'to' : 'a'} ${longDay(tripDates[1])}`
+        : null;
+    const meeting = tripMeeting(booking.pilgrimage, isEn);
+    const passProps: PassesProps = {
+        isEn,
+        trip: {
+            title: booking.pilgrimage.title?.replace(/\s{2,}/g, ' ').trim() || '',
+            dates: dateRange,
+            photo: tripPhoto(booking.itinerary || []),
+            meet: meeting && {
+                // «Aeroporto de Roma Fiumicino — Leonardo da Vinci»: o nome todo está em «A viagem».
+                place: meeting.place.split(/\s+[—–]\s+/)[0],
+                when: [tripDates[0] && format(tripDates[0], 'd MMM', { locale: dateLocale }), meeting.time].filter(Boolean).join(', ') || null,
+            },
+        },
+        passes,
+        message: passesMessage,
+        activeIndex: activePassIndex,
+        onSelect: setActivePassIndex,
+    };
+    // O anel da animação parte do que já estava pago antes do último pagamento.
+    const latest = (booking.payments || [])
+        .filter((payment) => successfulStatuses.includes(String(payment.status || '').toLowerCase()))
+        .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+    const paidBefore = Math.min(0.92, Math.max(0, 1 - (Number(latest?.amount) || totalAmount) / totalAmount));
+
     return (
-        <VIPLayout allowPublic={true}>
+        <VIPLayout allowPublic={true} className={s.page}>
             <PaymentConfirmationModal
-                open={showPaymentConfirmation}
+                open={confirmationOpen && !isFullyPaid && !refreshing}
                 onClose={() => setShowPaymentConfirmation(false)}
                 isEn={isEn}
                 amountLabel={
@@ -1366,66 +1331,82 @@ export default function BookingDashboardPage() {
                 }
                 fiscalDocument={confirmedPayment?.factpt_document || null}
             />
-            <div className="max-w-6xl mx-auto px-4 py-8 space-y-8 animate-in fade-in duration-700">
-
-                {/* --- 0. ERROR/EMPTY STATE --- */}
+            {/* Sem isto via-se o passe por um instante, antes da animação. */}
+            {isFullyPaid && celebrating === null && PAID_COVER}
+            {celebrating && !showOnboarding && (
+                <PaidCelebration
+                    {...passProps}
+                    from={paidBefore}
+                    daysLeft={tripDates.length === 2 ? differenceInCalendarDays(tripDates[0], new Date()) : null}
+                    invoice={!confirmedPayment
+                        ? null
+                        : resolvePaymentConfirmationInvoiceState(confirmedPayment.factpt_document || null) === 'sent'
+                            ? (isEn ? 'Your invoice has been sent by email.' : 'A fatura já foi enviada por email.')
+                            : (isEn ? 'Your invoice will arrive by email.' : 'A fatura segue por email.')}
+                    onClose={() => {
+                        setCelebrating(false);
+                        setShowPaymentConfirmation(false);
+                    }}
+                />
+            )}
+            {/* Uma só vez na página: os handlers procuram-no pelo id. */}
+            <input
+                id="receipt-upload"
+                type="file"
+                accept="image/*,.pdf"
+                className="hidden"
+                onChange={handleReceiptUpload}
+            />
+            <div className={s.wrap}>
                 {totalAmount === 0 && !loading && (
-                    <div className="rounded-3xl bg-[#0c1426] p-8 text-center ring-1 ring-[#4ea4f6]/25 md:p-10">
-                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
-                            <AlertCircle className="h-7 w-7" />
-                        </div>
-                        <h2 className="text-2xl font-bold text-white">{isEn ? 'Waiting for Validation' : 'Aguarde pela Validação'}</h2>
-                        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/50">
-                            {isEn ? <>Your registration was recorded, but the total amounts are still being calculated by our system.<strong className="text-white/80"> You will receive an email shortly with the payment details.</strong></> : <>A sua inscrição foi registada, mas os valores totais ainda estão a ser calculados pelo nosso sistema.<strong className="text-white/80"> Receberá um email em breve com os dados de pagamento.</strong></>}
-                        </p>
-                        <button onClick={() => window.location.reload()} className="mt-6 min-h-[52px] rounded-full bg-white px-7 text-base font-semibold text-[#0b1220] transition-colors hover:bg-[#eef3ff]">{isEn ? 'Refresh Page' : 'Atualizar Página'}</button>
+                    <div className={s.center}>
+                        <span className={s.badge}><Clock size={26} /></span>
+                        <h2>{isEn ? 'We are preparing your amounts' : 'Estamos a preparar os teus valores'}</h2>
+                        <p>{isEn
+                            ? 'Your registration is recorded. You will receive an email shortly with the payment details.'
+                            : 'A tua inscrição ficou registada. Vais receber um email em breve com os dados de pagamento.'}</p>
+                        <button type="button" onClick={() => window.location.reload()} className={s.solid}>{isEn ? 'Refresh' : 'Atualizar'}</button>
                     </div>
                 )}
 
                 {totalAmount > 0 && (
                     <>
-                        {/* --- 1. HEADER --- */}
-                        <div className="text-center space-y-4 mb-8">
-                            {/* Persistent Quick Access Guide (Desktop) */}
-                            <div className="hidden md:flex justify-center mb-6 animate-in fade-in slide-in-from-top duration-700 delay-300">
-                                <div className="bg-white/10 border border-white/20 backdrop-blur-md rounded-full px-5 py-2 flex items-center gap-2 text-sm text-[#b9dcff]">
-                                    <span className="bg-blue-500/20 p-1 rounded-full"><Package className="w-3 h-3 text-blue-500" /></span>
-                                    <span>{isEn ? <>To come back here: Menu &gt; <strong>My Registrations</strong></> : <>Para voltares aqui: Menu &gt; <strong>Minhas Inscrições</strong></>}</span>
-                                </div>
-                            </div>
+                        <header>
+                            <button type="button" className={s.back} onClick={() => router.push(registrationsPath)}>
+                                <ArrowLeft size={18} />
+                                {isEn ? 'My registrations' : 'As minhas inscrições'}
+                            </button>
+                            <h1 className={s.title}>{booking.pilgrimage.title}</h1>
+                            <p className={s.meta}>
+                                {dateRange && `${dateRange} · `}
+                                #{booking.id.slice(0, 8).toUpperCase()}
+                            </p>
+                        </header>
 
-                            <div className="space-y-1">
-                                <p className="text-blue-500 font-bold uppercase tracking-[0.2em] text-xs md:text-sm">{isEn ? 'Booking Successfully Registered' : 'Reserva Registada com Sucesso'}</p>
-                                <h1 className="text-4xl md:text-6xl font-serif font-bold text-white tracking-tight leading-tight drop-shadow-xl max-w-4xl mx-auto">
-                                    {booking.pilgrimage.title}
-                                </h1>
-                                <p className="text-white/50 font-mono text-sm md:text-base">#{booking.id.slice(0, 8).toUpperCase()}</p>
-                            </div>
-                        </div>
-
-                        {/* --- 2. TABS: payments (default) | trip --- */}
-                        <div className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 lg:top-24">
+                        <div className={s.tabsBar}>
                             <BookingTabs
                                 active={activeTab}
                                 onChange={handleTabChange}
+                                label={isEn ? 'Registration sections' : 'Secções da inscrição'}
                                 tabs={[
-                                    { id: 'payments', label: isEn ? 'Payment' : 'Pagamento', icon: Wallet },
-                                    { id: 'trip', label: isEn ? 'The trip' : 'A viagem', icon: Plane },
-                                    { id: 'dietary', label: isEn ? 'Food allergies' : 'Alergias', icon: AlertCircle },
+                                    { id: 'payments', label: isEn ? 'Payment' : 'Pagamento' },
+                                    { id: 'trip', label: isEn ? 'The trip' : 'A viagem' },
+                                    { id: 'dietary', label: isEn ? 'Allergies' : 'Alergias' },
                                 ]}
                             />
                         </div>
 
-                        {activeTab !== 'dietary' && (
-                            <button type="button" onClick={() => handleTabChange('dietary')} className="mx-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-left text-sm text-amber-100">
-                                <AlertCircle className="h-5 w-5 shrink-0" />
-                                <span>{(booking.pilgrims || []).some(person => getDietaryInfo(person).status === 'pending')
-                                    ? (isEn ? 'Food allergies: details are still missing for one or more participants. Complete them here.' : 'Alergias alimentares: faltam os dados de um ou mais participantes. Preenche aqui.')
-                                    : (isEn ? 'Forgot a food allergy or need to update it? Check the details for every participant here.' : 'Esqueceste-te de indicar uma alergia ou precisas de alterar? Confirma aqui os dados de cada participante.')}</span>
+                        {dietaryPending && activeTab !== 'dietary' && (
+                            <button type="button" className={s.alert} onClick={() => handleTabChange('dietary')}>
+                                <AlertCircle size={21} />
+                                <span>{isEn
+                                    ? 'Food allergy details are missing for one or more participants. Fill them in here.'
+                                    : 'Faltam os dados de alergias alimentares de um ou mais participantes. Preenche aqui.'}</span>
                             </button>
                         )}
+
                         {activeTab === 'dietary' && (
-                            <div id="booking-panel-dietary" role="tabpanel" aria-labelledby="booking-tab-dietary" className="mx-auto w-full max-w-2xl">
+                            <div id="booking-panel-dietary" role="tabpanel" aria-labelledby="booking-tab-dietary" className="mt-6 w-full max-w-2xl">
                                 <DietaryPanel bookingId={booking.id} pilgrims={booking.pilgrims || []} token={getBookingViewToken()} isEn={isEn}
                                     disabled={['cancelled', 'canceled', 'expired'].includes(booking.status)}
                                     onSaved={person => setBooking(current => current ? { ...current, pilgrims: current.pilgrims.map(pilgrim => pilgrim.id === person.id ? { ...pilgrim, ...person } : pilgrim) } : current)} />
@@ -1433,270 +1414,72 @@ export default function BookingDashboardPage() {
                         )}
 
                         {activeTab === 'payments' && (
-                            <div className="flex justify-center">
-                                <button
-                                    type="button"
-                                    onClick={() => {
+                            <div id="booking-panel-payments" role="tabpanel" aria-labelledby="booking-tab-payments" className={s.grid}>
+                                {isFullyPaid ? (
+                                    <PilgrimPassPanel
+                                        {...passProps}
+                                        loading={passesLoading}
+                                        onRefresh={fetchPilgrimPasses}
+                                    />
+                                ) : (
+                                    <div className="grid min-w-0 gap-8">
+                                        {(paidWithCard || booking.autopay?.status === 'stopping') && (
+                                            <p role="status" className={s.received}>
+                                                <CheckCircle2 size={22} />
+                                                {paidWithCard
+                                                    ? (isEn ? 'Payment received. Thank you!' : 'Pagamento recebido. Obrigado!')
+                                                    : (isEn
+                                                        ? 'We are turning off automatic payment. We will email you as soon as it is confirmed.'
+                                                        : 'Estamos a desligar o pagamento automático. Enviamos um email assim que ficar confirmado.')}
+                                            </p>
+                                        )}
+                                        {livePlan && (
+                                            <AutopayStatus
+                                                isEn={isEn}
+                                                autopay={livePlan}
+                                                nextDay={livePlan.next && format(parseCivilDate(livePlan.next.date), isEn ? 'd MMMM' : "d 'de' MMMM", { locale: dateLocale })}
+                                                left={planRows.filter((row) => row.state === 'pending').length}
+                                                formatPrice={formatEUR}
+                                                onAction={async (action) => { await handleAutopay(action); }}
+                                                onPayNow={() => { setPaidWithCard(false); setPayingNow(true); }}
+                                                paying={payingNow}
+                                            />
+                                        )}
+                                        {showPayPanel && paymentPanel}
+                                    </div>
+                                )}
+                                <PaymentOverview
+                                    isEn={isEn}
+                                    paid={paidAmount}
+                                    total={totalAmount}
+                                    steps={planSteps}
+                                    payments={shownPayments}
+                                    formatPrice={formatEUR}
+                                    refreshing={refreshing}
+                                    onRefresh={() => fetchBooking(true)}
+                                    onHelp={() => {
                                         setTutorialIsNewAccount(false);
                                         setShowOnboarding(true);
                                     }}
-                                    className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 text-sm font-bold text-white/65 transition-colors hover:border-[#4ea4f6]/30 hover:bg-[#4ea4f6]/10 hover:text-[#b9dcff]"
-                                >
-                                    <CircleHelp className="h-4 w-4" aria-hidden="true" />
-                                    {isEn ? 'How do payments work?' : 'Como funcionam os pagamentos?'}
-                                </button>
+                                    onDietary={() => handleTabChange('dietary')}
+                                    showPassSoon={!isFullyPaid}
+                                />
                             </div>
                         )}
 
-                        {/* --- 3. MAIN GRID: Payment panel + Schedule --- */}
-                        {activeTab === 'payments' && (
-                        <div
-                            id="booking-panel-payments"
-                            role="tabpanel"
-                            aria-labelledby="booking-tab-payments"
-                            className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
-                        >
-
-                            {/* ============== LEFT: SCHEDULE & PROGRESS ============== */}
-                            <section className="lg:col-span-7 order-2 lg:order-1 space-y-6">
-
-                {/* Progress */}
-                                <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
-                                    <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
-                                        <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/35">
-                                            {isFullyPaid
-                                                ? (isEn ? 'Trip Confirmed' : 'Viagem Confirmada')
-                                                : (isEn ? 'Payment Progress' : 'Estado dos Pagamentos')}
-                                        </p>
-                                        <button
-                                            onClick={() => fetchBooking(true)}
-                                            disabled={refreshing}
-                                            className="-mt-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/35 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-40"
-                                            aria-label={isEn ? 'Refresh payments' : 'Atualizar pagamentos'}
-                                            title={isEn ? 'Refresh' : 'Atualizar'}
-                                        >
-                                            {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-                                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                                </svg>
-                                            )}
-                                        </button>
-                                    </div>
-
-                                    <div className="px-5 pb-5 pt-3 md:px-6">
-                                        {isFullyPaid ? (
-                                            <>
-                                                <p className="text-3xl font-black tracking-tight text-emerald-400 md:text-4xl">
-                                                    {isEn ? 'Fully paid' : 'Tudo pago'}
-                                                </p>
-                                                <p className="mt-1 text-sm text-white/40">
-                                                    {isEn
-                                                        ? `${formatEUR(totalAmount)} settled — nothing left to pay.`
-                                                        : `${formatEUR(totalAmount)} liquidados — não falta nada.`}
-                                                </p>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <LocalizedPilgrimageAmount
-                                                    amountInEur={Math.max(0, totalAmount - paidAmount)}
-                                                    isEn={isEn}
-                                                    eurClassName="text-3xl md:text-4xl font-black tracking-tight text-white"
-                                                    convertedClassName="text-white/35"
-                                                />
-                                                <p className="mt-1 text-sm text-white/40">
-                                                    {isEn
-                                                        ? `Still to pay · ${percentPaid.toFixed(0)}% complete`
-                                                        : `Ainda por pagar · ${percentPaid.toFixed(0)}% concluído`}
-                                                </p>
-                                            </>
-                                        )}
-
-                                        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                                            <div
-                                                className={`h-full rounded-full transition-all duration-500 ${isFullyPaid ? 'bg-emerald-400' : 'bg-[#4ea4f6]'}`}
-                                                style={{ width: `${Math.min(100, percentPaid)}%` }}
-                                            />
-                                        </div>
-
-                                        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm">
-                                            <span className="text-white/35">
-                                                {isEn ? 'Total' : 'Total'}{' '}
-                                                <span className="font-semibold text-white/70">{formatEUR(totalAmount)}</span>
-                                            </span>
-                                            <span className="text-white/35">
-                                                {isEn ? 'Paid' : 'Pago'}{' '}
-                                                <span className="font-semibold text-emerald-400">{formatEUR(paidAmount)}</span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <PilgrimPassPanel
-                                    isEn={isEn}
-                                    isFullyPaid={isFullyPaid}
-                                    passes={passes}
-                                    loading={passesLoading}
-                                    message={passesMessage}
-                                    activeIndex={activePassIndex}
-                                    onSelect={setActivePassIndex}
-                                    onRefresh={fetchPilgrimPasses}
-                                />
-
-                                {/* Schedule list (single source of truth) */}
-                {!isFullPaymentFlow && (
-                                    <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
-                                        <p className="px-5 pt-5 text-xs font-bold uppercase tracking-[0.16em] text-white/35 md:px-6">
-                                            {isEn ? 'Payment Schedule' : 'Calendário de Pagamentos'}
-                                        </p>
-                                        <ul className="mt-1 divide-y divide-white/[0.06] px-5 md:px-6">
-                                            {/* Deposit row */}
-                                            <li className="flex items-center gap-3.5 py-4">
-                                                <ScheduleMarker state={isDepositPaid ? 'paid' : (isVerifying ? 'verifying' : 'pending')} />
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="text-base font-semibold text-white">{isEn ? 'Registration Fee' : 'Taxa de Inscrição'}</p>
-                                                    <p className="mt-0.5 text-sm text-white/40">
-                                                        {isDepositPaid
-                                                            ? (isEn ? 'Paid' : 'Pago')
-                                                            : (isVerifying ? (isEn ? 'Awaiting validation' : 'A aguardar validação') : (isEn ? 'Pending' : 'Pendente'))}
-                                                    </p>
-                                                </div>
-                                                <LocalizedPilgrimageAmount
-                                                    amountInEur={depositValue}
-                                                    isEn={isEn}
-                                                    className="shrink-0 items-end text-right"
-                                                    eurClassName={`text-base font-bold ${isDepositPaid ? 'text-white/45' : 'text-white'}`}
-                                                    convertedClassName="text-white/25"
-                                                />
-                                            </li>
-                                            {/* Installment rows */}
-                                            {paymentPlan.map((step, idx) => {
-                                                const state = getInstallmentPaymentState({
-                                                    index: idx,
-                                                    paidAmount,
-                                                    pendingAmount: verifyingAmount,
-                                                    depositValue,
-                                                    paymentPlan,
-                                                });
-                                                return (
-                                                    <li key={idx} className="flex items-center gap-3.5 py-4">
-                                                        <ScheduleMarker state={state} />
-                                                        <div className="min-w-0 flex-1">
-                                                            <p className="text-base font-semibold text-white">{isEn ? 'Installment' : 'Prestação'} {idx + 1}</p>
-                                                            <p className="mt-0.5 text-sm text-white/40">
-                                                                {state === 'paid' ? (isEn ? 'Paid' : 'Pago') :
-                                                                    state === 'verifying' ? (isEn ? 'Awaiting validation' : 'A aguardar validação') :
-                                                                        (isEn
-                                                                            ? `Due ${format(new Date(step.date), 'dd MMM yyyy', { locale: dateLocale })}`
-                                                                            : `Vence ${format(new Date(step.date), "dd 'de' MMM yyyy", { locale: dateLocale })}`)}
-                                                            </p>
-                                                        </div>
-                                                        <LocalizedPilgrimageAmount
-                                                            amountInEur={Number(step.amount)}
-                                                            isEn={isEn}
-                                                            className="shrink-0 items-end text-right"
-                                                            eurClassName={`text-base font-bold ${state === 'paid' ? 'text-white/45' : 'text-white'}`}
-                                                            convertedClassName="text-white/25"
-                                                        />
-                                                    </li>
-                                                );
-                                            })}
-                                        </ul>
-                                        <div className="h-2" />
-                                    </div>
-                                )}
-
-                                {/* Full payment summary (when not on installments) */}
-                                {isFullPaymentFlow && (
-                                    <div className="rounded-3xl bg-[#0c1426] ring-1 ring-white/10">
-                                        <p className="px-5 pt-5 text-xs font-bold uppercase tracking-[0.16em] text-white/35 md:px-6">
-                                            {isEn ? 'Full Payment' : 'Pagamento Total'}
-                                        </p>
-                                        <div className="flex items-center gap-3.5 px-5 py-4 md:px-6">
-                                            <ScheduleMarker state={isFullyPaid ? 'paid' : (isVerifying ? 'verifying' : 'pending')} />
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-base font-semibold text-white">{isEn ? 'Total amount' : 'Valor total'}</p>
-                                                <p className="mt-0.5 text-sm text-white/40">
-                                                    {isFullyPaid
-                                                        ? (isEn ? 'Paid in full' : 'Totalmente pago')
-                                                        : (isVerifying ? (isEn ? 'Awaiting validation' : 'A aguardar validação') :
-                                                            paidAmount > 0
-                                                                ? (isEn ? `Paid ${formatEUR(paidAmount)} of ${formatEUR(totalAmount)}` : `Pago ${formatEUR(paidAmount)} de ${formatEUR(totalAmount)}`)
-                                                                : (isEn ? 'Pending' : 'Pendente'))}
-                                                </p>
-                                            </div>
-                                            <LocalizedPilgrimageAmount
-                                                amountInEur={totalAmount}
-                                                isEn={isEn}
-                                                className="shrink-0 items-end text-right"
-                                                eurClassName={`text-base font-bold ${isFullyPaid ? 'text-white/45' : 'text-white'}`}
-                                                convertedClassName="text-white/25"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Print button */}
-                                <div className="pb-4 pt-1 text-center">
-                                    <button onClick={() => window.print()} className="mx-auto flex min-h-9 items-center justify-center gap-2 rounded-full px-4 text-sm text-white/30 transition-colors hover:bg-white/[0.05] hover:text-white/70">
-                                        <Upload className="h-4 w-4 rotate-180" /> {isEn ? 'Download / Print Summary' : 'Descarregar / Imprimir Resumo'}
-                                    </button>
-                                </div>
-                            </section>
-
-                            {/* ============== RIGHT: PAY NOW — desktop sticky aside ============== */}
-                            <aside className="lg:col-span-5 order-1 lg:order-2 hidden lg:block lg:sticky lg:top-6 self-start">
-                                {!isFullyPaid && paymentPanel}
-
-                                {isFullyPaid && (
-                                    <div className="rounded-3xl bg-[#0c1426] p-7 text-center ring-1 ring-emerald-400/20">
-                                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
-                                            <CheckCircle2 className="h-7 w-7" />
-                                        </div>
-                                        <h4 className="text-xl font-bold text-white">{isEn ? 'Registration Confirmed!' : 'Inscrição Confirmada!'}</h4>
-                                        <p className="mt-1.5 text-sm text-white/50">{isEn ? 'Your payment was received successfully.' : 'O seu pagamento foi recebido com sucesso.'}</p>
-                                        <p className="mt-3 text-sm text-emerald-400/80">{isEn ? 'We wish you an excellent pilgrimage.' : 'Desejamos-lhe uma excelente peregrinação.'}</p>
-                                    </div>
-                                )}
-                            </aside>
-
-                            {/* ============== MOBILE: PAY NOW & banners ============== */}
-                            {!isFullyPaid && (
-                                <div className="lg:hidden col-span-1 order-1 mb-2">
-                                    {paymentPanel}
-                                </div>
-                            )}
-
-                            {isFullyPaid && (
-                                <div className="col-span-1 order-1 rounded-3xl bg-[#0c1426] p-6 text-center ring-1 ring-emerald-400/20 lg:hidden">
-                                    <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
-                                        <CheckCircle2 className="h-7 w-7" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-white">{isEn ? 'Registration Confirmed!' : 'Inscrição Confirmada!'}</h4>
-                                    <p className="mt-1.5 text-sm text-white/50">{isEn ? 'Payment received.' : 'Pagamento recebido.'}</p>
-                                </div>
-                            )}
-                        </div>
-                        )}
-
-                        {/* --- 4. TRIP LOGISTICS --- */}
                         {activeTab === 'trip' && (
-                            <div
-                                id="booking-panel-trip"
-                                role="tabpanel"
-                                aria-labelledby="booking-tab-trip"
-                                className="mx-auto w-full max-w-2xl"
-                            >
+                            <div id="booking-panel-trip" role="tabpanel" aria-labelledby="booking-tab-trip">
                                 <TripInfoPanel
                                     isEn={isEn}
                                     pilgrimage={booking.pilgrimage}
                                     pilgrims={booking.pilgrims || []}
                                     itinerary={booking.itinerary || []}
+                                    onDietary={() => handleTabChange('dietary')}
                                 />
                             </div>
                         )}
                     </>
                 )}
-
             </div>
             {/* Onboarding Modal */}
             <BookingOnboardingModal
@@ -1751,163 +1534,5 @@ export default function BookingDashboardPage() {
             />
 
         </VIPLayout>
-    );
-}
-
-/** Small status dot for a schedule row — filled when settled, hollow when still due. */
-function ScheduleMarker({ state }: { state: 'paid' | 'verifying' | 'pending' }) {
-    if (state === 'paid') {
-        return (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-400">
-                <Check className="h-4 w-4" />
-            </span>
-        );
-    }
-    if (state === 'verifying') {
-        return (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#80c0fc]">
-                <Clock className="h-4 w-4" />
-            </span>
-        );
-    }
-    return <span className="h-7 w-7 shrink-0 rounded-full border-2 border-white/[0.12]" />;
-}
-
-function PilgrimPassPanel({
-    isEn,
-    isFullyPaid,
-    passes,
-    loading,
-    message,
-    activeIndex,
-    onSelect,
-    onRefresh,
-}: {
-    isEn: boolean;
-    isFullyPaid: boolean;
-    passes: PilgrimPass[];
-    loading: boolean;
-    message: string | null;
-    activeIndex: number;
-    onSelect: (index: number) => void;
-    onRefresh: () => void;
-}) {
-    const activePass = passes[activeIndex] || passes[0];
-
-    if (!isFullyPaid) {
-        return (
-            <div className="rounded-3xl bg-[#0c1426] p-5 ring-1 ring-white/10 md:p-6">
-                <div className="flex items-start gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.06] text-white/35">
-                        <QrCode className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <h2 className="text-lg font-bold text-white">{isEn ? 'Pilgrim Pass' : 'Passe de Peregrino'}</h2>
-                        <p className="mt-1 text-sm leading-relaxed text-white/40">
-                            {isEn
-                                ? 'Your digital pass will appear here when the registration is fully paid.'
-                                : 'O teu passe digital aparece aqui quando a inscrição estiver totalmente paga.'}
-                        </p>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div className="overflow-hidden rounded-3xl bg-[#0c1426] p-5 ring-1 ring-emerald-400/20 md:p-6">
-            <div className="mb-5 flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400/15 text-emerald-400">
-                        <ShieldCheck className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">
-                            {isEn ? 'Confirmed' : 'Confirmada'}
-                        </p>
-                        <h2 className="text-lg font-bold text-white">{isEn ? 'Pilgrim Pass' : 'Passe de Peregrino'}</h2>
-                    </div>
-                </div>
-                <button
-                    onClick={onRefresh}
-                    disabled={loading}
-                    className="shrink-0 rounded-full px-3 py-1.5 text-sm text-white/35 transition-colors hover:bg-white/[0.06] hover:text-white disabled:opacity-50"
-                >
-                    {loading ? (isEn ? 'Loading...' : 'A carregar...') : (isEn ? 'Refresh' : 'Atualizar')}
-                </button>
-            </div>
-
-            {passes.length > 1 && (
-                <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto pb-2">
-                    {passes.map((pass, index) => (
-                        <button
-                            key={pass.id}
-                            onClick={() => onSelect(index)}
-                            className={`min-h-9 shrink-0 rounded-full px-4 text-sm transition-colors ${index === activeIndex
-                                ? 'bg-white font-bold text-slate-900'
-                                : 'bg-white/[0.07] font-medium text-white/60 hover:bg-white/[0.13] hover:text-white'
-                                }`}
-                        >
-                            {pass.pilgrim.full_name?.split(' ').slice(0, 2).join(' ') || (isEn ? 'Pilgrim' : 'Peregrino')}
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {loading && passes.length === 0 ? (
-                <div className="rounded-2xl bg-white/[0.04] p-8 text-center text-sm text-white/40">
-                    <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
-                    {isEn ? 'Preparing your pass...' : 'A preparar o teu passe...'}
-                </div>
-            ) : activePass ? (
-                <div className="grid grid-cols-1 items-center gap-5 sm:grid-cols-[minmax(0,1fr)_190px]">
-                    <div className="space-y-4">
-                        <div className="relative overflow-hidden rounded-2xl bg-white/[0.04] p-5">
-                            <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-emerald-400/10" />
-                            <div className="relative">
-                                <p className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-emerald-400">
-                                    {isEn ? 'Personal identifier' : 'Identificador pessoal'}
-                                </p>
-                                <h3 className="text-2xl font-black leading-tight text-white">{activePass.pilgrim.full_name}</h3>
-                                <div className="mt-4 grid grid-cols-2 gap-3">
-                                    <div className="rounded-xl bg-white/[0.05] p-3">
-                                        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/35">{isEn ? 'Room' : 'Quarto'}</p>
-                                        <p className="text-sm font-bold text-white">{activePass.pilgrim.room_type || '-'}</p>
-                                    </div>
-                                    <div className="rounded-xl bg-white/[0.05] p-3">
-                                        <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/35">{isEn ? 'Flight' : 'Voo'}</p>
-                                        <p className="text-sm font-bold text-white">{activePass.pilgrim.flight_option || '-'}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3 text-sm text-white/40">
-                            <Bus className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
-                            <p>
-                                {isEn
-                                    ? 'Show this code to the organization when boarding the bus.'
-                                    : 'Mostra este código à organização ao entrar no autocarro.'}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="rounded-3xl bg-white border border-slate-200 shadow-sm p-3 mx-auto w-full max-w-[220px]">
-                        <div
-                            className="w-full aspect-square [&_svg]:w-full [&_svg]:h-full"
-                            dangerouslySetInnerHTML={{ __html: activePass.qrSvg }}
-                            aria-label={isEn ? 'Pilgrim pass QR Code' : 'QR Code do Passe de Peregrino'}
-                        />
-                    </div>
-                </div>
-            ) : (
-                <div className="flex gap-3 rounded-2xl bg-[#4ea4f6]/10 p-5 text-[#b9dcff]">
-                    <UserRound className="mt-0.5 h-5 w-5 shrink-0" />
-                    <div>
-                        <p className="font-bold">{isEn ? 'Pass unavailable' : 'Passe indisponível'}</p>
-                        <p className="mt-1 text-sm opacity-80">{message || (isEn ? 'Could not prepare the pass yet.' : 'Ainda não foi possível preparar o passe.')}</p>
-                    </div>
-                </div>
-            )}
-        </div>
     );
 }

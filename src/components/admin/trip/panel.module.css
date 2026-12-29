@@ -231,6 +231,38 @@
 }
 
 /* The payment plan is a line that fills up */
+.auto {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.auto > svg {
+  color: var(--color-brand);
+}
+.auto[data-alert] > svg,
+.auto[data-alert] span {
+  color: var(--red);
+}
+.auto div {
+  flex: 1;
+  min-width: 0;
+}
+.auto b {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.auto span {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.auto button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 600;
+  background: var(--near);
+  border-radius: 22px;
+}
 .plan li {
   position: relative;
   display: flex;

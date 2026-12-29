@@ -1,9 +1,9 @@
 "use client";
 
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle } from 'lucide-react';
 import { useLocale } from '../../contexts/LocaleContext';
 import { buildInstallmentAmountChoices } from '../../lib/pilgrimage-payment-selection';
+import s from './booking.module.css';
 
 interface CustomPaymentAmountProps {
     suggestedAmount: number;
@@ -92,6 +92,9 @@ export function buildPaymentPreview({
     return { steps, balanceAfter: round2(Math.max(0, maxAmount - amount)) };
 }
 
+/** 462.5 escreve-se «462,50»; 925 fica «925». */
+const asText = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ','));
+
 export default function CustomPaymentAmount({
     suggestedAmount,
     minAmount,
@@ -113,7 +116,7 @@ export default function CustomPaymentAmount({
     // Initialise input with current custom amount (if any) or the suggested one.
     const initial = active && customAmount != null ? customAmount : suggestedAmount;
     const [inputValue, setInputValue] = useState<string>(
-        String(round2(initial)).replace('.', ',')
+        asText(round2(initial))
     );
 
     // Keep input in sync when the suggested amount changes externally (e.g. after a refresh)
@@ -121,7 +124,7 @@ export default function CustomPaymentAmount({
     const lastSuggestedRef = useRef(suggestedAmount);
     useEffect(() => {
         if (lastSuggestedRef.current !== suggestedAmount && !active) {
-            setInputValue(String(round2(suggestedAmount)).replace('.', ','));
+            setInputValue(asText(round2(suggestedAmount)));
             lastSuggestedRef.current = suggestedAmount;
         }
     }, [suggestedAmount, active]);
@@ -179,7 +182,6 @@ export default function CustomPaymentAmount({
                     ? (choice.count === 1 ? 'installment' : 'installments')
                     : (choice.count === 1 ? 'prestação' : 'prestações')}`,
             value: choice.amount,
-            tone: choice.count === null ? 'gold' as const : 'default' as const,
         }));
     }, [remainingInstallmentAmounts, safeMax, isEn]);
 
@@ -187,21 +189,15 @@ export default function CustomPaymentAmount({
 
     const handleChip = (value: number) => {
         const v = round2(Math.min(Math.max(value, safeMin), safeMax));
-        setInputValue(String(v).replace('.', ','));
+        setInputValue(asText(v));
     };
-
-    // Keep the giant figure from overflowing on narrow phones. The size goes in an
-    // inline style because globals.css sets an unlayered `input { font: inherit }`,
-    // which in Tailwind v4 outranks any layered text-* utility on the input.
-    const amountFontSize =
-        inputValue.length > 9 ? 32
-            : inputValue.length > 7 ? 40
-                : 52;
 
     return (
         <div>
-            {/* The amount itself is the input — tap the number to change it */}
-            <div className="flex items-baseline justify-center gap-1.5 py-1">
+            {/* O próprio número é o campo: toca-se nele para escrever outro valor. */}
+            <label className={s.amount} data-wrong={Boolean(error)} data-long={inputValue.length > 7}>
+                {/* O espelho dá ao campo a largura certa, para o valor ficar mesmo ao centro. */}
+                <span className={s.field} data-value={inputValue || '0'}>
                 <input
                     id="custom-pay-input"
                     type="text"
@@ -211,75 +207,32 @@ export default function CustomPaymentAmount({
                     onFocus={(e) => e.currentTarget.select()}
                     aria-label={isEn ? 'Amount to pay' : 'Valor a pagar'}
                     aria-invalid={error ? true : undefined}
-                    style={{
-                        width: `${Math.max(inputValue.length, 1)}ch`,
-                        fontSize: `${amountFontSize}px`,
-                        lineHeight: 1.1,
-                    }}
-                    className={`min-w-[2ch] bg-transparent p-0 text-right font-black tabular-nums tracking-tight caret-[#4ea4f6] outline-none transition-colors ${
-                        error ? 'text-red-400' : 'text-white'
-                    }`}
+                    size={1}
                 />
-                <span
-                    style={{ fontSize: `${amountFontSize * 0.62}px`, lineHeight: 1.1 }}
-                    className={`font-bold tracking-tight ${error ? 'text-red-400/40' : 'text-white/30'}`}
-                >
-                    €
                 </span>
+                <span>€</span>
+            </label>
+
+            <div className={s.under}>
+                <label htmlFor="custom-pay-input" className={s.link}>{isEn ? 'Other amount' : 'Outro valor'}</label>
+                {belowAmount}
             </div>
+            {error && <p className={s.hint} role="alert">{error}</p>}
 
-            {belowAmount}
-
-            {/* All options visible at once — scrolling a row hid the fact that you
-                can choose how many installments to cover. */}
             {chips.length > 1 && (
-                <p className="mb-2.5 mt-6 text-left text-sm font-semibold text-white/50">
-                    {isEn ? 'How many installments?' : 'Quantas prestações queres pagar?'}
-                </p>
-            )}
-            <div className="grid grid-cols-2 gap-2.5">
-                {chips.map((chip) => {
-                    const selected = isSelectedChip(chip.value);
-                    return (
+                <div className={s.quick} data-count={chips.length} role="group" aria-label={isEn ? 'How many installments?' : 'Quantas prestações queres pagar?'}>
+                    {chips.map((chip) => (
                         <button
                             key={chip.value}
                             type="button"
                             onClick={() => handleChip(chip.value)}
-                            aria-pressed={selected}
-                            className={`min-h-[74px] rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.98] ${
-                                selected
-                                    ? 'border-white bg-white'
-                                    : chip.tone === 'gold'
-                                        ? 'border-[#4ea4f6]/25 bg-[#4ea4f6]/[0.07] hover:border-[#4ea4f6]/50 hover:bg-[#4ea4f6]/[0.12]'
-                                        : 'border-white/10 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.1]'
-                            }`}
+                            aria-pressed={isSelectedChip(chip.value)}
                         >
-                            <span className={`block text-sm font-semibold leading-tight ${
-                                selected ? 'text-slate-500' : chip.tone === 'gold' ? 'text-[#b9dcff]' : 'text-white/50'
-                            }`}>
-                                {chip.label}
-                            </span>
-                            <span className={`mt-1 block text-lg font-black leading-tight ${
-                                selected ? 'text-slate-900' : 'text-white'
-                            }`}>
-                                {formatPrice(chip.value)}
-                            </span>
+                            {chip.label}
+                            <b>{formatPrice(chip.value)}</b>
                         </button>
-                    );
-                })}
-            </div>
-
-            {error ? (
-                <div className="mt-3 flex items-start gap-2 rounded-xl bg-red-500/10 px-3 py-2.5 text-sm text-red-200">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{error}</span>
+                    ))}
                 </div>
-            ) : (
-                <p className="mt-3 text-center text-sm text-white/35">
-                    {isEn
-                        ? `Or tap the amount above to type any value up to ${formatPrice(safeMax)}`
-                        : `Ou toca no valor acima para escrever outro, até ${formatPrice(safeMax)}`}
-                </p>
             )}
         </div>
     );

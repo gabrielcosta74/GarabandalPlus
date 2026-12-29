@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../lib/admin-logger';
+import { syncBookingAutopay } from '../../../../../lib/reduniq/booking-autopay';
 
 export async function DELETE(
     req: Request,
@@ -137,6 +138,7 @@ export async function DELETE(
         console.log("🚀 [API] Success!");
         await logAdminAction(user.email, 'DELETE_PAYMENT', { paymentId, bookingId, oldAmount: payment.amount, newTotalPaid }, paymentId);
 
+        await syncBookingAutopay(supabaseServer, bookingId);
         return NextResponse.json({ success: true, newTotalPaid });
 
     } catch (error: any) {

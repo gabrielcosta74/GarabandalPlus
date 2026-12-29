@@ -296,6 +296,27 @@ export class ReduniqClient {
         });
     }
 
+    /**
+     * Cobra já um cartão guardado, sem a pessoa voltar a escrevê-lo.
+     * Sem resposta não se sabe se cobrou: nunca repetir o pedido, confirmar pela referência.
+     */
+    async doPaymentToken(params: { amountCents: number; orderRef: string; tokenId: string; description: string; languageCode?: string }): Promise<PostResult> {
+        return this.post({
+            method: 'doPaymentToken',
+            api: { username: this.username, password: this.secret },
+            payment: { amount: params.amountCents, action: 101, description: params.description },
+            order: {
+                ref: params.orderRef,
+                amount: params.amountCents,
+                date: this.formatDateTime(new Date()),
+            },
+            payToken: { id: params.tokenId, action: 503 },
+            // É só por aqui que o getResult devolve a referência.
+            privateData: [{ name: 'orderRef', value: params.orderRef }],
+            languageCode: params.languageCode ?? 'por',
+        });
+    }
+
     async doCapture(params: {
         transactionId: string;
         amountCents: number;
