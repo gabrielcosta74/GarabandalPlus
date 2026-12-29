@@ -1,4 +1,4 @@
-import type { ProofProblem } from './api';
+import type { ProofProblem } from '../../../lib/proof-file';
 
 export const FLOW_COPY = {
     pt: {

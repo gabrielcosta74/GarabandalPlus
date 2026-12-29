@@ -3,6 +3,7 @@ import type { AppDonationAttribution } from '../../../lib/app-donation-attributi
 import { MONTHLY_CONSENT_VERSION } from '../../../lib/donation-monthly';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { REDUNIQ_SOLUTIONS } from '../../../lib/payment-options';
+import { proofProblem, type ProofProblem } from '../../../lib/proof-file';
 import type { MethodId } from './copy';
 import type { Details } from './types';
 
@@ -12,9 +13,6 @@ type Donation = {
     locale: 'pt' | 'en';
     appAttribution: AppDonationAttribution | null;
 };
-
-const ALLOWED_PROOFS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
-const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 
 const requestHeaders = async () => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -91,10 +89,10 @@ export async function startMonthlyDonation(donation: Donation): Promise<string> 
     }
 }
 
-export async function registerTransfer(donation: Donation, proofUrl: string): Promise<void> {
+export async function registerTransfer(donation: Donation, proofPath: string): Promise<void> {
     track('donation_payment_submitted', donation, 'bank_transfer');
     try {
-        await post('/api/donations/manual', { ...donorBody(donation), proofUrl });
+        await post('/api/donations/manual', { ...donorBody(donation), proofUrl: proofPath });
         track('donation_manual_registered', donation, 'bank_transfer');
     } catch (error) {
         track('donation_payment_failed', donation, 'bank_transfer');
@@ -102,24 +100,32 @@ export async function registerTransfer(donation: Donation, proofUrl: string): Pr
     }
 }
 
-export type ProofProblem = 'type' | 'size' | 'failed';
-
 export class ProofError extends Error {
     constructor(readonly problem: ProofProblem) {
         super(problem);
     }
 }
 
+/** Sends the file to our server, which keeps it, and returns its path. No account needed. */
 export async function uploadProof(file: File): Promise<string> {
-    if (!ALLOWED_PROOFS.includes(file.type)) throw new ProofError('type');
-    if (file.size > MAX_PROOF_BYTES) throw new ProofError('size');
+    const problem = proofProblem(file);
+    if (problem) throw new ProofError(problem);
 
-    const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${file.name.split('.').pop() || 'file'}`;
-    const bucket = supabaseBrowser.storage.from('payment-proofs');
-    const { error } = await Promise.race([
-        bucket.upload(fileName, file, { cacheControl: '3600', upsert: true, contentType: file.type }),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new ProofError('failed')), 45_000)),
-    ]);
-    if (error) throw new ProofError('failed');
-    return bucket.getPublicUrl(fileName).data.publicUrl;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 120_000);
+    try {
+        const res = await fetch('/api/donations/proof', {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+            body: file,
+            signal: abort.signal,
+        });
+        const { path } = await res.json().catch(() => ({})) as { path?: string };
+        if (res.ok && path) return path;
+        throw new ProofError(res.status === 413 ? 'size' : res.status === 415 ? 'type' : 'failed');
+    } catch (error) {
+        throw error instanceof ProofError ? error : new ProofError('failed');
+    } finally {
+        clearTimeout(timer);
+    }
 }

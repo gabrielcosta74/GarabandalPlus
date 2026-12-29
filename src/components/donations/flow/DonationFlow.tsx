@@ -66,7 +66,7 @@ export default function DonationFlow({
     const [chosenMethod, setChosenMethod] = useState<MethodId | null>(null);
     const [applePay, setApplePay] = useState(false);
     const [bank, setBank] = useState<BankTransferDetails | null>(null);
-    const [proof, setProof] = useState<{ url: string; name: string } | null>(null);
+    const [proof, setProof] = useState<{ path: string; name: string } | null>(null);
     const [uploading, setUploading] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -209,7 +209,7 @@ export default function DonationFlow({
         setBusy(true);
         setError(null);
         try {
-            await registerTransfer({ amount, details, locale, appAttribution }, proof.url);
+            await registerTransfer({ amount, details, locale, appAttribution }, proof.path);
             setProof(null);
             go('done');
         } catch (problem) {
@@ -223,7 +223,7 @@ export default function DonationFlow({
         setUploading(true);
         setError(null);
         try {
-            setProof({ url: await uploadProof(file), name: file.name });
+            setProof({ path: await uploadProof(file), name: file.name });
         } catch (problem) {
             setError(copy.errors.proof[problem instanceof ProofError ? problem.problem : 'failed']);
         } finally {

@@ -10,6 +10,7 @@ import {
     normalizeBankTransferDetails,
 } from '../../lib/bank-transfer-details';
 import type { BankTransferDetails } from '../../lib/bank-transfer-details';
+import { proofProblem } from '../../lib/proof-file';
 
 interface WinnerPaymentPanelProps {
     itemId: string;
@@ -34,7 +35,7 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
     const [savingShipping, setSavingShipping] = useState(false);
 
     // Receipt upload
-    const [proofUrl, setProofUrl] = useState<string | null>(null);
+    const [proofSent, setProofSent] = useState(false);
     const [uploadingProof, setUploadingProof] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -206,42 +207,33 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
         }
     };
 
-    // ── Receipt upload (same pattern as DonationModal) ──
+    // ── Receipt upload ──
     const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        if (!supabaseBrowser) { setError('Erro: Cliente não inicializado.'); return; }
 
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
-        if (!allowedTypes.includes(file.type)) { setError('Tipo de ficheiro inválido. Use JPG, PNG, WEBP, HEIC ou PDF.'); return; }
-        if (file.size > 10 * 1024 * 1024) { setError('Ficheiro demasiado grande (máx 10MB).'); return; }
+        const problem = proofProblem(file);
+        if (problem === 'type') { setError('Tipo de ficheiro inválido. Use JPG, PNG, WEBP, HEIC ou PDF.'); return; }
+        if (problem === 'size') { setError('Ficheiro demasiado grande (máx 10MB).'); return; }
 
         setUploadingProof(true);
         setError(null);
         try {
-            const ext = file.name.split('.').pop() || 'file';
-            const fileName = `auction_${itemId}_${Date.now()}.${ext}`;
-            const { error: uploadError } = await supabaseBrowser.storage
-                .from('payment-proofs')
-                .upload(fileName, file, { cacheControl: '3600', upsert: true, contentType: file.type });
-            if (uploadError) throw new Error(uploadError.message);
-
-            const { data } = supabaseBrowser.storage.from('payment-proofs').getPublicUrl(fileName);
-            if (!data?.publicUrl) throw new Error('Não foi possível gerar link.');
-
-            setProofUrl(data.publicUrl);
-
-            // Save to backend
             const token = await getToken();
-            if (token) {
-                await fetch('/api/auction/winner', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                    body: JSON.stringify({ item_id: itemId, receipt_url: data.publicUrl })
-                });
+            if (!token) { setError('Sessão expirada.'); return; }
+            const res = await fetch(`/api/auction/winner?item_id=${encodeURIComponent(itemId)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': file.type || 'application/octet-stream', 'Authorization': `Bearer ${token}` },
+                body: file,
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                setError(data.error || 'Falha ao carregar comprovativo.');
+                return;
             }
-        } catch (err: any) {
-            setError(err.message || 'Falha ao carregar comprovativo.');
+            setProofSent(true);
+        } catch {
+            setError('Erro de rede. O comprovativo não foi enviado.');
         } finally {
             setUploadingProof(false);
             if (e.target) e.target.value = '';
@@ -474,7 +466,7 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
                             </p>
                         </div>
 
-                        {proofUrl ? (
+                        {proofSent ? (
                             <div className="bg-green-50 text-green-700 p-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2">
                                 <CheckCircle2 className="w-4 h-4" /> Comprovativo enviado!
                             </div>
@@ -490,7 +482,7 @@ export function WinnerPaymentPanel({ itemId, itemTitle, winningBid, paymentDeadl
 
                         <input type="file" ref={fileInputRef} onChange={handleUploadProof} className="hidden" accept="image/*,application/pdf" />
 
-                        {!proofUrl && (
+                        {!proofSent && (
                             <p className="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-100 font-semibold">
                                 O comprovativo é obrigatório para confirmar o pagamento por transferência.
                             </p>
