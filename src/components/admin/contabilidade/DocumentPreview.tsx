@@ -180,7 +180,7 @@ export default function DocumentPreview({
                 ) : isOffice(view) ? (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                     <FileWarning className="h-6 w-6 text-zinc-400" strokeWidth={1.75} aria-hidden />
-                    <p className="text-sm text-zinc-500">Ficheiros Word e Excel não se veem aqui. Use &quot;Descarregar&quot;.</p>
+                    <p className="text-sm text-zinc-500">Ficheiros Word e Excel não se veem aqui. Descarrega-os.</p>
                   </div>
                 ) : isImage(view) ? (
                   // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL from private storage

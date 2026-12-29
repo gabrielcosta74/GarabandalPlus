@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LogOut } from 'lucide-react';
 
-import { formatEur, formatPeriod, sumAmounts } from '../../../lib/ledger/format';
-import SelectField from '../SelectField';
+import { formatEur, sumAmounts } from '../../../lib/ledger/format';
 import { FIELD } from '../transaction-style';
 import DocumentosTab from './DocumentosTab';
 import FechoTab from './FechoTab';
@@ -29,17 +28,17 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const GROUPS: { key: Pending; title: string; hint: string }[] = [
-  { key: 'invoice', title: 'Entradas sem fatura-recibo', hint: 'Dinheiro que entrou e ainda não tem FR encontrada.' },
+  { key: 'invoice', title: 'Entradas sem fatura-recibo', hint: 'Dinheiro que entrou e ainda não tem fatura encontrada.' },
   { key: 'document', title: 'Despesas sem documento', hint: 'Falta o ficheiro da fatura ou a indicação de que está em papel.' },
-  { key: 'confirm', title: 'Por confirmar pelo Apostolado', hint: 'A equipa ainda tem de confirmar o que é ou ligar a fatura já encontrada.' },
+  { key: 'confirm', title: 'Por confirmar pelo Apostolado', hint: 'A equipa ainda tem de confirmar o que é ou confirmar a fatura já encontrada.' },
 ];
 
 /** The Contabilidade for the accountant: the same data as the admin, nothing to press that changes it. */
-export default function ReaderView({ email, onLogout }: { email: string; onLogout: () => void }) {
+export default function ReaderView({ email, onLogout }: { email: string; /** Absent for an admin who came to see what the accountant sees. */ onLogout?: () => void }) {
   return <LedgerRoot><Reader email={email} onLogout={onLogout} /></LedgerRoot>;
 }
 
-function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
+function Reader({ email, onLogout }: { email: string; onLogout?: () => void }) {
   const ledger = useLedger();
   const [tab, setTab] = useState<Tab>('em-falta');
   const [query, setQuery] = useState('');
@@ -70,17 +69,14 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
           <p className="truncate text-zinc-500">Apostolado de Garabandal, só leitura. {email}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <SelectField aria-label="Mês" value={ledger.period || ''} onChange={event => ledger.setPeriod(event.target.value)} className="font-semibold!">
-            {ledger.periods.map(period => <option key={period} value={period}>{formatPeriod(period)}</option>)}
-          </SelectField>
-          <IconButton label="Sair" onClick={onLogout}><LogOut className="h-[18px] w-[18px]" aria-hidden /></IconButton>
+          {onLogout && <IconButton label="Sair" onClick={onLogout}><LogOut className="h-[18px] w-[18px]" aria-hidden /></IconButton>}
         </div>
       </header>
 
-      {ledger.error ? <div className="mt-10"><ErrorState message={ledger.error} onRetry={ledger.reload} /></div> : ledger.loading ? <div className="mt-10"><LoadingRows /></div> : (
+      {ledger.error ? <div className="mt-10"><ErrorState message={ledger.error} onRetry={ledger.reload} /></div> : ledger.loading && !ledger.periods.length ? <div className="mt-10"><LoadingRows /></div> : (
         <>
           <div className="mt-9">
-            <MonthSummary period={ledger.period} left={pending.length} closed={!!ledger.closed} movements={ledger.movements} monthBalance={ledger.monthBalance} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />
+            <MonthSummary period={ledger.period} periods={ledger.periods} left={pending.length} closed={!!ledger.closed} closedPeriods={ledger.closedPeriods} movements={ledger.movements} monthBalance={ledger.monthBalance} openByPeriod={ledger.openByPeriod} onPick={ledger.setPeriod} />
           </div>
           <div className="mb-7 mt-8 flex flex-wrap items-center justify-between gap-x-6 border-b border-zinc-200">
             <Tabs tabs={TABS} tab={tab} counts={{ 'em-falta': pending.length, movimentos: ledger.movements.length }} onChange={changeTab} />
@@ -91,7 +87,7 @@ function Reader({ email, onLogout }: { email: string; onLogout: () => void }) {
               />
             )}
           </div>
-          {tab === 'em-falta' ? (
+          {ledger.loading && tab !== 'documentos' ? <LoadingRows /> : tab === 'em-falta' ? (
             <PendingList movements={pending} empty={ledger.movements.length === 0} selectedId={selectedId} onOpen={openMovement} />
           ) : tab === 'movimentos' ? (
             <MovimentosTab movements={ledger.movements} query={query} selectedId={selectedId} onOpen={openMovement} />

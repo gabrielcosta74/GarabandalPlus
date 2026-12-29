@@ -1,11 +1,5 @@
-import AdminLayout from '../../../components/admin/AdminLayout';
-import ContabilidadeView from '../../../components/admin/contabilidade/ContabilidadeView';
-import '../../../components/admin/contabilidade/ledger.css';
+import MovimentosPage from '../../../components/admin/contabilidade/MovimentosPage';
 
-export default function AdminContabilidadePage() {
-  return (
-    <AdminLayout title="Contabilidade" className="bg-white!">
-      <ContabilidadeView />
-    </AdminLayout>
-  );
+export default function AdminMovimentosPage() {
+  return <MovimentosPage />;
 }

@@ -33,7 +33,10 @@ export const needsWork = (movement: LedgerMovement) => isOpen(movement) || missi
 /** The system is sure: one yes is enough, nothing is issued. */
 export const isFound = (movement: LedgerMovement) => ['linked', 'manual', 'safe', 'bank'].includes(groupFor(movement));
 
-const invoices = (count: number) => (count === 1 ? 'a fatura' : `as ${count} faturas`);
+/** The three jobs of the month: say yes, find a paper, say what it is. */
+export type WorkGroup = 'confirm' | 'attach' | 'choose';
+export const workGroup = (movement: LedgerMovement): WorkGroup =>
+  (isFound(movement) ? 'confirm' : proposalFor(movement).action === 'attach' ? 'attach' : 'choose');
 
 function safeReason(movement: LedgerMovement, code: string | null): string {
   if (code?.startsWith('liquidacao')) return 'Depósito dos pagamentos do site';
@@ -55,7 +58,7 @@ export function proposalFor(movement: LedgerMovement): Proposal {
   }
   if (section === 'linked' && close) {
     const refs = close.payments.map(payment => payment.invoiceRef).filter(Boolean).join(', ');
-    return { action: 'link', what: `Ligar ${invoices(close.payments.length)}`, why: refs };
+    return { action: 'link', what: close.payments.length === 1 ? 'Fatura encontrada' : `${close.payments.length} faturas encontradas`, why: refs };
   }
   if (section === 'linked') return { action: 'confirm', what: label || 'Pagamento do site', why: [movement.linkedPaymentLabel, movement.appInvoiceRef].filter(Boolean).join(', ') };
   if (section === 'manual') return { action: 'confirm', what: label || 'Entrada', why: `${suggestion!.invoiceRef}, mesmo nome e valor` };
@@ -70,7 +73,7 @@ export function proposalFor(movement: LedgerMovement): Proposal {
   if (bankDebitGuess(movement)) return { action: 'choose', what: 'É do banco?', why: 'Parece uma comissão ou imposto' };
   if (section === 'document') return { action: 'attach', what: label || 'Despesa', why: 'Falta a fatura ou o recibo' };
   if (movement.appInvoiceState === 'failed') return { action: 'choose', what: 'A fatura não saiu', why: 'Vê o motivo em Faturação' };
-  if (movement.appInvoiceState === 'processing') return { action: 'choose', what: 'Fatura na fila', why: 'Não a emitas noutro sítio' };
+  if (movement.appInvoiceState === 'processing') return { action: 'choose', what: 'Fatura na fila', why: 'Já está a sair, não a emitas noutro sítio' };
   if (suggestion?.confidence === 'ambiguous') return { action: 'choose', what: 'Qual é a fatura?', why: `Há ${suggestion.invoiceRefs.length} possíveis` };
   if (suggestion?.invoiceRef) return { action: 'choose', what: label ? `${label}?` : 'O que é?', why: `Talvez ${suggestion.invoiceRef}` };
   if (suggestion?.confidence === 'learned') return { action: 'choose', what: label ? `${label}?` : 'O que é?', why: suggestion.reason };

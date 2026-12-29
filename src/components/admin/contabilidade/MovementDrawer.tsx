@@ -116,7 +116,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     setAcknowledgeNearby(false);
     void adminFetch(`/api/admin/contabilidade/movimentos/${movementId}?category=${encodeURIComponent(category)}`)
       .then((result: InvoiceAssessment) => { if (active) { setInvoiceAssessment(result); if (result.linkedPaymentId && result.issued) setPilgrimageMode('issued'); } })
-      .catch(checkError => { if (active) setInvoiceCheckError(checkError instanceof Error ? checkError.message : 'Falha na verificação da FR.'); })
+      .catch(checkError => { if (active) setInvoiceCheckError(checkError instanceof Error ? checkError.message : 'Não foi possível verificar a fatura.'); })
       .finally(() => { if (active) setCheckingInvoice(false); });
     return () => { active = false; };
   }, [movementId, category, onLocalChange, isSplit]);
@@ -162,7 +162,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
         invoiceRefs: target.invoiceRefs, close: target.close, ignoreReason: target.ignoreReason, reviewedBy: target.reviewedBy,
         reviewedAt: target.reviewedAt, paperDocument: target.paperDocument, documentCount: target.documentCount, notes: target.notes,
       };
-      const stamp = { reviewedBy: 'você', reviewedAt: new Date().toISOString() };
+      const stamp = { reviewedBy: 'ti', reviewedAt: new Date().toISOString() };
       const code = body.categoryCode as LedgerMovement['categoryCode'];
       if (body.action === 'approve') {
         onLocalChange(target.id, {
@@ -258,10 +258,10 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
     || invoiceAssessment?.pending?.type === 'quota';
   const transferBlockReason = checkingInvoice ? 'A verificar pagamentos e faturas-recibo da app…'
     : invoiceCheckError ? `Não foi possível verificar as faturas-recibo: ${invoiceCheckError}`
-      : invoiceAssessment?.pending?.type === 'factpt_document' ? 'A FR já está em processamento. Resolva-a em Faturação antes de avançar.'
-        : invoiceAssessment?.ambiguous && !manualPendingAllowed ? 'Há vários pagamentos ou documentos possíveis. Reveja-os antes de criar uma FR.'
+      : invoiceAssessment?.pending?.type === 'factpt_document' ? 'A fatura já está a ser tratada. Resolve-a em Faturação antes de avançar.'
+        : invoiceAssessment?.ambiguous && !manualPendingAllowed ? 'Há vários pagamentos ou documentos possíveis. Vê qual é antes de emitir uma fatura.'
           : invoiceAssessment?.pending?.type === 'donation' || invoiceAssessment?.pending?.type === 'quota'
-            ? 'Há outro pagamento pendente provável para este movimento. Reveja-o antes de avançar.' : null;
+            ? 'Há outro pagamento pendente provável para este movimento. Vê-o antes de avançar.' : null;
   // The daily MB WAY / Multibanco sum: never invoiced, only linked to the FRs inside it.
   const isClose = view?.kind === 'tpa_close';
   const close = view?.close ?? null;
@@ -297,8 +297,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   };
   const bankField = asksIfBank ? (
     <div className="rounded-[10px] bg-zinc-50 px-4 py-3.5 text-zinc-900">
-      <p className="font-semibold">Parece um débito do banco. Confirma?</p>
-      <p className="mt-1 text-zinc-600">O banco cobra-o sozinho e não envia fatura. Se for uma despesa normal, escolha a categoria certa.</p>
+      <p className="font-semibold">Parece um débito do banco. Confirmas?</p>
+      <p className="mt-1 text-zinc-600">O banco cobra-o sozinho e não envia fatura. Se for uma despesa normal, escolhe a categoria certa.</p>
       <Button variant="primary" size="lg" className="mt-3 w-full" disabled={locked || busy} onClick={() => void confirmBankDebit()}>Sim, é do banco</Button>
     </div>
   ) : isBank ? (
@@ -399,7 +399,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                       <p><span className="font-semibold">Reconhecida automaticamente.</span> É o pagamento {view.linkedPaymentLabel ? `«${view.linkedPaymentLabel}»` : 'registado no site'}, com a {view.appInvoiceRef} já emitida pela app. Só falta confirmar.</p>
                     ) : view.suggestion?.confidence === 'ambiguous' ? (
                       <>
-                        <p><span className="font-semibold">Várias faturas possíveis.</span> {category === 'peregrinacao' ? 'Escolha a reserva certa abaixo' : 'Escolha a certa'}; não emita uma FR nova.</p>
+                        <p><span className="font-semibold">Várias faturas possíveis.</span> {category === 'peregrinacao' ? 'Escolhe a reserva certa abaixo' : 'Escolhe a certa'} e não emitas outra.</p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {view.suggestion.invoiceRefs.map(ref => category === 'peregrinacao'
                             ? <span key={ref} className="rounded-[8px] bg-white px-3 py-2 font-medium">{ref}</span>
@@ -411,7 +411,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                       <p><span className="font-semibold">Pagador conhecido.</span> {view.suggestion.reason}.</p>
                     ) : view.suggestion?.confidence === 'manual' || view.suggestion?.confidence === 'manual_likely' ? (
                       <>
-                        <p><span className="font-semibold">{view.suggestion.confidence === 'manual' ? 'Encontrada na FACT.pt:' : 'Possível na FACT.pt:'}</span> {view.suggestion.invoiceRef} — {view.suggestion.reason}. Não emita uma FR nova.</p>
+                        <p><span className="font-semibold">{view.suggestion.confidence === 'manual' ? 'Encontrada na FACT.pt:' : 'Possível na FACT.pt:'}</span> {view.suggestion.invoiceRef}, {view.suggestion.reason}. Não emitas outra.</p>
                         {open && view.suggestion.invoiceRef && (
                           <Button
                             size="sm"
@@ -431,7 +431,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         )}
                       </>
                     ) : (
-                      <p><span className="font-semibold">Provável:</span> {view.suggestion?.invoiceRef} — {view.suggestion?.reason}. Se for este o pagamento, escolha a reserva nas sugestões abaixo; não emita uma FR nova.</p>
+                      <p><span className="font-semibold">Provável:</span> {view.suggestion?.invoiceRef}, {view.suggestion?.reason}. Se for este o pagamento, escolhe a reserva nas sugestões abaixo e não emitas outra.</p>
                     )}
                   </div>
                 )}
@@ -525,7 +525,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                           Dividir: doação e quota na mesma transferência
                         </button>
                       )}
-                      {view.linkedPaymentId && <p className="mt-2 text-sm text-zinc-600">Este movimento já está ligado a um pagamento do site. A categoria fica fixa até resolver a FR.</p>}
+                      {view.linkedPaymentId && <p className="mt-2 text-sm text-zinc-600">Este movimento já está ligado a um pagamento do site. A categoria não muda enquanto a fatura não estiver resolvida.</p>}
                     </Field>}
 
                     {category === 'peregrinacao' && <div className="space-y-3">
@@ -540,9 +540,9 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         </button>
                       </div>
                       {pilgrimageMode === 'site' && (invoiceAssessment?.linkedPaymentId
-                        ? <p className="rounded-[10px] bg-zinc-50 p-4 text-zinc-900">Pagamento associado à reserva. {invoiceAssessment.ambiguous ? 'O valor do documento não coincide com o movimento. Reveja-o em Faturação antes de fechar.' : invoiceAssessment.issued ? 'A FR já foi emitida; escolha «FR já emitida» para fechar o movimento.' : <>A FR está a ser processada em <Link href="/admin/faturacao" className="font-semibold underline">Faturação</Link>. Este movimento não criará outro pagamento.</>}</p>
+                        ? <p className="rounded-[10px] bg-zinc-50 p-4 text-zinc-900">Pagamento associado à reserva. {invoiceAssessment.ambiguous ? 'O valor do documento não coincide com o movimento. Vê-o em Faturação antes de fechar.' : invoiceAssessment.issued ? 'A fatura já foi emitida. Escolhe «Esta fatura já foi emitida» para fechar o movimento.' : <>A fatura está a ser tratada em <Link href="/admin/faturacao" className="font-semibold underline">Faturação</Link>. Este movimento não criará outro pagamento.</>}</p>
                         : onLocalChange
-                        ? <p className="rounded-[10px] bg-zinc-50 p-4 text-sm text-zinc-600">A associação à reserva e a emissão da FR ficam disponíveis depois de os movimentos serem guardados na base de dados.</p>
+                        ? <p className="rounded-[10px] bg-zinc-50 p-4 text-sm text-zinc-600">Escolher a reserva e emitir a fatura só é possível depois de os movimentos estarem guardados.</p>
                         : <PilgrimageTransferField movementId={view.id} amount={view.amount} disabled={transferBlocked} blockedReason={transferBlockReason}
                             expectedPaymentId={invoiceAssessment?.issued?.sourceId || invoiceAssessment?.pending?.type === 'pilgrimage_payment' && invoiceAssessment.pending.id || null}
                             manualPendingPaymentIds={invoiceAssessment?.manualPendingPaymentIds || []}
@@ -567,7 +567,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                     )}
 
                     {needsInvoice && !issuingDonation && (category !== 'peregrinacao' || pilgrimageMode === 'issued') && (
-                      <Field label="Fatura-recibo" hint={invoiceAssessment?.issued?.number || invoiceRef ? 'Confirmar liga esta FR ao movimento. Não emite nada.' : undefined}>
+                      <Field label="Fatura" hint={invoiceAssessment?.issued?.number || invoiceRef ? 'Confirmar liga esta fatura ao movimento. Não emite nada.' : undefined}>
                         {checkingInvoice && <p className="mb-2 text-sm text-zinc-600">A verificar documentos da app…</p>}
                         {invoiceCheckError && <p className="mb-2 text-sm text-rose-700">{invoiceCheckError}</p>}
                         {invoiceAssessment?.issued?.number && (
@@ -577,17 +577,17 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         )}
                         {invoiceAssessment?.pending && (
                           <p className="mb-3 rounded-[10px] bg-zinc-50 px-3.5 py-3 text-zinc-900">
-                            {invoiceAssessment.pending.type === 'factpt_document' ? 'A app já está a tratar esta FR. Reveja-a em ' : 'Há um pagamento pendente no site. Confirme-o em '}
+                            {invoiceAssessment.pending.type === 'factpt_document' ? 'A app já está a tratar esta fatura. Vê-a em ' : 'Há um pagamento pendente no site. Confirma-o em '}
                             <a className="font-semibold underline" href={invoiceAssessment.pending.type === 'donation' ? '/admin/doacoes' : invoiceAssessment.pending.type === 'factpt_document' ? '/admin/faturacao' : invoiceAssessment.pending.type === 'quota' ? '/admin/membros' : '/admin/peregrinacoes'}>
                               {invoiceAssessment.pending.type === 'factpt_document' ? 'Faturação' : 'Pagamentos do site'}
-                            </a>{invoiceAssessment.pending.type === 'factpt_document' ? '.' : ' para emitir a FR uma só vez.'}
+                            </a>{invoiceAssessment.pending.type === 'factpt_document' ? '.' : ' para emitir a fatura uma só vez.'}
                           </p>
                         )}
-                        {invoiceAssessment?.ambiguous && <p className="mb-3 text-sm text-orange-700">Há vários pagamentos ou documentos possíveis. Reveja a associação no site.</p>}
+                        {invoiceAssessment?.ambiguous && <p className="mb-3 text-sm text-orange-700">Há vários pagamentos ou documentos possíveis. Vê no site qual é o certo.</p>}
                         {!invoiceAssessment?.issued && invoiceAssessment?.nearbyIssuedCount ? (
                           <label className="mb-3 flex cursor-pointer items-start gap-2 text-sm text-orange-800">
                             <input type="checkbox" checked={acknowledgeNearby} onChange={event => setAcknowledgeNearby(event.target.checked)} className="mt-0.5" />
-                            <span>Verifiquei que as FRs da app com valor e data próximos não pertencem a este movimento.</span>
+                            <span>Verifiquei que as faturas da app com valor e data próximos não são deste movimento.</span>
                           </label>
                         ) : null}
                         {!invoiceAssessment?.issued && (invoiceRef || typingInvoice ? (
@@ -604,13 +604,13 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         ) : !invoiceCheckError && (
                           <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-sm text-zinc-700">
                             {category === 'quota' || category === 'loja'
-                              ? 'Ainda não há FR. Por agora emite-se na FACT.pt, e aparece aqui sozinha na atualização seguinte.'
-                              : 'Ainda não há FR encontrada para este movimento.'}
+                              ? 'Ainda não há fatura. Emite-a na FACT.pt e aparece aqui sozinha na atualização seguinte.'
+                              : 'Ainda não encontrámos a fatura deste movimento.'}
                           </p>
                         ))}
                         {!invoiceAssessment?.issued && !invoiceRef && !typingInvoice && (
                           <button type="button" onClick={() => setTypingInvoice(true)} className="mt-2 min-h-11 font-semibold! text-brand-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
-                            Sei o número da FR
+                            Sei o número da fatura
                           </button>
                         )}
                       </Field>
@@ -618,7 +618,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
 
                     {category === 'doacao' && donationGate?.available && (
                       <button type="button" onClick={() => setDonationMode(mode => (mode === 'app' ? 'issued' : 'app'))} className="min-h-11 font-semibold! text-brand-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
-                        {donationMode === 'app' ? 'Esta FR já foi emitida' : 'Emitir a FR aqui'}
+                        {donationMode === 'app' ? 'Esta fatura já foi emitida' : 'Emitir a fatura aqui'}
                       </button>
                     )}
 
@@ -687,7 +687,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         onClick={() => void send({ action: 'approve', categoryCode: category, invoiceRef: needsInvoice ? invoiceRef : null, acknowledgeNearby })}
                       >
                         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
-                        {category ? `Confirmar como ${categoryLabel(category)}` : 'Escolha o que é'}
+                        {category ? `Confirmar como ${categoryLabel(category)}` : 'Escolhe o que é'}
                       </Button>}
                     </div>
                   )

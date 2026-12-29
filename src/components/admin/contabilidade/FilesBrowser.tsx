@@ -1,8 +1,8 @@
 "use client";
 
 import { Menu, MenuButton, MenuItems } from '@headlessui/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock3, Folder, FolderInput, FolderOutput, Inbox, Link2, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Clock3, Folder, FolderInput, FolderOutput, Inbox, Link2, ReceiptText, LoaderCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import { AREAS } from '../../../lib/ledger/areas';
 import { DOCUMENT_KIND_LABELS } from '../../../lib/ledger/document-rules';
@@ -24,10 +24,17 @@ import { usePicked } from './files/usePicked';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch } from './useLedger';
-import { Button, Card, EmptyState } from './ui';
+import { Button, Card, EmptyState, effectiveCategory, movementTitle } from './ui';
+import { categoryLabel } from '../../../lib/ledger/categories';
 
 /** Where the admin is looking. Home is the latest files of the year. */
-type Place = { kind: 'home' } | { kind: 'unlinked' } | { kind: 'unfiled' } | { kind: 'trash' } | { kind: 'folder'; id: string };
+type Shortcut = 'home' | 'missing' | 'unlinked' | 'unfiled' | 'trash';
+type Place = { kind: 'home' } | { kind: 'missing' } | { kind: 'unlinked' } | { kind: 'unfiled' } | { kind: 'trash' } | { kind: 'folder'; id: string };
+
+const SHORTCUTS: Shortcut[] = ['home', 'missing', 'unlinked', 'unfiled', 'trash'];
+const isShortcut = (value: string): value is Shortcut => (SHORTCUTS as string[]).includes(value);
+const toPlace = (value: string | null): Place => (!value ? { kind: 'home' } : isShortcut(value) ? { kind: value } : { kind: 'folder', id: value });
+const fromPlace = (place: Place) => (place.kind === 'folder' ? place.id : place.kind === 'home' ? null : place.kind);
 
 const LOADING = 'flex items-center gap-2 py-6 text-zinc-500';
 
@@ -35,18 +42,23 @@ const LOADING = 'flex items-center gap-2 py-6 text-zinc-500';
  * The accounting documents: at the left a year and its 8 fixed areas, at the
  * right the files of the one picked, by month. Every file has one state.
  */
-export default function FilesBrowser({ missing, period, query, onQuery, adding = false, onAdded, onByMonth, onOpenMovement, onCapture, onChanged, viewOnly = false, api = adminFetch, example = false }: {
+export default function FilesBrowser({ missing, period, periods, onPeriod, query, onQuery, place: address, onPlace, adding = false, onAdded, switcher, onOpenMovement, onCapture, onChanged, viewOnly = false, api = adminFetch, example = false }: {
   /** Expenses of the loaded month still without a document. */
   missing: LedgerMovement[];
   period: string | null;
+  periods: string[];
+  onPeriod: (period: string) => void;
+  /** The folder or shortcut in the address of the page. Without `onPlace` it is only remembered here. */
+  place?: string | null;
+  onPlace?: (place: string | null) => void;
   /** What is being searched, typed at the top of the page. */
   query: string;
   onQuery: (query: string) => void;
   /** "Juntar documentos" was pressed at the top of the page. */
   adding?: boolean;
   onAdded?: () => void;
-  /** Goes to the list by month, the same as the accountant's ZIP. */
-  onByMonth?: () => void;
+  /** Folders or months. */
+  switcher?: ReactNode;
   onOpenMovement: (movementId: string, period: string) => void;
   /** Photographs the missing invoices one by one. */
   onCapture?: () => void;
@@ -61,7 +73,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const [tree, setTree] = useState<Tree | null>(null);
   const [treeError, setTreeError] = useState<string | null>(null);
   const [pickedYear, setPickedYear] = useState<number | null>(null);
-  const [place, setPlace] = useState<Place>({ kind: 'home' });
+  const [kept, setKept] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ url: string; files: FileRow[] } | null>(null);
   const [filesError, setFilesError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -92,6 +104,13 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
 
   const folders = useMemo(() => tree?.folders || [], [tree]);
   const byId = useMemo(() => new Map(folders.map(folder => [folder.id, folder])), [folders]);
+  const setPlace = (next: Place) => (onPlace || setKept)(fromPlace(next));
+  const wanted = (onPlace ? address : kept) || null;
+  const place = useMemo<Place>(() => {
+    const next = toPlace(wanted);
+    // An address kept from a folder that no longer exists.
+    return next.kind === 'folder' && tree && !byId.has(next.id) ? { kind: 'home' } : next;
+  }, [wanted, tree, byId]);
   const childrenOf = useCallback((parentId: string | null) => folders
     .filter(folder => folder.parentId === parentId)
     .sort((a, b) => areaOrder(a) - areaOrder(b) || a.name.localeCompare(b.name, 'pt', { numeric: true })), [folders]);
@@ -103,9 +122,15 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
     }), { files: 0, link: 0, archive: 0 });
   }, [folders]);
 
+  const trail = useMemo(() => {
+    const result: FolderRow[] = [];
+    let cursor = place.kind === 'folder' ? byId.get(place.id) : undefined;
+    while (cursor && result.length < 25) { result.unshift(cursor); cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined; }
+    return result;
+  }, [place, byId]);
   const years = useMemo(() => folders.filter(folder => folder.year && !folder.area).sort((a, b) => a.year! - b.year!), [folders]);
   const monthYear = Number((period || '').slice(0, 4));
-  const yearFolder = years.find(folder => folder.year === pickedYear) || years.find(folder => folder.year === monthYear) || years[years.length - 1] || null;
+  const yearFolder = years.find(folder => folder.id === trail[0]?.id) || years.find(folder => folder.year === pickedYear) || years.find(folder => folder.year === monthYear) || years[years.length - 1] || null;
   const year = yearFolder?.year ?? null;
   // Before the years exist in the database, home shows the folders as they are.
   const loose = useMemo(() => {
@@ -114,12 +139,6 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   }, [childrenOf, years.length]);
   const areas = yearFolder ? childrenOf(yearFolder.id) : loose;
 
-  const trail = useMemo(() => {
-    const result: FolderRow[] = [];
-    let cursor = place.kind === 'folder' ? byId.get(place.id) : undefined;
-    while (cursor && result.length < 25) { result.unshift(cursor); cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined; }
-    return result;
-  }, [place, byId]);
   const current = trail[trail.length - 1] || null;
   const locked = !!(current || yearFolder)?.locked;
   const canEdit = !viewOnly && !locked;
@@ -131,7 +150,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   const base = '/api/admin/contabilidade/ficheiros?view=';
   const filesUrl = searching ? `${base}search&q=${encodeURIComponent(search)}`
     : place.kind === 'folder' ? `${base}area&folderId=${place.id}`
-      : inTrash ? null : place.kind !== 'home' ? `${base}${place.kind}`
+      : inTrash || place.kind === 'missing' ? null : place.kind !== 'home' ? `${base}${place.kind}`
         : yearFolder ? `${base}recent&folderId=${yearFolder.id}` : null;
   const ready = !!tree?.ready;
 
@@ -199,13 +218,14 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
 
   if (treeError) return <EmptyState title="Não foi possível ler as pastas" action={<Button onClick={refresh}>Tentar de novo</Button>}>{treeError}</EmptyState>;
   if (!tree) return <p className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler as pastas</p>;
-  if (!tree.ready) return <EmptyState title="As pastas ainda não estão ativas">Até lá, os documentos continuam em «Por mês».</EmptyState>;
+  if (!tree.ready) return <EmptyState title="As pastas ainda não estão ativas">Até lá, os documentos continuam por mês.</EmptyState>;
 
   const missingHere = missing.filter(movement => movement.period === period);
-  const showMissing = home && !locked && missingHere.length > 0 && (!year || year === monthYear);
+  const inMissing = place.kind === 'missing' && !searching;
+  const month = period ? formatPeriod(period).split(' ')[0].toLowerCase() : 'este mês';
   const title = searching ? `Resultados para «${search}»`
     : home ? 'Últimos documentos'
-      : place.kind === 'unlinked' ? 'Por ligar a um pagamento' : inTrash ? 'Lixo' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
+      : inMissing ? 'Falta a fatura' : place.kind === 'unlinked' ? 'Sem pagamento' : inTrash ? 'Lixo' : place.kind === 'unfiled' ? 'Sem pasta' : current?.name || 'Pasta';
 
   /** The areas in order, with what is inside them. */
   const lines: { folder: FolderRow; depth: number }[] = [];
@@ -216,7 +236,7 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   // The list at the left opens only the branch being looked at; the phone's select has them all.
   const openIds = new Set(trail.map(folder => folder.id));
   const inSight = ({ folder, depth }: { folder: FolderRow; depth: number }) => depth === 0 || openIds.has(folder.parentId || '');
-  const shortcut = (kind: 'home' | 'unlinked' | 'unfiled' | 'trash') => !searching && place.kind === kind;
+  const shortcut = (kind: Shortcut) => !searching && place.kind === kind;
 
   const folderLine = ({ folder, depth }: { folder: FolderRow; depth: number }) => {
     const Icon = folder.area ? AREA_ICONS[folder.area] : Folder;
@@ -251,9 +271,6 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
   );
   // Until the trash exists in the database there is nothing to show.
   const showTrash = !viewOnly && tree.trashed !== null;
-  const byMonthLink = onByMonth && (
-    <button type="button" onClick={onByMonth} className="flex h-11 items-center rounded-[10px] px-3 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">Ver por mês, como no ZIP</button>
-  );
 
   return (
     <div
@@ -263,9 +280,11 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
       onDrop={event => { if (!canEdit) return; event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) openAdd(current, [...event.dataTransfer.files]); }}
     >
       <nav className="hidden h-fit lg:block" aria-label="Pastas">
+        {switcher && <div className="mb-3">{switcher}</div>}
         {years.length > 1 && <div className="mb-3">{yearSelect('nav')}</div>}
         <NavItem active={shortcut('home')} onClick={() => go({ kind: 'home' })} icon={<Clock3 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Últimos documentos</NavItem>
-        <NavItem active={shortcut('unlinked')} count={tree.unlinked} attention onClick={() => go({ kind: 'unlinked' })} icon={<Link2 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Por ligar</NavItem>
+        <NavItem active={shortcut('missing')} count={missingHere.length} attention onClick={() => go({ kind: 'missing' })} icon={<ReceiptText className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Falta a fatura</NavItem>
+        <NavItem active={shortcut('unlinked')} count={tree.unlinked} attention onClick={() => go({ kind: 'unlinked' })} icon={<Link2 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Sem pagamento</NavItem>
         {!viewOnly && tree.unfiled > 0 && <NavItem active={shortcut('unfiled')} count={tree.unfiled} onClick={() => go({ kind: 'unfiled' })} icon={<Inbox className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Sem pasta</NavItem>}
         <hr className="my-2 border-zinc-200/70" />
         {lines.filter(inSight).map(folderLine)}
@@ -273,29 +292,27 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
         {others.filter(inSight).map(folderLine)}
         {newFolder}
         {showTrash && <NavItem active={shortcut('trash')} count={tree.trashed || undefined} onClick={() => go({ kind: 'trash' })} icon={<Trash2 className="h-[18px] w-[18px]" strokeWidth={1.7} />}>Lixo</NavItem>}
-        {byMonthLink && <div className="mt-2 border-t border-zinc-200/70 pt-2">{byMonthLink}</div>}
       </nav>
 
       <div className="space-y-2 lg:hidden">
+        {switcher}
         <div className="flex gap-2">
           {years.length > 1 && <div className="w-32 shrink-0">{yearSelect('phone')}</div>}
           <div className="min-w-0 flex-1">
             <SelectField
               aria-label="Pasta" block className="font-semibold!" value={place.kind === 'folder' ? place.id : place.kind}
-              onChange={event => { const value = event.target.value; go(value === 'home' || value === 'unlinked' || value === 'unfiled' || value === 'trash' ? { kind: value } : { kind: 'folder', id: value }); }}
+              onChange={event => go(toPlace(event.target.value))}
             >
               <option value="home">Últimos documentos</option>
-              <option value="unlinked">Por ligar ({tree.unlinked})</option>
+              <option value="missing">Falta a fatura ({missingHere.length})</option>
+              <option value="unlinked">Sem pagamento ({tree.unlinked})</option>
               {!viewOnly && tree.unfiled > 0 && <option value="unfiled">Sem pasta ({tree.unfiled})</option>}
               {[...lines, ...others].map(({ folder, depth }) => <option key={folder.id} value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(depth)}{folder.name} ({totals(folder.id).files})</option>)}
               {showTrash && <option value="trash">Lixo ({tree.trashed})</option>}
             </SelectField>
           </div>
         </div>
-        <div className="flex flex-wrap items-start justify-between gap-x-3">
-          {newFolder && <div className="min-w-40 flex-1">{newFolder}</div>}
-          {byMonthLink}
-        </div>
+        {newFolder}
       </div>
 
       <div className="min-w-0">
@@ -305,6 +322,11 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
             {!home && !!list?.length && <span className="ml-2 font-medium text-zinc-500">{list.length}</span>}
           </h2>
           <div className="flex shrink-0 items-center">
+          {inMissing && periods.length > 1 && (
+            <SelectField aria-label="Mês" value={period || ''} onChange={event => onPeriod(event.target.value)} className="font-semibold!">
+              {periods.map(item => <option key={item} value={item}>{formatPeriod(item)}</option>)}
+            </SelectField>
+          )}
           {editable.length > 1 && <Button variant="ghost" className="px-3!" onClick={picked.picking ? picked.clear : picked.start}>{picked.picking ? 'Cancelar' : 'Selecionar'}</Button>}
           {current && canEdit && !searching && !current.year && (
             <Menu as="div" className="relative">
@@ -322,23 +344,37 @@ export default function FilesBrowser({ missing, period, query, onQuery, adding =
         </header>
 
         {locked && !searching && !inTrash && <p className="mt-1 text-zinc-500">{year} está fechado: podes ver e descarregar.{!viewOnly && ' Para alterar, reabre um mês e escreve o motivo.'}</p>}
-        {showMissing && (
-          <p className="mt-1 text-zinc-500">
-            {missingHere.length === 1 ? 'Uma despesa' : `${missingHere.length} despesas`} de {formatPeriod(period!).split(' ')[0].toLowerCase()} ainda sem documento.{' '}
-            <button type="button" onClick={onCapture || (() => onOpenMovement(missingHere[0].id, missingHere[0].period))} className="-my-2 rounded-sm py-2 font-semibold! text-brand-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
-              {onCapture ? 'Fotografar uma a uma' : 'Ver a primeira'}
-            </button>
-          </p>
-        )}
+        {inMissing && <p className="text-zinc-500">Despesas de {month} à espera do PDF ou de uma fotografia.</p>}
+        {place.kind === 'unlinked' && !searching && <p className="text-zinc-500">Documentos guardados que ainda não estão ligados a um pagamento.</p>}
         {dragging && <p className="mt-4 rounded-[12px] border-2 border-dashed border-zinc-300 p-6 text-center text-zinc-600">Larga para guardar em <strong className="text-zinc-900">{current?.name || 'uma área à escolha'}</strong></p>}
 
         <div className="mt-4 flex flex-col gap-8">
-          {inTrash ? <div><TrashView api={api} reload={reload} query={search} actions={group} /></div>
+          {inMissing ? (missingHere.length === 0 ? <EmptyState title={`Não falta nenhuma fatura em ${month}`} /> : (
+            <div>
+              {onCapture && missingHere.length > 1 && <Button className="mb-4" onClick={onCapture}>Fotografar uma a uma</Button>}
+              <Card>
+                <ul>
+                  {missingHere.map(movement => (
+                    <li key={movement.id} className="flex items-center gap-3.5 border-b border-zinc-200/70 py-2.5 last:border-0">
+                      <button type="button" onClick={() => onOpenMovement(movement.id, movement.period)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3.5 rounded-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-zinc-900">{movementTitle(movement)}</span>
+                          <span className="block truncate text-sm text-zinc-500">{[formatDay(movement.bookingDate), movement.description, categoryLabel(effectiveCategory(movement))].filter(Boolean).join(', ')}</span>
+                        </span>
+                        <span className="shrink-0 font-semibold text-zinc-900">{formatEur(Math.abs(movement.amount))}</span>
+                      </button>
+                      {!viewOnly && <Button variant="outline" onClick={() => onOpenMovement(movement.id, movement.period)} aria-label={`Juntar a fatura de ${movementTitle(movement)}`}>Juntar</Button>}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </div>
+          )) : inTrash ? <div><TrashView api={api} reload={reload} query={search} actions={group} /></div>
             : !filesUrl ? <EmptyState title="Escolhe uma pasta" />
             : filesError ? <EmptyState title="Não foi possível ler os ficheiros" action={<Button onClick={refresh}>Tentar de novo</Button>}>{filesError}</EmptyState>
               : !list ? <p className={LOADING}><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler os ficheiros</p>
                 : !list.length ? (
-                  <EmptyState title={searching ? 'Nada corresponde ao que procuras' : place.kind === 'unlinked' ? 'Está tudo ligado' : 'Ainda vazia'}>
+                  <EmptyState title={searching ? 'Nada corresponde ao que procuras' : place.kind === 'unlinked' ? 'Todos têm pagamento' : 'Ainda vazia'}>
                     {searching ? 'Procura pelo nome do ficheiro, do fornecedor ou pelo número da fatura.'
                       : place.kind === 'folder' && canEdit ? 'Arrasta ficheiros para aqui. Os que juntares a pagamentos desta área também aparecem.' : null}
                   </EmptyState>

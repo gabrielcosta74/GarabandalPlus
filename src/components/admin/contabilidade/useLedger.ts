@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { demoMovements } from './demo-data';
+import { needsWork } from './proposal';
 import type { LedgerMovement } from './types';
 
 export const PREVIEW_STORAGE_KEY = 'ledger:preview:v1';
@@ -40,7 +41,7 @@ export async function adminFetch(input: string, init: RequestInit = {}) {
   const { data: { session } } = await supabaseBrowser.auth.getSession();
   if (!session) {
     clearStoredPreview();
-    throw new Error('A sessão expirou. Entre novamente.');
+    throw new Error('A sessão expirou. Entra de novo.');
   }
   const response = await fetch(input, {
     ...init,
@@ -60,7 +61,7 @@ export async function adminFetch(input: string, init: RequestInit = {}) {
 export async function downloadAdminFile(input: string, fallbackName: string) {
   if (!supabaseBrowser) throw new Error('A ligação à área administrativa não está disponível.');
   const { data: { session } } = await supabaseBrowser.auth.getSession();
-  if (!session) throw new Error('A sessão expirou. Entre novamente.');
+  if (!session) throw new Error('A sessão expirou. Entra de novo.');
   const response = await fetch(input, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -120,6 +121,8 @@ type LedgerState = {
   movements: LedgerMovement[];
   closed: { closed_by: string; closed_at: string } | null;
   openByPeriod: Record<string, number>;
+  /** Every closed month, not only the one on screen. */
+  closedPeriods: string[];
   /** Start and end of the month, worked back from the bank's own balance. */
   monthBalance: MonthBalance | null;
   bank: BankInfo | null;
@@ -142,7 +145,8 @@ function localState(mode: 'preview' | 'demo' | 'bank', all: LedgerMovement[], wa
     period,
     movements: all.filter(m => m.period === period),
     closed: null,
-    openByPeriod: {},
+    openByPeriod: Object.fromEntries(periods.map(item => [item, all.filter(m => m.period === item && needsWork(m)).length])),
+    closedPeriods: [],
     monthBalance: null,
     bank,
   };
@@ -158,7 +162,7 @@ export function useLedger() {
   const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<LedgerState>({
     loading: true, error: null, mode: 'live', previewFileName: null, localMovements: [],
-    periods: [], period: null, movements: [], closed: null, openByPeriod: {}, monthBalance: null, bank: null,
+    periods: [], period: null, movements: [], closed: null, openByPeriod: {}, closedPeriods: [], monthBalance: null, bank: null,
   });
 
   const modeRef = useRef<LedgerMode>('live');
@@ -217,6 +221,7 @@ export function useLedger() {
           movements: body.movements || [],
           closed: body.closed || null,
           openByPeriod: body.openByPeriod || {},
+          closedPeriods: body.closedPeriods || [],
           monthBalance: body.monthBalance || null,
           bank: body.bank || null,
         });
@@ -264,7 +269,7 @@ export function useLedger() {
   const updateLocal = useCallback((id: string, patch: Partial<LedgerMovement>) => {
     setState(prev => {
       const all = prev.localMovements.map(m => (m.id === id ? { ...m, ...patch } : m));
-      return { ...prev, localMovements: all, movements: all.filter(m => m.period === prev.period) };
+      return { ...localState(prev.mode as 'preview' | 'demo' | 'bank', all, prev.period, prev.previewFileName, prev.bank) };
     });
   }, []);
 

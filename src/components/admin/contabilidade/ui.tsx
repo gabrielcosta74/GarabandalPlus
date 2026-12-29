@@ -190,7 +190,7 @@ export function CategoryPill({ code, tentative = false }: { code: string | null 
   return (
     <span
       className={cx('block max-w-full truncate', tentative ? 'text-zinc-500' : 'text-zinc-900')}
-      title={tentative ? 'Sugestão do sistema — por confirmar' : undefined}
+      title={tentative ? 'Sugestão do sistema, por confirmar' : undefined}
     >
       {categoryLabel(code)}{tentative ? '?' : ''}
     </span>
@@ -203,16 +203,16 @@ export function rowState(movement: LedgerMovement): { state: RowState; label: st
     const issued = movement.split.filter(part => part.state === 'issued').length;
     return {
       state: movement.split.some(part => part.state === 'failed') ? 'missing' : 'confirm',
-      label: `${issued} de ${movement.split.length} FRs`,
+      label: `${issued} de ${movement.split.length} faturas`,
     };
   }
-  // Before "Falta documento": a bank fee never gets one.
+  // Before "Falta a fatura": a bank fee never gets one.
   if (bankDebitGuess(movement)) return { state: 'guess', label: 'É do banco?' };
   const items = missingItems(movement);
   if (items.length === 0 && isBankDebit(movement.amount, movement.categoryCode)) return { state: 'bank', label: 'Débito do banco' };
   if (items.length === 0) return { state: 'complete', label: 'Completo' };
-  if (items.includes('fatura')) return { state: 'missing', label: 'Sem FR ligada' };
-  if (items.includes('documento')) return { state: 'missing', label: 'Falta documento' };
+  if (items.includes('fatura')) return { state: 'missing', label: 'Sem fatura' };
+  if (items.includes('documento')) return { state: 'missing', label: 'Falta a fatura' };
   if (items.includes('categoria')) return { state: 'missing', label: 'Sem categoria' };
   return { state: 'confirm', label: 'Por confirmar' };
 }

@@ -261,7 +261,7 @@ export default function SplitField({ movementId, amount, bookingDate, gate, disa
         {nearbyManual.length > 0 && (
           <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
             <input type="checkbox" className="mt-0.5" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
-            <span>Há FRs emitidas à mão com um destes valores e data próxima ({nearbyManual.join(', ')}). Verifiquei que não são desta transferência.</span>
+            <span>Há faturas emitidas à mão com um destes valores e data próxima ({nearbyManual.join(', ')}). Verifiquei que não são desta transferência.</span>
           </label>
         )}
         <p className="text-xs text-zinc-500">Cada fatura segue num email para <span className="font-medium text-zinc-800">{payer.email}</span>. Uma fatura emitida não se apaga.</p>
@@ -306,8 +306,8 @@ export function SplitParts({ parts, open }: { parts: SplitPartState[]; open: boo
       {open && (
         <p className="mt-2 text-xs text-zinc-500">
           {failed
-            ? <>Uma das faturas não saiu. Resolva-a em <Link href="/admin/faturacao" className="font-semibold underline">Faturação</Link>; a outra não se repete.</>
-            : issued === parts.length ? 'As duas faturas já existem. Só falta fechar o movimento.' : 'As faturas estão na fila e o movimento fecha sozinho. Não as emita noutro sítio.'}
+            ? <>Uma das faturas não saiu. Resolve-a em <Link href="/admin/faturacao" className="font-semibold underline">Faturação</Link>; a outra não se repete.</>
+            : issued === parts.length ? 'As duas faturas já existem. Só falta fechar o movimento.' : 'As faturas estão na fila e o movimento fecha sozinho. Não as emitas noutro sítio.'}
         </p>
       )}
     </section>

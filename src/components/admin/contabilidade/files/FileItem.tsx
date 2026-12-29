@@ -1,10 +1,10 @@
 "use client";
 
 import { Menu, MenuButton, MenuItems } from '@headlessui/react';
-import { ArrowRightLeft, ArrowUpRight, Check, FileText, Image as ImageIcon, Link2, MoreHorizontal, Pencil, Tag, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, ArrowUpRight, FileText, Image as ImageIcon, Link2, MoreHorizontal, Pencil, Tag, Trash2 } from 'lucide-react';
 
 import { formatDay, formatEur } from '../../../../lib/ledger/format';
-import { cx } from '../ui';
+import { Button, cx } from '../ui';
 import { MenuAction } from './FileDialogs';
 import { PickBox } from './GroupBar';
 import { LINK_LABELS, isImage, mainMovement, sizeLabel, type FileRow, type Movement } from './shared';
@@ -26,6 +26,8 @@ export default function FileItem({ file, path, onPreview, onOpenMovement, action
   const movements = file.links.flatMap(link => (link.movement ? [link.movement] : []));
   const years = [...new Set(movements.map(item => item.period.slice(0, 4)))].sort();
   const invoiceYear = file.period?.slice(0, 4);
+  // Only what is out of the ordinary: a file with its payment needs no word.
+  const note = years.length > 1 ? `Pago em ${years.join(' e ')}` : years[0] && invoiceYear && invoiceYear !== years[0] ? `Fatura de ${invoiceYear}` : null;
   const other = file.links.find(link => !link.movement);
   const meta = [
     file.kindLabel,
@@ -46,18 +48,12 @@ export default function FileItem({ file, path, onPreview, onOpenMovement, action
           </span>
           {movement && <span className="shrink-0 font-semibold text-zinc-900">{formatEur(Math.abs(movement.amount))}</span>}
         </button>
-        <div className={cx('flex items-center gap-1.5 sm:w-44 sm:shrink-0 sm:justify-end sm:pl-0', !pick && 'pl-[34px]')}>
-          {file.state === 'complete' ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-zinc-500" title={years.length > 1 ? 'O mesmo ficheiro aparece nos dois anos.' : undefined}>
-              <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.75} aria-hidden /> {years.length > 1 ? `Pago em ${years.join(' e ')}` : years[0] && invoiceYear && invoiceYear !== years[0] ? `Completo, fatura de ${invoiceYear}` : 'Completo'}
-            </span>
-          ) : file.state === 'archive' ? (
-            <span className="text-sm text-zinc-500" title="Anterior aos movimentos que a app conhece, ou sem data no nome. Nada a fazer.">Só arquivo</span>
+        <div className={cx('flex items-center gap-1.5 sm:w-32 sm:shrink-0 sm:justify-end sm:pl-0', !pick && 'pl-[34px]', file.state !== 'link' && !note && 'max-sm:hidden')}>
+          {file.state !== 'link' ? note && (
+            <span className="text-sm text-zinc-500" title={years.length > 1 ? 'O mesmo ficheiro aparece nos dois anos.' : undefined}>{note}</span>
           ) : actions ? (
-            <button type="button" onClick={actions.onLink} className="h-11 rounded-sm font-semibold! text-rose-700 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
-              Ligar a um pagamento
-            </button>
-          ) : <span className="text-sm font-medium text-rose-700">Falta ligar</span>}
+            <Button variant="outline" onClick={actions.onLink} aria-label={`Ligar ${file.fileName} a um pagamento`}>Ligar</Button>
+          ) : <span className="text-sm font-medium text-rose-700">Sem pagamento</span>}
         </div>
       </div>
       {(actions || movements.length > 0) && !pick?.picking && (

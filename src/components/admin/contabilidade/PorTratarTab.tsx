@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 
 import { formatDay } from '../../../lib/ledger/format';
-import { isFound, needsWork, proposalFor } from './proposal';
+import { needsWork, proposalFor, workGroup, type WorkGroup } from './proposal';
 import type { LedgerMovement } from './types';
 import { ActionButton, Amount, Button, EmptyState, MovementMark, movementTitle } from './ui';
 
@@ -14,8 +14,10 @@ export type Approval = { done: number; commit: () => void };
 const ROW = 'grid grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 py-4 md:grid-cols-[46px_minmax(0,1fr)_minmax(0,1.05fr)_8.5rem_9.5rem] md:gap-x-4 md:py-3.5';
 
 /** What stands between the admin and a closed month: first what only needs a yes, then what needs a decision. */
-export default function PorTratarTab({ movements, query, readOnlyReason, onOpen, onApprove, onQuickCapture, notices, ready }: {
+export default function PorTratarTab({ movements, only = null, query, readOnlyReason, onOpen, onApprove, onQuickCapture, notices, ready }: {
   movements: LedgerMovement[];
+  /** One group alone; without it, the three. */
+  only?: WorkGroup | null;
   query: string;
   readOnlyReason: string | null;
   onOpen: (movement: LedgerMovement) => void;
@@ -33,10 +35,12 @@ export default function PorTratarTab({ movements, query, readOnlyReason, onOpen,
   const [progress, setProgress] = useState<string | null>(null);
 
   const all = movements.filter(movement => needsWork(movement) && !gone.has(movement));
-  const open = query ? all.filter(movement => matches(movement, query)) : all;
-  const found = open.filter(isFound);
-  const needs = open.filter(movement => !isFound(movement));
-  const photos = needs.filter(movement => proposalFor(movement).action === 'attach').length;
+  const inView = only ? all.filter(movement => workGroup(movement) === only) : all;
+  const open = query ? inView.filter(movement => matches(movement, query)) : inView;
+  const of = (group: WorkGroup) => open.filter(movement => workGroup(movement) === group);
+  const found = of('confirm');
+  const attach = of('attach');
+  const choose = of('choose');
 
   const approval = (rows: LedgerMovement[]) => {
     let result: Approval | null = null;
@@ -83,11 +87,11 @@ export default function PorTratarTab({ movements, query, readOnlyReason, onOpen,
             {settles ? (
               <ActionButton
                 className="w-full" action={action} onDone={onDone} disabled={!!readOnlyReason} title={readOnlyReason || undefined}
-                label={proposal.action === 'link' ? 'Ligar' : 'Confirmar'} done={proposal.action === 'link' ? 'Ligado' : 'Confirmado'}
-                aria-label={`${proposal.action === 'link' ? 'Ligar' : 'Confirmar'} ${movementTitle(movement)}`}
+                label="Confirmar" done="Confirmado"
+                aria-label={`Confirmar ${movementTitle(movement)}`}
               />
             ) : (
-              <Button variant="outline" className="w-full" onClick={() => onOpen(movement)}>{proposal.action === 'attach' ? 'Juntar' : 'Escolher'}</Button>
+              <Button variant="outline" className="w-full" onClick={() => onOpen(movement)}>{proposal.action === 'attach' ? 'Juntar fatura' : 'Abrir'}</Button>
             )}
           </div>
         </div>
@@ -98,11 +102,13 @@ export default function PorTratarTab({ movements, query, readOnlyReason, onOpen,
   const everything = approval(found);
   return (
     <div className="flex flex-col gap-10">
-      {all.length === 0 ? ready : open.length === 0 && <EmptyState title="Nada corresponde ao que procuras">Experimenta outro nome, valor ou fatura.</EmptyState>}
+      {all.length === 0 ? ready : open.length === 0 && (query && inView.length
+        ? <EmptyState title="Nada corresponde ao que procuras">Experimenta outro nome, valor ou fatura.</EmptyState>
+        : <EmptyState title="Este grupo está feito">{all.length === 1 ? 'Ainda falta 1' : `Ainda faltam ${all.length}`} nos outros.</EmptyState>)}
 
       {found.length > 0 && (
         <section aria-labelledby="found-title">
-          <Heading id="found-title" title="Já encontrado" text="Só falta dizer que sim. Não emite nada.">
+          <Heading id="found-title" title="Só confirmar" text="O sistema já encontrou. Confirmar não emite nada.">
             {found.length > 1 && (
               <ActionButton
                 variant="primary" action={everything.action} onDone={everything.onDone} disabled={!!readOnlyReason} title={readOnlyReason || undefined}
@@ -114,12 +120,19 @@ export default function PorTratarTab({ movements, query, readOnlyReason, onOpen,
         </section>
       )}
 
-      {needs.length > 0 && (
-        <section aria-labelledby="needs-title">
-          <Heading id="needs-title" title="Precisa de ti" text="O sistema não tem a certeza ou falta um papel.">
-            {onQuickCapture && photos > 1 && <Button onClick={onQuickCapture}>Fotografar as {photos} faturas</Button>}
+      {attach.length > 0 && (
+        <section aria-labelledby="attach-title">
+          <Heading id="attach-title" title="Falta a fatura" text="Junta o PDF ou uma fotografia.">
+            {onQuickCapture && attach.length > 1 && <Button onClick={onQuickCapture}>Fotografar uma a uma</Button>}
           </Heading>
-          <ul className="mt-3 border-t border-zinc-200/70"><AnimatePresence initial={false}>{needs.map(row)}</AnimatePresence></ul>
+          <ul className="mt-3 border-t border-zinc-200/70"><AnimatePresence initial={false}>{attach.map(row)}</AnimatePresence></ul>
+        </section>
+      )}
+
+      {choose.length > 0 && (
+        <section aria-labelledby="choose-title">
+          <Heading id="choose-title" title="Dizer o que é" text="O sistema não tem a certeza. Abre cada um e escolhe." />
+          <ul className="mt-3 border-t border-zinc-200/70"><AnimatePresence initial={false}>{choose.map(row)}</AnimatePresence></ul>
         </section>
       )}
 

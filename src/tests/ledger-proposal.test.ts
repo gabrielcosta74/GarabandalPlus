@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { demoMovements } from '../components/admin/contabilidade/demo-data';
 import { matches } from '../components/admin/contabilidade/PorTratarTab';
-import { groupFor, isFound, needsWork, proposalFor } from '../components/admin/contabilidade/proposal';
+import { groupFor, isFound, needsWork, proposalFor, workGroup } from '../components/admin/contabilidade/proposal';
 import { missingDocument } from '../components/admin/contabilidade/ui';
 
 const pending = demoMovements().filter(needsWork);
@@ -30,6 +30,15 @@ describe('what each movement asks of the admin', () => {
       expect(what.trim()).not.toBe('');
       expect(why.trim()).not.toBe('');
     }
+  });
+
+  it('puts each one in a single group: yes, a paper, or a question', () => {
+    const groups = pending.map(workGroup);
+    expect(new Set(groups)).toEqual(new Set(['confirm', 'attach', 'choose']));
+    pending.forEach((movement, index) => {
+      expect(groups[index] === 'confirm').toBe(isFound(movement));
+      if (groups[index] === 'attach') expect(missingDocument(movement)).toBe(true);
+    });
   });
 
   it('keeps an approved expense without its invoice in the list', () => {

@@ -14,7 +14,7 @@ import SelectField from '../SelectField';
 import { useToast } from './Toasts';
 import type { LedgerMovement } from './types';
 import { adminFetch, downloadAdminFile } from './useLedger';
-import { ActionButton, Button, Card, EmptyState, IconButton } from './ui';
+import { ActionButton, Button, Card, EmptyState, IconButton, cx } from './ui';
 
 type Doc = PreviewDoc & {
   kind: string;
@@ -44,6 +44,8 @@ export default function DocumentosTab({
   missing,
   query,
   onQuery,
+  place,
+  onPlace,
   adding = false,
   onAdded,
   onPeriod,
@@ -59,6 +61,9 @@ export default function DocumentosTab({
   missing: LedgerMovement[];
   query: string;
   onQuery: (query: string) => void;
+  /** The folder in the address of the page, when it has one. */
+  place?: string | null;
+  onPlace?: (place: string | null) => void;
   /** "Juntar documentos" was pressed: the folders ask where. */
   adding?: boolean;
   onAdded?: () => void;
@@ -169,11 +174,23 @@ export default function DocumentosTab({
     setMode(next);
     try { window.localStorage.setItem(MODE_KEY, next); } catch { /* private window: keep it for this visit only */ }
   };
+  const switcher = (
+    <div role="group" aria-label="Organizar por" className="flex rounded-[10px] bg-zinc-50 p-1">
+      {([['pastas', 'Pastas'], ['meses', 'Meses']] as const).map(([key, label]) => (
+        <button
+          key={key} type="button" onClick={() => chooseMode(key)} aria-pressed={mode === key}
+          className={cx('h-10 flex-1 rounded-[7px] font-semibold! outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand', mode === key ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500 hover:text-zinc-900')}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   if (mode === 'pastas') {
     return (
       <FilesBrowser
-        missing={missing} period={period} query={query} onQuery={onQuery} adding={adding} onAdded={onAdded}
-        onByMonth={example ? undefined : () => chooseMode('meses')}
+        missing={missing} period={period} periods={periods} onPeriod={onPeriod} query={query} onQuery={onQuery}
+        place={place} onPlace={onPlace} adding={adding} onAdded={onAdded} switcher={example ? undefined : switcher}
         onOpenMovement={onOpenMovement} onCapture={onCapture} onChanged={example ? undefined : onChanged} viewOnly={viewOnly}
         api={example ? demoFilesApi : adminFetch} example={example}
       />
@@ -182,25 +199,20 @@ export default function DocumentosTab({
 
   const missingHere = month && month === period ? missing : [];
   const filtering = !!kind || !!query.trim();
-  const toFolders = (
-    <button type="button" onClick={() => chooseMode('pastas')} className="flex h-11 items-center rounded-[10px] px-3 font-semibold! text-brand-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">Ver por pastas</button>
-  );
 
   return (
     <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[264px_minmax(0,1fr)]">
       <nav className="hidden h-fit lg:block" aria-label="Meses">
+        <div className="mb-3">{switcher}</div>
         <NavItem count={documents?.length} active={month === null} onClick={() => pickMonth(null)}>Todo o {year}</NavItem>
         {months.map(([item, count]) => <NavItem key={item} count={count} active={month === item} onClick={() => pickMonth(item)}>{formatPeriod(item)}</NavItem>)}
-        <div className="mt-2 border-t border-zinc-200/70 pt-2">{toFolders}</div>
       </nav>
-      <div className="flex items-center gap-2 lg:hidden">
-        <div className="min-w-0 flex-1">
+      <div className="space-y-2 lg:hidden">
+        {switcher}
           <SelectField aria-label="Mês dos documentos" value={month || ''} onChange={event => pickMonth(event.target.value || null)} block className="font-semibold!">
             <option value="">Todo o {year}</option>
             {months.map(([item, count]) => <option key={item} value={item}>{formatPeriod(item)} ({count})</option>)}
           </SelectField>
-        </div>
-        {toFolders}
       </div>
 
       <div className="flex min-w-0 flex-col gap-10">
@@ -210,8 +222,8 @@ export default function DocumentosTab({
               {missingHere.length > 0 && (
                 <section>
                   <header className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">Falta documento <span className="font-medium text-zinc-500">{missingHere.length}</span></h2>
-                    {onCapture && <Button onClick={onCapture}>Fotografar faturas</Button>}
+                    <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">Falta a fatura <span className="font-medium text-zinc-500">{missingHere.length}</span></h2>
+                    {onCapture && <Button onClick={onCapture}>Fotografar uma a uma</Button>}
                   </header>
                   <Card>
                     {missingHere.map(movement => (
