@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { HERO_CONTENT, HERO_IMAGE_URL } from './constants';
-import { getTranslations } from '../../i18n';
+import { siteTranslations, type SiteLanguage } from '../../i18n';
 import HeroMemberAction from './HeroMemberAction';
 import { HERO_BUTTON } from './heroButton';
 import { CONTAINER } from './ui';
@@ -14,9 +14,8 @@ const PICTURE = 'object-cover object-[58%_0%] brightness-[0.66] contrast-[1.08] 
  * no preto onde começa o texto. No telemóvel o texto fica todo em baixo;
  * no computador o título fica em cima à esquerda, os botões em baixo e a imagem à direita.
  */
-export default function Hero({ locale }: { locale: 'pt' | 'en' }) {
-  const isEn = locale === 'en';
-  const t = getTranslations(locale);
+export default function Hero({ locale }: { locale: SiteLanguage }) {
+  const t = siteTranslations[locale];
   const secondary = `${HERO_BUTTON} border border-white/[0.16] bg-white/[0.09] text-white backdrop-blur-md hover:bg-white/15`;
 
   return (
@@ -44,16 +43,16 @@ export default function Hero({ locale }: { locale: 'pt' | 'en' }) {
           {/* O texto vem já visível no primeiro HTML: sem animação de entrada,
               para não atrasar o que se vê primeiro no telemóvel. */}
           <h1 className="max-w-[7.5em] text-[clamp(2.5rem,13.2vw,4rem)] font-medium leading-[1.12] tracking-[-0.035em] text-white text-balance lg:text-[clamp(4rem,0.9rem+5vw,6rem)] lg:leading-[1.16]">
-            {isEn ? 'Garabandal Apostolate' : HERO_CONTENT.title}
+            {{ pt: HERO_CONTENT.title, en: 'Garabandal Apostolate', es: 'Apostolado de Garabandal' }[locale]}
           </h1>
           <p className="mt-5 text-[17px] leading-snug text-white/80 text-balance lg:mt-auto lg:pt-16 lg:text-[1.1875rem] lg:text-white/75">
-            {isEn ? 'Faith, prayer and the Message of Our Lady.' : 'Fé, oração e a Mensagem de Nossa Senhora.'}
+            {{ pt: 'Fé, oração e a Mensagem de Nossa Senhora.', en: 'Faith, prayer and the Message of Our Lady.', es: 'Fe, oración y el mensaje de la Virgen.' }[locale]}
           </p>
 
           <div className="mt-8 flex flex-wrap gap-2 sm:gap-3 lg:mt-7">
             <HeroMemberAction locale={locale} memberHref={t.urls.member} becomeMemberHref={t.urls.becomeMember} />
-            <Link href={t.urls.donations} className={secondary}>{isEn ? 'Donate' : 'Doar'}</Link>
-            <Link href={t.urls.intentions} className={secondary}>{isEn ? 'Ask for prayer' : 'Pedir oração'}</Link>
+            <Link href={t.urls.donations} className={secondary}>{{ pt: 'Doar', en: 'Donate', es: 'Donar' }[locale]}</Link>
+            <Link href={t.urls.intentions} className={secondary}>{{ pt: 'Pedir oração', en: 'Ask for prayer', es: 'Pedir oración' }[locale]}</Link>
           </div>
         </div>
       </div>

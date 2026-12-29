@@ -1,3 +1,4 @@
+import { archiveLanguages } from '../../../lib/content/public-seo';
 import type { Metadata } from 'next';
 import { ArticleHero } from '../../../components/content/ArticleHero';
 import { BlogCard } from '../../../components/content/BlogCard';
@@ -11,10 +12,7 @@ export const metadata: Metadata = {
   description: 'Articles, news and meditations from the Apostolate of Garabandal on the apparitions of Our Lady, teachings and pilgrimages.',
   alternates: {
     canonical: `${APP_URL}/en/l`,
-    languages: {
-      'pt-BR': `${APP_URL}/l`,
-      en: `${APP_URL}/en/l`,
-    },
+    languages: archiveLanguages(),
   },
   openGraph: {
     type: 'website',
@@ -32,6 +30,7 @@ export default async function EnBlogIndexPage() {
   return (
     <main>
       <ArticleHero
+        locale="en"
         variant="page"
         title="Apostolate articles"
         subtitle="Meditations, news, testimonies and reflections on Garabandal and the life of faith."

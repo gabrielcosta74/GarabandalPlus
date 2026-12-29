@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { captureAnalyticsEvent } from '../../../lib/analytics';
@@ -49,7 +50,8 @@ export default function DonationFlow({
     initialFrequency?: Frequency;
     appAttribution: AppDonationAttribution | null;
 }) {
-    const copy = isEn ? FLOW_COPY.en : FLOW_COPY.pt;
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = spanish ? FLOW_COPY.es : isEn ? FLOW_COPY.en : FLOW_COPY.pt;
     const locale = isEn ? 'en' : 'pt';
     const formId = useId();
     const dialog = useRef<HTMLDialogElement>(null);
@@ -271,11 +273,11 @@ export default function DonationFlow({
                             onChange={setFrequency}
                         />
                     )}
-                    <AmountPicker copy={isEn ? COPY.en : COPY.pt} isEn={isEn} value={amountText} onChange={chooseAmount} inputRef={amountInput} presets={PRESETS[unit.currency][frequency]} unit={unit} />
+                    <AmountPicker copy={spanish ? COPY.es : isEn ? COPY.en : COPY.pt} isEn={isEn} value={amountText} onChange={chooseAmount} inputRef={amountInput} presets={PRESETS[unit.currency][frequency]} unit={unit} />
                     {local && (
                         <div className="-mb-3 text-center">
                             <button type="button" onClick={() => { setChoice(inEuros ? 'local' : 'euros'); setError(null); }} className={styles.link}>
-                                <span className="text-[15px] font-semibold">{(isEn ? COPY.en : COPY.pt).give.use[inEuros ? local.currency : 'EUR']}</span>
+                                <span className="text-[15px] font-semibold">{(spanish ? COPY.es : isEn ? COPY.en : COPY.pt).give.use[inEuros ? local.currency : 'EUR']}</span>
                             </button>
                         </div>
                     )}
@@ -314,7 +316,7 @@ export default function DonationFlow({
                     copy={copy}
                     isEn={isEn}
                     amount={formatAmount(amount, isEn)}
-                    note={inEuros ? null : `${(isEn ? COPY.en : COPY.pt).give.about} ${formatMoney(chosen, unit.currency, isEn)}`}
+                    note={inEuros ? null : `${(spanish ? COPY.es : isEn ? COPY.en : COPY.pt).give.about} ${formatMoney(chosen, unit.currency, isEn)}`}
                     details={details}
                     onEditAmount={() => go('amount')}
                     onEditDetails={() => go('person')}

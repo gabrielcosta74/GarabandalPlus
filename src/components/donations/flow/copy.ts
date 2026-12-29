@@ -99,6 +99,104 @@ export const FLOW_COPY = {
             } as Record<ProofProblem, string>,
         },
     },
+    es: {
+        dialog: "Hacer un donativo",
+        back: "Volver",
+        close: "Cerrar",
+        house: "Casa de Acogida",
+        change: "Cambiar",
+        next: 'Continuar',
+        perMonth: "por mes",
+        amount: {
+            title: "¿Cuánto quieres donar?",
+            text: "Necesitamos usted. Dé lo que pueda: cada donativo ayuda a reerguer esta casa.",
+            frequency: "¿Con qué frecuencia?",
+            once: "Una vez",
+            monthly: "Todos los meses",
+            hints: { once: "Tarjeta u otros métodos", monthly: "Solo con tarjeta\nCancela cuando quieras" },
+            nextMonthly: (amount: string) => `Continuar con ${amount} al mes`,
+            missing: "Escriba un valor a partir de 1 €.",
+        },
+        person: {
+            title: "¿Quién hace el donativo?",
+            text: "Enviamos la confirmación del donativo a tu correo electrónico.",
+            name: "Nombre completo",
+            email: 'Email',
+        },
+        address: {
+            title: "¿Cuál es tu dirección?",
+            text: "Es obligatorio para emitir la factura de su donativo.",
+            country: 'País',
+            postalCode: 'Código postal',
+            city: "Ciudad",
+            address: "Calle, número y piso",
+            taxToggle: (label: string) => `Quiero incluir mi ${label} en la factura`,
+            taxLabel: 'NIF',
+        },
+        payment: {
+            title: "¿Cómo prefieres pagar?",
+            more: "Otras formas de pago",
+            invoice: "Factura en nombre de",
+            donate: "Donar",
+            opening: "Abriendo la página segura...",
+            monthlyTitle: "Compruebe el donativo mensual",
+            monthlyNote: (amount: string, day: string) => `Cobramos ${amount} en tu tarjeta hoy y ${day.replace('no dia', 'el día').replace('de cada mês', 'de cada mes').replace('ou no último dia dos meses mais curtos', 'o el último día de los meses más cortos')}, hasta que lo canceles mediante el enlace de cada correo.`,
+            card: "Visa o Mastercard",
+            secure: "Paga en la página segura de Reduniq.",
+            /** [nome, pista curta, o que acontece a seguir] */
+            methods: {
+                reduniq_mbway: ['MB WAY', "Confirma en el teléfono móvil", "Último paso. A continuación escribe su número en la página segura de Reduniq y confirma en la app MB WAY."],
+                reduniq_multibanco: ['Multibanco', "Paga con una referencia", "Último paso. A continuación Reduniq muestra la entidad y la referencia para pagar."],
+                reduniq_card: ["Tarjeta", "Visa o Mastercard", "Último paso. A continuación escribe los datos de la tarjeta en la página segura de Reduniq."],
+                reduniq_apple_pay: ['Apple Pay', "Con tu iPhone, iPad o Mac", "Último paso. A continuación confirma el pago en la página segura de Reduniq."],
+                reduniq_pix: ['PIX', "Para cuentas en Brasil", "Último paso. A continuación aparece el QR Code de Reduniq con el total en reales. Incluye una tasa de procesamiento y el IOF."],
+                bank_transfer: ["Transferencia", "Para nuestro IBAN", "A continuación mostramos los datos de nuestra cuenta."],
+            },
+        },
+        transfer: {
+            title: "Haz la transferencia",
+            text: "Copia estos datos en la aplicación de tu banco. Después vuelve aquí para enviar el justificante.",
+            amount: 'Valor',
+            holder: 'Titular',
+            bank: 'Banco',
+            reference: "Referencia",
+            copy: 'Copiar',
+            copied: 'Copiado',
+            next: "Ya he hecho la transferencia",
+        },
+        proof: {
+            title: "Envía el justificante",
+            text: "Lo necesitamos para confirmar tu donativo y emitir la factura.",
+            choose: "Elegir fotografía o PDF",
+            uploading: "Enviar...",
+            ready: "Justificante recibido",
+            replace: "Elegir otro",
+            limit: "Hasta 10 MB",
+            submit: "Finalizar donativo",
+            missing: "Selecciona primero el justificante.",
+        },
+        done: {
+            title: "Que Dios te lo pague",
+            text: "Hemos recibido el justificante. En cuanto confirmemos la transferencia, te enviaremos la factura por correo electrónico.",
+            close: "Volver a la página",
+        },
+        errors: {
+            name: "Escribe tu nombre.",
+            email: 'Comprueba el correo. Ejemplo: maria@gmail.com',
+            country: "Elige el país.",
+            postalCode: "Comprueba el código postal.",
+            city: "Escribe la ciudad.",
+            address: "Escribe la dirección.",
+            nif: (label: string) => `Comprueba los números de tu ${label}.`,
+            checkout: "No se pudo abrir el pago. No se ha realizado ningún cargo. Inténtalo de nuevo.",
+            transfer: "No se pudo registrar el donativo. Intente otra vez.",
+            proof: {
+                type: "Este archivo no sirve. Envía una fotografía o un PDF.",
+                size: "El archivo es demasiado grande. El máximo son 10 MB.",
+                failed: "Falló el envío. Comprueba la conexión e inténtalo de nuevo.",
+            } as Record<ProofProblem, string>,
+        },
+    },
     en: {
         dialog: 'Make a donation',
         back: 'Back',
@@ -198,7 +296,7 @@ export const FLOW_COPY = {
     },
 };
 
-export type FlowCopy = (typeof FLOW_COPY)['pt'] | (typeof FLOW_COPY)['en'];
+export type FlowCopy = (typeof FLOW_COPY)[keyof typeof FLOW_COPY];
 export type MethodId = keyof (typeof FLOW_COPY)['pt']['payment']['methods'];
 
 type Methods = { main: MethodId[]; more: MethodId[]; usual: MethodId };

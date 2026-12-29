@@ -1,3 +1,4 @@
+import { spanishProductPath } from '../../../components/store/shop/content';
 import type { Metadata } from 'next';
 import { APP_URL } from '../../../lib/config';
 import { supabaseServer } from '../../../lib/supabase';
@@ -193,6 +194,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       alternates: {
         canonical: canonicalUrl,
         languages: {
+          es: APP_URL + spanishProductPath(data.product_id),
           'pt-BR': canonicalUrl,
           'pt-PT': canonicalUrl,
           en: `${APP_URL}${buildProductPath(data.product_id, englishName, 'en')}`,

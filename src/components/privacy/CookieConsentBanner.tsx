@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import {
   COOKIE_CONSENT_OPEN_EVENT,
   createCookieConsentPreferences,
@@ -31,6 +31,16 @@ const copyByLocale = {
     policy: 'Política de Cookies',
     alwaysActive: 'Sempre ativos',
     cookiesHref: '/cookies',
+  },
+  es: {
+    title: 'Tu privacidad', settingsTitle: 'Configurar cookies',
+    intro: 'Usamos cookies necesarias para la seguridad y los pagos. Las cookies de análisis nos ayudan a mejorar la web y solo se activan con tu consentimiento. No usamos cookies publicitarias.',
+    necessary: 'Necesarias', analytics: 'De análisis',
+    necessaryDescription: 'Mantienen tu sesión abierta y permiten realizar compras, donativos e inscripciones.',
+    analyticsDescription: 'Nos ayudan a saber qué páginas te resultan útiles.',
+    accept: 'Aceptar', reject: 'Rechazar', customize: 'Configurar', save: 'Guardar preferencias',
+    back: 'Volver', close: 'Cerrar', policy: 'Política de cookies (en portugués)',
+    alwaysActive: 'Siempre activas', cookiesHref: '/cookies',
   },
   en: {
     title: 'Your privacy',
@@ -62,7 +72,7 @@ const textLink =
   'inline-flex min-h-[44px] cursor-pointer items-center !text-sm !font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-slate-900 focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-brand';
 
 export default function CookieConsentBanner() {
-  const { locale } = useLocale();
+  const { locale } = useSiteLocale();
   const copy = copyByLocale[locale];
   // Starts visible so the banner is in the SSR HTML and paints at FCP (mobile
   // LCP fix). Visitors with stored consent never see it: an inline <head>

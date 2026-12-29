@@ -15,7 +15,7 @@ const FOCUSED_RECOVERY_PATHS = new Set([
 
 /** Entrar e criar conta ocupam o ecrã todo, sem o menu do site. */
 export function isAuthPath(pathname: string | null | undefined) {
-  return /^\/(?:en\/)?(?:login|register)\/?$/.test(pathname || '');
+  return /^\/(?:(?:en|es)\/)?(?:login|register)\/?$/.test(pathname || '');
 }
 
 export function isFocusedRecoveryPath(pathname: string | null | undefined) {

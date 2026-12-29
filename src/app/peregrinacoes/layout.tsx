@@ -1,3 +1,4 @@
+import { sectionLanguages } from '../../lib/content/public-seo';
 import type { Metadata } from 'next';
 import { APP_URL } from '../../lib/config';
 import { supabaseServer } from '../../lib/supabase';
@@ -34,11 +35,7 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: url,
-    languages: {
-      'pt-BR': url,
-      'pt-PT': url,
-      'en': `${APP_URL}/en/pilgrimages`,
-    },
+    languages: sectionLanguages('pilgrimages'),
   },
   openGraph: {
     url,

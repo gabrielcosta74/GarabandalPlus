@@ -1,3 +1,5 @@
+import { spanishProductPath } from '../components/store/shop/content';
+import { sectionLanguages, archiveLanguages, archiveSize, categoryLanguages, spanishArchivePath } from '../lib/content/public-seo';
 import type { MetadataRoute } from 'next';
 import { APP_URL } from '../lib/config';
 import { supabaseServer } from '../lib/supabase';
@@ -5,7 +7,7 @@ import { buildProductPath } from '../lib/slug';
 import { getPilgrimageSeoImages } from '../lib/seo';
 import { localizeStoreProductText } from '../lib/store-i18n';
 import { type StoreProductSitemapRecord } from '../lib/store-products';
-import { CATEGORIES, PUBLIC_NAV_ORDER, PUBLIC_LOCALES, localePrefix, type CategoryKey, type PublicLocale } from '../lib/cms/categories';
+import { categoryFromSlug, categoryHref, PUBLIC_NAV_ORDER, PUBLIC_LOCALES, type CategoryKey, type PublicLocale } from '../lib/cms/categories';
 import { hreflangKey } from '../lib/content/locale-paths';
 import { fetchSitemapTranslationLinks, type SitemapTranslationLink } from '../lib/content/sitemap-translations';
 import { isPreLaunch } from '../lib/pilgrimage-early-access';
@@ -134,26 +136,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${APP_URL}/peregrinacoes`,
       changeFrequency: 'weekly',
       priority: 0.95,
+      alternates: { languages: sectionLanguages('pilgrimages') },
     },
     {
       url: `${APP_URL}/loja`,
       changeFrequency: 'weekly',
       priority: 0.85,
-      alternates: {
-        languages: {
-          'pt-BR': `${APP_URL}/loja`,
-          'pt-PT': `${APP_URL}/loja`,
-          en: `${APP_URL}/en/store`,
-        },
-      },
+      alternates: { languages: sectionLanguages('store') },
     },
     {
       url: `${APP_URL}/donations`,
+      alternates: { languages: sectionLanguages('donations') },
       changeFrequency: 'monthly',
       priority: 0.8,
     },
     {
       url: `${APP_URL}/tornar-membro`,
+      alternates: { languages: sectionLanguages('becomeMember') },
       changeFrequency: 'monthly',
       priority: 0.75,
     },
@@ -164,6 +163,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${APP_URL}/intencoes`,
+      alternates: { languages: sectionLanguages('intentions') },
       changeFrequency: 'monthly',
       priority: 0.6,
     },
@@ -179,6 +179,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
       alternates: { languages: homeLanguages },
     },
+    ...(['donations', 'becomeMember', 'store', 'pilgrimages', 'intentions'] as const).map((section) => ({
+      url: sectionLanguages(section).es,
+      changeFrequency: 'monthly' as const,
+      priority: 0.7,
+      alternates: { languages: sectionLanguages(section) },
+    })),
     // ── Other locale roots ───────────────────────────────────────────
     ...(['es', 'fr', 'it'] as const).map((locale) => ({
       url: `${APP_URL}/${locale}`,
@@ -190,26 +196,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${APP_URL}/en/pilgrimages`,
       changeFrequency: 'weekly',
       priority: 0.7,
+      alternates: { languages: sectionLanguages('pilgrimages') },
     },
     {
       url: `${APP_URL}/en/store`,
       changeFrequency: 'weekly',
       priority: 0.65,
-      alternates: {
-        languages: {
-          en: `${APP_URL}/en/store`,
-          'pt-BR': `${APP_URL}/loja`,
-          'pt-PT': `${APP_URL}/loja`,
-        },
-      },
+      alternates: { languages: sectionLanguages('store') },
     },
     {
       url: `${APP_URL}/en/donations`,
+      alternates: { languages: sectionLanguages('donations') },
       changeFrequency: 'monthly',
       priority: 0.6,
     },
     {
       url: `${APP_URL}/en/become-member`,
+      alternates: { languages: sectionLanguages('becomeMember') },
       changeFrequency: 'monthly',
       priority: 0.6,
     },
@@ -220,6 +223,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${APP_URL}/en/intentions`,
+      alternates: { languages: sectionLanguages('intentions') },
       changeFrequency: 'monthly',
       priority: 0.5,
     },
@@ -238,8 +242,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'yearly',
       priority: 0.15,
     },
-    // ── «Garabandal»: entrada dos artigos (PT e EN) ──────────────────
-    ...(['/garabandal', '/en/garabandal'] as const).map((path) => ({
+    // ── «Garabandal»: entrada dos artigos (PT, EN e ES) ──────────────────
+    ...(['/garabandal', '/en/garabandal', '/es/garabandal'] as const).map((path) => ({
       url: `${APP_URL}${path}`,
       changeFrequency: 'weekly' as const,
       priority: 0.8,
@@ -248,6 +252,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           'pt-BR': `${APP_URL}/garabandal`,
           'pt-PT': `${APP_URL}/garabandal`,
           en: `${APP_URL}/en/garabandal`,
+          es: `${APP_URL}/es/garabandal`,
           'x-default': `${APP_URL}/garabandal`,
         },
       },
@@ -258,21 +263,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // env flag and they'll be advertised automatically.
     ...(process.env.NEXT_PUBLIC_NAV_V2 === '1'
       ? [...PUBLIC_NAV_ORDER, 'noticias' as const].flatMap((key: CategoryKey) => {
-          const cfg = CATEGORIES[key];
-          const urlFor = (locale: PublicLocale) =>
-            `${APP_URL}${localePrefix(locale)}/${cfg[locale].slug}`;
-          // Full hreflang mesh across every locale that has a landing page.
-          const langs = {
-            'pt-BR': urlFor('pt'),
-            'pt-PT': urlFor('pt'),
-            en: urlFor('en'),
-            es: urlFor('es'),
-            fr: urlFor('fr'),
-            it: urlFor('it'),
-            'x-default': urlFor('pt'),
-          };
+          const langs = categoryLanguages(key);
           return PUBLIC_LOCALES.map((locale) => ({
-            url: urlFor(locale),
+            url: APP_URL + categoryHref(key, locale),
             changeFrequency: 'weekly' as const,
             priority: locale === 'pt' ? 0.85 : 0.75,
             alternates: { languages: langs },
@@ -343,30 +336,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           images: imageUrl ? [imageUrl] : undefined,
         };
 
-        dynamicRoutes.push({
-          url: ptUrl,
-          ...shared,
-          priority: 0.8,
-          alternates: {
-            languages: {
-              'pt-BR': ptUrl,
-              'pt-PT': ptUrl,
-              en: enUrl,
-            },
-          },
-        });
-        dynamicRoutes.push({
-          url: enUrl,
-          ...shared,
-          priority: 0.7,
-          alternates: {
-            languages: {
-              en: enUrl,
-              'pt-BR': ptUrl,
-              'pt-PT': ptUrl,
-            },
-          },
-        });
+        const esUrl = APP_URL + spanishProductPath(product.product_id);
+        const languages = { 'pt-BR': ptUrl, 'pt-PT': ptUrl, en: enUrl, es: esUrl };
+        for (const url of [ptUrl, enUrl, esUrl]) {
+          dynamicRoutes.push({ url, ...shared, priority: url === ptUrl ? 0.8 : 0.7, alternates: { languages } });
+        }
       }
     });
 
@@ -391,20 +365,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (pilgrimage?.slug && !isPreLaunch(pilgrimage)) {
         const ptUrl = `${APP_URL}/peregrinacoes/${pilgrimage.slug}`;
         const enUrl = `${APP_URL}/en/pilgrimages/${pilgrimage.slug}`;
-        dynamicRoutes.push({
-          url: ptUrl,
-          lastModified: getSitemapDate(pilgrimage.updated_at || pilgrimage.created_at, now),
-          changeFrequency: 'weekly',
-          priority: 0.9,
-          images: getPilgrimageSeoImages(pilgrimage.cover_image),
-          alternates: {
-            languages: {
-              'pt-BR': ptUrl,
-              'pt-PT': ptUrl,
-              en: enUrl,
-            },
-          },
-        });
+        const esUrl = APP_URL + '/es/peregrinaciones/' + pilgrimage.slug;
+        const languages = { 'pt-BR': ptUrl, 'pt-PT': ptUrl, en: enUrl, es: esUrl };
+        for (const url of [ptUrl, enUrl, esUrl]) {
+          dynamicRoutes.push({
+            url, lastModified: getSitemapDate(pilgrimage.updated_at || pilgrimage.created_at, now),
+            changeFrequency: 'weekly', priority: 0.9, images: getPilgrimageSeoImages(pilgrimage.cover_image),
+            alternates: { languages },
+          });
+        }
       }
     });
 
@@ -429,13 +398,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const esPosts = pubPosts!.filter((p) => p.locale === 'es');
       const frPosts = pubPosts!.filter((p) => p.locale === 'fr');
       const itPosts = pubPosts!.filter((p) => p.locale === 'it');
-      const langs: Record<string, string> = {
-        'pt-BR': `${APP_URL}/l`,
-        en: `${APP_URL}/en/l`,
-      };
-      if (esPosts.length > 0) langs.es = `${APP_URL}/es/l`;
-      if (frPosts.length > 0) langs.fr = `${APP_URL}/fr/l`;
-      if (itPosts.length > 0) langs.it = `${APP_URL}/it/l`;
+      const langs = archiveLanguages(PUBLIC_LOCALES.filter((locale) => pubPosts!.some((post) => post.locale === locale)));
+      for (let page = 2; page <= Math.ceil(esPosts.length / archiveSize); page++) {
+        dynamicRoutes.push({ url: APP_URL + spanishArchivePath(page), changeFrequency: 'weekly', priority: 0.5 });
+      }
       if (ptPosts.length > 0) {
         const latest = ptPosts.reduce((acc, p) => (p.updated_at > acc ? p.updated_at : acc), ptPosts[0].updated_at);
         dynamicRoutes.push({
@@ -491,7 +457,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     appendTranslatedContentRoutes(
       dynamicRoutes,
       'page',
-      (pubPages ?? []) as SitemapContentRow[],
+      ((pubPages ?? []) as SitemapContentRow[]).filter((row) => !categoryFromSlug(row.slug, row.locale as PublicLocale)),
       translationLinks,
       now,
     );

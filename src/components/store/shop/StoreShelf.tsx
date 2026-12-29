@@ -1,20 +1,23 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Globe } from 'lucide-react';
 import type { Product } from '../../../app/loja-online/data';
 import type { AppLocale } from '../../../lib/locale-routing';
 import { CONTAINER, H2_CLASS, Section } from '../../home/ui';
-import { COPY, arrangeProducts, type Edition } from './content';
+import { COPY, spanishShelf, spanishProductPath, arrangeProducts, type Edition } from './content';
 import Countries, { Flag } from './Countries';
 import PaymentMethods from './PaymentMethods';
 import { BookCard, BuyButton, Cover, LINK, Price, PriceNote, Row, isDigital, isSoldOut, productHref, type Actions, type HrefFor } from './parts';
 
 /** A loja. É só apresentação: o carrinho e as estatísticas ficam em quem a usa. */
-export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor = productHref(locale) }: { products: Product[]; locale: AppLocale; hrefFor?: HrefFor } & Actions) {
+export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor: customHref }: { products: Product[]; locale: AppLocale; hrefFor?: HrefFor } & Actions) {
     const isEn = locale === 'en';
-    const copy = isEn ? COPY.en : COPY.pt;
+    const spanish = useSiteLocale().locale === 'es';
+    const hrefFor: HrefFor = customHref ?? (spanish ? (item) => spanishProductPath(item.id) : productHref(locale));
+    const copy = spanish ? spanishShelf : isEn ? COPY.en : COPY.pt;
     const [edition, setEdition] = useState<Edition>(isEn ? 'en' : 'pt');
     const { featured, digital, others } = arrangeProducts(products);
     const pagesOf = (product: Product) => (product.metadata?.pages ? `PDF, ${product.metadata.pages} ${copy.pages}` : 'PDF');

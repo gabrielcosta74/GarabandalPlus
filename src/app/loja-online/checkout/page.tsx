@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CartItem, Product, loadCart, saveCart } from '../data';
@@ -113,6 +114,7 @@ const saveCheckoutDraft = (data: any) => {
 
 export default function CheckoutPage() {
   const { locale } = useLocale();
+  const spanish = useSiteLocale().locale === 'es';
   const isEn = locale === 'en';
   // Os mesmos preços da loja: uma só moeda, sem arredondar.
   const { format: formatPrice, currency } = usePrice(locale);
@@ -626,8 +628,8 @@ export default function CheckoutPage() {
     }
   };
 
-  const copy = CHECKOUT_COPY[isEn ? 'en' : 'pt'];
-  const storeHref = getStoreHomePath(locale);
+  const copy = CHECKOUT_COPY[spanish ? 'es' : isEn ? 'en' : 'pt'];
+  const storeHref = spanish ? '/es/tienda' : getStoreHomePath(locale);
   const nothingToPay = totalToPay === 0;
   const hasDigital = cartEntries.some((item) => !item.isPhysical);
   const eur = new Intl.NumberFormat(isEn ? 'en-IE' : 'pt-PT', { style: 'currency', currency: 'EUR' }).format(totalToPay);
@@ -868,7 +870,7 @@ export default function CheckoutPage() {
             )}
 
             {step === 1 && <button type="button" onClick={mainAction} className={buttonClass('primary', 'font-semibold! mt-6 min-h-14 w-full cursor-pointer text-[17px] max-lg:hidden')}>{mainLabel}</button>}
-            {step === 1 && <PaymentMethods className="mt-6 lg:justify-center" label={COPY[isEn ? 'en' : 'pt'].payWith} methods={['mbway', 'multibanco', 'pix', 'visa', 'mastercard']} />}
+            {step === 1 && <PaymentMethods className="mt-6 lg:justify-center" label={spanish ? 'Puedes pagar con' : COPY[isEn ? 'en' : 'pt'].payWith} methods={['mbway', 'multibanco', 'pix', 'visa', 'mastercard']} />}
             {!isMemberActive && potentialMemberSavings > 0 && (
               <p className="mt-6 border-t border-ink/10 pt-5 text-[15px] leading-relaxed text-muted">{copy.saveAsMember(formatPrice(potentialMemberSavings))} <Link href={isEn ? '/en/become-member' : '/tornar-membro'} target="_blank" className={LINK}>{copy.become}</Link></p>
             )}
@@ -882,7 +884,7 @@ export default function CheckoutPage() {
           <p className="mt-5 px-6 text-[15px] text-muted sm:px-8">{copy.help} <a href="https://wa.me/351915206815" target="_blank" rel="noopener noreferrer" className={LINK}>{copy.helpLink}</a></p>
           {step === 3 && (
             <p className="mt-5 px-6 text-[15px] leading-relaxed text-muted sm:px-8 [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-ink">
-              {isEn ? <>By confirming the order, you agree to our{' '}<Link href="/en/terms">Terms and Conditions</Link>,{' '}<Link href="/en/privacy">Privacy Policy</Link>,{' '}<Link href="/en/cookies">Cookie Policy</Link>{' '}and{' '}<Link href="/en/store/return-policy">Return Policy</Link>.</> : <>Ao confirmar a encomenda, concorda com os nossos{' '}<Link href="/termos">Termos e Condições</Link>,{' '}<Link href="/privacidade">Política de Privacidade</Link>,{' '}<Link href="/cookies">Política de Cookies</Link>{' '}e{' '}<Link href="/loja/politica-devolucao">Política de Devolução</Link>.</>}
+              {spanish ? <>Al confirmar el pedido aceptas las siguientes condiciones en portugués. <Link href="/termos">Términos y condiciones</Link>, <Link href="/privacidade">Política de privacidad</Link>, <Link href="/cookies">Política de cookies</Link> y <Link href="/loja/politica-devolucao">Política de devoluciones</Link>.</> : isEn ? <>By confirming the order, you agree to our{' '}<Link href="/en/terms">Terms and Conditions</Link>,{' '}<Link href="/en/privacy">Privacy Policy</Link>,{' '}<Link href="/en/cookies">Cookie Policy</Link>{' '}and{' '}<Link href="/en/store/return-policy">Return Policy</Link>.</> : <>Ao confirmar a encomenda, concorda com os nossos{' '}<Link href="/termos">Termos e Condições</Link>,{' '}<Link href="/privacidade">Política de Privacidade</Link>,{' '}<Link href="/cookies">Política de Cookies</Link>{' '}e{' '}<Link href="/loja/politica-devolucao">Política de Devolução</Link>.</>}
             </p>
           )}
         </aside>

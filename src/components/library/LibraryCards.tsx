@@ -9,7 +9,7 @@ export const GUTTER = 'px-5 lg:px-[max(2.5rem,calc(50vw-41.5rem))]';
 export const NIGHT = '#0a0b0d';
 
 export const minutesLabel = (minutes: number | null, locale: LibraryLocale) =>
-  minutes === null ? null : locale === 'en' ? `${minutes} min read` : `${minutes} min de leitura`;
+  minutes === null ? null : locale === 'es' ? minutes + ' min de lectura' : locale === 'en' ? `${minutes} min read` : `${minutes} min de leitura`;
 
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-[#0a0b0d]';
 

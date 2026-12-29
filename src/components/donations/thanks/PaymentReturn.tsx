@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { captureAnalyticsEvent } from '../../../lib/analytics';
 import { readLastDonation, type LastDonation } from '../flow/useDonorDetails';
@@ -17,7 +18,8 @@ export default function PaymentReturn({ isEn, params, onPaid, onRetry }: {
     onPaid: () => void;
     onRetry: () => void;
 }) {
-    const copy = isEn ? THANKS_COPY.en : THANKS_COPY.pt;
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = spanish ? THANKS_COPY.es : isEn ? THANKS_COPY.en : THANKS_COPY.pt;
     const token = params.get('token');
     const orderRef = params.get('orderRef');
     const returned = params.get('provider') === 'reduniq';

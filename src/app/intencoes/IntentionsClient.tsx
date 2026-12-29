@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, X, Loader2, Sparkles, Check, ArrowDown, Hand, User } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useLocale, useSiteLocale } from '../../contexts/LocaleContext';
 
 // --- Types ---
 
@@ -30,6 +30,7 @@ type PrayerIntentionPayload = {
 // --- Components ---
 
 const RealisticCandle = ({ onClick, pulse = true, isTutorialHighlight = false, isEn = false }: { onClick?: () => void, pulse?: boolean, isTutorialHighlight?: boolean, isEn?: boolean }) => {
+    const isEs = useSiteLocale().locale === 'es';
     return (
         <div
             onClick={onClick}
@@ -95,7 +96,7 @@ const RealisticCandle = ({ onClick, pulse = true, isTutorialHighlight = false, i
 
             {onClick && !isTutorialHighlight && (
                 <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity text-orange-200/80 text-sm font-medium tracking-widest uppercase">
-                    {isEn ? 'Tap to Light' : 'Toque para Acender'}
+                    {isEs ? 'Toca para encender' : isEn ? 'Tap to Light' : 'Toque para Acender'}
                 </div>
             )}
         </div>
@@ -127,6 +128,7 @@ const SmallCandle = ({ date, isEn = false }: { date: string, isEn?: boolean }) =
 
 export default function IntentionsClient() {
     const { locale } = useLocale();
+    const isEs = useSiteLocale().locale === 'es';
     const isEn = locale === 'en';
     const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -243,7 +245,7 @@ export default function IntentionsClient() {
         } catch (err) {
             console.error('Submission error:', err);
             setSubmissionState('idle');
-            setSubmitError(isEn
+            setSubmitError(isEs ? 'No hemos podido enviar tu intención. Vuelve a intentarlo.' : isEn
                 ? 'We could not send your intention. Please try again.'
                 : 'Não foi possível enviar a sua intenção. Por favor, tente novamente.');
         }
@@ -287,14 +289,14 @@ export default function IntentionsClient() {
                                 className="bg-[#1a1a1a] p-8 rounded-2xl border border-white/10 max-w-sm text-center shadow-2xl"
                             >
                                 <Sparkles className="w-12 h-12 text-orange-400 mx-auto mb-4" />
-                                <h3 className="text-xl font-serif text-white mb-2">{isEn ? 'Prayer Request' : 'Pedido de Oração'}</h3>
+                                <h3 className="text-xl font-serif text-white mb-2">{isEs ? 'Petición de oración' : isEn ? 'Prayer Request' : 'Pedido de Oração'}</h3>
                                 <p className="text-white/60 mb-6">
-                                    {isEn
+                                    {isEs ? 'Puedes confiar tus intenciones a la Virgen aunque no seas miembro. Enciende aquí tu vela.' : isEn
                                         ? 'You can send your intentions to Our Lady, even if you are not a member. Light your candle here.'
                                         : 'Pode enviar as suas intenções a Nossa Senhora, mesmo sem ser membro. Acenda aqui a sua vela.'}
                                 </p>
                                 <button onClick={advanceTutorial} className="bg-white text-black px-8 py-3 rounded-full font-bold hover:bg-orange-50 transition-colors">
-                                    {isEn ? 'Start' : 'Começar'}
+                                    {isEs ? 'Empezar' : isEn ? 'Start' : 'Começar'}
                                 </button>
                             </motion.div>
                         </div>
@@ -311,7 +313,7 @@ export default function IntentionsClient() {
                                     className="mt-72 flex flex-col items-center"
                                 >
                                     <div className="bg-orange-600 text-white px-6 py-2 rounded-full font-bold shadow-lg mb-4 whitespace-nowrap animate-bounce">
-                                        {isEn ? 'Tap the candle to light it' : 'Toque na vela para acender'}
+                                        {isEs ? 'Toca la vela para encenderla' : isEn ? 'Tap the candle to light it' : 'Toque na vela para acender'}
                                     </div>
                                     <Hand className="w-12 h-12 text-white fill-white rotate-180 animate-pulse" />
                                 </motion.div>
@@ -330,14 +332,14 @@ export default function IntentionsClient() {
                                 <div className="mx-auto bg-orange-500/20 w-16 h-16 rounded-full flex items-center justify-center mb-4">
                                     <ArrowDown className="w-8 h-8 text-orange-500 animate-bounce" />
                                 </div>
-                                <h3 className="text-xl font-bold text-white mb-2">{isEn ? 'Your Candles' : 'As Suas Velas'}</h3>
+                                <h3 className="text-xl font-bold text-white mb-2">{isEs ? 'Tus velas' : isEn ? 'Your Candles' : 'As Suas Velas'}</h3>
                                 <p className="text-white/60 mb-6">
-                                    {isEn
+                                    {isEs ? 'Tus intenciones permanecerán visibles durante esta sesión.' : isEn
                                         ? 'Your intentions will remain visible here during this session.'
                                         : 'As suas intenções ficarão visíveis aqui nesta sessão.'}
                                 </p>
                                 <button onClick={advanceTutorial} className="text-white underline hover:text-orange-400">
-                                    {isEn ? 'Thank you' : 'Obrigado'}
+                                    {isEs ? 'Gracias' : isEn ? 'Thank you' : 'Obrigado'}
                                 </button>
                             </motion.div>
                         </div>
@@ -359,10 +361,10 @@ export default function IntentionsClient() {
                         className="mb-12"
                     >
                         <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-white to-white/60 mb-6 leading-tight max-w-4xl mx-auto">
-                            {isEn ? <>Garabandal Virtual<br />Sanctuary</> : <>Santuário Virtual<br />de Garabandal</>}
+                            {isEs ? <>Santuario virtual<br />de Garabandal</> : isEn ? <>Garabandal Virtual<br />Sanctuary</> : <>Santuário Virtual<br />de Garabandal</>}
                         </h1>
                         <p className="text-white/60 font-light max-w-lg mx-auto leading-relaxed text-base px-4">
-                            {isEn
+                            {isEs ? 'Confía tu petición a la Virgen. Presentaremos tus oraciones en la iglesia de Garabandal.' : isEn
                                 ? 'Send your request to Our Lady. Your prayers will be presented in the church of Garabandal.'
                                 : 'Faça o seu pedido a Nossa Senhora. As suas orações serão apresentadas na Igreja de Garabandal.'}
                         </p>
@@ -389,7 +391,7 @@ export default function IntentionsClient() {
                         >
                             <div className="flex items-center gap-3 mb-6 justify-center text-white/30 text-xs uppercase tracking-widest font-bold">
                                 <Sparkles className="w-3 h-3" />
-                                {isEn ? 'Candles recently lit by you' : 'Velas acesas recentemente por si'}
+                                {isEs ? 'Velas que has encendido recientemente' : isEn ? 'Candles recently lit by you' : 'Velas acesas recentemente por si'}
                             </div>
 
                             <div className="flex flex-wrap justify-center gap-8 md:gap-12">
@@ -426,20 +428,20 @@ export default function IntentionsClient() {
                                     <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mb-6 text-green-500 border border-green-500/20 shadow-[0_0_30px_rgba(34,197,94,0.2)]">
                                         <Flame className="w-8 h-8 fill-green-500 animate-pulse" />
                                     </div>
-                                    <h3 className="text-2xl font-serif text-white mb-2">{isEn ? 'Candle Lit Successfully' : 'Vela Acesa com Sucesso'}</h3>
+                                    <h3 className="text-2xl font-serif text-white mb-2">{isEs ? 'Has encendido tu vela' : isEn ? 'Candle Lit Successfully' : 'Vela Acesa com Sucesso'}</h3>
                                     <p className="text-white/50 mb-8">
-                                        {isEn
+                                        {isEs ? 'Tu intención se ha unido a las oraciones del Apostolado.' : isEn
                                             ? 'Your intention has been registered and united with the prayers of the Apostolate.'
                                             : 'A sua intenção foi registada e unida às orações do Apostolado.'}
                                     </p>
-                                    <button onClick={handleClose} className="text-sm text-white/40 hover:text-white transition-colors">{isEn ? 'Close' : 'Fechar'}</button>
+                                    <button onClick={handleClose} className="text-sm text-white/40 hover:text-white transition-colors">{isEs ? 'Cerrar' : isEn ? 'Close' : 'Fechar'}</button>
                                 </div>
                             ) : (
                                 <div className="p-8 md:p-10">
                                     <div className="flex justify-between items-start mb-6">
                                         <div>
-                                            <h2 className="text-2xl font-serif text-white">{isEn ? 'New Intention' : 'Nova Intenção'}</h2>
-                                            <p className="text-white/40 text-sm mt-1">{isEn ? 'Write what is in your heart.' : 'Escreva o que vai no seu coração.'}</p>
+                                            <h2 className="text-2xl font-serif text-white">{isEs ? 'Nueva intención' : isEn ? 'New Intention' : 'Nova Intenção'}</h2>
+                                            <p className="text-white/40 text-sm mt-1">{isEs ? 'Escribe lo que llevas en el corazón.' : isEn ? 'Write what is in your heart.' : 'Escreva o que vai no seu coração.'}</p>
                                         </div>
                                         <button onClick={handleClose} className="rounded-full p-2 bg-white/5 hover:bg-white/10 text-white/50 transition-colors">
                                             <X className="w-5 h-5" />
@@ -449,7 +451,7 @@ export default function IntentionsClient() {
                                     {/* Name Input (Only if guest OR if anonymous is checked) */}
                                     {(!user || (user && guestName === anonymousName)) && (
                                         <div className="mb-4">
-                                            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">{isEn ? 'Your name (optional)' : 'O seu nome (Opcional)'}</label>
+                                            <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">{isEs ? 'Tu nombre (opcional)' : isEn ? 'Your name (optional)' : 'O seu nome (Opcional)'}</label>
                                             <div className="relative">
                                                 <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
                                                 <input
@@ -474,17 +476,17 @@ export default function IntentionsClient() {
                                                 {guestName === anonymousName && <Check className="w-3 h-3 text-black" />}
                                             </div>
                                             <span className="text-sm text-white/60 group-hover:text-white transition-colors">
-                                                {isEn ? 'Send anonymously (it will not appear in your history)' : 'Enviar como Anónimo (Não aparecerá no seu histórico)'}
+                                                {isEs ? 'Enviar de forma anónima (no aparecerá en tu historial)' : isEn ? 'Send anonymously (it will not appear in your history)' : 'Enviar como Anónimo (Não aparecerá no seu histórico)'}
                                             </span>
                                         </div>
                                     )}
 
                                     <div className="mb-8">
-                                        <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">{isEn ? 'Your request' : 'O seu pedido'}</label>
+                                        <label className="text-xs font-bold text-white/40 uppercase tracking-wider mb-2 block">{isEs ? 'Tu petición' : isEn ? 'Your request' : 'O seu pedido'}</label>
                                         <textarea
                                             value={intention}
                                             onChange={(e) => setIntention(e.target.value)}
-                                            placeholder={isEn ? 'Our Lady, today I ask you for...' : 'Nossa Senhora, hoje peço-te por...'}
+                                            placeholder={isEs ? 'Virgen del Carmen, hoy te pido...' : isEn ? 'Our Lady, today I ask you for...' : 'Nossa Senhora, hoje peço-te por...'}
                                             className="w-full bg-white/5 border border-white/10 rounded-xl p-4 h-32 text-white placeholder:text-white/20 focus:outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/50 resize-none font-serif leading-relaxed"
                                             autoFocus
                                         />
@@ -501,7 +503,7 @@ export default function IntentionsClient() {
                                         className="w-full py-4 bg-white text-black font-medium rounded-xl hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-[0_0_20px_rgba(255,255,255,0.1)] flex items-center justify-center gap-2"
                                     >
                                         {submissionState === 'loading' ? <Loader2 className="w-5 h-5 animate-spin" /> : (
-                                            <>{isEn ? 'Light the Candle' : 'Acender a Vela'} <Flame className="w-4 h-4" /></>
+                                            <>{isEs ? 'Encender la vela' : isEn ? 'Light the Candle' : 'Acender a Vela'} <Flame className="w-4 h-4" /></>
                                         )}
                                     </button>
                                 </div>

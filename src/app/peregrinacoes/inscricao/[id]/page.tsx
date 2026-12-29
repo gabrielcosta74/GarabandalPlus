@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useParams, useRouter } from 'next/navigation';
@@ -186,6 +187,7 @@ const resolveBookingViewToken = (provider: string, bookingId: string): string | 
 /* -------------------------------------------------------------------------- */
 
 export default function BookingDashboardPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const params = useParams();
     const router = useRouter();
     const { locale } = useLocale();
@@ -766,13 +768,13 @@ export default function BookingDashboardPage() {
                 <VIPLayout allowPublic={true} className={s.page}>
                     <div className={s.center}>
                         <span className={s.badge}><Mail size={26} /></span>
-                        <h2>{isEn ? 'Open the email we just sent you' : 'Abre o email que te enviámos'}</h2>
-                        <p>{isEn
+                        <h2>{isSpanishUI ? "Abre el correo electrónico que te enviamos" : isEn ? 'Open the email we just sent you' : 'Abre o email que te enviámos'}</h2>
+                        <p>{isSpanishUI ? "El enlace de este correo electrónico te lleva a tu cuenta, donde haces el pago. Hasta allí, la reserva no es válida." : isEn
                             ? 'The link in that email takes you to your account, where you pay. Until then the booking is not valid.'
                             : 'O link desse email leva-te à tua conta, onde fazes o pagamento. Até lá, a reserva não fica válida.'}</p>
-                        <p>{isEn ? 'Keep your reference:' : 'Guarda a tua referência:'} <strong className="font-semibold text-ink">#{id.slice(0, 8).toUpperCase()}</strong></p>
+                        <p>{isSpanishUI ? "Guarda tu referencia:" : isEn ? 'Keep your reference:' : 'Guarda a tua referência:'} <strong className="font-semibold text-ink">#{id.slice(0, 8).toUpperCase()}</strong></p>
                         <button type="button" onClick={() => window.location.href = homePath} className={s.solid}>
-                            {isEn ? 'Back to the home page' : 'Voltar à página inicial'}
+                            {isSpanishUI ? "Volver a la página inicial" : isEn ? 'Back to the home page' : 'Voltar à página inicial'}
                         </button>
                     </div>
                 </VIPLayout>
@@ -783,10 +785,10 @@ export default function BookingDashboardPage() {
             <VIPLayout allowPublic={true} className={s.page}>
                 <div className={s.center}>
                     <span className={s.badge}><UserRound size={26} /></span>
-                    <h2>{isEn ? 'Sign in to see your registration' : 'Entra para veres a tua inscrição'}</h2>
-                    <p>{isEn ? 'Use the account you registered with.' : 'Usa a conta com que te inscreveste.'}</p>
+                    <h2>{isSpanishUI ? "Entra para ver tu inscripción" : isEn ? 'Sign in to see your registration' : 'Entra para veres a tua inscrição'}</h2>
+                    <p>{isSpanishUI ? "Usa la cuenta con que te inscribiste." : isEn ? 'Use the account you registered with.' : 'Usa a conta com que te inscreveste.'}</p>
                     <button type="button" onClick={() => window.location.href = `${loginPath}?next=${encodeURIComponent(window.location.pathname)}`} className={s.solid}>
-                        {isEn ? 'Sign in' : 'Entrar'}
+                        {isSpanishUI ? "Iniciar sesión" : isEn ? 'Sign in' : 'Entrar'}
                     </button>
                 </div>
             </VIPLayout>
@@ -795,16 +797,16 @@ export default function BookingDashboardPage() {
 
     if (loading) return (
         <VIPLayout allowPublic={true} className={s.page}>
-            <div className={s.center} role="status" aria-label={isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={s.spin} /></div>
+            <div className={s.center} role="status" aria-label={isSpanishUI ? "Cargando" : isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={s.spin} /></div>
         </VIPLayout>
     );
 
     if (!booking) return (
         <VIPLayout allowPublic={true} className={s.page}>
             <div className={s.center}>
-                <h2>{isEn ? 'Registration not found' : 'Inscrição não encontrada'}</h2>
+                <h2>{isSpanishUI ? "Registro no encontrado" : isEn ? 'Registration not found' : 'Inscrição não encontrada'}</h2>
                 <button type="button" onClick={() => router.push(registrationsPath)} className={s.solid}>
-                    {isEn ? 'My registrations' : 'As minhas inscrições'}
+                    {isSpanishUI ? "Mis inscripciones" : isEn ? 'My registrations' : 'As minhas inscrições'}
                 </button>
             </div>
         </VIPLayout>
@@ -1210,7 +1212,7 @@ export default function BookingDashboardPage() {
     const paymentPanel = (
         <PaymentPanel
             isEn={isEn}
-            title={useCustomAmount ? (isEn ? 'Your payment' : 'O teu pagamento') : nextLabel}
+            title={useCustomAmount ? (isSpanishUI ? "Tu pago" : isEn ? 'Your payment' : 'O teu pagamento') : nextLabel}
             due={useCustomAmount ? coversNote : dueNote(currentDue)}
             late={Boolean(currentDue && isPast(currentDue))}
             amount={canUseCustomAmount ? (
@@ -1361,11 +1363,11 @@ export default function BookingDashboardPage() {
                 {totalAmount === 0 && !loading && (
                     <div className={s.center}>
                         <span className={s.badge}><Clock size={26} /></span>
-                        <h2>{isEn ? 'We are preparing your amounts' : 'Estamos a preparar os teus valores'}</h2>
-                        <p>{isEn
+                        <h2>{isSpanishUI ? "Estamos calculando los importes" : isEn ? 'We are preparing your amounts' : 'Estamos a preparar os teus valores'}</h2>
+                        <p>{isSpanishUI ? "Tu inscripción se ha registrado. Recibirá un correo electrónico en breve con los datos de pago." : isEn
                             ? 'Your registration is recorded. You will receive an email shortly with the payment details.'
                             : 'A tua inscrição ficou registada. Vais receber um email em breve com os dados de pagamento.'}</p>
-                        <button type="button" onClick={() => window.location.reload()} className={s.solid}>{isEn ? 'Refresh' : 'Atualizar'}</button>
+                        <button type="button" onClick={() => window.location.reload()} className={s.solid}>{isSpanishUI ? "Actualizar" : isEn ? 'Refresh' : 'Atualizar'}</button>
                     </div>
                 )}
 
@@ -1374,7 +1376,7 @@ export default function BookingDashboardPage() {
                         <header>
                             <button type="button" className={s.back} onClick={() => router.push(registrationsPath)}>
                                 <ArrowLeft size={18} />
-                                {isEn ? 'My registrations' : 'As minhas inscrições'}
+                                {isSpanishUI ? "Mis inscripciones" : isEn ? 'My registrations' : 'As minhas inscrições'}
                             </button>
                             <h1 className={s.title}>{booking.pilgrimage.title}</h1>
                             <p className={s.meta}>
@@ -1387,7 +1389,7 @@ export default function BookingDashboardPage() {
                             <BookingTabs
                                 active={activeTab}
                                 onChange={handleTabChange}
-                                label={isEn ? 'Registration sections' : 'Secções da inscrição'}
+                                label={isSpanishUI ? "Secciones de la inscripción" : isEn ? 'Registration sections' : 'Secções da inscrição'}
                                 tabs={[
                                     { id: 'payments', label: isEn ? 'Payment' : 'Pagamento' },
                                     { id: 'trip', label: isEn ? 'The trip' : 'A viagem' },
@@ -1399,7 +1401,7 @@ export default function BookingDashboardPage() {
                         {dietaryPending && activeTab !== 'dietary' && (
                             <button type="button" className={s.alert} onClick={() => handleTabChange('dietary')}>
                                 <AlertCircle size={21} />
-                                <span>{isEn
+                                <span>{isSpanishUI ? "Faltan los datos de alergias alimentarias de uno o más participantes. Rellene aquí." : isEn
                                     ? 'Food allergy details are missing for one or more participants. Fill them in here.'
                                     : 'Faltam os dados de alergias alimentares de um ou mais participantes. Preenche aqui.'}</span>
                             </button>
@@ -1427,8 +1429,8 @@ export default function BookingDashboardPage() {
                                             <p role="status" className={s.received}>
                                                 <CheckCircle2 size={22} />
                                                 {paidWithCard
-                                                    ? (isEn ? 'Payment received. Thank you!' : 'Pagamento recebido. Obrigado!')
-                                                    : (isEn
+                                                    ? (isSpanishUI ? "Pago recibido. ¡Gracias!" : isEn ? 'Payment received. Thank you!' : 'Pagamento recebido. Obrigado!')
+                                                    : (isSpanishUI ? "Estamos desactivando el pago automático. Enviamos un correo electrónico tan pronto como se confirme." : isEn
                                                         ? 'We are turning off automatic payment. We will email you as soon as it is confirmed.'
                                                         : 'Estamos a desligar o pagamento automático. Enviamos um email assim que ficar confirmado.')}
                                             </p>
@@ -1520,7 +1522,7 @@ export default function BookingDashboardPage() {
                     ? undefined
                     : (isEn ? 'Save details' : 'Guardar dados')}
                 description={billingNotice
-                    ? `${billingNotice} ${isEn
+                    ? `${billingNotice} ${isSpanishUI ? "Confirma los datos de la factura para continuar." : isEn
                         ? 'Confirm your invoice details to continue.'
                         : 'Confirma os dados da fatura para continuares.'}`
                     : undefined}

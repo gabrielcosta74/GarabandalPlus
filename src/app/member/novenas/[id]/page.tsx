@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../../contexts/LocaleContext';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import VIPLayout from '../../../../components/member/VIPLayout';
@@ -65,6 +66,7 @@ const CATHOLIC_QUOTES_EN = [
 ];
 
 export default function NovenaPlayerPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const params = useParams(); // { id }
     const router = useRouter();
     const { locale } = useLocale();
@@ -248,7 +250,7 @@ export default function NovenaPlayerPage() {
                 <div className="mb-8 flex items-center justify-between">
                     <Link href={novenasPath} className="inline-flex items-center text-slate-400 hover:text-white transition-colors text-sm font-medium">
                         <ArrowLeft className="w-4 h-4 mr-2" />
-                        {isEn ? 'My Novenas' : 'Minhas Novenas'}
+                        {isSpanishUI ? "Mis Nuevenas" : isEn ? 'My Novenas' : 'Minhas Novenas'}
                     </Link>
                 </div>
 
@@ -277,7 +279,7 @@ export default function NovenaPlayerPage() {
                                 className="px-10 py-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all hover:scale-105 shadow-xl shadow-[0_0_24px_rgba(251,191,36,0.30)] flex items-center gap-2 text-lg"
                             >
                                 <Sparkles className="w-5 h-5" />
-                                {isEn ? 'Start 9-Day Journey' : 'Iniciar Jornada de 9 Dias'}
+                                {isSpanishUI ? "Iniciar Jornada de 9 días" : isEn ? 'Start 9-Day Journey' : 'Iniciar Jornada de 9 Dias'}
                             </button>
                         </div>
                     </div>
@@ -291,7 +293,7 @@ export default function NovenaPlayerPage() {
                         >
                             <CheckCircle className="w-12 h-12 text-slate-900" />
                         </motion.div>
-                        <h2 className="text-4xl font-serif text-white mb-4">{isEn ? 'Congratulations!' : 'Parabéns!'}</h2>
+                        <h2 className="text-4xl font-serif text-white mb-4">{isSpanishUI ? "¡Felicitaciones!" : isEn ? 'Congratulations!' : 'Parabéns!'}</h2>
                         <p className="text-slate-300 max-w-lg mb-8 text-lg">
                             {isEn
                                 ? <>You completed <strong>{novena.title}</strong>. May the graces of this prayer remain with you.</>
@@ -299,7 +301,7 @@ export default function NovenaPlayerPage() {
                         </p>
                         <div className="flex flex-col gap-4 w-full max-w-xs">
                             <Link href={novenasPath} className="w-full py-3 bg-white/5 hover:bg-white/10 text-white font-bold rounded-xl transition-colors">
-                                {isEn ? 'Back to Catalogue' : 'Voltar ao Catálogo'}
+                                {isSpanishUI ? "Volver al Catálogo" : isEn ? 'Back to Catalogue' : 'Voltar ao Catálogo'}
                             </Link>
                             <button onClick={resetNovena} className="w-full py-3 text-sm text-slate-500 hover:text-white transition-colors">
                                 {isEn ? 'Restart Novena' : 'Reiniciar Novena'}
@@ -315,13 +317,13 @@ export default function NovenaPlayerPage() {
                                 <div>
                                     <span className="text-amber-400 text-xs font-bold uppercase tracking-wider mb-2 block flex items-center gap-2">
                                         <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                                        {isEn ? 'In Progress' : 'Em Progresso'}
+                                        {isSpanishUI ? "En Progreso" : isEn ? 'In Progress' : 'Em Progresso'}
                                     </span>
                                     <h2 className="text-2xl md:text-3xl font-serif text-white line-clamp-1">{novena.title}</h2>
                                 </div>
                                 <div className="text-center bg-slate-950 p-3 rounded-xl border border-white/5 min-w-[80px]">
                                     <span className="block text-2xl font-bold text-white">{progress.current_day} <span className="text-sm text-slate-500 font-normal">/ 9</span></span>
-                                    <span className="text-[10px] text-slate-500 uppercase tracking-wider">{isEn ? 'Day' : 'Dia'}</span>
+                                    <span className="text-[10px] text-slate-500 uppercase tracking-wider">{isSpanishUI ? "Día" : isEn ? 'Day' : 'Dia'}</span>
                                 </div>
                             </div>
 
@@ -376,14 +378,14 @@ export default function NovenaPlayerPage() {
 
                                     <div className="mt-6 text-center">
                                         <button onClick={resetNovena} className="text-xs text-red-400/40 hover:text-red-400 transition-colors uppercase tracking-widest font-bold">
-                                            {isEn ? 'Restart from Scratch' : 'Reiniciar do Zero'}
+                                            {isSpanishUI ? "Reiniciar de cero" : isEn ? 'Restart from Scratch' : 'Reiniciar do Zero'}
                                         </button>
                                     </div>
 
                                 </motion.div>
                             ) : (
                                 <div className="text-center py-20 text-slate-500">
-                                    {isEn ? 'Content not found for this day.' : 'Conteúdo não encontrado para este dia.'}
+                                    {isSpanishUI ? "Contenido no encontrado para este día." : isEn ? 'Content not found for this day.' : 'Conteúdo não encontrado para este dia.'}
                                 </div>
                             )}
                         </div>

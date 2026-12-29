@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useState, useEffect } from 'react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
@@ -72,6 +73,7 @@ function CourseCard({ course, isLandscape = true }: { course: Course, isLandscap
 }
 
 function HeroBanner({ course }: { course: Course }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     if (!course) return null;
@@ -91,7 +93,7 @@ function HeroBanner({ course }: { course: Course }) {
             <div className="absolute bottom-0 left-0 p-8 md:p-16 w-full md:w-2/3 lg:w-1/2 flex flex-col items-start z-10">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-600 text-white text-[10px] font-bold uppercase tracking-[0.2em] mb-6 shadow-lg shadow-orange-900/50 border border-orange-400/20 animate-fade-in">
                     <Star className="w-3 h-3 fill-white" />
-                    {isEn ? 'Featured' : 'Destaque'}
+                    {isSpanishUI ? "Diseño" : isEn ? 'Featured' : 'Destaque'}
                 </div>
 
                 <h2 className="text-4xl md:text-6xl font-serif font-bold text-white mb-6 leading-[1.1] drop-shadow-2xl">
@@ -105,11 +107,11 @@ function HeroBanner({ course }: { course: Course }) {
                 <div className="flex flex-wrap gap-4 w-full">
                     <Link href={`${isEn ? '/en/member/academy' : '/member/academy'}/${course.slug}`} className="px-8 py-4 bg-white text-slate-950 font-bold rounded-xl hover:bg-slate-200 transition-all flex items-center justify-center gap-3 shadow-xl hover:scale-105 active:scale-95">
                         <Play className="w-5 h-5 fill-slate-950" />
-                        {isEn ? 'Watch Now' : 'Assistir Agora'}
+                        {isSpanishUI ? "Ver ahora" : isEn ? 'Watch Now' : 'Assistir Agora'}
                     </Link>
                     <button className="px-8 py-4 bg-white/10 text-white font-bold rounded-xl hover:bg-white/20 border border-white/10 transition-all flex items-center justify-center gap-2 backdrop-blur-md">
                         <Info className="w-5 h-5" />
-                        {isEn ? 'More Details' : 'Mais Detalhes'}
+                        {isSpanishUI ? "Más Detalles" : isEn ? 'More Details' : 'Mais Detalhes'}
                     </button>
                 </div>
             </div>
@@ -118,6 +120,7 @@ function HeroBanner({ course }: { course: Course }) {
 }
 
 function SectionRail({ title, icon: Icon, courses, isVertical = false }: { title: string, icon?: any, courses: Course[], isVertical?: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     if (!courses || courses.length === 0) return null;
@@ -130,7 +133,7 @@ function SectionRail({ title, icon: Icon, courses, isVertical = false }: { title
                     {title}
                 </h3>
                 <button className="text-xs font-bold text-slate-500 hover:text-white uppercase tracking-wider flex items-center gap-1 transition-colors group">
-                    {isEn ? 'View All' : 'Ver Tudo'} <ChevronRight className="w-3 h-3 transition-transform group-hover:translate-x-1" />
+                    {isSpanishUI ? "Ver todo" : isEn ? 'View All' : 'Ver Tudo'} <ChevronRight className="w-3 h-3 transition-transform group-hover:translate-x-1" />
                 </button>
             </div>
 
@@ -159,6 +162,7 @@ function SectionRail({ title, icon: Icon, courses, isVertical = false }: { title
 // --- Main Page ---
 
 export default function AcademyHubPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const [courses, setCourses] = useState<Course[]>([]);
     const [loading, setLoading] = useState(true);
@@ -216,7 +220,7 @@ export default function AcademyHubPage() {
     const mockSpirit = others.filter(c => c.category === 'Vida Espiritual');
 
     if (loading) {
-        return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">{isEn ? 'Loading content...' : 'Carregando conteúdos...'}</div>;
+        return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">{isSpanishUI ? "Cargando contenido..." : isEn ? 'Loading content...' : 'Carregando conteúdos...'}</div>;
     }
 
     return (
@@ -241,12 +245,12 @@ export default function AcademyHubPage() {
 
                     {/* CONTENT RAILS */}
                     <div className="space-y-4 -mt-10 relative z-20">
-                        {theology.length > 0 && <SectionRail title={isEn ? 'Theology & Formation' : 'Teologia & Formação'} icon={BookOpen} courses={theology} />}
-                        {spirituality.length > 0 && <SectionRail title={isEn ? 'Life of Prayer' : 'Vida de Oração'} icon={Heart} courses={spirituality} />}
-                        {docs.length > 0 && <SectionRail title={isEn ? 'Original Documentaries' : 'Documentários Originais'} icon={Film} courses={docs} />}
+                        {theology.length > 0 && <SectionRail title={isSpanishUI ? "Teología y Formación" : isEn ? 'Theology & Formation' : 'Teologia & Formação'} icon={BookOpen} courses={theology} />}
+                        {spirituality.length > 0 && <SectionRail title={isSpanishUI ? "Vida de Oración" : isEn ? 'Life of Prayer' : 'Vida de Oração'} icon={Heart} courses={spirituality} />}
+                        {docs.length > 0 && <SectionRail title={isSpanishUI ? "Documentales originales" : isEn ? 'Original Documentaries' : 'Documentários Originais'} icon={Film} courses={docs} />}
 
                         {/* If using Mocks and specific cats are empty, show 'More' */}
-                        {others.length > 0 && theology.length === 0 && <SectionRail title={isEn ? 'All Content' : 'Todos os Conteúdos'} icon={Film} courses={others} />}
+                        {others.length > 0 && theology.length === 0 && <SectionRail title={isSpanishUI ? "Todos los Contenidos" : isEn ? 'All Content' : 'Todos os Conteúdos'} icon={Film} courses={others} />}
                     </div>
 
                 </div>

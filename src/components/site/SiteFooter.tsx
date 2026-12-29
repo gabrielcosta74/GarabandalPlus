@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Youtube, Instagram, Mail } from 'lucide-react';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { CATEGORIES, PUBLIC_NAV_ORDER, localePrefix as prefixFor, type CategoryKey } from '../../lib/cms/categories';
 import { getPublicLocaleFromPathname } from '../../lib/locale-routing';
 
@@ -44,7 +44,7 @@ const COMPLAINTS_LABEL: Record<string, string> = {
 };
 
 export default function SiteFooter() {
-  const { t, locale } = useLocale();
+  const { t, locale } = useSiteLocale();
   const pathname = usePathname();
 
   // Server-rendered internal links to the content hubs. The primary nav builds
@@ -98,7 +98,7 @@ export default function SiteFooter() {
               <Link href={t.urls.donations} className="hover:text-brand-200 transition-colors">{t.footer.donations}</Link>
               <Link href={t.urls.store} className="hover:text-brand-200 transition-colors">{t.footer.onlineStore}</Link>
               <Link href={t.urls.login} className="hover:text-brand-200 transition-colors">{t.footer.account}</Link>
-              <Link href={locale === 'pt' ? '/app' : '/en/app'} className="hover:text-brand-200 transition-colors">{locale === 'pt' ? 'App Garabandal+' : 'Garabandal+ app'}</Link>
+              <Link href={locale === 'en' ? '/en/app' : '/app'} className="hover:text-brand-200 transition-colors">{locale === 'es' ? 'Aplicación Garabandal+ (PT)' : locale === 'pt' ? 'App Garabandal+' : 'Garabandal+ app'}</Link>
             </div>
           </div>
 

@@ -4,7 +4,8 @@ import type { SearchEntry } from '../../../../lib/library/search';
 
 /** Títulos e resumos dos artigos publicados, para a pesquisa de /garabandal. Só conteúdo que já é público. */
 export async function GET(request: Request) {
-  const locale = new URL(request.url).searchParams.get('locale') === 'en' ? 'en' : 'pt';
+  const requested = new URL(request.url).searchParams.get('locale');
+  const locale = requested === 'en' || requested === 'es' ? requested : 'pt';
   const seen = new Set<string>();
   const entries: SearchEntry[] = [];
   for (const { title, text, href, image, minutes } of await getLibraryArticles(locale)) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useState, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 import { authenticators, verifyCode } from '../../lib/admin-factors';
@@ -12,7 +13,7 @@ const BUTTON = 'min-h-14 w-full cursor-pointer text-[17px]! font-semibold! motio
 
 /** O segundo passo de entrar, para contas com um telemóvel ligado. Ao confirmar, a sessão muda e a página segue sozinha. */
 export default function CodeStep({ lang }: { lang: 'pt' | 'en' }) {
-    const copy = AUTH_COPY[lang].code;
+    const copy = AUTH_COPY[useSiteLocale().locale === 'es' ? 'es' : lang].code;
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

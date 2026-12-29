@@ -1,26 +1,25 @@
 import Image from 'next/image';
-import { getTranslations } from '../../i18n';
+import { siteTranslations, type SiteLanguage } from '../../i18n';
 import type { LibraryCardItem } from '../../lib/library/data';
 import { GUTTER, minutesLabel } from '../library/LibraryCards';
 import { LibraryLink } from '../library/LibraryLink';
 import { LibraryRail } from '../library/LibraryRail';
 
 /** Uma só fila de leitura: artigos escolhidos, à vez com os mais recentes. */
-export default function HomeReading({ items, locale }: { items: LibraryCardItem[]; locale: 'pt' | 'en' }) {
+export default function HomeReading({ items, locale }: { items: LibraryCardItem[]; locale: SiteLanguage }) {
   if (!items.length) return null;
-  const isEn = locale === 'en';
 
   return (
     <div className="relative z-10 -mt-7 rounded-t-[1.75rem] bg-white pb-14 text-ink lg:pb-24">
       <LibraryRail
         id="para-ler"
-        title={isEn ? 'To read' : 'Para ler'}
+        title={{ pt: 'Para ler', en: 'To read', es: 'Para leer' }[locale]}
         gutter={GUTTER}
         tone="light"
         guide="line"
         event="home_clicked"
-        allHref={getTranslations(locale).urls.library}
-        labels={{ all: isEn ? 'See all' : 'Ver todos', previous: isEn ? 'Previous' : 'Anteriores', next: isEn ? 'Next' : 'Seguintes' }}
+        allHref={siteTranslations[locale].urls.library}
+        labels={{ all: { pt: 'Ver todos', en: 'See all', es: 'Ver todo' }[locale], previous: { pt: 'Anteriores', en: 'Previous', es: 'Anteriores' }[locale], next: { pt: 'Seguintes', en: 'Next', es: 'Siguientes' }[locale] }}
       >
         {items.map((item) => (
           <LibraryLink key={item.href} href={item.href} area="reading" event="home_clicked" className="group block w-[10.75rem] shrink-0 snap-start rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand lg:w-[15rem]">

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { ChevronRight } from 'lucide-react';
-import { getTranslations } from '../../i18n';
+import { siteTranslations, type SiteLanguage } from '../../i18n';
 import { homePilgrimages, type HomePilgrimage } from '../../lib/home-pilgrimages';
 import { GUTTER, NIGHT } from '../library/LibraryCards';
 import { LibraryLink } from '../library/LibraryLink';
@@ -8,12 +8,13 @@ import { LibraryRail } from '../library/LibraryRail';
 import { TEXT_LINK } from './homeStyles';
 
 /** O cartaz de uma peregrinação em grande, inteiro, com os lugares por onde passa, e as outras em linhas pequenas. */
-export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: HomePilgrimage[]; locale: 'pt' | 'en' }) {
+export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: HomePilgrimage[]; locale: SiteLanguage }) {
   const picked = homePilgrimages(pilgrimages, locale);
   if (!picked) return null;
   const { featured, others } = picked;
   const isEn = locale === 'en';
-  const { pilgrimages: base } = getTranslations(locale).urls;
+  const { pilgrimages: listHref } = siteTranslations[locale].urls;
+  const base = listHref;
   const href = `${base}/${featured.slug}`;
 
   return (
@@ -24,7 +25,7 @@ export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: 
           <LibraryLink href={href} area="pilgrimage_poster" event="home_clicked" className="block focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brand lg:order-2">
             <Image
               src={featured.poster}
-              alt={isEn ? `Poster: ${featured.title}` : `Cartaz: ${featured.title}`}
+              alt={locale === 'es' ? 'Cartel de ' + featured.title : isEn ? `Poster: ${featured.title}` : `Cartaz: ${featured.title}`}
               width={1198}
               height={1313}
               sizes="(max-width: 584px) calc(100vw - 40px), (max-width: 1023px) 544px, 608px"
@@ -32,18 +33,18 @@ export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: 
             />
           </LibraryLink>
           <div className="p-5 pt-6 sm:p-8 lg:flex lg:flex-col lg:justify-center lg:p-9 xl:p-16">
-            <p className="text-[17px] text-muted lg:text-xl">{isEn ? 'Pilgrimage' : 'Peregrinação'}</p>
+            <p className="text-[17px] text-muted lg:text-xl">{{ pt: 'Peregrinação', en: 'Pilgrimage', es: 'Peregrinación' }[locale]}</p>
             <h2 id="home-pilgrimages-heading" className="mt-0.5 text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-balance lg:mt-1 lg:text-[2.75rem] xl:text-[4rem] xl:leading-none">{featured.title}</h2>
             {featured.text && <p className="mt-2.5 text-[17px] leading-snug text-ink/75 text-pretty xl:mt-5 xl:text-xl xl:leading-snug">{featured.text}</p>}
 
             <dl className="mt-5 grid grid-cols-2 border-y border-line xl:mt-9">
               <div className={featured.closes ? 'py-4 pr-4 xl:py-6' : 'col-span-2 py-4 xl:py-6'}>
-                <dt className="text-base text-muted">{isEn ? 'Dates' : 'Datas'}</dt>
+                <dt className="text-base text-muted">{{ pt: 'Datas', en: 'Dates', es: 'Fechas' }[locale]}</dt>
                 <dd className="mt-0.5 text-[17px] font-semibold leading-snug text-balance xl:text-xl xl:leading-snug">{featured.dates}</dd>
               </div>
               {featured.closes && (
                 <div className="border-l border-line py-4 pl-4 xl:py-6 xl:pl-8">
-                  <dt className="text-base text-muted">{isEn ? 'Register by' : 'Inscrições até'}</dt>
+                  <dt className="text-base text-muted">{{ pt: 'Inscrições até', en: 'Register by', es: 'Inscripciones hasta el' }[locale]}</dt>
                   <dd className="mt-0.5 text-[17px] font-semibold leading-snug text-balance xl:text-xl xl:leading-snug">{featured.closes}</dd>
                 </div>
               )}
@@ -53,7 +54,7 @@ export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: 
               <p className="mt-5 text-[17px] font-semibold leading-snug text-balance text-[#b3311a] xl:mt-9 xl:text-xl">{featured.urgency ?? featured.availability}</p>
             )}
             <LibraryLink href={href} area="pilgrimage_featured" event="home_clicked" className="mt-3 flex min-h-14 w-full items-center justify-center rounded-full bg-brand px-7 text-lg font-semibold tracking-[-0.01em] text-white transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand xl:mt-4 xl:min-h-16 xl:text-xl">
-              <span>{featured.urgency ? (isEn ? 'Secure my place' : 'Garantir o meu lugar') : (isEn ? 'See the pilgrimage' : 'Ver a peregrinação')}</span>
+              <span>{featured.urgency ? ({ pt: 'Garantir o meu lugar', en: 'Secure my place', es: 'Reservar mi plaza' }[locale]) : ({ pt: 'Ver a peregrinação', en: 'See the pilgrimage', es: 'Ver la peregrinación' }[locale])}</span>
             </LibraryLink>
           </div>
         </article>
@@ -62,12 +63,12 @@ export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: 
       {featured.stops.length > 0 && (
         <LibraryRail
           id="paragens"
-          title={isEn ? 'Where we go' : 'Por onde passamos'}
+          title={{ pt: 'Por onde passamos', en: 'Where we go', es: 'Lugares que visitaremos' }[locale]}
           gutter={GUTTER}
           compact
           guide="arrows"
           className="mt-10 lg:mt-16"
-          labels={{ all: '', previous: isEn ? 'Previous' : 'Anteriores', next: isEn ? 'Next' : 'Seguintes' }}
+          labels={{ all: '', previous: { pt: 'Anteriores', en: 'Previous', es: 'Anteriores' }[locale], next: { pt: 'Seguintes', en: 'Next', es: 'Siguientes' }[locale] }}
         >
           {featured.stops.map((stop) => (
             <figure key={stop.photo} className="w-[9.5rem] shrink-0 snap-start lg:w-52">
@@ -98,7 +99,7 @@ export default function HomePilgrimages({ pilgrimages, locale }: { pilgrimages: 
             ))}
           </ul>
         )}
-        <LibraryLink href={base} area="pilgrimage_all" event="home_clicked" className={`${TEXT_LINK} mt-3`}>{isEn ? 'See all pilgrimages' : 'Ver todas as peregrinações'}</LibraryLink>
+        <LibraryLink href={listHref} area="pilgrimage_all" event="home_clicked" className={`${TEXT_LINK} mt-3`}>{{ pt: 'Ver todas as peregrinações', en: 'See all pilgrimages', es: 'Ver todas las peregrinaciones' }[locale]}</LibraryLink>
       </div>
     </section>
   );

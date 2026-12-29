@@ -1,6 +1,7 @@
+import { sectionLanguages } from '../../../lib/content/public-seo';
 import type { Metadata } from 'next';
 import { APP_URL } from '../../../lib/config';
-import { StorePageServer } from '../../loja/page';
+import { StorePageServer } from '../../loja/StorePageServer';
 
 // Sem isto a lista fica congelada no build e os produtos novos não aparecem.
 export const revalidate = 3600;
@@ -21,11 +22,7 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: `${APP_URL}/en/store`,
-    languages: {
-      en: `${APP_URL}/en/store`,
-      'pt-PT': `${APP_URL}/loja`,
-      'pt-BR': `${APP_URL}/loja`,
-    },
+    languages: sectionLanguages('store'),
   },
   openGraph: {
     url: `${APP_URL}/en/store`,

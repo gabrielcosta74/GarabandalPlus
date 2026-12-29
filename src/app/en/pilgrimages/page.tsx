@@ -1,3 +1,4 @@
+import { sectionLanguages } from '../../../lib/content/public-seo';
 import type { Metadata } from 'next';
 import { APP_URL } from '../../../lib/config';
 import { DEFAULT_OG_IMAGE, SITE_NAME } from '../../../lib/seo';
@@ -20,11 +21,7 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: `${APP_URL}/en/pilgrimages`,
-    languages: {
-      en: `${APP_URL}/en/pilgrimages`,
-      'pt-BR': `${APP_URL}/peregrinacoes`,
-      'pt-PT': `${APP_URL}/peregrinacoes`,
-    },
+    languages: sectionLanguages('pilgrimages'),
   },
   openGraph: {
     url: `${APP_URL}/en/pilgrimages`,

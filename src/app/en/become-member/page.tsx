@@ -1,3 +1,4 @@
+import { sectionLanguages } from '../../../lib/content/public-seo';
 import { Metadata } from 'next';
 import MembershipClient from '../../tornar-membro/MembershipClient';
 import { APP_URL } from '../../../lib/config';
@@ -35,11 +36,7 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: `${APP_URL}/en/become-member`,
-    languages: {
-      en: `${APP_URL}/en/become-member`,
-      'pt-BR': `${APP_URL}/tornar-membro`,
-      'pt-PT': `${APP_URL}/tornar-membro`,
-    },
+    languages: sectionLanguages('becomeMember'),
   },
   openGraph: {
     url: `${APP_URL}/en/become-member`,

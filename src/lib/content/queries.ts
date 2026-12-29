@@ -1,3 +1,4 @@
+import { categoryFromSlug } from '../cms/categories';
 import { supabaseServer } from '../supabase';
 
 export type ContentLocale = 'pt' | 'en' | 'es' | 'fr' | 'it';
@@ -102,6 +103,7 @@ export async function listPosts(
     .in('status', statuses)
     .order('published_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
+    .order('id')
     .range(offset, offset + limit - 1);
   if (error) {
     console.error('[content] listPosts', error);
@@ -164,5 +166,7 @@ export async function getTranslationPeers(
 
   return rows
     .filter((r) => DEFAULT_STATUS.includes(r.status as ContentStatus))
+    // A curated category owns its route even if a legacy CMS row shares the slug.
+    .filter((r) => contentType !== 'page' || !categoryFromSlug(r.slug, r.locale as ContentLocale))
     .map((r) => ({ locale: r.locale as ContentLocale, slug: r.slug, title: r.title }));
 }

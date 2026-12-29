@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -10,7 +11,7 @@ import { dateRangeOf, remainingSpotsOf, shortTitleOf, titleOf, type EditionPilgr
 import { getPilgrimageCover } from '../../../lib/pilgrimage-covers';
 import { getCivilDateTimestamp, getScarcitySoldPercent, todayCivilTimestamp } from '../../../lib/utils';
 import { format } from 'date-fns';
-import { enUS, pt } from 'date-fns/locale';
+import { enUS, es, pt } from 'date-fns/locale';
 
 /* ------------------------------------------------------------------ */
 /* Destaque em ecrã inteiro: a próxima partida com vagas                */
@@ -32,6 +33,7 @@ const ALERT_SOFT = '#ffb020';
 /** Contagem decrescente até ao fecho das inscrições. No servidor mostra só os
  *  dias (evita diferenças de hidratação); depois de montar passa a ao segundo. */
 function Countdown({ target, isEn }: { target: number; isEn: boolean }) {
+    const isEs = useSiteLocale().locale === 'es';
     const [now, setNow] = useState<number | null>(null);
     useEffect(() => {
         setNow(Date.now());
@@ -44,7 +46,7 @@ function Countdown({ target, isEn }: { target: number; isEn: boolean }) {
     const minutes = Math.floor((diff % 3_600_000) / 60_000);
     const seconds = Math.floor((diff % 60_000) / 1000);
     const units = [
-        { v: days, l: isEn ? 'days' : 'dias' },
+        { v: days, l: isEs ? 'días' : isEn ? 'days' : 'dias' },
         { v: hours, l: 'h' },
         { v: minutes, l: 'min' },
         { v: seconds, l: 's' },
@@ -72,6 +74,7 @@ function Urgency({
     isEn: boolean;
     soldOutCount: number;
 }) {
+    const isEs = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const ref = useRef<HTMLDivElement>(null);
     const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' });
@@ -84,13 +87,13 @@ function Urgency({
 
     // Sem quantidades à vista: só a ideia de que esgota depressa.
     const level = fillPct >= 80 ? 'almost' : 'fast';
-    const message = isEn ? 'Spots are selling out fast' : 'As vagas estão a esgotar rapidamente';
-    const tag = level === 'almost' ? (isEn ? 'Last spots' : 'Últimas vagas') : (isEn ? 'High demand' : 'Muita procura');
+    const message = isEs ? 'Las plazas se agotan rápidamente' : isEn ? 'Spots are selling out fast' : 'As vagas estão a esgotar rapidamente';
+    const tag = level === 'almost' ? (isEs ? 'Últimas plazas' : isEn ? 'Last spots' : 'Últimas vagas') : (isEs ? 'Alta demanda' : isEn ? 'High demand' : 'Muita procura');
 
     const deadlineTs = getCivilDateTimestamp(pilgrimage.registration_deadline || '');
     const hasDeadline = Number.isFinite(deadlineTs) && deadlineTs > todayCivilTimestamp();
     const deadlineLabel = hasDeadline
-        ? format(new Date(deadlineTs), isEn ? 'MMM d, yyyy' : 'd MMM yyyy', { locale: isEn ? enUS : pt })
+        ? format(new Date(deadlineTs), isEn ? 'MMM d, yyyy' : 'd MMM yyyy', { locale: isEs ? es : isEn ? enUS : pt })
         : null;
 
     return (
@@ -117,7 +120,7 @@ function Urgency({
                             animate={inView ? { opacity: 1, x: 0 } : undefined}
                             transition={{ duration: 0.7, ease: EASE, delay: 0.4 }}
                         >
-                            {isEn ? 'Secure your place now.' : 'Garanta já o seu lugar.'}
+                            {isEs ? 'Reserva tu plaza.' : isEn ? 'Secure your place now.' : 'Garanta já o seu lugar.'}
                         </motion.p>
                     </div>
                     <motion.span
@@ -142,7 +145,7 @@ function Urgency({
                             transition={{ duration: 0.7, ease: EASE, delay: 0.6 }}
                         >
                             <dt className="text-xs uppercase tracking-[0.16em]" style={{ color: ALERT_SOFT }}>
-                                {isEn ? 'Registration closes in' : 'Inscrições fecham em'}
+                                {isEs ? 'La inscripción se cierra en' : isEn ? 'Registration closes in' : 'Inscrições fecham em'}
                             </dt>
                             <dd className="mt-2.5"><Countdown target={deadlineTs} isEn={isEn} /></dd>
                             <dd className="mt-2 text-sm text-white/55">{deadlineLabel}</dd>
@@ -156,11 +159,11 @@ function Urgency({
                             animate={inView ? { opacity: 1, y: 0 } : undefined}
                             transition={{ duration: 0.7, ease: EASE, delay: 0.72 }}
                         >
-                            <dt className="text-xs uppercase tracking-[0.16em]" style={{ color: ALERT_SOFT }}>{isEn ? 'Recent departures' : 'Últimas partidas'}</dt>
+                            <dt className="text-xs uppercase tracking-[0.16em]" style={{ color: ALERT_SOFT }}>{isEs ? 'Últimas salidas' : isEn ? 'Recent departures' : 'Últimas partidas'}</dt>
                             <dd className="mt-2.5 text-lg font-semibold leading-snug">
                                 {soldOutCount === 1
-                                    ? (isEn ? 'The last pilgrimage sold out' : 'A última peregrinação esgotou')
-                                    : (isEn ? `The last ${soldOutCount} pilgrimages sold out` : `As ${soldOutCount} últimas peregrinações esgotaram`)}
+                                    ? (isEs ? 'Se agotaron las plazas de la última peregrinación' : isEn ? 'The last pilgrimage sold out' : 'A última peregrinação esgotou')
+                                    : (isEs ? 'Se agotaron las plazas de las últimas ' + soldOutCount + ' peregrinaciones' : isEn ? `The last ${soldOutCount} pilgrimages sold out` : `As ${soldOutCount} últimas peregrinações esgotaram`)}
                             </dd>
                         </motion.div>
                     )}
@@ -183,6 +186,7 @@ export function FeaturedDeparture({
     eyebrow: string;
     soldOutCount: number;
 }) {
+    const isEs = useSiteLocale().locale === 'es';
     const ref = useRef<HTMLElement>(null);
     const reduce = useReducedMotion();
     const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
@@ -191,7 +195,7 @@ export function FeaturedDeparture({
 
     const href = `${listHref}/${pilgrimage.slug}`;
     const cover = getPilgrimageCover(pilgrimage, isEn ? 'en' : 'pt');
-    const range = dateRangeOf(pilgrimage, isEn);
+    const range = dateRangeOf(pilgrimage, isEn, isEs);
 
     return (
         <section
@@ -212,7 +216,7 @@ export function FeaturedDeparture({
             <div className="mx-auto grid w-full max-w-6xl items-center gap-9 px-5 pb-24 pt-20 md:px-8 md:py-20 lg:grid-cols-2 lg:gap-16 lg:px-12">
                 {/* Capa nítida, inteira */}
                 <motion.div style={{ y: posterY }} className="mx-auto w-full max-w-[420px] lg:max-w-[560px]">
-                    <Link href={href} className="group block" aria-label={titleOf(pilgrimage, isEn)}>
+                    <Link href={href} className="group block" aria-label={isEs ? shortTitleOf(pilgrimage, false, true) : titleOf(pilgrimage, isEn)}>
                         <motion.div
                             initial={reduce ? false : { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.08 }}
                             whileInView={{ clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }}
@@ -244,20 +248,20 @@ export function FeaturedDeparture({
                                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-50" />
                                     <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
                                 </span>
-                                {isEn ? 'Registration open' : 'Inscrições abertas'}
+                                {isEs ? 'Inscripción abierta' : isEn ? 'Registration open' : 'Inscrições abertas'}
                             </span>
                         </p>
                     </Reveal>
 
                     <Reveal y={20} delay={0.08}>
-                        <h2 id="featured-title" className="pe-title sr-only mt-6 text-5xl leading-[0.98] md:text-6xl lg:not-sr-only lg:block">{shortTitleOf(pilgrimage, isEn)}</h2>
-                        <p className="mt-4 hidden text-white/60 lg:block">{titleOf(pilgrimage, isEn)}</p>
+                        <h2 id="featured-title" className="pe-title sr-only mt-6 text-5xl leading-[0.98] md:text-6xl lg:not-sr-only lg:block">{shortTitleOf(pilgrimage, isEn, isEs)}</h2>
+                        <p className="mt-4 hidden text-white/60 lg:block">{isEs ? shortTitleOf(pilgrimage, false, true) : titleOf(pilgrimage, isEn)}</p>
                     </Reveal>
 
                     <Reveal y={16} delay={0.16}>
                         <p className="flex flex-wrap items-baseline justify-center gap-x-3 text-center lg:mt-8 lg:justify-start lg:text-left">
                             <span className="text-2xl font-semibold tabular-nums md:text-3xl">{range.label}</span>
-                            <span className="text-white/60">· {range.duration} {isEn ? 'days' : 'dias'}</span>
+                            <span className="text-white/60">· {range.duration} {isEs ? 'días' : isEn ? 'days' : 'dias'}</span>
                         </p>
                     </Reveal>
 
@@ -276,7 +280,7 @@ export function FeaturedDeparture({
                                     transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 1.8, ease: 'easeOut' }}
                                 />
                             )}
-                            {isEn ? 'See pilgrimage' : 'Ver peregrinação'}
+                            {isEs ? 'Ver peregrinación' : isEn ? 'See pilgrimage' : 'Ver peregrinação'}
                             <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                         </Link>
                     </Reveal>
@@ -307,6 +311,7 @@ export function OtherDepartures({
     waitlistLabel: string;
     withAnchor: boolean;
 }) {
+    const isEs = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const trackRef = useRef<HTMLUListElement>(null);
     const [canScroll, setCanScroll] = useState(false);
@@ -340,17 +345,17 @@ export function OtherDepartures({
         <section id={withAnchor ? 'partidas' : undefined} className="scroll-mt-24 py-24 md:py-32">
             <div className="mx-auto flex max-w-6xl items-end justify-between gap-6 px-5 md:px-8 lg:px-12">
                 <Reveal>
-                    <p className="pe-eyebrow text-[var(--pe-muted)]">{isEn ? 'Other departures' : 'Outras partidas'}</p>
+                    <p className="pe-eyebrow text-[var(--pe-muted)]">{isEs ? 'Otras salidas' : isEn ? 'Other departures' : 'Outras partidas'}</p>
                     <h2 className="pe-title mt-4 text-4xl leading-none md:text-6xl">
-                        {onlySoldOut ? (isEn ? 'Sold out' : 'Esgotadas') : (isEn ? 'More departures' : 'Mais partidas')}
+                        {onlySoldOut ? (isEs ? 'Plazas agotadas' : isEn ? 'Sold out' : 'Esgotadas') : (isEs ? 'Más salidas' : isEn ? 'More departures' : 'Mais partidas')}
                     </h2>
                 </Reveal>
                 {canScroll && (
                     <div className="hidden gap-2 md:flex">
-                        <button type="button" onClick={() => scrollByCard(-1)} aria-label={isEn ? 'Previous' : 'Anterior'} className="flex h-12 w-12 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-[#0b0b0c] hover:bg-[#0b0b0c] hover:text-white">
+                        <button type="button" onClick={() => scrollByCard(-1)} aria-label={isEs ? 'Anterior' : isEn ? 'Previous' : 'Anterior'} className="flex h-12 w-12 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-[#0b0b0c] hover:bg-[#0b0b0c] hover:text-white">
                             <ArrowLeft className="h-5 w-5" />
                         </button>
-                        <button type="button" onClick={() => scrollByCard(1)} aria-label={isEn ? 'Next' : 'Seguinte'} className="flex h-12 w-12 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-[#0b0b0c] hover:bg-[#0b0b0c] hover:text-white">
+                        <button type="button" onClick={() => scrollByCard(1)} aria-label={isEs ? 'Siguiente' : isEn ? 'Next' : 'Seguinte'} className="flex h-12 w-12 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-[#0b0b0c] hover:bg-[#0b0b0c] hover:text-white">
                             <ArrowRight className="h-5 w-5" />
                         </button>
                     </div>
@@ -366,9 +371,9 @@ export function OtherDepartures({
                 {items.map((pilgrimage, i) => {
                     const isOpen = otherOpen.includes(pilgrimage);
                     const isWaitlist = pilgrimage.status === 'waitlist' && remainingSpotsOf(pilgrimage) > 0;
-                    const label = isOpen ? (isEn ? 'Registration open' : 'Inscrições abertas') : isWaitlist ? waitlistLabel : soldOutLabel;
+                    const label = isOpen ? (isEs ? 'Inscripción abierta' : isEn ? 'Registration open' : 'Inscrições abertas') : isWaitlist ? waitlistLabel : soldOutLabel;
                     const cover = getPilgrimageCover(pilgrimage, isEn ? 'en' : 'pt');
-                    const range = dateRangeOf(pilgrimage, isEn);
+                    const range = dateRangeOf(pilgrimage, isEn, isEs);
                     return (
                         <motion.li
                             key={pilgrimage.id}
@@ -416,7 +421,7 @@ export function OtherDepartures({
 
                                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-6 text-white">
                                     <div className="transition-transform duration-500 ease-out group-hover:-translate-y-1">
-                                        <p className="text-2xl font-semibold tracking-tight">{shortTitleOf(pilgrimage, isEn)}</p>
+                                        <p className="text-2xl font-semibold tracking-tight">{shortTitleOf(pilgrimage, isEn, isEs)}</p>
                                         <p className="mt-1 text-sm text-white/70">{range.label}</p>
                                     </div>
                                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/40 transition-all duration-500 group-hover:-rotate-45 group-hover:border-white group-hover:bg-white group-hover:text-[#0b0b0c]">

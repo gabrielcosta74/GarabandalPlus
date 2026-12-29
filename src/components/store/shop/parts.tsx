@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -11,7 +12,7 @@ import { applyStoreBookPromo } from '../../../lib/store-promo';
 import { useCurrency } from '../../providers/CurrencyProvider';
 import { buttonClass } from '../../home/ui';
 import AddButton from './AddButton';
-import { BARE_COVERS, COPY } from './content';
+import { BARE_COVERS, COPY, spanishShelf } from './content';
 
 export type Actions = { onAdd: (product: Product) => void; onOpen: (product: Product) => void };
 /** Endereço da página de um livro; a pré-visualização usa outro. */
@@ -75,12 +76,12 @@ export function Price({ product, locale, large = false }: { product: Product; lo
 /** O IVA e, para quem não vê euros, em que moeda se cobra. */
 export function PriceNote({ locale }: { locale: AppLocale }) {
     const { currency } = usePrice(locale);
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'];
+    const copy = (useSiteLocale().locale === 'es' ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']);
     return <p className="mt-1 text-[15px] text-muted">{copy.vat}{currency !== 'EUR' && `. ${copy.charged}`}</p>;
 }
 
 export function BuyButton({ product, locale, primary = false, onAdd, title, hrefFor = productHref(locale) }: { product: Product; locale: AppLocale; primary?: boolean; onAdd: Actions['onAdd']; title: string; hrefFor?: HrefFor }) {
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'];
+    const copy = (useSiteLocale().locale === 'es' ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']);
     const size = primary ? 'min-h-14 w-full px-9 text-[17px] sm:w-auto' : 'px-6';
     const className = buttonClass(primary ? 'primary' : 'secondary', size);
 

@@ -1,18 +1,19 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useRef, useState } from 'react';
 import Image from 'next/image';
 import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react';
 import type { Product } from '../../../app/loja-online/data';
 import type { AppLocale } from '../../../lib/locale-routing';
-import { COPY } from './content';
+import { COPY, spanishShelf } from './content';
 import { Cover } from './parts';
 
 const ROUND = 'flex size-12 cursor-pointer items-center justify-center rounded-full bg-white text-ink shadow-[0_2px_12px_rgba(15,27,51,0.18)] transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 /** Capa e páginas do interior. As páginas ampliam, para se poderem ler. */
 export default function Gallery({ product, title, samples, locale }: { product: Product; title: string; samples: string[]; locale: AppLocale }) {
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'].page;
+    const copy = (useSiteLocale().locale === 'es' ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']).page;
     const [index, setIndex] = useState(0);
     const dialog = useRef<HTMLDialogElement>(null);
     const last = samples.length;

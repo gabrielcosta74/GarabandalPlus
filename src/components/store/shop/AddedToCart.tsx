@@ -1,17 +1,19 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 import type { Product } from '../../../app/loja-online/data';
 import type { AppLocale } from '../../../lib/locale-routing';
 import { buttonClass } from '../../home/ui';
-import { COPY } from './content';
+import { COPY, spanishShelf } from './content';
 import { Cover } from './parts';
 
 /** Confirmação depois de adicionar: entra depois da animação do botão, não tapa a página nem prende quem está a ver. */
 export default function AddedToCart({ product, title, cartCount, checkoutHref, locale, onClose }: { product: Product | null; title: string; cartCount: number; checkoutHref: string; locale: AppLocale; onClose: () => void }) {
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'].page;
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = (spanish ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']).page;
 
     // Guarda o livro para a janela poder sair com o conteúdo ainda lá dentro.
     const [shown, setShown] = useState<{ product: Product; title: string } | null>(null);
@@ -56,7 +58,7 @@ export default function AddedToCart({ product, title, cartCount, checkoutHref, l
                             </div>
                         </div>
                         <div className="mt-5 grid gap-2.5">
-                            <Link href={checkoutHref} className={buttonClass('primary', 'min-h-14 text-[17px]')}>{copy.checkout}</Link>
+                            <Link href={spanish ? '/es/tienda/checkout' : checkoutHref} className={buttonClass('primary', 'min-h-14 text-[17px]')}>{copy.checkout}</Link>
                             <button type="button" onClick={onClose} className={buttonClass('secondary', 'font-semibold! cursor-pointer')}>{copy.keep}</button>
                         </div>
                     </div>

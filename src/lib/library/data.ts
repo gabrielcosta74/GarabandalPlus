@@ -1,5 +1,5 @@
 import { supabaseServer } from '../supabase';
-import type { CategoryKey } from '../cms/categories';
+import { categoryFromSlug, localePrefix, type CategoryKey } from '../cms/categories';
 import { cmsListLatestPosts } from '../cms/queries';
 import { isSensitiveSlug } from '../cms/sensitive';
 import {
@@ -64,7 +64,7 @@ async function loadArticles(locale: LibraryLocale): Promise<LibraryArticle[]> {
     minutes.set(row.id, readingMinutes(row.content_html));
   }
 
-  const prefix = locale === 'pt' ? '' : '/en';
+  const prefix = localePrefix(locale);
   const toArticle = (row: Row, kind: 'page' | 'post'): LibraryArticle => {
     const theme = row.category ?? row.tags?.find((tag) => THEMES.has(tag)) ?? null;
     const title = clean(row.title);
@@ -82,7 +82,7 @@ async function loadArticles(locale: LibraryLocale): Promise<LibraryArticle[]> {
   };
 
   return [
-    ...((pages.data ?? []) as Row[]).map((row) => toArticle(row, 'page')),
+    ...((pages.data ?? []) as Row[]).filter((row) => !categoryFromSlug(row.slug, locale)).map((row) => toArticle(row, 'page')),
     ...((posts.data ?? []) as Row[]).map((row) => toArticle(row, 'post')),
   ];
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../../contexts/LocaleContext';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
@@ -219,6 +220,7 @@ function StepIdentification({
     pilgrimageId?: string,
     isPreview?: boolean,
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const router = useRouter();
     const { locale, t } = useLocale();
     const isEn = locale === 'en';
@@ -505,7 +507,7 @@ function StepIdentification({
                     {/* Scenario 2: Direct link to booking */}
                     {config.showDirectLink && (
                         <button onClick={() => router.push(myRegPath)} className="reg-primary is-block">
-                            {isEn ? 'Go to my registrations' : 'Ir para as minhas inscrições'} <ChevronRight className="w-5 h-5" />
+                            {isSpanishUI ? "Ir a mis inscripciones" : isEn ? 'Go to my registrations' : 'Ir para as minhas inscrições'} <ChevronRight className="w-5 h-5" />
                         </button>
                     )}
 
@@ -513,7 +515,7 @@ function StepIdentification({
                     {config.showMagicLinkButton && (
                         <button onClick={handleSendMagicLink} className="reg-primary is-block">
                             <Mail className="w-5 h-5" />
-                            {isEn ? 'Receive access link by email' : 'Receber link de acesso por email'}
+                            {isSpanishUI ? "Recibir un enlace de acceso por correo electrónico" : isEn ? 'Receive access link by email' : 'Receber link de acesso por email'}
                         </button>
                     )}
 
@@ -521,16 +523,16 @@ function StepIdentification({
                     {config.showLogoutButton && (
                         <>
                             <button onClick={handleLogoutAndRequestLink} className="reg-primary reg-danger is-block">
-                                {isEn ? 'Sign out and request link' : 'Terminar sessão e pedir link'}
+                                {isSpanishUI ? "Cerrar sesión y solicitar un enlace" : isEn ? 'Sign out and request link' : 'Terminar sessão e pedir link'}
                             </button>
                             <p className="reg-hint" style={{ textAlign: 'center', margin: 0 }}>
-                                {isEn ? 'This will end your current session.' : 'Isto irá terminar a tua sessão atual.'}
+                                {isSpanishUI ? "Esto terminará tu sesión actual." : isEn ? 'This will end your current session.' : 'Isto irá terminar a tua sessão atual.'}
                             </p>
                         </>
                     )}
 
                     <button onClick={() => setDuplicateFound(null)} className="reg-ghost" style={{ justifyContent: 'center' }}>
-                        {isEn ? 'Try another email' : 'Tentar com outro email'}
+                        {isSpanishUI ? "Intentar con otro correo electrónico" : isEn ? 'Try another email' : 'Tentar com outro email'}
                     </button>
                 </div>
             </div>
@@ -696,7 +698,7 @@ function StepIdentification({
                         {...slide}
                         transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
                     >
-                        <h2 className="reg-hero-q">{isEn ? 'Continue with this account?' : 'Continuar com esta conta?'}</h2>
+                        <h2 className="reg-hero-q">{isSpanishUI ? "¿Continuar con esta cuenta?" : isEn ? 'Continue with this account?' : 'Continuar com esta conta?'}</h2>
                         <div className="reg-account">
                             <span className="reg-account-avatar" aria-hidden="true">{accountInitial}</span>
                             <span className="reg-account-text">
@@ -706,10 +708,10 @@ function StepIdentification({
                             <span className="reg-account-check" aria-hidden="true"><Check className="h-4 w-4" strokeWidth={3} /></span>
                         </div>
                         <button type="button" className="reg-primary is-block" autoFocus onClick={() => { setContactError(null); setPhase('phone'); }}>
-                            {isEn ? 'Yes, continue' : 'Sim, continuar'} <ChevronRight className="w-5 h-5" />
+                            {isSpanishUI ? "Sí, continuar" : isEn ? 'Yes, continue' : 'Sim, continuar'} <ChevronRight className="w-5 h-5" />
                         </button>
                         <button type="button" className="reg-secondary is-block reg-account-switch" onClick={useAnotherEmail}>
-                            {isEn ? 'Use another email' : 'Usar outro email'}
+                            {isSpanishUI ? "Usar otro correo electrónico" : isEn ? 'Use another email' : 'Usar outro email'}
                         </button>
                     </motion.div>
                 ) : phase === 'email' ? (
@@ -721,7 +723,7 @@ function StepIdentification({
                         {...slide}
                         transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
                     >
-                        <label htmlFor="registration-email" className="reg-hero-q">{isEn ? 'What’s your email?' : 'Qual é o seu email?'}</label>
+                        <label htmlFor="registration-email" className="reg-hero-q">{isSpanishUI ? "¿Cuál es tu correo electrónico?" : isEn ? 'What’s your email?' : 'Qual é o seu email?'}</label>
                         <div className={`reg-hero-field ${contactError ? 'is-invalid' : ''}`}>
                             <input
                                 id="registration-email"
@@ -756,7 +758,7 @@ function StepIdentification({
                         {errorBox}
                         <button type="submit" className="reg-primary is-block" disabled={checkingEmail}>
                             {checkingEmail
-                                ? <><Loader2 className="w-5 h-5 animate-spin" /> {isEn ? 'Checking...' : 'A verificar...'}</>
+                                ? <><Loader2 className="w-5 h-5 animate-spin" /> {isSpanishUI ? "Verificando..." : isEn ? 'Checking...' : 'A verificar...'}</>
                                 : <>{isEn ? 'Continue' : 'Continuar'} <ChevronRight className="w-5 h-5" /></>}
                         </button>
                     </motion.form>
@@ -778,11 +780,11 @@ function StepIdentification({
                         >
                             <span className="reg-email-chip-icon" aria-hidden="true"><Mail className="h-3.5 w-3.5" /></span>
                             <span className="reg-email-chip-text">{email}</span>
-                            <em>{isEn ? 'Change' : 'Alterar'}</em>
+                            <em>{isSpanishUI ? "Cambiar" : isEn ? 'Change' : 'Alterar'}</em>
                         </motion.button>
 
-                        <label htmlFor="registration-password" className="reg-hero-q">{isEn ? 'Welcome back' : 'Bem-vindo(a) de volta'}</label>
-                        <p className="reg-hero-sub">{isEn ? 'This email already has an account. Sign in to continue.' : 'Este email já tem conta. Entre para continuar a inscrição.'}</p>
+                        <label htmlFor="registration-password" className="reg-hero-q">{isSpanishUI ? "Bienvenido de vuelta" : isEn ? 'Welcome back' : 'Bem-vindo(a) de volta'}</label>
+                        <p className="reg-hero-sub">{isSpanishUI ? "Ya existe una cuenta con este correo. Inicia sesión para continuar la inscripción." : isEn ? 'This email already has an account. Sign in to continue.' : 'Este email já tem conta. Entre para continuar a inscrição.'}</p>
 
                         {/* Lets password managers pair the saved password with this email. */}
                         <input type="email" name="username" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
@@ -797,32 +799,32 @@ function StepIdentification({
                                 value={password}
                                 onChange={e => { setPassword(e.target.value); setContactError(null); }}
                                 disabled={signingIn}
-                                placeholder={isEn ? 'Your password' : 'A sua password'}
+                                placeholder={isSpanishUI ? "Tu contraseña" : isEn ? 'Your password' : 'A sua password'}
                             />
                             <button
                                 type="button"
                                 className="reg-reveal"
                                 onClick={() => setShowPassword(value => !value)}
-                                aria-label={showPassword ? (isEn ? 'Hide password' : 'Esconder password') : (isEn ? 'Show password' : 'Mostrar password')}
+                                aria-label={showPassword ? (isSpanishUI ? "Ocultar contraseña" : isEn ? 'Hide password' : 'Esconder password') : (isSpanishUI ? "Mostrar contraseña" : isEn ? 'Show password' : 'Mostrar password')}
                             >
                                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                             </button>
                         </div>
                         <div className="reg-login-links">
-                            <Link href={t.urls.forgotPassword}>{isEn ? 'Forgot your password?' : 'Esqueceu a password?'}</Link>
+                            <Link href={t.urls.forgotPassword}>{isSpanishUI ? "¿Has olvidado la contraseña?" : isEn ? 'Forgot your password?' : 'Esqueceu a password?'}</Link>
                         </div>
                         {errorBox}
                         <button type="submit" className="reg-primary is-block" disabled={signingIn || password.trim().length < 6}>
                             {signingIn
-                                ? <><Loader2 className="w-5 h-5 animate-spin" /> {isEn ? 'Signing in...' : 'A entrar...'}</>
-                                : <>{isEn ? 'Sign in and continue' : 'Entrar e continuar'} <ChevronRight className="w-5 h-5" /></>}
+                                ? <><Loader2 className="w-5 h-5 animate-spin" /> {isSpanishUI ? "Entrando..." : isEn ? 'Signing in...' : 'A entrar...'}</>
+                                : <>{isSpanishUI ? "Entrar y continuar" : isEn ? 'Sign in and continue' : 'Entrar e continuar'} <ChevronRight className="w-5 h-5" /></>}
                         </button>
 
                         <div className="reg-divider"><span>{isEn ? 'or' : 'ou'}</span></div>
 
                         <GoogleButton
                             isLoading={signingIn}
-                            text={isEn ? 'Continue with Google' : 'Continuar com Google'}
+                            text={isSpanishUI ? "Continuar con Google" : isEn ? 'Continue with Google' : 'Continuar com Google'}
                             locale={isEn ? 'en' : 'pt'}
                             next={typeof window !== 'undefined' ? window.location.pathname : undefined}
                             className="reg-google"
@@ -839,8 +841,8 @@ function StepIdentification({
                                 >
                                     <span className="reg-account-check" aria-hidden="true"><Check className="h-4 w-4" strokeWidth={3} /></span>
                                     <span>
-                                        <strong>{isEn ? 'Check your email' : 'Veja o seu email'}</strong>
-                                        {isEn ? 'Open the link we sent to come back here, signed in.' : 'Abra o link que enviámos para voltar aqui já com sessão iniciada.'}
+                                        <strong>{isSpanishUI ? "Revisa tu correo electrónico" : isEn ? 'Check your email' : 'Veja o seu email'}</strong>
+                                        {isSpanishUI ? "Abra el enlace que enviamos para volver aquí ya con sesión iniciada." : isEn ? 'Open the link we sent to come back here, signed in.' : 'Abra o link que enviámos para voltar aqui já com sessão iniciada.'}
                                     </span>
                                 </motion.div>
                             ) : (
@@ -854,7 +856,7 @@ function StepIdentification({
                                     exit={{ opacity: 0 }}
                                 >
                                     {checkingEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
-                                    {isEn ? 'Email me a sign-in link instead' : 'Entrar sem password (link por email)'}
+                                    {isSpanishUI ? "Entrar sin contraseña (enlace por correo electrónico)" : isEn ? 'Email me a sign-in link instead' : 'Entrar sem password (link por email)'}
                                 </motion.button>
                             )}
                         </AnimatePresence>
@@ -877,10 +879,10 @@ function StepIdentification({
                         >
                             <span className="reg-email-chip-icon" aria-hidden="true"><Mail className="h-3.5 w-3.5" /></span>
                             <span className="reg-email-chip-text">{email}</span>
-                            <em>{isEn ? 'Change' : 'Alterar'}</em>
+                            <em>{isSpanishUI ? "Cambiar" : isEn ? 'Change' : 'Alterar'}</em>
                         </motion.button>
 
-                        <label htmlFor="registration-phone" className="reg-hero-q">{isEn ? 'And your mobile?' : 'E o seu telemóvel?'}</label>
+                        <label htmlFor="registration-phone" className="reg-hero-q">{isSpanishUI ? "¿Y tu teléfono?" : isEn ? 'And your mobile?' : 'E o seu telemóvel?'}</label>
                         <div className={`reg-hero-field reg-hero-phone ${contactError ? 'is-invalid' : ''}`}>
                             <RegistrationPhoneInput
                                 id="registration-phone"
@@ -893,9 +895,9 @@ function StepIdentification({
                         </div>
                         {errorBox}
                         <button type="submit" disabled={loading} className="reg-primary is-block">
-                            {loading ? <><Loader2 className="w-5 h-5 animate-spin" /> {isEn ? 'Verifying...' : 'A verificar...'}</> : <>{isEn ? 'Continue' : 'Continuar'} <ChevronRight className="w-5 h-5" /></>}
+                            {loading ? <><Loader2 className="w-5 h-5 animate-spin" /> {isSpanishUI ? "Verificando..." : isEn ? 'Verifying...' : 'A verificar...'}</> : <>{isEn ? 'Continue' : 'Continuar'} <ChevronRight className="w-5 h-5" /></>}
                         </button>
-                        <p className="reg-note"><Lock className="inline h-3.5 w-3.5 -mt-0.5 mr-1" aria-hidden="true" />{isEn ? 'Only used for your trip.' : 'Usado apenas para a sua viagem.'}</p>
+                        <p className="reg-note"><Lock className="inline h-3.5 w-3.5 -mt-0.5 mr-1" aria-hidden="true" />{isSpanishUI ? "Solo se usa para su viaje." : isEn ? 'Only used for your trip.' : 'Usado apenas para a sua viagem.'}</p>
                     </motion.form>
                 )}
             </AnimatePresence>
@@ -922,6 +924,7 @@ const PilgrimCard = ({
     flightRegistrationOptions = ['none', 'own', 'agency'],
     section = 0,
 }: any) => {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     // Watch Country for Postal Code Helper
     const country = useWatch({
         control,
@@ -957,11 +960,11 @@ const PilgrimCard = ({
         }
 
         if (memberStatus[emailLower]) {
-            return <span className="reg-badge is-ok"><Check className="w-3 h-3" /> {isEn ? 'Member (-€50)' : 'Membro (-50€)'}</span>;
+            return <span className="reg-badge is-ok"><Check className="w-3 h-3" /> {isSpanishUI ? "Miembro (-50€)" : isEn ? 'Member (-€50)' : 'Membro (-50€)'}</span>;
         }
         if (emailValue.length > 5) {
             // Non-member upsell
-            return <span className="reg-badge is-gold">{isEn ? 'Members save €50' : 'Membros poupam 50€'}</span>;
+            return <span className="reg-badge is-gold">{isSpanishUI ? "Los miembros ahorran 50€" : isEn ? 'Members save €50' : 'Membros poupam 50€'}</span>;
         }
         return null;
     })();
@@ -970,7 +973,7 @@ const PilgrimCard = ({
         <div className="registration-pilgrim" data-section={section}>
             {index > 0 && (
                 <div className="reg-person-bar">
-                    <button type="button" onClick={() => remove(index)} className="reg-remove">{isEn ? 'Remove this person' : 'Remover esta pessoa'}</button>
+                    <button type="button" onClick={() => remove(index)} className="reg-remove">{isSpanishUI ? "Eliminar esta persona" : isEn ? 'Remove this person' : 'Remover esta pessoa'}</button>
                 </div>
             )}
 
@@ -978,14 +981,14 @@ const PilgrimCard = ({
             {section === 0 && <div className="reg-stack">
                 <div>
                     <label className={fieldClass('full_name')}>
-                        <span className="reg-field-label">{isEn ? 'Full name' : 'Nome completo'} <em>{isEn ? '· as on your ID' : '· como no documento'}</em></span>
+                        <span className="reg-field-label">{isSpanishUI ? "Nombre completo" : isEn ? 'Full name' : 'Nome completo'} <em>{isSpanishUI ? "· como en el documento" : isEn ? '· as on your ID' : '· como no documento'}</em></span>
                         <input
                             {...register(`pilgrims.${index}.full_name`)}
                             autoFocus
                             autoComplete={isLeader ? 'name' : 'off'}
                             autoCapitalize="words"
                             enterKeyHint="next"
-                            placeholder={isEn ? 'e.g. Mary Smith' : 'Ex.: Maria dos Anjos Silva'}
+                            placeholder={isSpanishUI ? "María dos Anjos Silva" : isEn ? 'e.g. Mary Smith' : 'Ex.: Maria dos Anjos Silva'}
                         />
                     </label>
                     <ErrorText name="full_name" />
@@ -1027,7 +1030,7 @@ const PilgrimCard = ({
                                 value={value}
                                 onChange={onChange}
                                 error={error?.message}
-                                label={isEn ? 'Date of birth' : 'Data de nascimento'}
+                                label={isSpanishUI ? "Fecha de nacimiento" : isEn ? 'Date of birth' : 'Data de nascimento'}
                                 isEn={isEn}
                             />
                         </div>
@@ -1039,11 +1042,11 @@ const PilgrimCard = ({
                     <div className="reg-segment" role="radiogroup" aria-label={isEn ? 'Sex' : 'Sexo'}>
                         <label className={`reg-choice ${fieldError('sex') ? 'is-invalid error-ring' : ''}`}>
                             <input type="radio" value="F" {...register(`pilgrims.${index}.sex`)} />
-                            {isEn ? 'Female' : 'Feminino'}
+                            {isSpanishUI ? "Femenino" : isEn ? 'Female' : 'Feminino'}
                         </label>
                         <label className={`reg-choice ${fieldError('sex') ? 'is-invalid' : ''}`}>
                             <input type="radio" value="M" {...register(`pilgrims.${index}.sex`)} />
-                            {isEn ? 'Male' : 'Masculino'}
+                            {isSpanishUI ? "Masculino" : isEn ? 'Male' : 'Masculino'}
                         </label>
                     </div>
                     <ErrorText name="sex" />
@@ -1051,7 +1054,7 @@ const PilgrimCard = ({
 
                 <label className="reg-field">
                     <span className="reg-field-label">{isEn ? 'Tax ID / NIF / CPF' : 'NIF / CPF'} <em>{isEn ? '· optional' : '· opcional'}</em></span>
-                    <input {...register(`pilgrims.${index}.cpf_nif`)} autoComplete="off" placeholder={isEn ? 'For the invoice' : 'Para a fatura'} />
+                    <input {...register(`pilgrims.${index}.cpf_nif`)} autoComplete="off" placeholder={isSpanishUI ? "Para la factura" : isEn ? 'For the invoice' : 'Para a fatura'} />
                 </label>
             </div>}
 
@@ -1059,13 +1062,13 @@ const PilgrimCard = ({
             {section === 1 && <div className="reg-stack">
                 <div>
                     <label className={fieldClass('address')}>
-                        <span className="reg-field-label">{isEn ? 'Address' : 'Morada'}</span>
+                        <span className="reg-field-label">{isSpanishUI ? "Dirección" : isEn ? 'Address' : 'Morada'}</span>
                         <input
                             {...register(`pilgrims.${index}.address`)}
                             autoFocus
                             autoComplete={isLeader ? 'street-address' : 'off'}
                             enterKeyHint="next"
-                            placeholder={isEn ? 'Street, number, floor' : 'Rua, número, andar'}
+                            placeholder={isSpanishUI ? "Calle, número, piso" : isEn ? 'Street, number, floor' : 'Rua, número, andar'}
                         />
                     </label>
                     <ErrorText name="address" />
@@ -1086,7 +1089,7 @@ const PilgrimCard = ({
                     </div>
                     <div>
                         <label className={fieldClass('city')}>
-                            <span className="reg-field-label">{isEn ? 'City' : 'Cidade'}</span>
+                            <span className="reg-field-label">{isSpanishUI ? "Ciudad" : isEn ? 'City' : 'Cidade'}</span>
                             <input
                                 {...register(`pilgrims.${index}.city`)}
                                 autoComplete={isLeader ? 'address-level2' : 'off'}
@@ -1101,9 +1104,9 @@ const PilgrimCard = ({
 
                 <div>
                     <label className={fieldClass('country', 'reg-field-select')}>
-                        <span className="reg-field-label">{isEn ? 'Country of residence' : 'País de residência'}</span>
+                        <span className="reg-field-label">{isSpanishUI ? "País de residencia" : isEn ? 'Country of residence' : 'País de residência'}</span>
                         <select {...register(`pilgrims.${index}.country`)} autoComplete={isLeader ? 'country' : 'off'}>
-                            {hideFlightOption && <option value="">{isEn ? 'Select your country...' : 'Escolha o seu país...'}</option>}
+                            {hideFlightOption && <option value="">{isSpanishUI ? "Elige tu país..." : isEn ? 'Select your country...' : 'Escolha o seu país...'}</option>}
                             {countryList.map((c: any) => (
                                 <option key={c.code} value={c.code}>{c.name}</option>
                             ))}
@@ -1117,8 +1120,8 @@ const PilgrimCard = ({
             {section === 2 && <div className="reg-stack" style={{ gap: 22 }}>
                 {!hideFlightOption && (
                     <div>
-                        <span className="reg-label-out">{isEn ? 'Flights' : 'Voos'}</span>
-                        <div className="reg-stack" style={{ gap: 10 }} role="radiogroup" aria-label={isEn ? 'Flights' : 'Voos'}>
+                        <span className="reg-label-out">{isSpanishUI ? "Vuelos" : isEn ? 'Flights' : 'Voos'}</span>
+                        <div className="reg-stack" style={{ gap: 10 }} role="radiogroup" aria-label={isSpanishUI ? "Vuelos" : isEn ? 'Flights' : 'Voos'}>
                             {(flightRegistrationOptions as FlightRegistrationOption[]).map((option) => {
                                 const selectableFlightOnly = flightRegistrationOptions.length === 2
                                     && !flightRegistrationOptions.includes('none');
@@ -1151,17 +1154,17 @@ const PilgrimCard = ({
                 )}
 
                 <div className="reg-callout">
-                    <label htmlFor={`registration-dietary-${index}`} className="reg-label-out">{isEn ? 'Food allergies or dietary requirements' : 'Alergias ou restrições alimentares'}</label>
-                    <p id={`registration-dietary-help-${index}`} className="reg-help">{isEn ? 'Write what to avoid, or “No”.' : 'Indique o que deve evitar, ou “Não”.'}</p>
+                    <label htmlFor={`registration-dietary-${index}`} className="reg-label-out">{isSpanishUI ? "Alergias o restricciones alimentarias" : isEn ? 'Food allergies or dietary requirements' : 'Alergias ou restrições alimentares'}</label>
+                    <p id={`registration-dietary-help-${index}`} className="reg-help">{isSpanishUI ? "Introduzca lo que debe evitar, o “No”." : isEn ? 'Write what to avoid, or “No”.' : 'Indique o que deve evitar, ou “Não”.'}</p>
                     <div className={fieldClass('allergies')}>
-                        <textarea id={`registration-dietary-${index}`} {...register(`pilgrims.${index}.allergies`, { onChange: () => { if (errors.pilgrims?.[index]?.allergies) void trigger(`pilgrims.${index}.allergies`); } })} autoFocus={hideFlightOption} rows={2} maxLength={DIETARY_MAX_LENGTH} aria-required="true" aria-invalid={!!errors.pilgrims?.[index]?.allergies} aria-describedby={`registration-dietary-help-${index} registration-dietary-error-${index}`} placeholder={isEn ? 'E.g. lactose intolerance' : 'Ex.: intolerância à lactose'} />
+                        <textarea id={`registration-dietary-${index}`} {...register(`pilgrims.${index}.allergies`, { onChange: () => { if (errors.pilgrims?.[index]?.allergies) void trigger(`pilgrims.${index}.allergies`); } })} autoFocus={hideFlightOption} rows={2} maxLength={DIETARY_MAX_LENGTH} aria-required="true" aria-invalid={!!errors.pilgrims?.[index]?.allergies} aria-describedby={`registration-dietary-help-${index} registration-dietary-error-${index}`} placeholder={isSpanishUI ? "Ex.: intolerancia a la lactosa" : isEn ? 'E.g. lactose intolerance' : 'Ex.: intolerância à lactose'} />
                     </div>
                     <p id={`registration-dietary-error-${index}`} role="alert" className="reg-error">{errors.pilgrims?.[index]?.allergies?.message}</p>
                 </div>
 
                 <label className="reg-field">
                     <span className="reg-field-label">{isEn ? 'Notes' : 'Notas'} <em>{isEn ? '· optional' : '· opcional'}</em></span>
-                    <textarea {...register(`pilgrims.${index}.notes`)} rows={3} placeholder={isEn ? 'Mobility, medication, requests…' : 'Mobilidade, medicação, pedidos…'} />
+                    <textarea {...register(`pilgrims.${index}.notes`)} rows={3} placeholder={isSpanishUI ? "Movilidad, medicación, pedidos..." : isEn ? 'Mobility, medication, requests…' : 'Mobilidade, medicação, pedidos…'} />
                 </label>
             </div>}
         </div>
@@ -1187,6 +1190,7 @@ function RegSpinner({ size = 64 }: { size?: number }) {
 
 // Full-screen overlay while the registration is being created and we redirect to payment.
 function SubmittingOverlay({ show, isEn }: { show: boolean; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduced = useReducedMotion();
     const messages = isEn
         ? ['Confirming your details', 'Reserving your place', 'Preparing your payment']
@@ -1231,7 +1235,7 @@ function SubmittingOverlay({ show, isEn }: { show: boolean; isEn: boolean }) {
                                     {messages[index]}
                                 </motion.p>
                             </AnimatePresence>
-                            <span>{isEn ? 'Please keep this page open.' : 'Não feche esta página.'}</span>
+                            <span>{isSpanishUI ? "No cierre esta página." : isEn ? 'Please keep this page open.' : 'Não feche esta página.'}</span>
                         </div>
                         <div className="reg-overlay-steps" aria-hidden="true">
                             {messages.map((_, step) => <i key={step} className={step <= index ? 'is-on' : ''} />)}
@@ -1257,6 +1261,7 @@ type RegistrationDraft = {
 
 // -- Main Page Component --
 export default function PilgrimageBookingPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const params = useParams();
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -1952,8 +1957,8 @@ export default function PilgrimageBookingPage() {
     };
 
 
-    if (loading || authLoading) return <div className="registration-page reg-page-loader" role="status" aria-label={isEn ? 'Loading registration' : 'A carregar inscrição'}><RegSpinner size={56} /></div>;
-    if (!pilgrimage) return <div className="min-h-screen bg-white text-slate-600 text-center pt-20">{isEn ? 'Pilgrimage not found.' : 'Peregrinação não encontrada.'}</div>;
+    if (loading || authLoading) return <div className="registration-page reg-page-loader" role="status" aria-label={isSpanishUI ? "Cargando inscripción" : isEn ? 'Loading registration' : 'A carregar inscrição'}><RegSpinner size={56} /></div>;
+    if (!pilgrimage) return <div className="min-h-screen bg-white text-slate-600 text-center pt-20">{isSpanishUI ? "No se ha encontrado la peregrinación." : isEn ? 'Pilgrimage not found.' : 'Peregrinação não encontrada.'}</div>;
 
     const stepLabels = hasCountryBasedFlightStep
         ? (isEn
@@ -2001,14 +2006,14 @@ export default function PilgrimageBookingPage() {
         <VIPLayout allowPublic={true} className="registration-page" showQuotaWarning={false}>
             <header className="reg-header">
                 <div className="reg-header-inner">
-                    <Link href={isEn ? `/en/pilgrimages/${slug}` : `/peregrinacoes/${slug}`} className="reg-back-link" aria-label={isEn ? 'Back to pilgrimage' : 'Voltar à peregrinação'}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Link>
+                    <Link href={isEn ? `/en/pilgrimages/${slug}` : `/peregrinacoes/${slug}`} className="reg-back-link" aria-label={isSpanishUI ? "Volver a la peregrinación" : isEn ? 'Back to pilgrimage' : 'Voltar à peregrinação'}><ChevronLeft className="h-5 w-5" aria-hidden="true" /></Link>
                     <div className="reg-header-trip">
                         <p className="reg-trip-title">{pilgrimageTitle}</p>
                         {tripDates && <p className="reg-trip-dates">{tripDates}</p>}
                     </div>
                     <span className="reg-step-count"><strong>{stepLabels[step - 1]}</strong> {step}/{stepLabels.length}</span>
                 </div>
-                <div className="reg-progress-track" role="progressbar" aria-label={isEn ? 'Registration progress' : 'Progresso da inscrição'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+                <div className="reg-progress-track" role="progressbar" aria-label={isSpanishUI ? "Progreso de la inscripción" : isEn ? 'Registration progress' : 'Progresso da inscrição'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
                     <div className="reg-progress-fill" style={{ width: `${progressPct}%` }} />
                 </div>
             </header>
@@ -2038,16 +2043,16 @@ export default function PilgrimageBookingPage() {
                                             {fields.length > 1 && <div className="reg-group">
                                                 <div className="reg-group-head">
                                                     <span><Users className="h-4 w-4" aria-hidden="true" />{isEn ? `Joint registration · ${fields.length} people` : `Inscrição conjunta · ${fields.length} pessoas`}</span>
-                                                    <span className="reg-badge is-ok">{isEn ? '1 payment' : '1 pagamento'}</span>
+                                                    <span className="reg-badge is-ok">{isSpanishUI ? "1 pago" : isEn ? '1 payment' : '1 pagamento'}</span>
                                                 </div>
-                                                <div className="reg-people" aria-label={isEn ? 'Travellers' : 'Pessoas'}>{fields.map((field, index) => {
+                                                <div className="reg-people" aria-label={isSpanishUI ? "Personas" : isEn ? 'Travellers' : 'Pessoas'}>{fields.map((field, index) => {
                                                     const person = currentPilgrims[index];
                                                     const name = person?.full_name?.trim();
                                                     const complete = isPersonComplete(person);
                                                     return (
                                                         <button type="button" key={field.id} className={`${index === activePilgrimIndex ? 'is-active' : ''} ${complete ? 'is-complete' : ''}`} onClick={() => { setActivePilgrimIndex(index); setDetailsSection(0); }}>
                                                             <span className="reg-avatar" aria-hidden="true">{complete ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : (name ? name.charAt(0).toUpperCase() : index + 1)}</span>
-                                                            <span>{name || `${isEn ? 'Person' : 'Pessoa'} ${index + 1}`}</span>
+                                                            <span>{name || `${isSpanishUI ? "Persona" : isEn ? 'Person' : 'Pessoa'} ${index + 1}`}</span>
                                                         </button>
                                                     );
                                                 })}</div>
@@ -2082,25 +2087,25 @@ export default function PilgrimageBookingPage() {
                                                         <span className="reg-avatar is-add"><Plus className="h-3.5 w-3.5" strokeWidth={3} /></span>
                                                     </div>
                                                     <div>
-                                                        <h4>{fields.length > 1 ? (isEn ? 'Anyone else from your household?' : 'Mais alguém da sua família?') : (isEn ? 'Travelling with family?' : 'Viaja com alguém da família?')}</h4>
-                                                        <p>{isEn ? 'Add the people who live with you.' : 'Adicione quem vive consigo.'}</p>
+                                                        <h4>{fields.length > 1 ? (isSpanishUI ? "¿Alguien más de su familia?" : isEn ? 'Anyone else from your household?' : 'Mais alguém da sua família?') : (isSpanishUI ? "¿Viajas con algún familiar?" : isEn ? 'Travelling with family?' : 'Viaja com alguém da família?')}</h4>
+                                                        <p>{isSpanishUI ? "Añade a las personas que viven contigo." : isEn ? 'Add the people who live with you.' : 'Adicione quem vive consigo.'}</p>
                                                     </div>
                                                 </div>
                                                 <ul className="reg-perks">
-                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isEn ? 'Same registration' : 'Mesma inscrição'}</li>
-                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isEn ? 'One single payment' : 'Um só pagamento'}</li>
-                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isEn ? 'Rooms arranged together' : 'Quartos organizados juntos'}</li>
+                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isSpanishUI ? "Una sola inscripción" : isEn ? 'Same registration' : 'Mesma inscrição'}</li>
+                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isSpanishUI ? "Un solo pago" : isEn ? 'One single payment' : 'Um só pagamento'}</li>
+                                                    <li><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />{isSpanishUI ? "Distribución conjunta de habitaciones" : isEn ? 'Rooms arranged together' : 'Quartos organizados juntos'}</li>
                                                 </ul>
                                                 <button type="button" onClick={addFamilyMember} className="reg-secondary is-block">
-                                                    <UserPlus className="h-4 w-4" aria-hidden="true" />{isEn ? 'Add family member' : 'Adicionar familiar'}
+                                                    <UserPlus className="h-4 w-4" aria-hidden="true" />{isSpanishUI ? "Añadir familiar" : isEn ? 'Add family member' : 'Adicionar familiar'}
                                                 </button>
-                                                <p className="reg-family-foot">{isEn ? 'Friends and acquaintances register separately.' : 'Amigos e conhecidos fazem a sua própria inscrição.'}</p>
+                                                <p className="reg-family-foot">{isSpanishUI ? "Amigos y conocidos hacen su propia inscripción." : isEn ? 'Friends and acquaintances register separately.' : 'Amigos e conhecidos fazem a sua própria inscrição.'}</p>
                                             </div>}
                                             </div>
                                             <div className="reg-actions">
-                                                <button type="button" onClick={() => { if (detailsSection > 0) setDetailsSection(value => value - 1); else if (activePilgrimIndex > 0) { setActivePilgrimIndex(value => value - 1); setDetailsSection(2); } else setStep(1); }} className="reg-ghost" data-track="registration_back_clicked" data-track-from="dados"><ChevronLeft className="w-5 h-5" />{isEn ? 'Back' : 'Voltar'}</button>
+                                                <button type="button" onClick={() => { if (detailsSection > 0) setDetailsSection(value => value - 1); else if (activePilgrimIndex > 0) { setActivePilgrimIndex(value => value - 1); setDetailsSection(2); } else setStep(1); }} className="reg-ghost" data-track="registration_back_clicked" data-track-from="dados"><ChevronLeft className="w-5 h-5" />{isSpanishUI ? "Volver" : isEn ? 'Back' : 'Voltar'}</button>
                                                 <button type="button" onClick={advanceDetails} className="reg-primary">
-                                                    {detailsSection === 2 ? (isEn ? 'Choose room' : 'Escolher quarto') : (isEn ? 'Continue' : 'Continuar')} <ChevronRight className="w-5 h-5" />
+                                                    {detailsSection === 2 ? (isSpanishUI ? "Elegir habitación" : isEn ? 'Choose room' : 'Escolher quarto') : (isEn ? 'Continue' : 'Continuar')} <ChevronRight className="w-5 h-5" />
                                                 </button>
                                             </div>
                                         </div>
@@ -2109,14 +2114,14 @@ export default function PilgrimageBookingPage() {
                                     {step === 3 && (
                                         <div>
                                             <div className="reg-step-head">
-                                                <h2>{isEn ? 'How would you like to stay?' : 'Como prefere ficar?'}</h2>
+                                                <h2>{isSpanishUI ? "¿Qué alojamiento prefieres?" : isEn ? 'How would you like to stay?' : 'Como prefere ficar?'}</h2>
                                             </div>
                                             <RoomOrganizer
                                                 pilgrims={watch('pilgrims')}
                                                 onUpdate={setRooms}
                                                 pricing={pilgrimage?.pricing_config?.room_supplements}
                                             />
-                                            <div className="reg-actions"><button type="button" onClick={() => { setStep(2); setDetailsSection(2); }} className="reg-ghost" data-track="registration_back_clicked" data-track-from="quartos"><ChevronLeft className="w-5 h-5" />{isEn ? 'Back' : 'Voltar'}</button><button type="button" onClick={nextStep} className="reg-primary">{hasCountryBasedFlightStep ? (isEn ? 'Flight information' : 'Informação dos voos') : (isEn ? 'Review payment' : 'Ver pagamento')} <ChevronRight className="w-5 h-5" /></button></div>
+                                            <div className="reg-actions"><button type="button" onClick={() => { setStep(2); setDetailsSection(2); }} className="reg-ghost" data-track="registration_back_clicked" data-track-from="quartos"><ChevronLeft className="w-5 h-5" />{isSpanishUI ? "Volver" : isEn ? 'Back' : 'Voltar'}</button><button type="button" onClick={nextStep} className="reg-primary">{hasCountryBasedFlightStep ? (isSpanishUI ? "Información de vuelos" : isEn ? 'Flight information' : 'Informação dos voos') : (isSpanishUI ? "Ver pago" : isEn ? 'Review payment' : 'Ver pagamento')} <ChevronRight className="w-5 h-5" /></button></div>
                                         </div>
                                     )}
 
@@ -2143,7 +2148,7 @@ export default function PilgrimageBookingPage() {
                                     {step === finalStep && (
                                         <div key={paymentSection} className={`reg-section ${navDir}`}>
                                             <div className="reg-step-head">
-                                                <h2>{paymentSection === 0 ? (isEn ? 'How would you like to pay?' : 'Como prefere pagar?') : (isEn ? 'Review and confirm' : 'Reveja e confirme')}</h2>
+                                                <h2>{paymentSection === 0 ? (isSpanishUI ? "¿Cómo prefiere pagar?" : isEn ? 'How would you like to pay?' : 'Como prefere pagar?') : (isSpanishUI ? "Ver y confirmar" : isEn ? 'Review and confirm' : 'Reveja e confirme')}</h2>
                                             </div>
 
                                             {paymentSection === 1 && <div className="reg-receipt">
@@ -2151,17 +2156,17 @@ export default function PilgrimageBookingPage() {
                                                     return (
                                                         <div key={i} className="reg-receipt-person">
                                                             <div style={{ minWidth: 0, flex: 1 }}>
-                                                                <h4>{f.full_name || (isEn ? 'Person ' : 'Pessoa ') + (i + 1)}</h4>
+                                                                <h4>{f.full_name || (isSpanishUI ? "Persona " : isEn ? 'Person ' : 'Pessoa ') + (i + 1)}</h4>
                                                                 <p>
                                                                     {isEn ? (pPrice.roomType === 'single' ? 'Single room' : pPrice.roomType === 'double' ? 'Double room (shared)' : pPrice.roomType === 'triple' ? 'Triple room' : 'Family room') : (pPrice.roomType === 'single' ? 'Quarto individual' : pPrice.roomType === 'double' ? 'Quarto duplo (partilhado)' : pPrice.roomType === 'triple' ? 'Quarto triplo' : 'Quarto familiar')}
                                                                 </p>
-                                                                {pPrice.isMember && <span className="reg-badge is-ok"><Check className="w-3 h-3" /> {isEn ? 'Member (-€50.00)' : 'Membro (-50,00€)'}</span>}
-                                                                <p className="reg-diet">{isEn ? 'Food allergies / dietary requirements: ' : 'Alergias / restrições alimentares: '}{f.allergies}</p>
+                                                                {pPrice.isMember && <span className="reg-badge is-ok"><Check className="w-3 h-3" /> {isSpanishUI ? "Miembro (-50,00€)" : isEn ? 'Member (-€50.00)' : 'Membro (-50,00€)'}</span>}
+                                                                <p className="reg-diet">{isSpanishUI ? "Alergias / restricciones alimentarias: " : isEn ? 'Food allergies / dietary requirements: ' : 'Alergias / restrições alimentares: '}{f.allergies}</p>
                                                             </div>
                                                             <div className="reg-receipt-price">
                                                                 <strong>{formatMoney(pPrice.finalPrice)}</strong>
-                                                                {pPrice.isChild && <small>{isEn ? 'Child disc. (20%)' : 'Desc. criança (20%)'}</small>}
-                                                                {pPrice.isInfant && <small>{isEn ? 'Infant exemption' : 'Isenção bebé'}</small>}
+                                                                {pPrice.isChild && <small>{isSpanishUI ? "Desc. niño (20%)" : isEn ? 'Child disc. (20%)' : 'Desc. criança (20%)'}</small>}
+                                                                {pPrice.isInfant && <small>{isSpanishUI ? "Exención para bebés" : isEn ? 'Infant exemption' : 'Isenção bebé'}</small>}
                                                             </div>
                                                         </div>
                                                     );
@@ -2169,28 +2174,28 @@ export default function PilgrimageBookingPage() {
 
                                                 <div className="reg-receipt-lines">
                                                     <div>
-                                                        <span>{isEn ? 'Base amount' : 'Valor base'}</span>
+                                                        <span>{isSpanishUI ? "Importe base" : isEn ? 'Base amount' : 'Valor base'}</span>
                                                         <span>{formatMoney(baseTotal)}</span>
                                                     </div>
                                                     <div>
-                                                        <span>{isEn ? 'Registration fees' : 'Taxas de inscrição'}</span>
+                                                        <span>{isSpanishUI ? "Tasas de inscripción" : isEn ? 'Registration fees' : 'Taxas de inscrição'}</span>
                                                         <span>{formatMoney(depositTotal)}</span>
                                                     </div>
                                                     {supplementsTotal > 0 && (
                                                         <div>
-                                                            <span>{isEn ? 'Accommodation supplements' : 'Suplementos de alojamento'}</span>
+                                                            <span>{isSpanishUI ? "Suplementos de alojamiento" : isEn ? 'Accommodation supplements' : 'Suplementos de alojamento'}</span>
                                                             <span>+{formatMoney(supplementsTotal)}</span>
                                                         </div>
                                                     )}
                                                     {ageDiscountTotal > 0 && (
                                                         <div className="is-discount">
-                                                            <span>{isEn ? 'Child/infant discount' : 'Desconto criança/bebé'}</span>
+                                                            <span>{isSpanishUI ? "Descuento niño/bebé" : isEn ? 'Child/infant discount' : 'Desconto criança/bebé'}</span>
                                                             <span>-{formatMoney(ageDiscountTotal)}</span>
                                                         </div>
                                                     )}
                                                     {memberDiscountTotal > 0 && (
                                                         <div className="is-discount">
-                                                            <span>{isEn ? 'Member discount' : 'Desconto de membro'}</span>
+                                                            <span>{isSpanishUI ? "Descuento de miembro" : isEn ? 'Member discount' : 'Desconto de membro'}</span>
                                                             <span>-{formatMoney(memberDiscountTotal)}</span>
                                                         </div>
                                                     )}
@@ -2205,7 +2210,7 @@ export default function PilgrimageBookingPage() {
                                                 <div className="reg-deadline-callout">
                                                     <span className="reg-deadline-icon" aria-hidden="true"><CalendarClock className="h-5 w-5" /></span>
                                                     <span>
-                                                        <strong>{isEn ? 'You have 5 days to pay' : 'Tem 5 dias para pagar'}</strong>
+                                                        <strong>{isSpanishUI ? "Tiene 5 días para pagar" : isEn ? 'You have 5 days to pay' : 'Tem 5 dias para pagar'}</strong>
                                                         {isEn
                                                             ? <>No need to pay right now: make the first payment by <b>{registrationFeeDueLabel || '5 days from today'}</b>. Your place is secured as soon as we receive it.</>
                                                             : <>Não precisa de pagar já: faça o 1.º pagamento até <b>{registrationFeeDueLabel || 'daqui a 5 dias'}</b>. A vaga fica garantida assim que o recebermos.</>}
@@ -2216,7 +2221,7 @@ export default function PilgrimageBookingPage() {
                                                         <input type="radio" value="installments" {...methods.register('payment_method')} />
                                                         <span className="reg-choice-mark" aria-hidden="true" />
                                                         <span className="reg-choice-body">
-                                                            <span className="reg-choice-title" style={{ display: 'block' }}>{isEn ? 'Pay in monthly instalments' : 'Pagar em prestações mensais'}</span>
+                                                            <span className="reg-choice-title" style={{ display: 'block' }}>{isSpanishUI ? "Pagar en plazos mensuales" : isEn ? 'Pay in monthly instalments' : 'Pagar em prestações mensais'}</span>
                                                             <span className="reg-choice-desc" style={{ display: 'block' }}>{isEn ? <>Registration fee (<strong>{formatMoney(depositTotal)}</strong>) within 5 days, then monthly payments.</> : <>Inscrição (<strong>{formatMoney(depositTotal)}</strong>) até 5 dias, e o restante em mensalidades.</>}</span>
                                                         </span>
                                                     </label>
@@ -2225,14 +2230,14 @@ export default function PilgrimageBookingPage() {
                                                         <input type="radio" value="full" {...methods.register('payment_method')} />
                                                         <span className="reg-choice-mark" aria-hidden="true" />
                                                         <span className="reg-choice-body">
-                                                            <span className="reg-choice-title" style={{ display: 'block' }}>{isEn ? 'Pay the full amount' : 'Pagar o valor total'}</span>
+                                                            <span className="reg-choice-title" style={{ display: 'block' }}>{isSpanishUI ? "Pagar el importe total" : isEn ? 'Pay the full amount' : 'Pagar o valor total'}</span>
                                                             <span className="reg-choice-desc" style={{ display: 'block' }}>{isEn ? <>The full amount (<strong>{formatMoney(totalBookingAmount)}</strong>) in a single payment.</> : <>O valor total (<strong>{formatMoney(totalBookingAmount)}</strong>) num só pagamento.</>}</span>
                                                         </span>
                                                     </label>
                                                 </div>
 
                                                 <div className="reg-methods">
-                                                    <span>{isEn ? 'Pay with' : 'Pode pagar com'}</span>
+                                                    <span>{isSpanishUI ? "Puede pagar con" : isEn ? 'Pay with' : 'Pode pagar com'}</span>
                                                     <ul>
                                                         {PAYMENT_METHOD_CHIPS.map(method => (
                                                             <li key={method.label}>
@@ -2246,14 +2251,14 @@ export default function PilgrimageBookingPage() {
 
                                                 {watch('payment_method') === 'installments' && (
                                                     <div className="reg-plan reg-step">
-                                                        <p className="reg-plan-title">{isEn ? 'How many instalments would you like?' : 'Em quantas prestações quer pagar?'}</p>
+                                                        <p className="reg-plan-title">{isSpanishUI ? "¿En cuántos plazos quieres pagar?" : isEn ? 'How many instalments would you like?' : 'Em quantas prestações quer pagar?'}</p>
 
                                                         {installmentDeadlineLabel && (
                                                             <div className="reg-deadline">
-                                                                <small>{isEn ? 'Final payment deadline' : 'Data limite do pagamento total'}</small>
+                                                                <small>{isSpanishUI ? "Fecha límite del pago total" : isEn ? 'Final payment deadline' : 'Data limite do pagamento total'}</small>
                                                                 <strong>{installmentDeadlineLabel}</strong>
                                                                 <span>
-                                                                    {isEn
+                                                                    {isSpanishUI ? "El último plazo debe pagarse antes de esta fecha." : isEn
                                                                         ? 'The maximum installment plan ends on this date.'
                                                                         : 'O plano máximo de prestações termina nesta data.'}
                                                                 </span>
@@ -2284,7 +2289,7 @@ export default function PilgrimageBookingPage() {
                                                                     ? (isEn
                                                                         ? `This option has 1 installment, due by ${installmentDeadlineLabel}.`
                                                                         : `Nesta opção existe 1 prestação, com data limite a ${installmentDeadlineLabel}.`)
-                                                                    : (isEn
+                                                                    : (isSpanishUI ? "Por la proximidad de la fecha, solo se admite el pago único." : isEn
                                                                         ? 'Due to the proximity of the date, only 1 installment is possible.'
                                                                         : 'Devido à proximidade da data, apenas 1 prestação é possível.')}
                                                             </p>
@@ -2292,7 +2297,7 @@ export default function PilgrimageBookingPage() {
 
                                                         <div className="reg-schedule">
                                                             <div className="is-today">
-                                                                <span>{isEn ? 'Registration' : 'Inscrição'} <em className="reg-due-pill">{registrationFeeDueLabel ? (isEn ? `by ${registrationFeeDueLabel}` : `até ${registrationFeeDueLabel}`) : (isEn ? 'within 5 days' : 'até 5 dias')}</em></span>
+                                                                <span>{isSpanishUI ? "Registro" : isEn ? 'Registration' : 'Inscrição'} <em className="reg-due-pill">{registrationFeeDueLabel ? (isEn ? `by ${registrationFeeDueLabel}` : `até ${registrationFeeDueLabel}`) : (isSpanishUI ? "hasta 5 días" : isEn ? 'within 5 days' : 'até 5 dias')}</em></span>
                                                                 <strong>{formatMoney(depositTotal)}</strong>
                                                             </div>
                                                             {calculateInstallments(
@@ -2303,7 +2308,7 @@ export default function PilgrimageBookingPage() {
                                                             ).map((inst, idx) => (
                                                                 <div key={idx}>
                                                                     <span>
-                                                                        {isEn ? 'Installment' : 'Mensalidade'} {idx + 1} · {inst.date.toLocaleDateString(
+                                                                        {isSpanishUI ? "Mensualidad" : isEn ? 'Installment' : 'Mensalidade'} {idx + 1} · {inst.date.toLocaleDateString(
                                                                             isEn ? 'en-GB' : 'pt-PT',
                                                                             installmentDeadline
                                                                                 ? { day: 'numeric', month: 'long', year: 'numeric' }
@@ -2328,12 +2333,12 @@ export default function PilgrimageBookingPage() {
                                                 {/* Atribuição: muita gente chega por passa-palavra, grupos de WhatsApp ou paróquia,
                                                     que nenhum UTM apanha. Opcional e fora do schema: nunca bloqueia a inscrição. */}
                                                 <label className="reg-field reg-field-select">
-                                                    <span className="reg-field-label">{isEn ? 'How did you hear about this pilgrimage?' : 'Como conheceu esta peregrinação?'} <em>{isEn ? '· optional' : '· opcional'}</em></span>
+                                                    <span className="reg-field-label">{isSpanishUI ? "¿Cómo conoció esta peregrinación?" : isEn ? 'How did you hear about this pilgrimage?' : 'Como conheceu esta peregrinação?'} <em>{isEn ? '· optional' : '· opcional'}</em></span>
                                                     <select
                                                         defaultValue=""
                                                         onChange={(e) => { if (e.target.value) trackSiteEvent('registration_heard_from', { source: e.target.value }, { immediate: true }); }}
                                                     >
-                                                        <option value="">{isEn ? 'Choose an option...' : 'Escolha uma opção...'}</option>
+                                                        <option value="">{isSpanishUI ? "Elija una opción..." : isEn ? 'Choose an option...' : 'Escolha uma opção...'}</option>
                                                         {HEARD_FROM_OPTIONS.map((option) => (
                                                             <option key={option.value} value={option.value}>{isEn ? option.en : option.pt}</option>
                                                         ))}
@@ -2350,16 +2355,16 @@ export default function PilgrimageBookingPage() {
                                             </div>}
 
                                             <div className="reg-actions">
-                                                <button type="button" onClick={() => paymentSection === 1 ? setPaymentSection(0) : setStep(hasCountryBasedFlightStep ? 4 : 3)} className="reg-ghost" data-track="registration_back_clicked" data-track-from="pagamento"><ChevronLeft className="w-5 h-5" />{isEn ? 'Back' : 'Voltar'}</button>
+                                                <button type="button" onClick={() => paymentSection === 1 ? setPaymentSection(0) : setStep(hasCountryBasedFlightStep ? 4 : 3)} className="reg-ghost" data-track="registration_back_clicked" data-track-from="pagamento"><ChevronLeft className="w-5 h-5" />{isSpanishUI ? "Volver" : isEn ? 'Back' : 'Voltar'}</button>
                                                 {/* Distinct keys: otherwise React reuses this <button> and flips it to
                                                     type="submit" mid-click, which submits the form on arrival. */}
-                                                {paymentSection === 0 ? <button key="review" type="button" onClick={() => { setPaymentSection(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="reg-primary">{isEn ? 'Review registration' : 'Rever inscrição'} <ChevronRight className="w-5 h-5" /></button> : <button
+                                                {paymentSection === 0 ? <button key="review" type="button" onClick={() => { setPaymentSection(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="reg-primary">{isSpanishUI ? "Revisar inscripción" : isEn ? 'Review registration' : 'Rever inscrição'} <ChevronRight className="w-5 h-5" /></button> : <button
                                                     key="confirm"
                                                     type="submit"
                                                     disabled={submitting}
                                                     className="reg-primary"
                                                 >
-                                                    {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> {isEn ? 'Processing registration...' : 'A processar inscrição...'}</> : <><Check className="w-5 h-5" /> {isEn ? 'Confirm registration' : 'Confirmar inscrição'}</>}
+                                                    {submitting ? <><Loader2 className="w-5 h-5 animate-spin" /> {isSpanishUI ? "Procesando inscripción..." : isEn ? 'Processing registration...' : 'A processar inscrição...'}</> : <><Check className="w-5 h-5" /> {isSpanishUI ? "Confirmar inscripción" : isEn ? 'Confirm registration' : 'Confirmar inscrição'}</>}
                                                 </button>}
                                             </div>
                                         </div>

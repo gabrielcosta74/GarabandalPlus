@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -16,16 +17,17 @@ type VIPLayoutProps = {
 };
 
 export default function VIPLayout({ children, allowPublic, requireMember = true, className, showQuotaWarning = true }: VIPLayoutProps) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const router = useRouter();
     const pathname = usePathname();
     const { locale } = useLocale();
     const [ready, setReady] = useState(false);
     const { user, memberData, loading } = useAuth();
     const isEn = locale === 'en' || (pathname === '/en' || pathname?.startsWith('/en/'));
-    const localePrefix = isEn ? '/en' : '';
+    const localePrefix = isSpanishUI ? '/es' : isEn ? '/en' : '';
     const loginPath = `${localePrefix}/login`;
     const quotaPath = `${localePrefix}/member/quota`;
-    const joinPath = isEn ? '/en/become-member' : '/tornar-membro';
+    const joinPath = isSpanishUI ? '/es/hazte-miembro' : isEn ? '/en/become-member' : '/tornar-membro';
 
     useEffect(() => {
         if (allowPublic && !ready) {
@@ -72,14 +74,14 @@ export default function VIPLayout({ children, allowPublic, requireMember = true,
     if (!ready) {
         return (
             <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-                <div className="text-white">{isEn ? 'Loading...' : 'Carregando...'}</div>
+                <div className="text-white">{isSpanishUI ? "Cargando..." : isEn ? 'Loading...' : 'Carregando...'}</div>
             </div>
         );
     }
 
     const isActive = isActiveMember(memberData);
     const isOverdue = !isActive && !!memberData?.numero_socio;
-    const isQuotaPage = pathname === '/member/quota';
+    const isQuotaPage = pathname === quotaPath;
 
     return (
         <div className={className ?? "min-h-screen bg-slate-950 pt-24 pb-12 px-4 md:px-8"}>

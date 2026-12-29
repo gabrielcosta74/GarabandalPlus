@@ -1,5 +1,6 @@
  "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export default function MemberShell({ title, subtitle, children, onMemberLoaded }: Props) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const router = useRouter();
   const pathname = usePathname();
   const { locale } = useLocale();
@@ -113,16 +115,16 @@ export default function MemberShell({ title, subtitle, children, onMemberLoaded 
     <main className={styles.page}>
       <div className={styles.shell}>
         <aside className={styles.aside}>
-          <h2>{isEn ? 'Member area' : 'Área de membro'}</h2>
+          <h2>{isSpanishUI ? "Área de miembro" : isEn ? 'Member area' : 'Área de membro'}</h2>
           <nav className={styles.nav}>
             <Link className={pathname === memberPath ? styles.navActive : ''} href={memberPath}>
-              {isEn ? 'Overview' : 'Resumo'}
+              {isSpanishUI ? "Resumen" : isEn ? 'Overview' : 'Resumo'}
             </Link>
             <Link className={pathname === quotaPath ? styles.navActive : ''} href={quotaPath}>
-              {isEn ? 'Annual fee' : 'Quota anual'}
+              {isSpanishUI ? "Cuota anual" : isEn ? 'Annual fee' : 'Quota anual'}
             </Link>
             <Link className={pathname === historyPath ? styles.navActive : ''} href={historyPath}>
-              {isEn ? 'History' : 'Histórico'}
+              {isSpanishUI ? "Historial" : isEn ? 'History' : 'Histórico'}
             </Link>
           </nav>
         </aside>
@@ -135,19 +137,19 @@ export default function MemberShell({ title, subtitle, children, onMemberLoaded 
             </div>
             <div className={styles.headerMeta}>
               <div>
-                <span>{isEn ? 'Member number' : 'Número de sócio'}</span>
+                <span>{isSpanishUI ? "Número de socio" : isEn ? 'Member number' : 'Número de sócio'}</span>
                 <strong>{memberInfo?.numero_socio ? `#${memberInfo.numero_socio}` : '—'}</strong>
               </div>
               <div>
-                <span>{isEn ? 'Fee status' : 'Estado da quota'}</span>
+                <span>{isSpanishUI ? "Estado de la cuota" : isEn ? 'Fee status' : 'Estado da quota'}</span>
                 <strong>{quotaLabel}</strong>
               </div>
               <div>
-                <span>{isEn ? 'Next fee' : 'Próxima quota'}</span>
+                <span>{isSpanishUI ? "Siguiente cuota" : isEn ? 'Next fee' : 'Próxima quota'}</span>
                 <strong>{nextQuotaLabel}</strong>
               </div>
               <div>
-                <span>{isEn ? 'Member for' : 'Sócio há'}</span>
+                <span>{isSpanishUI ? "Sócio" : isEn ? 'Member for' : 'Sócio há'}</span>
                 <strong>{tenureLabel}</strong>
               </div>
             </div>

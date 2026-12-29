@@ -64,7 +64,7 @@ import { GET as download } from '../app/api/store/download/route';
 import { GET as library } from '../app/api/store/library/route';
 import { GET as listProducts } from '../app/api/store/products/route';
 import { GET as oneProduct } from '../app/api/store/products/[id]/route';
-import { fetchProductForPage } from '../app/loja/[id]/page';
+import { fetchProductForPage } from '../app/loja/[id]/product';
 import { createDigitalAccessToken } from '../lib/store-access';
 import { mapStoreProductRecord } from '../lib/store-products';
 import { buyerFileUrl, isRecentStoreOrder, storeFilePath } from '../lib/store-files';

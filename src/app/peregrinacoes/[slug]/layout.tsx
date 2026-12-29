@@ -102,6 +102,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         languages: {
           'pt-BR': url,
           'pt-PT': url,
+          es: APP_URL + '/es/peregrinaciones/' + slug,
           'en': `${APP_URL}/en/pilgrimages/${slug}`,
         },
       },
@@ -130,6 +131,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         languages: {
           'pt-BR': url,
           'pt-PT': url,
+          es: APP_URL + '/es/peregrinaciones/' + slug,
           'en': `${APP_URL}/en/pilgrimages/${slug}`,
         },
       },

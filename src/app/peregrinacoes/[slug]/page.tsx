@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import Link from 'next/link';
@@ -7,7 +8,8 @@ import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Eye } from 'lucide-react';
 import { differenceInCalendarDays, format } from 'date-fns';
-import { enUS, pt } from 'date-fns/locale';
+import { shortTitleOf } from '../../../components/pilgrimage/editorial/utils';
+import { enUS, es, pt } from 'date-fns/locale';
 import { getScarcitySoldPercent, parseCivilDate } from '../../../lib/utils';
 import { richTextToPlain } from '../../../lib/rich-text';
 import PilgrimageInfoModal from '../../../components/pilgrimage/PilgrimageInfoModal';
@@ -177,12 +179,13 @@ const statementFrom = (description?: string | null) => {
 };
 
 export default function PilgrimageDetailPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const params = useParams();
     const searchParams = useSearchParams();
     const { currency, formatEUR, formatConverted } = useCurrency();
     const { locale, t } = useLocale();
     const isEn = locale === 'en';
-    const listPath = isEn ? '/en/pilgrimages' : '/peregrinacoes';
+    const listPath = isSpanishUI ? '/es/peregrinaciones' : isEn ? '/en/pilgrimages' : '/peregrinacoes';
     const slug = params.slug as string;
     const previewId = searchParams.get('previewId');
     const isAdminPreview = Boolean(previewId);
@@ -408,7 +411,7 @@ export default function PilgrimageDetailPage() {
         return (
             <VIPLayout allowPublic={true} className="min-h-screen bg-[#0c0c0c]">
                 <div className="pilgrimage-detail pilgrimage-loading" role="status" aria-live="polite">
-                    <span className="sr-only">{isEn ? 'Loading pilgrimage…' : 'A carregar peregrinação…'}</span>
+                    <span className="sr-only">{isSpanishUI ? "Cargando peregrinación..." : isEn ? 'Loading pilgrimage…' : 'A carregar peregrinação…'}</span>
                     <div className="pg-hero pg-night">
                         <div className="pg-hero-inner">
                             <div className="pg-skeleton aspect-[1198/1313] w-full max-w-[520px] justify-self-center rounded-[20px] lg:order-2 lg:justify-self-end" />
@@ -444,8 +447,8 @@ export default function PilgrimageDetailPage() {
         return (
             <VIPLayout allowPublic={true}>
                 <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center text-center p-8">
-                    <h1 className="text-2xl font-bold text-slate-900 mb-2">{isEn ? 'Trip not found' : 'Viagem não encontrada'}</h1>
-                    <Link href={listPath} className="text-brand hover:underline">{isEn ? 'back to list' : 'voltar à lista'}</Link>
+                    <h1 className="text-2xl font-bold text-slate-900 mb-2">{isSpanishUI ? "Viaje no encontrado" : isEn ? 'Trip not found' : 'Viagem não encontrada'}</h1>
+                    <Link href={listPath} className="text-brand hover:underline">{isSpanishUI ? "Volver a la lista" : isEn ? 'back to list' : 'voltar à lista'}</Link>
                 </div>
             </VIPLayout>
         );
@@ -453,7 +456,7 @@ export default function PilgrimageDetailPage() {
 
     const startDate = parseCivilDate(pilgrimage.start_date);
     const endDate = parseCivilDate(pilgrimage.end_date);
-    const dateLocale = isEn ? enUS : pt;
+    const dateLocale = isSpanishUI ? es : isEn ? enUS : pt;
     const shortDateFmt = isEn ? "MMM d" : "d MMM";
     const isClosed = pilgrimage.status === 'closed';
     const confirmedPax = pilgrimage.confirmed_pax || 0;
@@ -503,8 +506,8 @@ export default function PilgrimageDetailPage() {
     const registrationLink = isAdminPreview
         ? '#'
         : existingBooking
-            ? (isEn ? `/en/pilgrimages/registration/${existingBooking}` : `/peregrinacoes/inscricao/${existingBooking}`)
-            : (isEn ? `/en/pilgrimages/${pilgrimage.slug}/register` : `/peregrinacoes/${pilgrimage.slug}/inscrever`);
+            ? (isSpanishUI ? '/es/peregrinaciones/inscripcion/' + existingBooking : isEn ? `/en/pilgrimages/registration/${existingBooking}` : `/peregrinacoes/inscricao/${existingBooking}`)
+            : (isSpanishUI ? '/es/peregrinaciones/' + pilgrimage.slug + '/inscripcion' : isEn ? `/en/pilgrimages/${pilgrimage.slug}/register` : `/peregrinacoes/${pilgrimage.slug}/inscrever`);
     const shouldWarnBeforeRegistration = !isAdminPreview && !isClosed && !existingBooking && !isWaitlist;
 
     const accommodationRatingToShow = pilgrimage.accommodation_rating || (isEn ? globalLogistics?.accommodation_rating_en || globalLogistics?.accommodation_rating : globalLogistics?.accommodation_rating) || '';
@@ -515,7 +518,7 @@ export default function PilgrimageDetailPage() {
     const transportDescriptionToShow = isEn
         ? pilgrimage.transport_description_en || pilgrimage.transport_description || globalLogistics?.transport_description_en || globalLogistics?.transport_description || ''
         : pilgrimage.transport_description || globalLogistics?.transport_description || '';
-    const pilgrimageTitle = isEn ? pilgrimage.title_en || pilgrimage.title : pilgrimage.title;
+    const pilgrimageTitle = isSpanishUI ? shortTitleOf(pilgrimage, false, true) : isEn ? pilgrimage.title_en || pilgrimage.title : pilgrimage.title;
     const pilgrimageDescription = isEn ? pilgrimage.description_en || pilgrimage.description : pilgrimage.description;
     const coverImageToShow = isEn ? (pilgrimage.cover_image_en || pilgrimage.cover_image) : pilgrimage.cover_image;
 
@@ -544,20 +547,20 @@ export default function PilgrimageDetailPage() {
     const showScarcity = scarcityPct > 0 && !isClosed && !isWaitlist && remainingSpots > 6;
     const back = {
         href: isAdminPreview && previewId ? `/admin/peregrinacoes/${previewId}?tab=site` : listPath,
-        label: isAdminPreview ? 'Voltar ao editor' : (isEn ? 'All pilgrimages' : 'Todas as peregrinações'),
+        label: isAdminPreview ? 'Voltar ao editor' : (isSpanishUI ? 'Todas las peregrinaciones' : isEn ? 'All pilgrimages' : 'Todas as peregrinações'),
     };
 
     // Mesmas regras do botão de sempre: encerrada → desativado; lista de espera →
     // modal; inscrição existente → gerir; aviso de pagamento → modal; senão → link.
     const cta: BookingCta = isClosed
-        ? { kind: 'closed', label: isEn ? 'Closed' : 'Encerradas', href: registrationLink }
+        ? { kind: 'closed', label: isSpanishUI ? 'Inscripciones cerradas' : isEn ? 'Closed' : 'Encerradas', href: registrationLink }
         : isWaitlist
-            ? { kind: 'waitlist', label: isEn ? 'Join the waiting list' : 'Entrar na lista de espera', href: registrationLink, onClick: () => setIsWaitlistOpen(true) }
+            ? { kind: 'waitlist', label: isSpanishUI ? 'Apuntarme a la lista de espera' : isEn ? 'Join the waiting list' : 'Entrar na lista de espera', href: registrationLink, onClick: () => setIsWaitlistOpen(true) }
             : existingBooking
-                ? { kind: 'manage', label: isEn ? 'Manage Registration' : 'Gerir Inscrição', href: registrationLink }
+                ? { kind: 'manage', label: isSpanishUI ? 'Gestionar inscripción' : isEn ? 'Manage Registration' : 'Gerir Inscrição', href: registrationLink }
                 : {
                     kind: 'start',
-                    label: isEn ? 'Start registration' : 'Começar inscrição',
+                    label: isSpanishUI ? 'Iniciar inscripción' : isEn ? 'Start registration' : 'Começar inscrição',
                     href: registrationLink,
                     onClick: shouldWarnBeforeRegistration
                         ? () => setIsPaymentWarningOpen(true)
@@ -581,13 +584,13 @@ export default function PilgrimageDetailPage() {
         hasIncludedInfo,
         hasFlightInfo,
         flightsLabel: countryBasedFlightPolicy
-            ? (isEn ? 'See mandatory flight rules' : 'Ver regras obrigatórias dos voos')
-            : (isEn ? 'See flight options' : 'Ver opções de voo'),
+            ? (isSpanishUI ? 'Consultar las condiciones de vuelo obligatorias' : isEn ? 'See mandatory flight rules' : 'Ver regras obrigatórias dos voos')
+            : (isSpanishUI ? 'Ver opciones de vuelo' : isEn ? 'See flight options' : 'Ver opções de voo'),
         flightsHint: countryBasedFlightPolicy
-            ? (isEn
+            ? (isSpanishUI ? 'Consulta las normas por país de residencia y qué gastos se pagan directamente a la agencia.' : isEn
                 ? 'Check the rules by country of residence and what is paid directly to the agency.'
                 : 'Consulte as regras por país de residência e o que é pago diretamente à agência.')
-            : (isEn
+            : (isSpanishUI ? 'Consulta qué se paga por separado y las opciones disponibles.' : isEn
                 ? 'Learn what is paid separately and which options are available.'
                 : 'Saiba o que é pago à parte e as opções disponíveis.'),
         onOpenIncluded: () => setActiveInfoModal('included'),
@@ -617,18 +620,18 @@ export default function PilgrimageDetailPage() {
                 <CinemaHero
                     title={pilgrimageTitle}
                     coverImage={coverImageToShow}
-                    meta={`${compactDate} · ${isEn ? `${dayCount} days` : `${dayCount} dias`}`}
-                    scarcityLabel={showScarcity ? (isEn ? `${scarcityPct}% of spots already filled` : `${scarcityPct}% das vagas já preenchidas`) : null}
+                    meta={`${compactDate} · ${isSpanishUI ? dayCount + ' días' : isEn ? `${dayCount} days` : `${dayCount} dias`}`}
+                    scarcityLabel={showScarcity ? (isSpanishUI ? scarcityPct + ' % de plazas ocupadas' : isEn ? `${scarcityPct}% of spots already filled` : `${scarcityPct}% das vagas já preenchidas`) : null}
                     back={back}
                     cta={cta}
                     priceLabel={`${isEn ? 'From' : 'Desde'} ${summary.startingEUR}${summary.startingConverted ? ` (≈ ${summary.startingConverted})` : ''} · ${isEn ? 'per person, flights excluded' : 'por pessoa, voo à parte'}`}
-                    itineraryLabel={isEn ? 'See the itinerary' : 'Ver o roteiro'}
+                    itineraryLabel={isSpanishUI ? 'Ver el itinerario' : isEn ? 'See the itinerary' : 'Ver o roteiro'}
                 />
 
                 <RouteSection
                     statement={statementFrom(pilgrimageDescription)}
                     mission={t.pilgrimages.missionDesc}
-                    supportLink={{ href: t.urls.donations, label: isEn ? 'Support the House of the Apostolate' : 'Apoiar a Casa do Apostolado' }}
+                    supportLink={{ href: isSpanishUI ? '/es/donaciones' : t.urls.donations, label: isSpanishUI ? 'Apoyar la casa de acogida' : isEn ? 'Support the House of the Apostolate' : 'Apoiar a Casa do Apostolado' }}
                     stages={stages}
                     isEn={isEn}
                 />

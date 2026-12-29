@@ -1,3 +1,4 @@
+import { archiveLanguages } from '../../lib/content/public-seo';
 import type { Metadata } from 'next';
 import { ArticleHero } from '../../components/content/ArticleHero';
 import { BlogCard } from '../../components/content/BlogCard';
@@ -11,10 +12,7 @@ export const metadata: Metadata = {
   description: 'Artigos, notícias e meditações do Apostolado de Garabandal sobre as aparições de Nossa Senhora, ensinamentos e peregrinações.',
   alternates: {
     canonical: `${APP_URL}/l`,
-    languages: {
-      'pt-BR': `${APP_URL}/l`,
-      en: `${APP_URL}/en/l`,
-    },
+    languages: archiveLanguages(),
   },
   openGraph: {
     type: 'website',
@@ -32,6 +30,7 @@ export default async function BlogIndexPage() {
   return (
     <main>
       <ArticleHero
+        locale="pt"
         variant="page"
         title="Artigos do Apostolado"
         subtitle="Meditações, notícias, testemunhos e reflexões sobre Garabandal e a vida de fé."

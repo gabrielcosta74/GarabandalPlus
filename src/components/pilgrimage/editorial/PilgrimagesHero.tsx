@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -44,6 +45,7 @@ function FadeUp({ children, delay, className }: { children: React.ReactNode; del
 }
 
 export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean; images: string[]; nextDeparture: NextDeparture }) {
+    const isEs = useSiteLocale().locale === 'es';
     const ref = useRef<HTMLElement>(null);
     const reduce = useReducedMotion();
     // Contador sempre a crescer: cada plano tem uma chave única no AnimatePresence.
@@ -70,8 +72,8 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
     const contentY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, -60]);
     const contentOpacity = useTransform(scrollYProgress, [0, 0.6], reduce ? [1, 1] : [1, 0]);
 
-    const donationsHref = isEn ? '/en/donations' : '/donations';
-    const alt = isEn ? 'Moments from our pilgrimages' : 'Momentos das nossas peregrinações';
+    const donationsHref = isEs ? '/es/donaciones' : isEn ? '/en/donations' : '/donations';
+    const alt = isEs ? 'Momentos de nuestras peregrinaciones' : isEn ? 'Moments from our pilgrimages' : 'Momentos das nossas peregrinações';
 
     return (
         <section ref={ref} className="relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-[#0b0b0c] pb-20 pt-32 text-white md:h-[100svh] md:min-h-[680px] md:pb-0 md:pt-0">
@@ -109,13 +111,13 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
 
             <motion.div style={{ y: contentY, opacity: contentOpacity }} className="mx-auto w-full max-w-6xl px-5 pb-10 md:px-8 md:pb-14 lg:px-12">
                 <h1 className="pe-title text-[2.55rem] leading-[1] sm:text-6xl md:text-7xl md:leading-[0.98] lg:text-[5.75rem]">
-                    <Line delay={0.3}>{isEn ? 'Catholic Marian' : 'Peregrinações'}</Line>
-                    <Line delay={0.42}>{isEn ? 'Pilgrimages' : 'Marianas Católicas'}</Line>
+                    <Line delay={0.3}>{isEs ? 'Peregrinaciones' : isEn ? 'Catholic Marian' : 'Peregrinações'}</Line>
+                    <Line delay={0.42}>{isEs ? 'marianas católicas' : isEn ? 'Pilgrimages' : 'Marianas Católicas'}</Line>
                 </h1>
 
                 <FadeUp delay={0.7}>
                     <p className="mt-5 max-w-xl text-[17px] leading-7 text-white/80 md:mt-7 md:text-lg md:leading-8">
-                        {isEn
+                        {isEs ? 'Viajes espirituales que organiza el Apostolado de Garabandal para recaudar fondos para la construcción de la casa de acogida.' : isEn
                             ? 'Spiritual journeys organised by the Apostolate of Garabandal to raise funds for building the House of the Apostolate.'
                             : 'Viagens espirituais organizadas pelo Apostolado de Garabandal para angariar fundos para a construção da Casa do Apostolado.'}
                     </p>
@@ -126,14 +128,14 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
                         href="#partidas"
                         className="group inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-brand px-7 text-base font-semibold text-white transition-colors hover:bg-brand-700 md:min-h-14"
                     >
-                        {isEn ? 'Upcoming Departures' : 'Próximas Partidas'}
+                        {isEs ? 'Próximas salidas' : isEn ? 'Upcoming Departures' : 'Próximas Partidas'}
                         <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                     </a>
                     <Link
                         href={donationsHref}
                         className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-white/30 px-7 text-base font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-[#0b0b0c] md:min-h-14"
                     >
-                        {isEn ? 'Learn about the Project' : 'Conhecer o Projeto'}
+                        {isEs ? 'Conoce el proyecto' : isEn ? 'Learn about the Project' : 'Conhecer o Projeto'}
                     </Link>
                 </FadeUp>
 
@@ -141,7 +143,7 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
                     {nextDeparture ? (
                         <Link href={nextDeparture.href} className="group flex items-center justify-between gap-4 text-sm md:flex-wrap md:justify-start md:gap-x-3 md:gap-y-1">
                             <span className="flex min-w-0 flex-col gap-1 md:flex-row md:flex-wrap md:items-center md:gap-x-3">
-                                <span className="pe-eyebrow text-[10px] text-white/55 md:text-[0.72rem]">{isEn ? 'Next departure' : 'Próxima partida'}</span>
+                                <span className="pe-eyebrow text-[10px] text-white/55 md:text-[0.72rem]">{isEs ? 'Próxima salida' : isEn ? 'Next departure' : 'Próxima partida'}</span>
                                 <span className="text-[15px] font-semibold text-white md:text-sm">
                                     {nextDeparture.title}
                                     <span className="font-normal text-white/65 md:ml-3"><span className="md:hidden"> · </span>{nextDeparture.dateLabel}</span>
@@ -152,7 +154,7 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
                                 <ArrowRight className="h-4 w-4" />
                             </span>
                             <span className="hidden items-center gap-1.5 font-semibold text-white md:inline-flex">
-                                · {isEn ? 'Learn More' : 'Saber Mais'}
+                                · {isEs ? 'Más información' : isEn ? 'Learn More' : 'Saber Mais'}
                                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                             </span>
                         </Link>
@@ -166,7 +168,7 @@ export function PilgrimagesHero({ isEn, images, nextDeparture }: { isEn: boolean
                                     key={`${src}-${i}`}
                                     type="button"
                                     onClick={() => goTo(i)}
-                                    aria-label={`${isEn ? 'Show image' : 'Ver imagem'} ${i + 1}`}
+                                    aria-label={`${isEs ? 'Ver imagen' : isEn ? 'Show image' : 'Ver imagem'} ${i + 1}`}
                                     aria-current={i === current ? 'true' : undefined}
                                     className="flex h-6 w-8 items-center md:w-10"
                                 >

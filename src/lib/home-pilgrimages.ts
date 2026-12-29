@@ -2,7 +2,7 @@ import { caminhoMariano, italiaMedjugorje, type SatelliteRoute } from '../compon
 import { getPilgrimageCover } from './pilgrimage-covers';
 import { getCivilDateTimestamp, parseCivilDate, todayCivilTimestamp } from './utils';
 
-type Locale = 'pt' | 'en';
+type Locale = 'pt' | 'en' | 'es';
 
 export type HomePilgrimage = {
   id: string;
@@ -28,14 +28,20 @@ const FEATURED_SLUG = 'peregrinacao-mariana-2027';
 /** Só para uma peregrinação ainda sem cartaz no admin. */
 const NO_POSTER = '/images/pilgrimages/garabandal-aldeia-900.webp';
 
+const spanishTitles: Record<string, string> = {
+  [FEATURED_SLUG]: 'Camino Mariano',
+  'italia-medjugorje-abril-2027': 'Italia y Medjugorje',
+};
+const spanishPlaces: Record<string, string> = { Paris: 'París', Assis: 'Asís', Cássia: 'Casia', Perúgia: 'Perugia', Loiola: 'Loyola' };
+
 const SCENES: Record<string, { route: SatelliteRoute; text: Record<Locale, string> }> = {
   [FEATURED_SLUG]: {
     route: caminhoMariano,
-    text: { pt: 'De Lisboa a Paris, com Fátima, Garabandal e Lourdes.', en: 'From Lisbon to Paris, with Fátima, Garabandal and Lourdes.' },
+    text: { es: 'De Lisboa a París, pasando por Fátima, Garabandal y Lourdes.', pt: 'De Lisboa a Paris, com Fátima, Garabandal e Lourdes.', en: 'From Lisbon to Paris, with Fátima, Garabandal and Lourdes.' },
   },
   'italia-medjugorje-abril-2027': {
     route: italiaMedjugorje,
-    text: { pt: 'De Roma a Medjugorje, com Assis e San Giovanni Rotondo.', en: 'From Rome to Medjugorje, with Assisi and San Giovanni Rotondo.' },
+    text: { es: 'De Roma a Medjugorje, pasando por Asís y San Giovanni Rotondo.', pt: 'De Roma a Medjugorje, com Assis e San Giovanni Rotondo.', en: 'From Rome to Medjugorje, with Assisi and San Giovanni Rotondo.' },
   },
 };
 
@@ -48,7 +54,7 @@ export function shortPilgrimageTitle(title: string): string {
 }
 
 export function pilgrimageDates(start: string, end: string | null | undefined, locale: Locale): string {
-  const tag = locale === 'en' ? 'en-GB' : 'pt-PT';
+  const tag = locale === 'es' ? 'es-ES' : locale === 'en' ? 'en-GB' : 'pt-PT';
   const from = parseCivilDate(start);
   const full = (date: Date) => date.toLocaleDateString(tag, { day: 'numeric', month: 'long', year: 'numeric' });
   if (!end) return full(from);
@@ -72,7 +78,7 @@ const isFull = (p: HomePilgrimage) => {
 
 /** Nem número nem percentagem de vagas (pedido do Gabriel, 2026-12-26): só quando já não há lugar. */
 function availability(p: HomePilgrimage, locale: Locale): string | null {
-  if (isFull(p)) return locale === 'en' ? 'Sold out' : 'Esgotada';
+  if (isFull(p)) return locale === 'es' ? 'Plazas agotadas' : locale === 'en' ? 'Sold out' : 'Esgotada';
   if (p.status === 'waitlist') return locale === 'en' ? 'Waiting list' : 'Lista de espera';
   return null;
 }
@@ -85,8 +91,8 @@ function urgency(p: HomePilgrimage, locale: Locale): string | null {
   const left = seatsLeft(p);
   const total = p.total_vacancies ?? 0;
   if (p.status !== 'open' || isFull(p) || left === null || total <= 0 || left > total / 2) return null;
-  if (left <= 6) return locale === 'en' ? 'Last places available' : 'Últimos lugares disponíveis';
-  return locale === 'en' ? 'Limited places, filling up fast' : 'Lugares limitados, a esgotar rápido';
+  if (left <= 6) return locale === 'es' ? 'Últimas plazas disponibles' : locale === 'en' ? 'Last places available' : 'Últimos lugares disponíveis';
+  return locale === 'es' ? 'Quedan pocas plazas' : locale === 'en' ? 'Limited places, filling up fast' : 'Lugares limitados, a esgotar rápido';
 }
 
 /** Fecho das inscrições, enquanto ainda não passou. */
@@ -110,17 +116,17 @@ export function homePilgrimages(list: HomePilgrimage[], locale: Locale, today = 
     return {
       id: p.id,
       slug: p.slug,
-      title: shortPilgrimageTitle((isEn && p.title_en) || p.title),
+      title: (locale === 'es' && spanishTitles[p.slug]) || shortPilgrimageTitle((isEn && p.title_en) || p.title),
       dates: pilgrimageDates(p.start_date, p.end_date, locale),
       availability: availability(p, locale),
       urgency: urgency(p, locale),
       closes: closingDate(p, locale, today),
       // O cartaz oficial, no idioma da página (o mesmo da página da peregrinação).
-      poster: getPilgrimageCover(p, locale).src ?? NO_POSTER,
+      poster: getPilgrimageCover(p, isEn ? 'en' : 'pt').src ?? NO_POSTER,
       text: scene?.text[locale] || (isEn && p.itinerary_summary_en) || p.itinerary_summary || null,
       // O aeroporto não é um lugar de peregrinação.
       stops: (scene?.route.places ?? []).filter((place) => place.photo !== 'lisboa').map((place) => ({
-        name: (isEn && place.nameEn) || place.name,
+        name: (locale === 'es' && spanishPlaces[place.name]) || (isEn && place.nameEn) || place.name,
         photo: `${scene.route.base}/fotos/${place.photo}.webp`,
       })),
     };

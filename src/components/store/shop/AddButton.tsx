@@ -1,9 +1,10 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import type { AppLocale } from '../../../lib/locale-routing';
 import { buttonClass } from '../../home/ui';
-import { COPY } from './content';
+import { COPY, spanishShelf } from './content';
 
 const EASE = 'ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
 
@@ -12,7 +13,7 @@ const EASE = 'ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none';
  * Os dois textos ocupam a mesma célula, por isso o botão nunca muda de largura.
  */
 export default function AddButton({ label, title, locale, variant = 'primary', className = '', onClick }: { label: string; title: string; locale: AppLocale; variant?: 'primary' | 'secondary'; className?: string; onClick: () => void }) {
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'];
+    const copy = (useSiteLocale().locale === 'es' ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']);
     const [added, setAdded] = useState(false);
     const timer = useRef<number | undefined>(undefined);
     useEffect(() => () => window.clearTimeout(timer.current), []);

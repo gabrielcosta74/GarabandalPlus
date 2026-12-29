@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HandHeart, Send, Trash2, Loader2, MessageCircleHeart } from 'lucide-react';
@@ -32,6 +33,7 @@ function timeAgo(iso: string, isEn: boolean): string {
 }
 
 export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     const [intentions, setIntentions] = useState<Intention[]>([]);
@@ -110,10 +112,10 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                 </div>
                 <div className="min-w-0">
                     <h2 className="font-serif text-xl md:text-2xl text-white leading-tight">
-                        {isEn ? 'Community Intentions' : 'Intenções da Comunidade'}
+                        {isSpanishUI ? "Intenciones comunitarias" : isEn ? 'Community Intentions' : 'Intenções da Comunidade'}
                     </h2>
                     <p className="text-slate-400 text-sm">
-                        {isEn ? 'Share a prayer request — the community prays with you.' : 'Partilha uma intenção — a comunidade reza contigo.'}
+                        {isSpanishUI ? "Compartir una intención — la comunidad reza contigo." : isEn ? 'Share a prayer request — the community prays with you.' : 'Partilha uma intenção — a comunidade reza contigo.'}
                     </p>
                 </div>
             </div>
@@ -124,7 +126,7 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                     value={text}
                     onChange={e => setText(e.target.value.slice(0, MAX_LEN))}
                     rows={3}
-                    placeholder={isEn ? 'For what or whom shall we pray?' : 'Por que ou por quem devemos rezar?'}
+                    placeholder={isSpanishUI ? "¿Por qué o por quién debemos rezar?" : isEn ? 'For what or whom shall we pray?' : 'Por que ou por quem devemos rezar?'}
                     className="w-full bg-slate-950/60 border border-white/10 rounded-xl md:rounded-2xl p-3.5 md:p-4 text-white text-base placeholder:text-slate-500 resize-none focus:outline-none focus:border-amber-400/50 transition-colors"
                 />
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-3">
@@ -135,7 +137,7 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                             onChange={e => setAnonymous(e.target.checked)}
                             className="rounded border-white/20 bg-slate-800 text-amber-500 focus:ring-amber-400/40"
                         />
-                        {isEn ? 'Post anonymously' : 'Publicar anonimamente'}
+                        {isSpanishUI ? "Publicar anónimamente" : isEn ? 'Post anonymously' : 'Publicar anonimamente'}
                     </label>
                     <div className="flex items-center gap-3 sm:ml-auto">
                         <span className="text-xs text-slate-500 shrink-0">{text.length}/{MAX_LEN}</span>
@@ -145,7 +147,7 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 sm:py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold rounded-xl transition-all text-sm"
                         >
                             {posting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                            {isEn ? 'Share intention' : 'Partilhar intenção'}
+                            {isSpanishUI ? "Compartir intención" : isEn ? 'Share intention' : 'Partilhar intenção'}
                         </button>
                     </div>
                 </div>
@@ -159,7 +161,7 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
             ) : intentions.length === 0 ? (
                 <div className="text-center py-14 bg-slate-900 rounded-3xl border border-white/5">
                     <HandHeart className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-500">{isEn ? 'Be the first to share an intention.' : 'Sê o primeiro a partilhar uma intenção.'}</p>
+                    <p className="text-slate-500">{isSpanishUI ? "Sé el primero en compartir una intención." : isEn ? 'Be the first to share an intention.' : 'Sê o primeiro a partilhar uma intenção.'}</p>
                 </div>
             ) : (
                 <div className="space-y-4">
@@ -186,7 +188,7 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                                             <button
                                                 onClick={() => remove(item.id)}
                                                 className="ml-auto shrink-0 p-1 -m-1 text-slate-600 hover:text-red-400 transition-colors"
-                                                aria-label={isEn ? 'Delete' : 'Apagar'}
+                                                aria-label={isSpanishUI ? "Borrar" : isEn ? 'Delete' : 'Apagar'}
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
@@ -206,8 +208,8 @@ export default function IntentionsWall({ novenaId }: { novenaId?: string }) {
                                         >
                                             <HandHeart className="w-3.5 h-3.5" />
                                             {item.has_prayed
-                                                ? (isEn ? "You're praying" : 'Estás a rezar')
-                                                : (isEn ? "I'm praying for you" : 'Estou a rezar por ti')}
+                                                ? (isSpanishUI ? "Estás rezando" : isEn ? "You're praying" : 'Estás a rezar')
+                                                : (isSpanishUI ? "Estoy rezando por ti" : isEn ? "I'm praying for you" : 'Estou a rezar por ti')}
                                         </button>
                                         {item.prayer_count > 0 && (
                                             <span className="text-xs text-slate-500">

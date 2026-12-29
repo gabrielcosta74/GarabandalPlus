@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import { getBrowserAccessToken } from '../../../lib/supabase-browser';
@@ -21,6 +22,7 @@ type MemberContent = {
 };
 
 export default function MemberDocumentosNavigationPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const [contents, setContents] = useState<MemberContent[]>([]);
     const [loading, setLoading] = useState(true);
@@ -66,13 +68,13 @@ export default function MemberDocumentosNavigationPage() {
                         <div className="max-w-3xl">
                             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-bold uppercase tracking-wider text-emerald-400 mb-6">
                                 <FolderLock className="w-4 h-4" />
-                                {isEn ? 'Private Archive' : 'Arquivo Reservado'}
+                                {isSpanishUI ? "Archivo Reservado" : isEn ? 'Private Archive' : 'Arquivo Reservado'}
                             </div>
                             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
-                                {isEn ? 'The Hidden Treasury of Garabandal' : 'O Tesouro Oculto de Garabandal'}
+                                {isSpanishUI ? "El Tesoro Oculto de Garabandal" : isEn ? 'The Hidden Treasury of Garabandal' : 'O Tesouro Oculto de Garabandal'}
                             </h1>
                             <p className="text-slate-400 text-lg md:text-xl leading-relaxed">
-                                {isEn
+                                {isSpanishUI ? "Mergulha en la profundidad de las Apariciones. Aquí preservamos informes originales, audios con testimonios directos y galerías fotográficas inéditas sobre los eventos ocurridos en San Sebastián de Garabandal, reservados exclusivamente para los que apoyan el Mensaje." : isEn
                                     ? 'Dive into the depth of the Apparitions. Here we preserve original reports, audio testimonies and rare photographic galleries about the events of San Sebastian de Garabandal, reserved for those who support the Message.'
                                     : 'Mergulha na profundidade das Aparições. Aqui preservamos relatórios originais, áudios com testemunhos diretos e galerias fotográficas inéditas sobre os eventos ocorridos em San Sebastián de Garabandal, reservados exclusivamente para os que apoiam a Mensagem.'}
                             </p>
@@ -94,12 +96,12 @@ export default function MemberDocumentosNavigationPage() {
                             <FileText className="w-7 h-7" />
                         </div>
                         <h3 className="text-2xl font-serif font-bold text-white mb-2 group-hover:text-red-400 transition-colors">{isEn ? 'Manuscripts' : 'Manuscritos'}</h3>
-                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isEn ? 'Documents and written records about the Apparitions.' : 'Documentos e registos escritos sobre as Aparições.'}</p>
+                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isSpanishUI ? "Documentos y registros escritos sobre las Apariciones." : isEn ? 'Documents and written records about the Apparitions.' : 'Documentos e registos escritos sobre as Aparições.'}</p>
                         <div className="flex items-center justify-between mt-auto">
                             {loading ? (
                                 <div className="h-4 w-16 bg-slate-800 rounded animate-pulse"></div>
                             ) : (
-                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{pdfCount} {pdfCount === 1 ? (isEn ? 'File' : 'Ficheiro') : (isEn ? 'Files' : 'Ficheiros')}</span>
+                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{pdfCount} {pdfCount === 1 ? (isSpanishUI ? "Archivo" : isEn ? 'File' : 'Ficheiro') : (isSpanishUI ? "Archivos" : isEn ? 'Files' : 'Ficheiros')}</span>
                             )}
                             <div className="w-8 h-8 rounded-full flex items-center justify-center transition-all bg-slate-800 text-white group-hover:bg-red-500/20 group-hover:text-red-400">
                                 <ChevronRight className="w-4 h-4" />
@@ -115,13 +117,13 @@ export default function MemberDocumentosNavigationPage() {
                         <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 transition-colors duration-300 bg-purple-500/10 text-purple-500 group-hover:bg-purple-500/20">
                             <Music className="w-7 h-7" />
                         </div>
-                        <h3 className="text-2xl font-serif font-bold text-white mb-2 group-hover:text-purple-400 transition-colors">{isEn ? 'Testimonies' : 'Testemunhos'}</h3>
-                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isEn ? 'Audio recordings and documented messages.' : 'Gravações áudio vitais e mensagens documentadas.'}</p>
+                        <h3 className="text-2xl font-serif font-bold text-white mb-2 group-hover:text-purple-400 transition-colors">{isSpanishUI ? "Testimonios" : isEn ? 'Testimonies' : 'Testemunhos'}</h3>
+                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isSpanishUI ? "Grabaciones de audio vitales y mensajes documentados." : isEn ? 'Audio recordings and documented messages.' : 'Gravações áudio vitais e mensagens documentadas.'}</p>
                         <div className="flex items-center justify-between mt-auto">
                             {loading ? (
                                 <div className="h-4 w-16 bg-slate-800 rounded animate-pulse"></div>
                             ) : (
-                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{audioCount} {audioCount === 1 ? (isEn ? 'Audio' : 'Áudio') : (isEn ? 'Audio Files' : 'Áudios')}</span>
+                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{audioCount} {audioCount === 1 ? (isSpanishUI ? "Audio" : isEn ? 'Audio' : 'Áudio') : (isSpanishUI ? "Audios" : isEn ? 'Audio Files' : 'Áudios')}</span>
                             )}
                             <div className="w-8 h-8 rounded-full flex items-center justify-center transition-all bg-slate-800 text-white group-hover:bg-purple-500/20 group-hover:text-purple-400">
                                 <ChevronRight className="w-4 h-4" />
@@ -137,13 +139,13 @@ export default function MemberDocumentosNavigationPage() {
                         <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-6 transition-colors duration-300 bg-blue-500/10 text-blue-500 group-hover:bg-blue-500/20">
                             <ImageIcon className="w-7 h-7" />
                         </div>
-                        <h3 className="text-2xl font-serif font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">{isEn ? 'Photographs' : 'Fotografias'}</h3>
-                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isEn ? 'Historic hidden galleries and exclusive images.' : 'Galerias ocultas históricas e imagens exclusivas.'}</p>
+                        <h3 className="text-2xl font-serif font-bold text-white mb-2 group-hover:text-blue-400 transition-colors">{isSpanishUI ? "Fotografías" : isEn ? 'Photographs' : 'Fotografias'}</h3>
+                        <p className="text-slate-400 text-sm leading-relaxed mb-6">{isSpanishUI ? "Galerías ocultas históricas e imágenes exclusivas." : isEn ? 'Historic hidden galleries and exclusive images.' : 'Galerias ocultas históricas e imagens exclusivas.'}</p>
                         <div className="flex items-center justify-between mt-auto">
                             {loading ? (
                                 <div className="h-4 w-16 bg-slate-800 rounded animate-pulse"></div>
                             ) : (
-                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{galleryCount} {galleryCount === 1 ? (isEn ? 'Gallery' : 'Galeria') : (isEn ? 'Galleries' : 'Galerias')}</span>
+                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{galleryCount} {galleryCount === 1 ? (isSpanishUI ? "Galería" : isEn ? 'Gallery' : 'Galeria') : (isSpanishUI ? "Galerías" : isEn ? 'Galleries' : 'Galerias')}</span>
                             )}
                             <div className="w-8 h-8 rounded-full flex items-center justify-center transition-all bg-slate-800 text-white group-hover:bg-blue-500/20 group-hover:text-blue-400">
                                 <ChevronRight className="w-4 h-4" />

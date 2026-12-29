@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, Church, Flame, MapPin, Mic2, PlayCircle, Plus, ScrollText, Smartphone, Users } from "lucide-react";
-import { useLocale } from "../../contexts/LocaleContext";
+import { useSiteLocale } from "../../contexts/LocaleContext";
 import { useCurrency } from "../providers/CurrencyProvider";
 import { getMembershipAmountClient } from "../../lib/membership-pricing";
 import { CONTAINER, H2_CLASS } from "../home/ui";
@@ -66,6 +66,41 @@ const COPY = {
         finalTitle: "Faça parte do Apostolado.",
         payments: "Cartão, MB WAY, PIX ou Multibanco, com taxa de processamento de 2,4%. Renovação manual.",
     },
+    es: {
+        heroLead: "Un compromiso espiritual con la misión de Garabandal.",
+        cardLabel: "Tarjeta de miembro",
+        memberWord: "Miembro",
+        benefitsTitle: "Ventajas de ser miembro",
+        rezarBenefit: "Catecismo inteligente y examen de conciencia en la aplicación Garabandal+.",
+        rezarIncluded: "Rezar+ incluido",
+        benefits: {
+            archive: "Documentos, testimonios y archivos históricos reservados a los miembros.",
+            videos: "Documentales y estudios sobre las apariciones.",
+            discount: "En toda la librería oficial.",
+            voucher: "En una de las peregrinaciones anuales.",
+            altar: "Llevamos tus intenciones al lugar de las apariciones.",
+            masses: "Celebradas por las intenciones de los miembros.",
+            community: "Voz y voto en las decisiones de la asociación.",
+            conferences: "En los actos y conferencias anuales.",
+        },
+        rezar: {
+            kicker: "Incluido en la cuota",
+            title: "Rezar+ en la aplicación Garabandal+",
+            lead: "Como miembro, tienes acceso a Rezar+ en la aplicación Garabandal+.",
+            catechismTitle: "Catecismo inteligente",
+            catechismDesc: "Haz tus preguntas y consulta las fuentes del Catecismo en cada respuesta.",
+            confessionTitle: "Examen de conciencia",
+            confessionDesc: "Prepara tu confesión con un examen guiado.",
+            link: "Descubre la aplicación",
+            catechismAlt: "Garabandal+ y el Catecismo",
+            confessionAlt: "Prepara tu confesión con Garabandal+",
+        },
+        mission: "Desde 2007 difundimos en portugués las apariciones de Nuestra Señora del Carmen de Garabandal.",
+        impactLead: "Cada cuota contribuye a financiar encuentros, libros y la acogida de los peregrinos.",
+        impactNote: "Cubre los gastos fijos de la asociación, que no tiene ánimo de lucro.",
+        finalTitle: "Únete al Apostolado.",
+        payments: "Tarjeta, MB WAY, PIX o Multibanco. Renovación manual.",
+    },
     en: {
         heroLead: "More than a subscription, a spiritual commitment.",
         cardLabel: "Member card",
@@ -104,8 +139,8 @@ const COPY = {
 } as const;
 
 function useCopy() {
-    const { locale } = useLocale();
-    return COPY[locale === "en" ? "en" : "pt"];
+    const { locale } = useSiteLocale();
+    return COPY[locale];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -167,7 +202,7 @@ function MemberCard({ className = "", priority = false }: { className?: string; 
 /* -------------------------------------------------------------------------- */
 
 function Hero({ onJoin, notice }: Pick<Props, "onJoin" | "notice">) {
-    const { t } = useLocale();
+    const { t } = useSiteLocale();
     const { formatPrice } = useCurrency();
     const c = useCopy();
     const m = t.membership;
@@ -218,7 +253,7 @@ function Hero({ onJoin, notice }: Pick<Props, "onJoin" | "notice">) {
 /* -------------------------------------------------------------------------- */
 
 function Benefits() {
-    const { t } = useLocale();
+    const { t } = useSiteLocale();
     const c = useCopy();
     const b = t.membership.benefits;
 
@@ -314,7 +349,7 @@ function RezarPlus() {
 /* -------------------------------------------------------------------------- */
 
 function Mission() {
-    const { t } = useLocale();
+    const { t } = useSiteLocale();
     const c = useCopy();
     const a = t.membership.about;
 
@@ -360,10 +395,10 @@ function Mission() {
 /* -------------------------------------------------------------------------- */
 
 function ImpactBlock({ impact }: { impact: Impact }) {
-    const { t, locale } = useLocale();
+    const { t, locale } = useSiteLocale();
     const c = useCopy();
     const i = t.membership.impact;
-    const numberLocale = locale === "en" ? "en-GB" : "pt-PT";
+    const numberLocale = locale === "es" ? "es-ES" : locale === "en" ? "en-GB" : "pt-PT";
     const progress = Math.min(100, Math.max(0, (impact.raised / impact.goal) * 100));
 
     return (
@@ -407,7 +442,7 @@ function ImpactBlock({ impact }: { impact: Impact }) {
 /* -------------------------------------------------------------------------- */
 
 function Faq() {
-    const { t } = useLocale();
+    const { t } = useSiteLocale();
     const f = t.membership.faq;
     const [open, setOpen] = useState<number | null>(null);
 
@@ -459,7 +494,7 @@ function Faq() {
 /* -------------------------------------------------------------------------- */
 
 function FinalCta({ onJoin }: { onJoin: () => void }) {
-    const { t } = useLocale();
+    const { t } = useSiteLocale();
     const { formatPrice } = useCurrency();
     const c = useCopy();
     const m = t.membership;

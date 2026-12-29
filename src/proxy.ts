@@ -73,7 +73,9 @@ export async function proxy(request: NextRequest) {
     ) {
       try {
         const hit = await lookupRedirect(pathname);
-        if (hit) {
+        // This URL now has a Spanish listing. Ignore only the former migration rule.
+        const superseded = pathname === '/es/peregrinaciones' && hit?.destination_path === '/peregrinacoes' && hit.status_code === 301;
+        if (hit && !superseded) {
           const url = request.nextUrl.clone();
           url.pathname = hit.destination_path;
           return NextResponse.redirect(url, hit.status_code);

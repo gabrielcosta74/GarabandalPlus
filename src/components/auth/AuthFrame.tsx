@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -9,6 +10,7 @@ import { ChevronLeft } from 'lucide-react';
  * baixo, com o formulário num cartão de vidro.
  */
 export default function AuthFrame({ locale, back, children }: { locale: 'pt' | 'en'; back?: { href: string; label: string }; children: ReactNode }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const isEn = locale === 'en';
     const home = isEn ? '/en' : '/';
     const { href, label } = back ?? { href: home, label: isEn ? 'Back' : 'Voltar' };
@@ -25,7 +27,7 @@ export default function AuthFrame({ locale, back, children }: { locale: 'pt' | '
 
             <header className="flex items-center justify-between gap-4 px-5 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] sm:px-8 sm:pt-6">
                 <Link href={href} className={`${link} -ml-1.5 gap-1`}><ChevronLeft size={20} aria-hidden />{label}</Link>
-                <Link href={home} className={`${link} tracking-[-0.01em]`}>{isEn ? 'Garabandal Apostolate' : 'Apostolado de Garabandal'}</Link>
+                <Link href={home} className={`${link} tracking-[-0.01em]`}>{isSpanishUI ? "Apuesto de Garabandal" : isEn ? 'Garabandal Apostolate' : 'Apostolado de Garabandal'}</Link>
             </header>
             <div className="flex flex-1 flex-col items-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-14 max-sm:justify-end sm:justify-center sm:px-8 sm:py-10">
                 <div className="w-full max-w-[30rem] rounded-[1.75rem] border border-white/60 bg-white/[0.88] p-5 pt-7 shadow-[0_30px_70px_-24px_rgba(15,27,51,0.6)] backdrop-blur-2xl backdrop-brightness-125 backdrop-saturate-150 sm:p-10">{children}</div>

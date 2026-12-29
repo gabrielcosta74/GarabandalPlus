@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { enUS, pt } from 'date-fns/locale';
+import { enUS, es, pt } from 'date-fns/locale';
 import { parseCivilDate } from '../../../lib/utils';
 
 export type EditionPilgrimage = {
@@ -31,18 +31,20 @@ export const remainingSpotsOf = (p: EditionPilgrimage) => {
     return Math.max(0, Number(p.total_vacancies || 0) - Number(p.confirmed_pax || 0));
 };
 
-export const titleOf = (p: EditionPilgrimage, isEn: boolean) => (isEn && p.title_en ? p.title_en : p.title);
+export const titleOf = (p: Pick<EditionPilgrimage, 'title' | 'title_en'>, isEn: boolean) => (isEn && p.title_en ? p.title_en : p.title);
 
 /** "Peregrinação a Garabandal - Caminho Mariano - Outubro 2027" → "Caminho Mariano". */
-export const shortTitleOf = (p: EditionPilgrimage, isEn: boolean) => {
+export const shortTitleOf = (p: Pick<EditionPilgrimage, 'slug' | 'title' | 'title_en'>, isEn: boolean, isEs = false) => {
+    if (isEs && p.slug === 'peregrinacao-mariana-2027') return 'Camino Mariano';
+    if (isEs && p.slug === 'italia-medjugorje-abril-2027') return 'Italia y Medjugorje';
     const parts = titleOf(p, isEn).split(/\s[-–—]\s/).map((s) => s.trim()).filter(Boolean);
     if (parts.length >= 3) return parts[1];
     if (parts.length === 2) return parts[0].replace(/^(Peregrinação|Pilgrimage)\s+(a|à|to)\s+/i, '');
     return parts[0] || titleOf(p, isEn);
 };
 
-export const dateRangeOf = (p: EditionPilgrimage, isEn: boolean) => {
-    const locale = isEn ? enUS : pt;
+export const dateRangeOf = (p: EditionPilgrimage, isEn: boolean, isEs = false) => {
+    const locale = isEs ? es : isEn ? enUS : pt;
     const start = parseCivilDate(p.start_date);
     const end = parseCivilDate(p.end_date);
     const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();

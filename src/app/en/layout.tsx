@@ -48,9 +48,5 @@ export const metadata: Metadata = {
 };
 
 export default function EnglishLayout({ children }: { children: React.ReactNode }) {
-  // The root layout declares lang="pt-BR" and stays static (reading the
-  // pathname there would make every route on the site dynamic). Re-declare
-  // the language for this subtree instead — the HTML spec resolves `lang`
-  // against the nearest ancestor that sets it.
   return <div lang="en">{children}</div>;
 }

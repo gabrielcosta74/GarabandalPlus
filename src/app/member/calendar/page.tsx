@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import VIPLayout from '../../../components/member/VIPLayout';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { useState, useEffect } from 'react';
@@ -19,6 +20,7 @@ type Event = {
 };
 
 export default function CalendarPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -90,8 +92,8 @@ export default function CalendarPage() {
                 {/* Header */}
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-serif text-white">{isEn ? 'Events Calendar' : 'Calendário de Eventos'}</h1>
-                        <p className="text-slate-400">{isEn ? 'Schedule of Apostolate meetings and gatherings.' : 'Agenda de reuniões e encontros do Apostolado.'}</p>
+                        <h1 className="text-3xl font-serif text-white">{isSpanishUI ? "Calendario de eventos" : isEn ? 'Events Calendar' : 'Calendário de Eventos'}</h1>
+                        <p className="text-slate-400">{isSpanishUI ? "Programa de reuniones y reuniones del Apostolado." : isEn ? 'Schedule of Apostolate meetings and gatherings.' : 'Agenda de reuniões e encontros do Apostolado.'}</p>
                     </div>
                 </div>
 
@@ -188,7 +190,7 @@ export default function CalendarPage() {
                                     <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                                         {selectedDayEvents.length === 0 ? ( // Added check for no events
                                             <div className="text-center py-12 text-slate-500 border border-dashed border-white/10 rounded-xl">
-                                                <p className="text-sm">{isEn ? 'No events.' : 'Sem eventos.'}</p>
+                                                <p className="text-sm">{isSpanishUI ? "Sin eventos." : isEn ? 'No events.' : 'Sem eventos.'}</p>
                                             </div>
                                         ) : (
                                             selectedDayEvents.map(event => (
@@ -229,7 +231,7 @@ export default function CalendarPage() {
                                                                     target="_blank"
                                                                     className={`flex items-center justify-center gap-2 w-full py-3 rounded-lg text-sm font-bold uppercase tracking-wide transition-all ${isLive ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/20' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/20'}`}
                                                                 >
-                                                            {isEn ? 'Join Meeting' : 'Participar na Reunião'} <Video className={isLive ? "w-4 h-4 animate-pulse" : "w-4 h-4"} />
+                                                            {isSpanishUI ? "Participar en la Reunión" : isEn ? 'Join Meeting' : 'Participar na Reunião'} <Video className={isLive ? "w-4 h-4 animate-pulse" : "w-4 h-4"} />
                                                                 </a>
                                                             );
                                                         }
@@ -237,14 +239,14 @@ export default function CalendarPage() {
                                                         if (event.meeting_url) {
                                                             return (
                                                                 <button disabled className="w-full py-3 rounded-lg bg-slate-800 text-slate-400 text-sm font-bold uppercase tracking-wide cursor-not-allowed flex items-center justify-center gap-2">
-                                                                    <Clock className="w-4 h-4 text-blue-400" /> {isEn ? 'Access opens 30 min before' : 'Acesso abre 30 min antes'}
+                                                                    <Clock className="w-4 h-4 text-blue-400" /> {isSpanishUI ? "Acceso abre 30 min antes" : isEn ? 'Access opens 30 min before' : 'Acesso abre 30 min antes'}
                                                                 </button>
                                                             );
                                                         }
 
                                                         return (
                                                             <div className="w-full py-3 rounded-lg bg-orange-500/10 border border-orange-500/20 text-orange-400 text-sm font-bold uppercase tracking-wide text-center">
-                                                                {isEn ? 'Link available on event day' : 'Link disponível no dia do evento'}
+                                                                {isSpanishUI ? "Enlace disponible el día del evento" : isEn ? 'Link available on event day' : 'Link disponível no dia do evento'}
                                                             </div>
                                                         );
                                                     })()}

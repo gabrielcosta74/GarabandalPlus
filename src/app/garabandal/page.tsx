@@ -19,6 +19,7 @@ export const metadata: Metadata = {
       'pt-BR': `${APP_URL}${LIBRARY_PATH.pt}`,
       'pt-PT': `${APP_URL}${LIBRARY_PATH.pt}`,
       en: `${APP_URL}${LIBRARY_PATH.en}`,
+      es: `${APP_URL}${LIBRARY_PATH.es}`,
     },
   },
   openGraph: { title, description, url, type: 'website', locale: 'pt_BR', siteName: SITE_NAME, images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: SITE_NAME }] },

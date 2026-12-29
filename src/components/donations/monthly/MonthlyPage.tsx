@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { MONTHLY_MAX_CENTS } from '../../../lib/donation-monthly';
 import type { MonthlySnapshot } from '../../../lib/reduniq/monthly-donations';
 import { BankCard } from '../flow/BankCard';
@@ -70,7 +71,8 @@ const firstPaymentOf = (data: MonthlySnapshot | null) =>
 
 /** Depois de pagar, e sempre que a pessoa abre a ligação do email. */
 export default function MonthlyPage({ isEn }: { isEn: boolean }) {
-    const copy = isEn ? MONTHLY_COPY.en : MONTHLY_COPY.pt;
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = spanish ? MONTHLY_COPY.es : isEn ? MONTHLY_COPY.en : MONTHLY_COPY.pt;
     const [token, setToken] = useState<string | null>(null);
     const [data, setData] = useState<MonthlySnapshot | null>(null);
     const [needsLink, setNeedsLink] = useState<'ask' | 'expired' | null>(null);
@@ -131,7 +133,7 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
     }, [loadFailed, needsLink]);
 
     const state: ThanksState = firstPayment ? 'paid' : status === 'failed' ? 'failed' : status === 'pending' && waiting ? 'pending' : 'checking';
-    const thanks = isEn ? THANKS_COPY.en : THANKS_COPY.pt;
+    const thanks = spanish ? THANKS_COPY.es : isEn ? THANKS_COPY.en : THANKS_COPY.pt;
     const words = state === 'paid'
         ? { title: thanks.paid.title(data?.firstName ?? ''), text: thanks.monthly.text }
         : state === 'failed' ? { title: copy.unpaid, text: copy.unpaidText } : { title: copy.waiting, text: copy.waitingText };
@@ -250,9 +252,10 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
     const amountInput = useRef<HTMLInputElement>(null);
     const area = useRef<HTMLDivElement>(null);
 
+    const spanish = copy === MONTHLY_COPY.es;
     const money = (cents: number) => formatAmount(cents / 100, isEn);
     const date = (value: string) => new Date(value.length === 10 ? `${value}T12:00:00` : value)
-        .toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
+        .toLocaleDateString(spanish ? 'es-ES' : isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
 
     const open = (next: typeof mode) => {
         setMode(next);
@@ -298,7 +301,7 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
         </section>
     );
     const toHouse = (
-        <Link href={isEn ? '/en/donations' : '/donations'} className="mt-2 inline-flex min-h-12 items-center text-brand underline-offset-4 hover:underline">
+        <Link href={spanish ? '/es/donaciones' : isEn ? '/en/donations' : '/donations'} className="mt-2 inline-flex min-h-12 items-center text-brand underline-offset-4 hover:underline">
             <span className="text-base font-semibold">{copy.back}</span>
         </Link>
     );
@@ -335,7 +338,7 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
                 }}
             >
                 <Intro title={copy.changeTitle} text={data.nextChargeOn ? copy.changeText(date(data.nextChargeOn)) : ''} />
-                <AmountPicker copy={isEn ? COPY.en : COPY.pt} isEn={isEn} value={amountText} onChange={(value) => { setAmountText(value); setError(null); }} inputRef={amountInput} />
+                <AmountPicker copy={spanish ? COPY.es : isEn ? COPY.en : COPY.pt} isEn={isEn} value={amountText} onChange={(value) => { setAmountText(value); setError(null); }} inputRef={amountInput} />
                 <div className="mt-8 space-y-3">
                     {problem}
                     <Primary type="submit" disabled={busy}>{busy ? copy.saving : copy.save}</Primary>
@@ -366,7 +369,7 @@ function Manage({ copy, isEn, token, data, waiting, onData }: {
                 />
                 {notice && <p role="status" className="mb-6 rounded-2xl bg-brand-50 px-5 py-4 text-[17px] font-medium leading-snug">{notice}</p>}
                 <MonthlyCard
-                    label={isEn ? 'Welcome House' : 'Casa de Acolhimento'}
+                    label={spanish ? 'Casa de acogida' : isEn ? 'Welcome House' : 'Casa de Acolhimento'}
                     amount={money(data.amountCents)}
                     per={data.testIntervalDays ? copy.perDays(data.testIntervalDays) : copy.perMonth}
                     name={card ? `${brandName(card.brand) ?? copy.card} •••• ${card.suffix}` : data.firstName}

@@ -230,3 +230,56 @@ export function workOf(id: string) {
     }
     return null;
 }
+
+// Public shelf only. Edition and checkout locale still identify the actual product.
+export const spanishShelf = {
+    title: 'Libros sobre Garabandal', printed: 'Libro en papel', inStock: 'Disponible', countries: { pt: 'Portugal', br: 'Brasil' },
+    digital: 'Libros digitales', everywhere: 'Disponibles en todos los países', add: 'Añadir a la cesta', addShort: 'Añadir',
+    added: 'Añadido', soldOut: 'Agotado', options: 'Elegir opción', see: 'Ver el libro', payWith: 'Puedes pagar con',
+    featuredNote: 'Nuestro libro en papel más solicitado', featuredFacts: ['360 páginas en portugués', 'Envío gratuito a Portugal y Brasil', '30 días para devolverlo'],
+    digitalTitle: 'Libros digitales', digitalText: 'Tras el pago podrás leer el PDF en el móvil, la tableta o el ordenador. Comprueba el idioma de la edición antes de comprar.',
+    language: 'Idioma del libro', editions: { pt: 'Portugués', en: 'Inglés' } as Record<Edition, string>,
+    pages: 'páginas', vat: 'IVA incluido', charged: 'El pago se realiza en euros al cambio del día.', moreTitle: 'Más en la tienda',
+    payTitle: 'Pago y entrega', payText: 'Elige el método de pago al finalizar el pedido.',
+    rows: {
+        portugal: ['En Portugal', 'MB WAY, Multibanco o tarjeta.'], brazil: ['En Brasil', 'Pix o tarjeta.'],
+        elsewhere: ['En otros países', 'Tarjeta Visa o Mastercard.'],
+        shipping: ['Libro en papel', 'Solo hacemos envíos a Portugal y Brasil, sin gastos de envío.'],
+        digital: ['Libros digitales', 'Disponibles en todos los países desde el momento del pago.'],
+        returns: ['Devoluciones', 'Tienes 30 días para devolver el libro en papel.'], help: ['¿Necesitas ayuda?', 'Escríbenos por WhatsApp.'],
+    },
+    returnsLink: 'Política de devoluciones (PT)', helpLink: COPY.pt.helpLink,
+    inside: {
+        livro: ['Historia de las apariciones', 'Mensajes de la Virgen', 'Profecías y testimonios'],
+        diario: ['El relato de Conchita en primera persona', 'Notas de los editores', 'Cartas y documentos'],
+        guia: ['Historia y mensajes', 'Mapa del pueblo', 'Lugares que visitar', 'El camino a los Pinos'],
+        criancas: ['La historia en palabras sencillas', 'Ilustraciones', 'Lectura en familia'],
+    } as Inside,
+    page: {
+        store: 'Tienda', printed: 'Libro en papel', digital: 'Libro digital en PDF', by: 'Por', quantity: 'Cantidad',
+        less: 'Quitar uno', more: 'Añadir uno', option: 'Opción', everywhere: 'Disponible en todos los países',
+        samples: 'Ver algunas páginas', cover: 'Ver la portada', sample: 'Ver la página de muestra', sampleAlt: 'página de muestra',
+        enlarge: 'Ampliar', previous: 'Anterior', next: 'Siguiente', printedFacts: ['Envío gratuito a Portugal y Brasil', '30 días para devolverlo'],
+        digitalFacts: ['Acceso inmediato tras el pago', 'Para móvil, tableta u ordenador'], about: 'Sobre el libro',
+        inside: 'Qué encontrarás', details: 'Ficha del libro',
+        labels: { author: 'Autor', publisher: 'Editorial', pages: 'Páginas', language: 'Idioma', format: 'Formato', isbn: 'ISBN' },
+        formats: { printed: 'Papel, tapa blanda', digital: 'PDF' }, bilingual: 'Portugués y español', others: 'Otros libros', payment: 'Pago',
+        delivery: ['Entrega', 'Enviamos a Portugal y Brasil sin gastos de envío. Recibirás un correo cuando salga tu pedido.'],
+        access: ['Cómo recibirlo', 'Tras el pago recibirás el acceso al PDF por correo electrónico y en tu biblioteca digital.'],
+        digitalReturns: ['Devoluciones', 'Los libros digitales tienen condiciones específicas.'],
+        addedCount: (count: number) => count === 1 ? '1 artículo en la cesta' : count + ' artículos en la cesta',
+        addedTitle: 'Añadido a la cesta', checkout: 'Finalizar compra', keep: 'Seguir viendo', close: 'Cerrar',
+    },
+    works: {
+        livro: { title: 'Garabandal, una llamada urgente a la conversión', text: 'Historia de las apariciones, mensajes de la Virgen, profecías y testimonios. Edición en portugués.' },
+        diario: { title: 'Diario de Conchita', text: 'Las apariciones contadas por Conchita en primera persona.' },
+        guia: { title: 'Guía del peregrino de Garabandal', text: 'Mapa del pueblo y lugares que visitar. La edición en portugués incluye también el texto en español.' },
+        criancas: { title: 'Garabandal para niños', text: 'La historia de Garabandal contada con ilustraciones para leer en familia.' },
+    } as Record<string, WorkText>,
+};
+
+export function spanishProductPath(id: string) {
+    const work = workOf(id);
+    const names: Record<string, string> = { libro: 'garabandal', diario: 'diario-de-conchita', guia: 'guia-del-peregrino', criancas: 'garabandal-para-ninos' };
+    return '/es/tienda/' + id + (work ? '-' + names[work.key] : '');
+}

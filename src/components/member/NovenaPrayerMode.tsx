@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, ChevronRight, ArrowLeft, Sparkles, ChevronLeft } from 'lucide-react';
@@ -139,6 +140,7 @@ const buzz = () => {
 };
 
 export default function NovenaPrayerMode({ novena, dayData, isEn, isFinalDay, completing, onComplete, onClose }: Props) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
 
     const steps = useMemo<Step[]>(() => {
@@ -276,7 +278,7 @@ export default function NovenaPrayerMode({ novena, dayData, isEn, isFinalDay, co
                 <button
                     onClick={onClose}
                     className="shrink-0 p-2 -mr-2 text-slate-400 hover:text-white transition-colors"
-                    aria-label={isEn ? 'Close' : 'Fechar'}
+                    aria-label={isSpanishUI ? "Cerrar" : isEn ? 'Close' : 'Fechar'}
                 >
                     <X className="w-5 h-5" />
                 </button>
@@ -346,13 +348,13 @@ export default function NovenaPrayerMode({ novena, dayData, isEn, isFinalDay, co
                         {showComplete ? (
                             <>
                                 {completing
-                                    ? (isEn ? 'Saving…' : 'A guardar…')
-                                    : (isFinalDay ? (isEn ? 'Complete Novena' : 'Concluir Novena') : (isEn ? 'Complete Day' : 'Concluir Dia'))}
+                                    ? (isSpanishUI ? "Guardando..." : isEn ? 'Saving…' : 'A guardar…')
+                                    : (isFinalDay ? (isSpanishUI ? "Finalizar Novena" : isEn ? 'Complete Novena' : 'Concluir Novena') : (isSpanishUI ? "Finalizar día" : isEn ? 'Complete Day' : 'Concluir Dia'))}
                                 <Sparkles className="w-5 h-5" />
                             </>
                         ) : currentCount > 1 && !atEndOfStep ? (
                             <>
-                                {isEn ? 'Next' : 'Seguinte'}
+                                {isSpanishUI ? "Siguiente" : isEn ? 'Next' : 'Seguinte'}
                                 <ChevronRight className="w-5 h-5" />
                             </>
                         ) : (

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, ShoppingBag, User, X } from 'lucide-react';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { CATEGORIES, localePrefix, type CategoryKey, type PublicLocale } from '../../lib/cms/categories';
 import { trackSiteEvent } from '../../lib/site-tracker';
 import { cn } from '../../lib/utils';
@@ -67,12 +67,12 @@ export function MobileTopBar({
   panelOpen: boolean;
   onNavigate: () => void;
 }) {
-  const { t, locale } = useLocale();
+  const { t, locale } = useSiteLocale();
   const { alerts, primaryAlert } = usePilgrimagePaymentAlerts();
   // Quem tem um pagamento em aberto vê «Pagamentos» no lugar de «Ser membro».
   const paymentHref = primaryAlert && (alerts.length === 1 ? primaryAlert.paymentUrl : t.urls.myRegistrations);
   const hasCart = cartCount > 0;
-  const cartLabel = locale === 'en' ? 'Cart' : 'Carrinho';
+  const cartLabel = locale === 'es' ? 'Cesta' : locale === 'en' ? 'Cart' : 'Carrinho';
   const action = cn(
     'flex h-11 items-center gap-1.5 rounded-full px-3 max-[359px]:px-2 text-base font-medium whitespace-nowrap transition-colors touch-manipulation',
     dark ? 'text-white active:bg-white/15' : 'text-ink active:bg-slate-100',
@@ -110,7 +110,7 @@ export function MobileTopBar({
                   : (dark ? 'border border-white/30 text-white active:bg-white/15' : 'bg-brand-50 text-brand-700 active:bg-brand/15'),
               )}
             >
-              {paymentHref ? (locale === 'en' ? 'Payments' : 'Pagamentos') : (locale === 'en' ? 'Join' : 'Ser membro')}
+              {paymentHref ? (locale === 'es' ? 'Pagos' : locale === 'en' ? 'Payments' : 'Pagamentos') : (locale === 'es' ? 'Únete' : locale === 'en' ? 'Join' : 'Ser membro')}
             </Link>
           )}
           <Link href={accountHref} onClick={() => { trackMobileNav('top', 'account'); onNavigate(); }} className={action}>
@@ -192,9 +192,9 @@ export function MobileNavPanel({
   user: { email?: string | null } | null;
   member: MenuMember | null;
   onLogout: () => void;
-  onLocale: (code: 'pt' | 'en') => void;
+  onLocale: (code: 'pt' | 'en' | 'es') => void;
 }) {
-  const { t, locale } = useLocale();
+  const { t, locale } = useSiteLocale();
   const isEn = locale === 'en';
   const isAuthenticated = !!user;
   const { primaryAlert } = usePilgrimagePaymentAlerts();
@@ -233,7 +233,7 @@ export function MobileNavPanel({
     >
       <div className="mb-3 flex items-center justify-between">
         <p className="text-[26px] font-semibold tracking-[-0.03em] text-ink">{title}</p>
-        <button type="button" onClick={onClose} aria-label={isEn ? 'Close' : 'Fechar'} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 active:bg-slate-100">
+        <button type="button" onClick={onClose} aria-label={locale === 'es' ? 'Cerrar' : isEn ? 'Close' : 'Fechar'} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-slate-600 active:bg-slate-100">
           <X size={22} aria-hidden="true" />
         </button>
       </div>
@@ -266,16 +266,16 @@ export function MobileNavPanel({
           {isAuthenticated && primaryAlert && (
             <MobilePilgrimagePaymentCard href={t.urls.myRegistrations} isAuthenticated isEnglish={isEn} isActive={pathname === t.urls.myRegistrations} onClick={pick('registrations')} />
           )}
-          <StoreCard href={t.urls.store} title={t.nav.store} text={isEn ? 'Books about Garabandal' : 'Livros sobre Garabandal'} onClick={pick('store')} />
+          <StoreCard href={t.urls.store} title={t.nav.store} text={locale === 'es' ? 'Libros sobre Garabandal' : isEn ? 'Books about Garabandal' : 'Livros sobre Garabandal'} onClick={pick('store')} />
           <div className="mt-3 grid grid-cols-2 gap-3">
             <PhotoCard
               href={hasMembership ? t.urls.member : t.urls.becomeMember}
               src="/images/menu/grupo-pinheiros.webp"
               focus="object-center"
-              title={hasMembership ? t.nav.memberArea : isEn ? 'Become a member' : 'Ser membro'}
+              title={hasMembership ? t.nav.memberArea : locale === 'es' ? 'Hazte miembro' : isEn ? 'Become a member' : 'Ser membro'}
               onClick={pick('membership')}
             />
-            <PhotoCard href={t.urls.intentions} src="/images/menu/oracao.webp" focus="object-[50%_35%]" title={isEn ? 'Request a prayer' : 'Pedir oração'} onClick={pick('intentions')} />
+            <PhotoCard href={t.urls.intentions} src="/images/menu/oracao.webp" focus="object-[50%_35%]" title={locale === 'es' ? 'Pide una oración' : isEn ? 'Request a prayer' : 'Pedir oração'} onClick={pick('intentions')} />
           </div>
           <div className="mt-6 divide-y divide-slate-200/80">
             {isAuthenticated ? (
@@ -284,18 +284,18 @@ export function MobileNavPanel({
                 <Row href={t.urls.orders} onClick={pick('orders')} active={pathname === t.urls.orders}>{isEn ? 'Your purchases' : 'As tuas compras'}</Row>
               </>
             ) : (
-              <Row href={t.urls.register} onClick={pick('register')}>{isEn ? 'Create account' : 'Criar conta'}</Row>
+              <Row href={t.urls.register} onClick={pick('register')}>{locale === 'es' ? 'Crear cuenta' : isEn ? 'Create account' : 'Criar conta'}</Row>
             )}
-            <Row href={aboutHref} onClick={pick('about')} active={pathname === aboutHref}>{isEn ? 'About the Apostolate' : 'Sobre o Apostolado'}</Row>
+            <Row href={aboutHref} onClick={pick('about')} active={pathname === aboutHref}>{locale === 'es' ? 'Sobre el Apostolado' : isEn ? 'About the Apostolate' : 'Sobre o Apostolado'}</Row>
             <button type="button" onClick={goToContact} className={cn(ROW, 'text-ink')}>
-              <span className="text-lg font-medium">{isEn ? 'Contact' : 'Contactos'}</span>
+              <span className="text-lg font-medium">{locale === 'es' ? 'Contacto' : isEn ? 'Contact' : 'Contactos'}</span>
               <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
             </button>
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
             <div className="flex rounded-full bg-slate-100 p-1" role="group" aria-label={isEn ? 'Language' : 'Idioma'}>
-              {([['pt', 'Português'], ['en', 'English']] as const).map(([code, label]) => (
-                <button key={code} type="button" aria-pressed={locale === code} onClick={() => { trackMobileNav('menu', `language_${code}`); onLocale(code); }} className={cn('h-11 rounded-full px-4 transition-colors', locale === code ? 'bg-white text-ink shadow-sm' : 'text-slate-600')}>
+              {([['pt', 'Português'], ['en', 'English'], ['es', 'Español']] as const).map(([code, label]) => (
+                <button key={code} type="button" aria-pressed={locale === code} onClick={() => { trackMobileNav('menu', `language_${code}`); onLocale(code); }} className={cn('h-11 rounded-full px-3 transition-colors', locale === code ? 'bg-white text-ink shadow-sm' : 'text-slate-600')}>
                   <span className="text-[15px] font-medium">{label}</span>
                 </button>
               ))}

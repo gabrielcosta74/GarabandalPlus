@@ -1,5 +1,7 @@
+import { spanishArticleHtml, spanishPageCopy } from '../../../lib/content/spanish-editorial';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { ArticleNext } from '../../../components/library/ArticleNext';
 import { ArticleOpening } from '../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../components/content/ArticleBody';
 import { ShareBar } from '../../../components/content/ShareBar';
@@ -21,7 +23,8 @@ export async function generateStaticParams(): Promise<Params[]> {
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
-  const page = await getPageBySlug(slug, 'es', PUBLISHED_ONLY);
+  const original = await getPageBySlug(slug, 'es', PUBLISHED_ONLY);
+  const page = original && spanishPageCopy(original);
   if (!page) return { title: 'Página no encontrada' };
   const isPreview = page.status !== 'published';
 
@@ -50,8 +53,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function EsMigratedPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const page = await getPageBySlug(slug, 'es', PUBLISHED_ONLY);
+  const original = await getPageBySlug(slug, 'es', PUBLISHED_ONLY);
+  const page = original && spanishPageCopy(original);
   if (!page) notFound();
+  const html = await spanishArticleHtml(page);
 
   const peers = await getTranslationPeers('page', page.id);
 
@@ -85,12 +90,13 @@ export default async function EsMigratedPage({ params }: { params: Promise<Param
         title={page.title}
         text={page.meta_description}
         image={page.og_image_url}
-        html={page.content_html}
+        html={html}
         theme={page.category}
         peers={peers}
       />
-      <ArticleBody html={page.content_html} />
+      <ArticleBody html={html} />
       <ShareBar url={`${APP_URL}/es/${slug}`} title={page.title} locale="es" />
+      <ArticleNext id={page.id} slug={slug} locale="es" />
       <ShareCTA url={`${APP_URL}/es/${slug}`} title={page.title} locale="es" />
     </main>
   );

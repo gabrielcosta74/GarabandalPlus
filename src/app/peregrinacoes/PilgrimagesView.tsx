@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import '../../components/pilgrimage/editorial/editorial.css';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useLocale, useSiteLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { QuotaWarning } from '../../components/membership/QuotaWarning';
 import { getCivilDateTimestamp, isPubliclyListedPilgrimage, todayCivilTimestamp } from '../../lib/utils';
@@ -24,11 +24,13 @@ export type Pilgrimage = EditionPilgrimage & {
 };
 
 export default function PilgrimagesView({ initialPilgrimages, editorial }: { initialPilgrimages: Pilgrimage[]; editorial: EditorialData }) {
-    const { locale, t } = useLocale();
+    const { locale } = useLocale();
+    const { t } = useSiteLocale();
+    const isEs = t.locale === 'es';
     const { memberData } = useAuth();
     const isEn = locale === 'en';
     const p = t.pilgrimages;
-    const listHref = isEn ? '/en/pilgrimages' : '/peregrinacoes';
+    const listHref = isEs ? '/es/peregrinaciones' : isEn ? '/en/pilgrimages' : '/peregrinacoes';
 
     const todayTs = todayCivilTimestamp();
     const isBookable = (pilgrimage: Pilgrimage) => {
@@ -67,8 +69,8 @@ export default function PilgrimagesView({ initialPilgrimages, editorial }: { ini
                 images={heroImages}
                 nextDeparture={featured ? {
                     href: `${listHref}/${featured.slug}`,
-                    title: shortTitleOf(featured, isEn),
-                    dateLabel: dateRangeOf(featured, isEn).label,
+                    title: shortTitleOf(featured, isEn, isEs),
+                    dateLabel: dateRangeOf(featured, isEn, isEs).label,
                 } : null}
             />
 
@@ -146,7 +148,9 @@ export default function PilgrimagesView({ initialPilgrimages, editorial }: { ini
 }
 
 function GeneralWaitlistForm() {
-    const { locale, t } = useLocale();
+    const { locale } = useLocale();
+    const { t } = useSiteLocale();
+    const isEs = t.locale === 'es';
     const isEn = locale === 'en';
     const p = t.pilgrimages;
     const [email, setEmail] = useState('');
@@ -212,7 +216,7 @@ function GeneralWaitlistForm() {
             </button>
             {status === 'error' && (
                 <div className="absolute -bottom-8 left-0 w-full text-center">
-                    <p className="text-sm text-red-300">{isEn ? 'An error occurred. Please try again.' : 'Ocorreu um erro. Tente novamente.'}</p>
+                    <p className="text-sm text-red-300">{isEs ? 'Se ha producido un error. Vuelve a intentarlo.' : isEn ? 'An error occurred. Please try again.' : 'Ocorreu um erro. Tente novamente.'}</p>
                 </div>
             )}
         </form>

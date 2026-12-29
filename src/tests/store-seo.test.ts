@@ -10,7 +10,7 @@ vi.mock('../lib/supabase', () => {
   const query = (ids: string[]) => ({ eq: async () => ({ data: rows.filter((r) => ids.includes(r.product_id)) }) });
   return { supabaseServer: { from: () => ({ select: () => ({ in: (_: string, ids: string[]) => query(ids) }) }) } };
 });
-vi.mock('../app/loja/[id]/page', () => ({
+vi.mock('../app/loja/[id]/product', () => ({
   fetchProductForPage: async (id: string) => {
     const product = products.en.find((p) => p.id === id);
     return product ? { ...product, name_pt: products.pt.find((p) => p.id === id)?.name } : null;

@@ -6,7 +6,7 @@ import { BookOpen, Heart, Home, MapPin, Menu, type LucideIcon } from 'lucide-rea
 import { cn } from '../../lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
 import { getPublicLocaleFromPathname } from '../../lib/locale-routing';
 import { isLibraryPath } from './header-surface';
@@ -38,7 +38,7 @@ type NavItemProps = {
 function NavItem({ href, icon: Icon, label, target, panelKey, active, dot, pathname, dark, panel, onTogglePanel, onNavigate }: NavItemProps) {
     const isActive = panelKey
         ? panel === panelKey
-        : panel === null && (active ?? (!!href && (pathname === href || (href !== '/' && href !== '/en' && !!pathname?.startsWith(href)))));
+        : panel === null && (active ?? (!!href && (pathname === href || (href !== '/' && href !== '/en' && href !== '/es' && !!pathname?.startsWith(href + '/')))));
 
     const content = (
         <motion.div
@@ -88,7 +88,7 @@ export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: Mo
     const [isVisible, setIsVisible] = useState(true);
     const [hidden, setHidden] = useState(false);
     const lastScroll = useRef(0);
-    const { t, locale } = useLocale();
+    const { t, locale } = useSiteLocale();
     const { primaryAlert } = usePilgrimagePaymentAlerts();
     const isPanelOpen = panel !== null;
     // Sobre o hero preto da página inicial e na página «Garabandal», a barra também é preta.
@@ -96,7 +96,7 @@ export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: Mo
     const dark = (onHomeHero || isLibraryPath(pathname)) && !isPanelOpen;
     // A página «Garabandal» só existe em português e inglês; nos outros idiomas fica o painel dos temas.
     const navLocale = getPublicLocaleFromPathname(pathname);
-    const hasLibrary = navLocale === 'pt' || navLocale === 'en';
+    const hasLibrary = navLocale === 'pt' || navLocale === 'en' || navLocale === 'es';
 
     // Smart Visibility Logic — hide on routes with their own sticky bottom actions
     useEffect(() => {
@@ -145,7 +145,7 @@ export default function MobileBottomNav({ panel, onTogglePanel, onNavigate }: Mo
                     ? <NavItem {...shared} href={t.urls.library} icon={BookOpen} label="Garabandal" target="garabandal" active={isLibraryPath(pathname)} />
                     : <NavItem {...shared} icon={BookOpen} label="Garabandal" target="garabandal" panelKey="garabandal" />}
                 <NavItem {...shared} href={t.urls.pilgrimages} icon={MapPin} label={t.mobileNav.pilgrimages} target="pilgrimages" />
-                <NavItem {...shared} href={t.urls.donations} icon={Heart} label={locale === 'en' ? 'Donate' : 'Doar'} target="donations" />
+                <NavItem {...shared} href={t.urls.donations} icon={Heart} label={locale === 'es' ? 'Donar' : locale === 'en' ? 'Donate' : 'Doar'} target="donations" />
                 <NavItem {...shared} icon={Menu} label={t.mobileNav.menu} target="menu" panelKey="menu" dot={primaryAlert ? (primaryAlert.severity === 'overdue' ? 'bg-red-500' : 'bg-brand') : undefined} />
             </div>
         </motion.div>

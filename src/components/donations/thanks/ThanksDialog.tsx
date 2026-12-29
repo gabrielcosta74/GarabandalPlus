@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import flow from '../flow/flow.module.css';
@@ -53,7 +54,8 @@ export default function ThanksDialog({ isEn, open, state, title, text, amount, p
     secondary?: { label: string; onClick: () => void; disabled?: boolean };
     onClose: () => void;
 }) {
-    const copy = isEn ? THANKS_COPY.en : THANKS_COPY.pt;
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = spanish ? THANKS_COPY.es : isEn ? THANKS_COPY.en : THANKS_COPY.pt;
     const dialog = useRef<HTMLDialogElement>(null);
     const since = useRef(0);
     const [shown, setShown] = useState<ThanksState>('checking');

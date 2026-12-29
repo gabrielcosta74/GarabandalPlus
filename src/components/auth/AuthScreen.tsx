@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -39,10 +40,11 @@ function Screen() {
     const pathname = usePathname();
     const search = useSearchParams();
     const { isAuthenticated, isMember, session, loading: authLoading } = useAuth();
-    const { locale, t } = useLocale();
+    const { locale } = useLocale();
+    const { t } = useSiteLocale();
     const isEn = locale === 'en';
     const lang = isEn ? 'en' : 'pt';
-    const copy = AUTH_COPY[lang];
+    const copy = AUTH_COPY[useSiteLocale().locale === 'es' ? 'es' : lang];
     const creating = pathname?.replace(/\/$/, '').endsWith('/register') ?? false;
     const next = normalizeAuthNextPath(search.get('next'));
 
@@ -59,7 +61,10 @@ function Screen() {
     const termsRef = useRef<HTMLInputElement>(null);
 
     // Destino depois de entrar; quem cria conta sem vir de outra página vai para a área pessoal.
-    const targetFor = (member: boolean) => (creating && !next ? (isEn ? '/en/member' : '/member') : resolveLoginTarget(next, member, isEn));
+    const targetFor = (member: boolean) => {
+        if (t.locale === 'es' && !next) return creating || member ? t.urls.member : t.urls.home;
+        return creating && !next ? t.urls.member : resolveLoginTarget(next, member, isEn);
+    };
     const target = targetFor(isMember);
     const awaitingCode = needsCode(session);
     const signedIn = isAuthenticated && !authLoading && !busy && !awaitingCode;
@@ -288,7 +293,7 @@ function Screen() {
 }
 
 function CheckEmail({ email, lang, redirectTo, onBack }: { email: string; lang: 'pt' | 'en'; redirectTo: () => string; onBack: () => void }) {
-    const copy = AUTH_COPY[lang];
+    const copy = AUTH_COPY[useSiteLocale().locale === 'es' ? 'es' : lang];
     const [seconds, setSeconds] = useState(RESEND_SECONDS);
     const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
 

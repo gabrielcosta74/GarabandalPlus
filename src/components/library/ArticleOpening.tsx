@@ -46,7 +46,7 @@ export function ArticleOpening({ kind, locale, slug, title, text, image, html, t
 
   const crumbs = [{ href: prefix || '/', label: t.home }];
   if (!service) {
-    if (locale === 'pt' || locale === 'en') crumbs.push({ href: LIBRARY_PATH[locale], label: 'Garabandal' });
+    if (locale === 'pt' || locale === 'en' || locale === 'es') crumbs.push({ href: LIBRARY_PATH[locale], label: 'Garabandal' });
     if (theme) crumbs.push({ href: `${prefix}/${CATEGORIES[theme][locale].slug}`, label: CATEGORIES[theme][locale].label });
     else if (kind === 'post') crumbs.push({ href: `${prefix}/l`, label: t.articles });
   }

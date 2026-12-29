@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../../contexts/LocaleContext';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Film, FilmState } from './film';
 import type { SatelliteRoute as Route } from './routes';
@@ -33,6 +34,7 @@ export default function SatelliteRoute({
     isEn: boolean;
     onFail: () => void;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const root = useRef<HTMLDivElement>(null);
     const stage = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -162,13 +164,13 @@ export default function SatelliteRoute({
                 {ready ? (
                     <div className="pg-sat-controls">
                         <button type="button" onClick={() => film.current?.toggle()}>{mainLabel}</button>
-                        {state.canShowAll && <button type="button" onClick={() => film.current?.showAll()}>{isEn ? 'See the whole route' : 'Ver tudo'}</button>}
+                        {state.canShowAll && <button type="button" onClick={() => film.current?.showAll()}>{isSpanishUI ? "Ver todo" : isEn ? 'See the whole route' : 'Ver tudo'}</button>}
                     </div>
                 ) : (
-                    <p className="pg-sat-loading" role="status">{isEn ? 'Loading the route…' : 'A carregar o percurso…'}</p>
+                    <p className="pg-sat-loading" role="status">{isSpanishUI ? "Cargando ruta..." : isEn ? 'Loading the route…' : 'A carregar o percurso…'}</p>
                 )}
             </div>
-            <nav className="pg-sat-places" aria-label={isEn ? 'Places along the route' : 'Lugares do percurso'}>
+            <nav className="pg-sat-places" aria-label={isSpanishUI ? "Lugares de la ruta" : isEn ? 'Places along the route' : 'Lugares do percurso'}>
                 <ol ref={list}>
                     {route.places.map((p, i) => (
                         <li key={p.photo}>
@@ -185,18 +187,19 @@ export default function SatelliteRoute({
 
 /** Créditos exigidos pelas licenças do mapa e das fotografias, recolhidos para não pesar na página. */
 export function SatelliteCredits({ route, isEn }: { route: Route; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     return (
         <details className="pg-sat-credits">
-            <summary>{isEn ? 'Map and photo credits' : 'Créditos do mapa e das fotografias'}</summary>
+            <summary>{isSpanishUI ? "Créditos del mapa y de las fotografías" : isEn ? 'Map and photo credits' : 'Créditos do mapa e das fotografias'}</summary>
             <p>
-                {isEn ? 'Satellite image: ' : 'Imagem de satélite: '}
+                {isSpanishUI ? "Imagen satelital: " : isEn ? 'Satellite image: ' : 'Imagem de satélite: '}
                 <a href="https://cloudless.eox.at" target="_blank" rel="noopener noreferrer">EOxCloudless</a>, EOX IT Services GmbH{' '}
-                {isEn ? '(contains modified Copernicus Sentinel data 2017), ' : '(contém dados Copernicus Sentinel 2017 modificados), '}
+                {isSpanishUI ? "(contiene datos Copernicus Sentinel 2017 modificados), " : isEn ? '(contains modified Copernicus Sentinel data 2017), ' : '(contém dados Copernicus Sentinel 2017 modificados), '}
                 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
-                {isEn ? ', colour and light adjusted. Terrain: ' : ', com cor e luz alteradas. Relevo: '}Terrain Tiles (Mapzen).{' '}
-                {isEn ? 'Roads: © ' : 'Estradas: © '}
+                {isSpanishUI ? ", con color y luz alteradas. Relevo: " : isEn ? ', colour and light adjusted. Terrain: ' : ', com cor e luz alteradas. Relevo: '}Terrain Tiles (Mapzen).{' '}
+                {isSpanishUI ? "Carreteras: © " : isEn ? 'Roads: © ' : 'Estradas: © '}
                 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
-                {isEn ? ' contributors. Cropped photos: ' : ' e colaboradores. Fotografias recortadas: '}
+                {isSpanishUI ? " y colaboradores. Fotografías recortadas: " : isEn ? ' contributors. Cropped photos: ' : ' e colaboradores. Fotografias recortadas: '}
                 {route.credits.map((c, i) => (
                     <span key={c.place}>
                         {i > 0 && '; '}

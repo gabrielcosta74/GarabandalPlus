@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useState, useEffect } from 'react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import { motion } from 'framer-motion';
@@ -49,6 +50,7 @@ const MILESTONES: Milestone[] = [
 ];
 
 export default function NovenasHubPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const [novenas, setNovenas] = useState<NovenaSummary[]>([]);
     const [progressMap, setProgressMap] = useState<Record<string, NovenaProgressSummary>>({});
@@ -167,7 +169,7 @@ export default function NovenasHubPage() {
                             {isEn ? 'Novenas & Prayer Journeys' : 'Novenas & Jornadas'}
                         </h1>
                         <p className="text-slate-400 text-base md:text-lg max-w-xl leading-relaxed">
-                            {isEn ? 'Choose a path of prayer. Pray for 9 days and strengthen your faith.' : 'Escolhe um caminho de oração. Reza durante 9 dias e fortalece a tua fé.'}
+                            {isSpanishUI ? "Elige un camino de oración. Reza durante 9 días y fortalece tu fe." : isEn ? 'Choose a path of prayer. Pray for 9 days and strengthen your faith.' : 'Escolhe um caminho de oração. Reza durante 9 dias e fortalece a tua fé.'}
                         </p>
                     </div>
                 </div>
@@ -181,7 +183,7 @@ export default function NovenasHubPage() {
                     >
                         <h2 className="text-[11px] md:text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 mb-5 flex items-center gap-2">
                             <Heart className="w-3.5 h-3.5" />
-                            {isEn ? 'Your Prayer Path' : 'O Teu Caminho de Oração'}
+                            {isSpanishUI ? "Tu Camino de Oración" : isEn ? 'Your Prayer Path' : 'O Teu Caminho de Oração'}
                         </h2>
 
                         {/* Active streak highlight */}
@@ -192,10 +194,10 @@ export default function NovenasHubPage() {
                                 </div>
                                 <div className="min-w-0">
                                     <p className="text-white font-bold leading-tight">
-                                        {personal.streak} {personal.streak === 1 ? (isEn ? 'day in a row' : 'dia em sequência') : (isEn ? 'days in a row' : 'dias em sequência')}
+                                        {personal.streak} {personal.streak === 1 ? (isSpanishUI ? "día en secuencia" : isEn ? 'day in a row' : 'dia em sequência') : (isSpanishUI ? "días en secuencia" : isEn ? 'days in a row' : 'dias em sequência')}
                                     </p>
                                     <p className="text-amber-300/80 text-xs leading-snug">
-                                        {isEn ? 'Pray today to keep it alive' : 'Reze hoje para manter sua sequência viva'}
+                                        {isSpanishUI ? "Rece hoy para mantener su secuencia viva" : isEn ? 'Pray today to keep it alive' : 'Reze hoje para manter sua sequência viva'}
                                     </p>
                                 </div>
                             </div>
@@ -203,9 +205,9 @@ export default function NovenasHubPage() {
 
                         <div className="grid grid-cols-3 gap-3 md:gap-4">
                             {[
-                                { value: personal.completed, label: isEn ? 'Completed' : 'Concluídas' },
-                                { value: personal.prayerDays, label: isEn ? 'Prayer days' : 'Dias de oração' },
-                                { value: personal.inProgress, label: isEn ? 'In progress' : 'Em curso' },
+                                { value: personal.completed, label: isSpanishUI ? "Concluidas" : isEn ? 'Completed' : 'Concluídas' },
+                                { value: personal.prayerDays, label: isSpanishUI ? "Días de oración" : isEn ? 'Prayer days' : 'Dias de oração' },
+                                { value: personal.inProgress, label: isSpanishUI ? "En curso" : isEn ? 'In progress' : 'Em curso' },
                             ].map((s, i) => (
                                 <div key={i} className="text-center">
                                     <p className="text-3xl md:text-4xl font-serif font-bold text-white leading-none">{s.value}</p>
@@ -219,7 +221,7 @@ export default function NovenasHubPage() {
                             <div className="mt-6 pt-5 border-t border-white/5">
                                 <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
                                     <Award className="w-3 h-3 text-amber-400/70" />
-                                    {isEn ? 'Next milestone' : 'Próxima conquista'}
+                                    {isSpanishUI ? "Siguiente conquista" : isEn ? 'Next milestone' : 'Próxima conquista'}
                                 </p>
                                 <div className="flex items-center justify-between mb-2.5">
                                     <span className="text-sm text-slate-300 font-medium">{isEn ? nextMilestone.en : nextMilestone.pt}</span>
@@ -239,7 +241,7 @@ export default function NovenasHubPage() {
                         ) : (
                             <div className="mt-6 pt-5 border-t border-white/5 flex items-center gap-2 text-sm text-amber-300">
                                 <Award className="w-4 h-4" />
-                                {isEn ? 'All milestones reached' : 'Todas as conquistas alcançadas'}
+                                {isSpanishUI ? "Todos los logros alcanzados" : isEn ? 'All milestones reached' : 'Todas as conquistas alcançadas'}
                             </div>
                         )}
                     </motion.div>
@@ -267,7 +269,7 @@ export default function NovenasHubPage() {
                 {!loading && novenas.length > 0 && (
                     <h2 className="font-serif text-2xl text-white mb-6 flex items-center gap-2.5">
                         <LayoutGrid className="w-5 h-5 text-slate-500" />
-                        {isEn ? 'Choose a Novena' : 'Escolhe uma Novena'}
+                        {isSpanishUI ? "Elige una Novena" : isEn ? 'Choose a Novena' : 'Escolhe uma Novena'}
                     </h2>
                 )}
 
@@ -280,7 +282,7 @@ export default function NovenasHubPage() {
                     </div>
                 ) : novenas.length === 0 ? (
                     <div className="text-center py-20 bg-slate-900/60 rounded-3xl border border-white/5">
-                        <p className="text-slate-500">{isEn ? 'No novenas available right now.' : 'Nenhuma novena disponível de momento.'}</p>
+                        <p className="text-slate-500">{isSpanishUI ? "Ninguna novena disponible actualmente." : isEn ? 'No novenas available right now.' : 'Nenhuma novena disponível de momento.'}</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
@@ -325,7 +327,7 @@ export default function NovenasHubPage() {
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center px-3 py-1.5 bg-slate-950/70 backdrop-blur text-slate-300 text-xs font-semibold rounded-full border border-white/15">
-                                                    {isEn ? 'New' : 'Nova'}
+                                                    {isSpanishUI ? "Nueva" : isEn ? 'New' : 'Nova'}
                                                 </span>
                                             )}
                                         </div>
@@ -360,7 +362,7 @@ export default function NovenasHubPage() {
                                             )}
 
                                             <div className="flex items-center text-sm font-semibold text-amber-400 pt-1">
-                                                {isStarted ? (isEn ? 'Continue' : 'Continuar') : (isEn ? 'Start now' : 'Começar')}
+                                                {isStarted ? (isEn ? 'Continue' : 'Continuar') : (isSpanishUI ? "Comenzar" : isEn ? 'Start now' : 'Começar')}
                                                 <ArrowRight className="w-4 h-4 ml-1.5 group-hover:translate-x-1 transition-transform" />
                                             </div>
                                         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import Link from "next/link";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabaseBrowser } from "../../lib/supabase-browser";
@@ -32,6 +33,7 @@ export default function ReferralWidget({
   initialCredits,
   initialCount,
 }: ReferralWidgetProps) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const [referralCode, setReferralCode] = useState<string | null>(initialCode);
   const [storeCredits] = useState<number>(initialCredits || 0);
   const [referralsCount] = useState<number>(initialCount || 0);
@@ -151,7 +153,7 @@ export default function ReferralWidget({
           <div>
             <div className="flex items-center gap-2 mb-0.5">
               <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">
-                {isEn ? 'Store Balance' : 'Saldo da Loja'}
+                {isSpanishUI ? "Saldo de la Tienda" : isEn ? 'Store Balance' : 'Saldo da Loja'}
               </p>
               <button
                 onClick={() => {
@@ -161,7 +163,7 @@ export default function ReferralWidget({
                 className="flex items-center gap-1 text-[10px] text-yellow-500 hover:text-yellow-400 transition-colors bg-yellow-500/10 px-1.5 py-0.5 rounded cursor-pointer"
               >
                 <Info className="w-3 h-3" />
-                <span>{isEn ? 'How it works?' : 'Como funciona?'}</span>
+                <span>{isSpanishUI ? "¿Cómo funciona?" : isEn ? 'How it works?' : 'Como funciona?'}</span>
               </button>
             </div>
             <div className="flex items-baseline gap-2">
@@ -180,7 +182,7 @@ export default function ReferralWidget({
                 onClick={() => trackReferralEvent('referral_store_cta_clicked', { source: 'balance' })}
                 className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-yellow-400 hover:text-yellow-300 transition-colors"
               >
-                {isEn ? 'Use balance in store' : 'Usar saldo na loja'}
+                {isSpanishUI ? "Usar saldo en la tienda" : isEn ? 'Use balance in store' : 'Usar saldo na loja'}
               </Link>
             )}
           </div>
@@ -189,7 +191,7 @@ export default function ReferralWidget({
         {/* Middle: Referral Code Display */}
         {!isGenerating && referralCode && (
           <div className="flex flex-col items-center sm:items-start w-full sm:w-auto relative z-10 border-y sm:border-y-0 sm:border-x border-white/5 py-4 sm:py-0 sm:px-8">
-            <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-2">{isEn ? 'Your Code' : 'O Teu Código'}</p>
+            <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-2">{isSpanishUI ? "Tu código" : isEn ? 'Your Code' : 'O Teu Código'}</p>
             <button
               onClick={() => {
                 void navigator.clipboard.writeText(referralCode);
@@ -198,7 +200,7 @@ export default function ReferralWidget({
                 setTimeout(() => setCopiedWidgetCode(false), 3000);
               }}
               className="group/code flex items-center bg-slate-950/50 hover:bg-slate-900 border border-white/10 hover:border-yellow-500/30 rounded-lg p-1 pr-3 transition-colors text-left"
-              title={isEn ? "Copy Code" : "Copiar Código"}
+              title={isSpanishUI ? "Copiar código" : isEn ? "Copy Code" : "Copiar Código"}
             >
               <div className="bg-slate-800 text-white font-mono text-sm px-3 py-1.5 rounded-md font-bold tracking-widest mr-3">
                 {referralCode}
@@ -219,7 +221,7 @@ export default function ReferralWidget({
           >
             {isGenerating ? (
               <span className="animate-pulse flex items-center gap-2">
-                <Share2 className="w-4 h-4 opacity-50" />{isEn ? 'Generating...' : 'A gerar...'}
+                <Share2 className="w-4 h-4 opacity-50" />{isSpanishUI ? "Generando..." : isEn ? 'Generating...' : 'A gerar...'}
               </span>
             ) : (
               <span className="flex items-center gap-2">
@@ -261,16 +263,16 @@ export default function ReferralWidget({
                 </div>
 
                 <h3 className="text-xl font-bold text-white mb-4">
-                  {isEn ? 'How does the Balance work?' : 'Como funciona o Saldo?'}
+                  {isSpanishUI ? "¿Cómo actúa Saldo?" : isEn ? 'How does the Balance work?' : 'Como funciona o Saldo?'}
                 </h3>
                 <div className="space-y-4 mb-6">
                   <div className="flex gap-3">
                     <div className="w-6 h-6 rounded-full bg-yellow-500/20 text-yellow-500 flex items-center justify-center text-xs font-bold shrink-0">1</div>
-                    <p className="text-sm text-slate-300">{isEn ? 'You share your exclusive code or link with a friend.' : 'Partilhas o teu código ou link exclusivo com um amigo.'}</p>
+                    <p className="text-sm text-slate-300">{isSpanishUI ? "Compartir tu código o enlace exclusivo con un amigo." : isEn ? 'You share your exclusive code or link with a friend.' : 'Partilhas o teu código ou link exclusivo com um amigo.'}</p>
                   </div>
                   <div className="flex gap-3">
                     <div className="w-6 h-6 rounded-full bg-yellow-500/20 text-yellow-500 flex items-center justify-center text-xs font-bold shrink-0">2</div>
-                    <p className="text-sm text-slate-300">{isEn ? 'Your friend becomes a member and their first membership fee is confirmed.' : 'O teu amigo torna-se membro e a primeira quota de membro é confirmada.'}</p>
+                    <p className="text-sm text-slate-300">{isSpanishUI ? "Tu amigo se convierte en miembro y se confirma la primera cuota de miembro." : isEn ? 'Your friend becomes a member and their first membership fee is confirmed.' : 'O teu amigo torna-se membro e a primeira quota de membro é confirmada.'}</p>
                   </div>
                   <div className="flex gap-3">
                     <div className="w-6 h-6 rounded-full bg-yellow-500/20 text-yellow-500 flex items-center justify-center text-xs font-bold shrink-0">3</div>
@@ -300,7 +302,7 @@ export default function ReferralWidget({
                   }}
                   className="w-full py-3.5 bg-yellow-500 hover:bg-yellow-400 text-slate-900 font-bold rounded-xl flex items-center justify-center gap-2 transition-colors shadow-lg shadow-yellow-500/20"
                 >
-                  <Share2 className="w-4 h-4" /> {isEn ? 'Invite Friends Now' : 'Convidar Amigos Agora'}
+                  <Share2 className="w-4 h-4" /> {isSpanishUI ? "Convidar amigos ahora" : isEn ? 'Invite Friends Now' : 'Convidar Amigos Agora'}
                 </button>
               </motion.div>
             </motion.div>
@@ -335,10 +337,10 @@ export default function ReferralWidget({
                 </button>
 
                 <h3 className="text-xl font-bold text-white mb-2">
-                  {isEn ? 'Share Invite' : 'Partilhar Convite'}
+                  {isSpanishUI ? "Compartir Invitación" : isEn ? 'Share Invite' : 'Partilhar Convite'}
                 </h3>
                 <p className="text-sm text-slate-400 mb-6">
-                  {isEn ? 'Copy the message below and send it to your friends via WhatsApp Web, Email or Social Networks.' : 'Copia a mensagem abaixo e envia aos teus amigos pelo WhatsApp Web, Email ou Redes Sociais.'}
+                  {isSpanishUI ? "Copia el siguiente mensaje y envía a tus amigos a través de WhatsApp Web, correo electrónico o redes sociales." : isEn ? 'Copy the message below and send it to your friends via WhatsApp Web, Email or Social Networks.' : 'Copia a mensagem abaixo e envia aos teus amigos pelo WhatsApp Web, Email ou Redes Sociais.'}
                 </p>
 
                 <div className="bg-slate-950/50 border border-white/5 rounded-xl p-4 mb-6 relative group">
@@ -363,14 +365,14 @@ export default function ReferralWidget({
                       <Copy className="w-4 h-4" />
                     )}
                     <span className="text-xs font-bold">
-                      {copiedText ? (isEn ? "Copied!" : "Copiado!") : (isEn ? "Copy Text" : "Copiar Texto")}
+                      {copiedText ? (isSpanishUI ? "¡ Copiado!" : isEn ? "Copied!" : "Copiado!") : (isSpanishUI ? "Copiar texto" : isEn ? "Copy Text" : "Copiar Texto")}
                     </span>
                   </button>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <p className="text-xs text-slate-500 font-bold uppercase tracking-wider pl-1">
-                    {isEn ? 'Only the Invite Link' : 'Apenas o Link de Convite'}
+                    {isSpanishUI ? "Sólo Link de Invitación" : isEn ? 'Only the Invite Link' : 'Apenas o Link de Convite'}
                   </p>
                   <div className="flex gap-2">
                     <input

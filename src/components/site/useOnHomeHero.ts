@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 /** Diz se o hero da página inicial ainda ocupa o fundo do ecrã. */
 export function useOnHomeHero() {
     const pathname = usePathname();
-    const isHome = pathname === '/' || pathname === '/en';
+    const isHome = pathname === '/' || pathname === '/en' || pathname === '/es';
     const [past, setPast] = useState(false);
 
     useEffect(() => {

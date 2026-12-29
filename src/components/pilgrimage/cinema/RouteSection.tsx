@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
@@ -94,6 +95,7 @@ export default function RouteSection({
     stages: CinemaStage[];
     isEn: boolean;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const places = useMemo(() => project(uniquePlaces(stages)), [stages]);
     const d = useMemo(() => smoothPath(places), [places]);
@@ -132,10 +134,10 @@ export default function RouteSection({
                     onFail={() => setSatelliteFailed(true)}
                     heading={
                         <>
-                            <p className="pg-meta text-[var(--pg-on-night-muted)]">{isEn ? 'The journey' : 'O caminho'}</p>
+                            <p className="pg-meta text-[var(--pg-on-night-muted)]">{isSpanishUI ? "El camino" : isEn ? 'The journey' : 'O caminho'}</p>
                             <h2 id="pg-route-heading" className="pg-sat-title">
-                                <span className="pg-display block">{isEn ? 'More than a journey,' : 'Mais do que uma viagem,'}</span>
-                                <span className="pg-script">{isEn ? 'a mission.' : 'uma missão.'}</span>
+                                <span className="pg-display block">{isSpanishUI ? "Más que un viaje," : isEn ? 'More than a journey,' : 'Mais do que uma viagem,'}</span>
+                                <span className="pg-script">{isSpanishUI ? "una misión." : isEn ? 'a mission.' : 'uma missão.'}</span>
                             </h2>
                         </>
                     }
@@ -159,11 +161,11 @@ export default function RouteSection({
             <div className="pg-wrap pg-route-grid">
                 <div className="pg-route-head">
                     <Reveal>
-                        <p className="pg-meta pg-eyebrow text-[var(--pg-on-night-muted)]">{isEn ? 'The journey' : 'O caminho'}</p>
+                        <p className="pg-meta pg-eyebrow text-[var(--pg-on-night-muted)]">{isSpanishUI ? "El camino" : isEn ? 'The journey' : 'O caminho'}</p>
                     </Reveal>
                     <h2 id="pg-route-heading" className="pg-route-title">
                         <span className="pg-display block">
-                            <MaskText text={isEn ? 'More than a journey,' : 'Mais do que uma viagem,'} />
+                            <MaskText text={isSpanishUI ? "Más que un viaje," : isEn ? 'More than a journey,' : 'Mais do que uma viagem,'} />
                         </span>
                         <motion.span
                             className="pg-script pg-route-script"
@@ -172,7 +174,7 @@ export default function RouteSection({
                             viewport={{ once: true, margin: '0px 0px -15% 0px' }}
                             transition={{ duration: 1.6, ease: EASE_OUT, delay: 0.5 }}
                         >
-                            {isEn ? 'a mission.' : 'uma missão.'}
+                            {isSpanishUI ? "una misión." : isEn ? 'a mission.' : 'uma missão.'}
                         </motion.span>
                     </h2>
                 </div>

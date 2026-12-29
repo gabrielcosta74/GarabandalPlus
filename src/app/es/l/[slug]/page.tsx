@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
+import { ArticleNext } from '../../../../components/library/ArticleNext';
 import { ArticleOpening } from '../../../../components/library/ArticleOpening';
 import { ArticleBody } from '../../../../components/content/ArticleBody';
 import { ShareBar } from '../../../../components/content/ShareBar';
 import { ShareCTA } from '../../../../components/content/ShareCTA';
-import { BlogCard } from '../../../../components/content/BlogCard';
-import { getPostBySlug, getTranslationPeers, listAllSlugs, listPosts } from '../../../../lib/content/queries';
+import { getPostBySlug, getTranslationPeers, listAllSlugs } from '../../../../lib/content/queries';
 import { PUBLISHED_ONLY } from '../../../../lib/content/preview';
 import { breadcrumbJsonLd, buildHreflang, jsonLdScript } from '../../../../lib/content/content-seo';
 import { APP_URL } from '../../../../lib/config';
@@ -56,8 +55,6 @@ export default async function EsPostPage({ params }: { params: Promise<Params> }
   if (!post) notFound();
 
   const peers = await getTranslationPeers('post', post.id);
-  const moreRaw = await listPosts('es', { limit: 7 });
-  const more = moreRaw.filter((p) => p.id !== post.id).slice(0, 3);
 
   const cover = post.cover_image_url ?? post.og_image_url;
 
@@ -105,47 +102,8 @@ export default async function EsPostPage({ params }: { params: Promise<Params> }
       />
       <ArticleBody html={post.content_html} />
       <ShareBar url={`${APP_URL}/es/l/${slug}`} title={post.title} locale="es" />
+      <ArticleNext id={post.id} slug={slug} locale="es" />
       <ShareCTA url={`${APP_URL}/es/l/${slug}`} title={post.title} locale="es" />
-
-      {more.length > 0 && (
-        <section
-          style={{
-            background: 'rgba(15,23,42,0.03)',
-            borderTop: '1px solid rgba(15,23,42,0.06)',
-            padding: '3rem 1.5rem',
-          }}
-        >
-          <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-serif), Georgia, serif',
-                  fontSize: '1.5rem',
-                  fontWeight: 700,
-                  margin: 0,
-                  color: 'var(--color-garabandal-dark, #0f172a)',
-                }}
-              >
-                Más artículos
-              </h2>
-              <Link href="/es/l" style={{ fontSize: '0.9rem', color: 'var(--primary, #1d4ed8)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-                Ver todos
-              </Link>
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                gap: '1.25rem',
-              }}
-            >
-              {more.map((p) => (
-                <BlogCard key={p.id} post={p} locale="es" />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </main>
   );
 }

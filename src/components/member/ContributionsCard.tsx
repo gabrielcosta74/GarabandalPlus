@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ArrowRight, HeartHandshake } from 'lucide-react';
@@ -34,6 +35,7 @@ const fmtDay = (dateStr: string, isEn: boolean) =>
   });
 
 export default function ContributionsCard({ firstName }: { firstName?: string | null }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const { locale } = useLocale();
   const isEn = locale === 'en';
   const [loading, setLoading] = useState(true);
@@ -92,10 +94,10 @@ export default function ContributionsCard({ firstName }: { firstName?: string | 
           </div>
           <div className="flex-1">
             <h3 className="font-serif text-2xl font-bold text-white mb-1">
-              {isEn ? 'Support the Garabandal apostolate' : 'Apoia o apostolado de Garabandal'}
+              {isSpanishUI ? "Apoya el apostolado de Garabandal" : isEn ? 'Support the Garabandal apostolate' : 'Apoia o apostolado de Garabandal'}
             </h3>
             <p className="text-slate-400 text-sm max-w-lg">
-              {isEn
+              {isSpanishUI ? "Tu contribución ayuda a sostener y expandir el apostolado de Garabandal. Cada donativo deja una marca para siempre." : isEn
                 ? 'Your contribution helps sustain and grow the apostolate of Garabandal. Every gift leaves a lasting mark.'
                 : 'O teu contributo ajuda a sustentar e expandir o apostolado de Garabandal. Cada donativo deixa uma marca para sempre.'}
             </p>
@@ -104,7 +106,7 @@ export default function ContributionsCard({ firstName }: { firstName?: string | 
             href={donationsPath}
             className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-sm hover:from-amber-400 hover:to-amber-500 transition-colors shadow-lg shadow-amber-900/30 shrink-0"
           >
-            {isEn ? 'Make a donation' : 'Fazer um donativo'}
+            {isSpanishUI ? "Hacer un donativo" : isEn ? 'Make a donation' : 'Fazer um donativo'}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -133,7 +135,7 @@ export default function ContributionsCard({ firstName }: { firstName?: string | 
                 {isEn ? `Thank you, ${name}` : `Obrigado, ${name}`} 🤍
               </h3>
               <p className="text-amber-200/70 text-xs truncate">
-                {isEn ? 'Supporting the Garabandal apostolate' : 'A apoiar o apostolado de Garabandal'}
+                {isSpanishUI ? "Apoyando el apostolado de Garabandal" : isEn ? 'Supporting the Garabandal apostolate' : 'A apoiar o apostolado de Garabandal'}
               </p>
             </div>
           </div>
@@ -167,7 +169,7 @@ export default function ContributionsCard({ firstName }: { firstName?: string | 
           href={historyPath}
           className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-bold text-slate-900 shadow-sm hover:bg-amber-300 transition-colors"
         >
-          {isEn ? 'View all donations' : 'Ver todos os donativos'}
+          {isSpanishUI ? "Ver todos los donativos" : isEn ? 'View all donations' : 'Ver todos os donativos'}
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>

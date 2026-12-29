@@ -1,3 +1,4 @@
+import type { SiteLanguage } from '../../i18n';
 import type { ComponentProps } from 'react';
 import type { DonationMeta } from '../../lib/donations';
 import type { LibraryCardItem } from '../../lib/library/data';
@@ -20,7 +21,7 @@ interface HomePageProps {
   products: ComponentProps<typeof HomeBooks>['products'];
   reading: LibraryCardItem[];
   lives: YouTubeVideo[];
-  locale: 'pt' | 'en';
+  locale: SiteLanguage;
 }
 
 /**

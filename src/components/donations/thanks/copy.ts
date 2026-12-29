@@ -25,6 +25,32 @@ export const THANKS_COPY = {
             button: 'Ver o meu donativo',
         },
     },
+    es: {
+        close: "Cerrar",
+        back: "Volver a la página",
+        retry: "Intentar otra vez",
+        recheck: "Comprobar otra vez",
+        notPaid: "No llegué a pagar",
+        receipt: (email: string) => `Recibirás la confirmación y la factura en ${email}.`,
+        receiptSoon: "La confirmación y la factura llegan por correo electrónico dentro de minutos.",
+        checking: {
+            title: "Confirmando su donativo...",
+            text: "Sólo se tardan unos segundos. No cierre esta página.",
+            slow: "El banco está tardando un poco más. Es normal: no cierre la página ni pague otra vez.",
+        },
+        paid: {
+            title: (name: string) => (name ? `Que Dios te lo pague, ${name}` : "Dios le pague"),
+            text: "Su donativo llegó. Con él, esta casa está más cerca de volver a abrir las puertas.",
+        },
+        pending: { title: "Todavía falta confirmación", text: "Si ya pagó, no pagamos otra vez. Enviamos un correo electrónico tan pronto como se confirma el pago." },
+        failed: { title: "El pago no se completó", text: "El donativo no se ha registrado. Puede intentar otra vez, con el mismo método o con otro." },
+        unknown: { title: "No podemos confirmarlo ahora", text: "Si ya pagó, no pagamos otra vez. Enviamos un correo electrónico tan pronto como se confirma el pago." },
+        monthly: {
+            text: "Su donativo mensual comenzó. Va a ayudar a esta casa todos los meses.",
+            note: (email: string) => `Hemos enviado la confirmación a ${email}, con el enlace para modificar o cancelar.`,
+            button: "Ver mi donativo",
+        },
+    },
     en: {
         close: 'Close',
         back: 'Back to the page',

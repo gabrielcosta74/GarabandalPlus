@@ -217,7 +217,7 @@ export async function CategoryIndexPage({ category, locale }: Props) {
   const all = await cmsListPublishedByCategory(category, locale, 1, 200, PUBLISHED_ONLY);
   // Uma página antiga com o mesmo endereço do tema apontaria para si própria.
   const allItems = all.items.filter((item) => item.type !== 'page' || item.slug !== meta.slug);
-  const editorial = locale === 'pt' || locale === 'en' ? locale : null;
+  const editorial = locale === 'pt' || locale === 'en' || locale === 'es' ? locale : null;
   const order = editorial && await getThemeOrder(category, editorial);
 
   // "Recomendados para ler" = the essential, cornerstone content of the category.
@@ -249,7 +249,7 @@ export async function CategoryIndexPage({ category, locale }: Props) {
     .slice(0, 10)
     .map(([tag]) => tag);
 
-  // Capas e filas escolhidas à mão só existem em português e inglês.
+  // Capas e filas escolhidas à mão em português, inglês e espanhol.
   const curated = editorial && await getThemeRows(category, editorial, recommendedItems.map((item) => item.id));
   const scene = THEME_SCENES[category];
   const labels = { all: t.all, previous: t.previous, next: t.next };

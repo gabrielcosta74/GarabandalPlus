@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import VIPLayout from '../../../components/member/VIPLayout';
@@ -30,6 +31,7 @@ type Prayer = {
 };
 
 export default function PrayersPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedPrayer, setSelectedPrayer] = useState<Prayer | null>(null);
@@ -88,7 +90,7 @@ export default function PrayersPage() {
                 <div className="pt-6 mb-8">
                     <Link href={memberPath} className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors group">
                         <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-                        <span className="font-medium">{isEn ? 'Back to Member Area' : 'Voltar à Área de Membro'}</span>
+                        <span className="font-medium">{isSpanishUI ? "Volver a la vista de miembro" : isEn ? 'Back to Member Area' : 'Voltar à Área de Membro'}</span>
                     </Link>
                 </div>
 
@@ -99,7 +101,7 @@ export default function PrayersPage() {
                         className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-sm font-medium mb-6"
                     >
                         <Sparkles className="w-4 h-4" />
-                        <span>{isEn ? 'Spirituality and Devotion' : 'Espiritualidade e Devoção'}</span>
+                        <span>{isSpanishUI ? "Espiritualidad y Devoción" : isEn ? 'Spirituality and Devotion' : 'Espiritualidade e Devoção'}</span>
                     </motion.div>
                     <motion.h1
                         initial={{ opacity: 0, y: 20 }}
@@ -107,7 +109,7 @@ export default function PrayersPage() {
                         transition={{ delay: 0.1 }}
                         className="text-4xl md:text-5xl font-serif font-bold text-white mb-6"
                     >
-                        {isEn ? 'Treasury of Prayers' : 'Tesouro de Orações'}
+                        {isSpanishUI ? "Tesoro de Oraciones" : isEn ? 'Treasury of Prayers' : 'Tesouro de Orações'}
                     </motion.h1>
                     <motion.p
                         initial={{ opacity: 0 }}
@@ -115,7 +117,7 @@ export default function PrayersPage() {
                         transition={{ delay: 0.2 }}
                         className="text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed"
                     >
-                        {isEn
+                        {isSpanishUI ? "Encuentra la paz y la fuerza espiritual a través de estas oraciones seleccionadas para tu caminata de fe." : isEn
                             ? 'Find peace and spiritual strength through these selected prayers for your journey of faith.'
                             : 'Encontra a paz e a força espiritual através destas orações selecionadas para a tua caminhada de fé.'}
                     </motion.p>
@@ -141,7 +143,7 @@ export default function PrayersPage() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <input
                             type="text"
-                            placeholder={isEn ? 'Search prayer...' : 'Procurar oração...'}
+                            placeholder={isSpanishUI ? "Buscar oración..." : isEn ? 'Search prayer...' : 'Procurar oração...'}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full bg-slate-900/50 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder-slate-500 focus:ring-2 focus:ring-yellow-500/50 focus:border-transparent outline-none transition-all"
@@ -150,7 +152,7 @@ export default function PrayersPage() {
                 </div>
 
                 {loading ? (
-                    <div className="text-center py-20 text-slate-500">{isEn ? 'Loading prayers...' : 'A carregar orações...'}</div>
+                    <div className="text-center py-20 text-slate-500">{isSpanishUI ? "Cargando oraciones..." : isEn ? 'Loading prayers...' : 'A carregar orações...'}</div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filteredPrayers.map((prayer, index) => (
@@ -183,7 +185,7 @@ export default function PrayersPage() {
 
                                     <div className="mt-auto flex items-center justify-between">
                                         <span className="text-xs font-bold text-slate-300 group-hover:text-white transition-colors flex items-center gap-2">
-                                            <BookOpen className="w-4 h-4" /> {isEn ? 'Read Prayer' : 'Ler Oração'}
+                                            <BookOpen className="w-4 h-4" /> {isSpanishUI ? "Leer oración" : isEn ? 'Read Prayer' : 'Ler Oração'}
                                         </span>
                                         <div className="w-8 h-8 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center group-hover:bg-yellow-500 group-hover:text-slate-900 transition-all border border-white/10">
                                             <ChevronRight className="w-4 h-4" />
@@ -198,9 +200,9 @@ export default function PrayersPage() {
                 {!loading && filteredPrayers.length === 0 && (
                     <div className="text-center py-20">
                         <Star className="w-12 h-12 text-slate-700 mx-auto mb-4" />
-                        <p className="text-slate-500">{isEn ? 'No prayers found.' : 'Nenhuma oração encontrada.'}</p>
+                        <p className="text-slate-500">{isSpanishUI ? "Ninguna oración encontrada." : isEn ? 'No prayers found.' : 'Nenhuma oração encontrada.'}</p>
                         <button onClick={() => { setFilter('all'); setSearchTerm(''); }} className="mt-4 text-yellow-500 font-bold hover:underline">
-                            {isEn ? 'Clear filters' : 'Limpar filtros'}
+                            {isSpanishUI ? "Limpiar filtros" : isEn ? 'Clear filters' : 'Limpar filtros'}
                         </button>
                     </div>
                 )}
@@ -232,7 +234,7 @@ export default function PrayersPage() {
                                     <button
                                         onClick={() => setSelectedPrayer(null)}
                                         className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
-                                        aria-label={isEn ? 'Close prayer' : 'Fechar oração'}
+                                        aria-label={isSpanishUI ? "Cerrar oración" : isEn ? 'Close prayer' : 'Fechar oração'}
                                     >
                                         <X className="w-5 h-5" />
                                     </button>

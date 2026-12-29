@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -192,7 +193,7 @@ const Notice = ({ tone, children }: { tone: "error" | "success"; children: React
 export default function MembershipModal({ isOpen, onClose, impact, referralCode }: MembershipModalProps) {
     const { formatPrice } = useCurrency();
     const { locale, t } = useLocale();
-    const m = t.membership.modal;
+    const m = useSiteLocale().t.membership.modal;
     const slides = m.slides;
     const termsUrl = t.urls.terms;
     const privacyUrl = t.urls.privacy;

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import ProductDetailsClient from '../../../loja/[id]/ProductDetailsClient';
-import { fetchProductForPage } from '../../../loja/[id]/page';
+import { fetchProductForPage } from '../../../loja/[id]/product';
 import { fetchStoreProductsForPage } from '../../../../lib/store-products';
 
 type Props = {

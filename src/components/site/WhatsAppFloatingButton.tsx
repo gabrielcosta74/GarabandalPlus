@@ -46,6 +46,7 @@ function isCmsReadingPage(pathname: string): boolean {
 
 export default function WhatsAppFloatingButton() {
     const pathname = usePathname();
+    const spanish = pathname === '/es' || pathname?.startsWith('/es/');
     // Na página inicial, no telemóvel, espera que se comece a deslizar: antes tapava os botões do hero.
     const onHero = useOnHomeHero();
 
@@ -69,8 +70,8 @@ export default function WhatsAppFloatingButton() {
             href={`https://wa.me/${WHATSAPP_NUMBER}`}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Contactar o Apostolado por WhatsApp (${WHATSAPP_DISPLAY})`}
-            title="Fale connosco no WhatsApp"
+            aria-label={spanish ? `Contactar con el Apostolado por WhatsApp (${WHATSAPP_DISPLAY})` : `Contactar o Apostolado por WhatsApp (${WHATSAPP_DISPLAY})`}
+            title={spanish ? 'Escríbenos por WhatsApp' : 'Fale connosco no WhatsApp'}
             onClick={() => captureAnalyticsEvent('whatsapp_contact_clicked', {
                 source: 'floating_button',
                 path: pathname || '/',

@@ -1,6 +1,10 @@
+'use client';
+
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import styles from './monthlyCard.module.css';
 
 const COPY = {
+    es: { today: 'Hoy', every: 'Cada mes', until: 'hasta que canceles', done: 'Pagado' },
     pt: { today: 'Hoje', every: 'Cada mês', until: 'até cancelar', done: 'Pago' },
     en: { today: 'Today', every: 'Every month', until: 'until you cancel', done: 'Paid' },
 };
@@ -14,8 +18,9 @@ export function MonthlyTimeline({ isEn, amount, next, done = false }: {
     /** O pagamento de hoje já foi confirmado. */
     done?: boolean;
 }) {
-    const copy = isEn ? COPY.en : COPY.pt;
-    const date = new Date(`${next}T12:00:00`).toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long' });
+    const spanish = useSiteLocale().locale === 'es';
+    const copy = spanish ? COPY.es : isEn ? COPY.en : COPY.pt;
+    const date = new Date(`${next}T12:00:00`).toLocaleDateString(spanish ? 'es-ES' : isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long' });
     return (
         <ol className={styles.timeline}>
             {[[copy.today, done ? `${amount} · ${copy.done}` : amount], [date, amount], [copy.every, copy.until]].map(([when, what], index) => (

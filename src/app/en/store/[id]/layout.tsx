@@ -1,9 +1,10 @@
+import { spanishProductPath } from '../../../../components/store/shop/content';
 import type { Metadata } from 'next';
 import { APP_URL } from '../../../../lib/config';
 import { buildProductPath } from '../../../../lib/slug';
 import { getAdditionalProductImageUrls, toAbsoluteStoreImageUrl } from '../../../../lib/store-merchandising';
 import { getBookLanguages, getProductSeo } from '../../../../lib/store-seo';
-import { fetchProductForPage } from '../../../loja/[id]/page';
+import { fetchProductForPage } from '../../../loja/[id]/product';
 import {
   buildMerchantReturnPolicy,
   buildOfferShippingDetails,
@@ -50,6 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: {
       canonical: canonicalUrl,
       languages: {
+          ...(product ? { es: APP_URL + spanishProductPath(product.id) } : {}),
         en: canonicalUrl,
         'pt-PT': `${APP_URL}${ptPath}`,
         'pt-BR': `${APP_URL}${ptPath}`,

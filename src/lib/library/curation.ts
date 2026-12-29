@@ -8,10 +8,10 @@ import type { CategoryKey } from '../cms/categories';
  * Só se recomenda o que está em GROUPS. Assim ficam de fora, sem mais regras, os
  * artigos quase vazios, noutro idioma, as notícias antigas e as polémicas.
  */
-export type LibraryLocale = 'pt' | 'en';
+export type LibraryLocale = 'pt' | 'en' | 'es';
 export type LibraryTheme = Exclude<CategoryKey, 'noticias'>;
 
-export const LIBRARY_PATH: Record<LibraryLocale, string> = { pt: '/garabandal', en: '/en/garabandal' };
+export const LIBRARY_PATH: Record<LibraryLocale, string> = { pt: '/garabandal', en: '/en/garabandal', es: '/es/garabandal' };
 
 export const LIBRARY_THEMES: LibraryTheme[] = ['historia', 'mensagens', 'profecias', 'testemunhos', 'ensinamentos'];
 
@@ -39,18 +39,18 @@ const GOSPEL = 'meditacao-do-evangelho-';
 const REFLECTION = '-e-reflexao-sobre-a-mensagem-de-garabandal';
 
 export const GROUPS: { theme: LibraryTheme; title: Record<LibraryLocale, string>; slugs: string[] }[] = [
-  { theme: 'historia', title: { pt: 'As videntes', en: 'The seers' }, slugs: ['conchita-gonzalez', 'as-quatro-videntes', 'as-quatro-videntes-nos-dias-de-hoje', 'a-hora-decisiva-de-conchita', 'cartas-de-conchita', 'a-viagem-de-conchita-a-roma', 'viagem-de-conchita-a-santander', 'as-locucoes-interiores', 'entrevista-a-jacinta-2021'] },
-  { theme: 'historia', title: { pt: 'Os dias das aparições', en: 'The days of the apparitions' }, slugs: ['a-historia-de-garabandal', 'a-aparicao-do-anjo-s-miguel', 'aparicao-de-n-senhora', 'os-acontecimentos-agosto-de-1961', 'aparicao-do-6-agosto-1962', 'aparicao-8-dezembro-1963', 'a-ultima-aparicao', 'marchas-e-quedas-extaticas', 'os-beijos-de-nossa-senhora'] },
-  { theme: 'historia', title: { pt: 'A aldeia e a Igreja', en: 'The village and the Church' }, slugs: ['a-aldeia', 'los-pinos-um-lugar-sagrado', 'as-origens', 'a-posicao-da-igreja'] },
-  { theme: 'mensagens', title: { pt: 'Ler as mensagens', en: 'Read the messages' }, slugs: ['as-mensagens', 'a-primeira-mensagem', 'acima-de-tudo-devemos-ser-bons', 'meditacoes-sobre-as-mensagens'] },
-  { theme: 'profecias', title: { pt: 'O Aviso', en: 'The Warning' }, slugs: ['aviso-mundial', 'preparar-para-o-aviso', 'lista-preparar-aviso'] },
-  { theme: 'profecias', title: { pt: 'O Grande Milagre', en: 'The Great Miracle' }, slugs: ['o-futuro-milagre', 'o-milagre-da-hostia', 'todos-eles-gritaram-milagre', 'padre-morelos-e-o-grande-milagre'] },
-  { theme: 'profecias', title: { pt: 'O fim dos tempos e o Castigo', en: 'The end times and the Chastisement' }, slugs: ['a-profecia-dos-papas-ate-ao-fim-dos-tempos', 'entrevistas-as-videntes-sobre-fim-dos-tempos', 'o-castigo'] },
-  { theme: 'testemunhos', title: { pt: 'O Padre Pio e outras figuras', en: 'Padre Pio and others' }, slugs: ['o-padre-pio', 'madre-teresa', 'joey-lomangino', 'as-cartas-do-padre-pio', 'maria-simma-e-garabandal'] },
-  { theme: 'testemunhos', title: { pt: 'Testemunhos de sacerdotes', en: 'Testimonies of priests' }, slugs: ['os-irmaos-andreu-em-garabandal', 'o-padre-andreu-viu-o-milagre', 'padre-laffineur', 'padre-marichalar', 'garabandal-salvou-minha-vida-sacerdotal'] },
-  { theme: 'testemunhos', title: { pt: 'Quem conheceu Garabandal de perto', en: 'Those who knew Garabandal' }, slugs: ['irma-maria-de-jesus', 'recomendacoes-de-conchita-aos-peregrinos', 'maria-de-las-nieves', 'mercedes-salisachs', 'recordacoes-de-chon-em-garabandal', 'porque-eu-acredito-em-garabandal'] },
-  { theme: 'ensinamentos', title: { pt: 'Oração e sacramentos', en: 'Prayer and the sacraments' }, slugs: ['a-oracao-do-rosario-foi-realcada-em-garabandal', 'a-eucaristia-e-garabandal', 'o-escapulario-foi-realcado-em-garabandal', 'pecado-penitencia-e-a-paixao-de-jesus', 'garabandal-e-o-purgatorio', 'o-batismo-e-garabandal'] },
-  { theme: 'ensinamentos', title: { pt: 'Meditações e ensinamentos', en: 'Meditations and teachings' }, slugs: ['ensinamentos-da-virgem-maria-em-garabandal', 'meditacoes-de-conchita-sobre-os-ensinamentos-de-nossa-senhora', 'a-visao-do-sagrado-coracao-de-jesus', 'uma-predilecao-especial-para-sacerdotes', 'a-vida-familiar-e-a-importancia-da-obediencia', 'garabandal-e-a-palavra-de-deus', 'garabandal-e-as-bem-aventurancas', 'garabandal-e-a-imaculada-conceicao'] },
+  { theme: 'historia', title: { pt: 'As videntes', en: 'The seers', es: 'Las videntes' }, slugs: ['conchita-gonzalez', 'as-quatro-videntes', 'as-quatro-videntes-nos-dias-de-hoje', 'a-hora-decisiva-de-conchita', 'cartas-de-conchita', 'a-viagem-de-conchita-a-roma', 'viagem-de-conchita-a-santander', 'as-locucoes-interiores', 'entrevista-a-jacinta-2021'] },
+  { theme: 'historia', title: { pt: 'Os dias das aparições', en: 'The days of the apparitions', es: 'Los días de las apariciones' }, slugs: ['a-historia-de-garabandal', 'a-aparicao-do-anjo-s-miguel', 'aparicao-de-n-senhora', 'os-acontecimentos-agosto-de-1961', 'aparicao-do-6-agosto-1962', 'aparicao-8-dezembro-1963', 'a-ultima-aparicao', 'marchas-e-quedas-extaticas', 'os-beijos-de-nossa-senhora'] },
+  { theme: 'historia', title: { pt: 'A aldeia e a Igreja', en: 'The village and the Church', es: 'El pueblo y la Iglesia' }, slugs: ['a-aldeia', 'los-pinos-um-lugar-sagrado', 'as-origens', 'a-posicao-da-igreja'] },
+  { theme: 'mensagens', title: { pt: 'Ler as mensagens', en: 'Read the messages', es: 'Lee los mensajes' }, slugs: ['as-mensagens', 'a-primeira-mensagem', 'acima-de-tudo-devemos-ser-bons', 'meditacoes-sobre-as-mensagens'] },
+  { theme: 'profecias', title: { pt: 'O Aviso', en: 'The Warning', es: 'El Aviso' }, slugs: ['aviso-mundial', 'preparar-para-o-aviso', 'lista-preparar-aviso'] },
+  { theme: 'profecias', title: { pt: 'O Grande Milagre', en: 'The Great Miracle', es: 'El Gran Milagro' }, slugs: ['o-futuro-milagre', 'o-milagre-da-hostia', 'todos-eles-gritaram-milagre', 'padre-morelos-e-o-grande-milagre'] },
+  { theme: 'profecias', title: { pt: 'O fim dos tempos e o Castigo', en: 'The end times and the Chastisement', es: 'El fin de los tiempos y el Castigo' }, slugs: ['a-profecia-dos-papas-ate-ao-fim-dos-tempos', 'entrevistas-as-videntes-sobre-fim-dos-tempos', 'o-castigo'] },
+  { theme: 'testemunhos', title: { pt: 'O Padre Pio e outras figuras', en: 'Padre Pio and others', es: 'El Padre Pío y otras figuras' }, slugs: ['o-padre-pio', 'madre-teresa', 'joey-lomangino', 'as-cartas-do-padre-pio', 'maria-simma-e-garabandal'] },
+  { theme: 'testemunhos', title: { pt: 'Testemunhos de sacerdotes', en: 'Testimonies of priests', es: 'Testimonios de sacerdotes' }, slugs: ['os-irmaos-andreu-em-garabandal', 'o-padre-andreu-viu-o-milagre', 'padre-laffineur', 'padre-marichalar', 'garabandal-salvou-minha-vida-sacerdotal'] },
+  { theme: 'testemunhos', title: { pt: 'Quem conheceu Garabandal de perto', en: 'Those who knew Garabandal', es: 'Quienes conocieron Garabandal de cerca' }, slugs: ['irma-maria-de-jesus', 'recomendacoes-de-conchita-aos-peregrinos', 'maria-de-las-nieves', 'mercedes-salisachs', 'recordacoes-de-chon-em-garabandal', 'porque-eu-acredito-em-garabandal'] },
+  { theme: 'ensinamentos', title: { pt: 'Oração e sacramentos', en: 'Prayer and the sacraments', es: 'Oración y sacramentos' }, slugs: ['a-oracao-do-rosario-foi-realcada-em-garabandal', 'a-eucaristia-e-garabandal', 'o-escapulario-foi-realcado-em-garabandal', 'pecado-penitencia-e-a-paixao-de-jesus', 'garabandal-e-o-purgatorio', 'o-batismo-e-garabandal'] },
+  { theme: 'ensinamentos', title: { pt: 'Meditações e ensinamentos', en: 'Meditations and teachings', es: 'Meditaciones y enseñanzas' }, slugs: ['ensinamentos-da-virgem-maria-em-garabandal', 'meditacoes-de-conchita-sobre-os-ensinamentos-de-nossa-senhora', 'a-visao-do-sagrado-coracao-de-jesus', 'uma-predilecao-especial-para-sacerdotes', 'a-vida-familiar-e-a-importancia-da-obediencia', 'garabandal-e-a-palavra-de-deus', 'garabandal-e-as-bem-aventurancas', 'garabandal-e-a-imaculada-conceicao'] },
 ];
 
 /** Logo a seguir ao destaque, que já é a história das aparições. */
@@ -63,10 +63,10 @@ export const MOST_READ = ['conchita-gonzalez', 'as-quatro-videntes-nos-dias-de-h
 export const HOME_READING = ['conchita-gonzalez', 'o-padre-pio', 'as-quatro-videntes', 'a-ultima-aparicao', 'los-pinos-um-lugar-sagrado'];
 
 export const ROWS: { theme: LibraryTheme; title: Record<LibraryLocale, string>; slugs: string[] }[] = [
-  { theme: 'historia', title: { pt: 'Os dias das aparições', en: 'The days of the apparitions' }, slugs: ['a-aparicao-do-anjo-s-miguel', 'aparicao-de-n-senhora', 'os-acontecimentos-agosto-de-1961', 'aparicao-do-6-agosto-1962', 'aparicao-8-dezembro-1963', 'marchas-e-quedas-extaticas'] },
-  { theme: 'profecias', title: { pt: 'O Aviso e o Milagre', en: 'The Warning and the Miracle' }, slugs: ['o-milagre-da-hostia', 'preparar-para-o-aviso', 'todos-eles-gritaram-milagre', 'lista-preparar-aviso'] },
-  { theme: 'testemunhos', title: { pt: 'Testemunhos', en: 'Testimonies' }, slugs: ['o-padre-pio', 'os-irmaos-andreu-em-garabandal', 'irma-maria-de-jesus', 'padre-laffineur', 'joey-lomangino', 'mercedes-salisachs'] },
-  { theme: 'ensinamentos', title: { pt: 'Oração e sacramentos', en: 'Prayer and the sacraments' }, slugs: ['a-oracao-do-rosario-foi-realcada-em-garabandal', 'a-eucaristia-e-garabandal', 'pecado-penitencia-e-a-paixao-de-jesus', 'garabandal-e-a-palavra-de-deus', 'garabandal-e-a-imaculada-conceicao'] },
+  { theme: 'historia', title: { pt: 'Os dias das aparições', en: 'The days of the apparitions', es: 'Los días de las apariciones' }, slugs: ['a-aparicao-do-anjo-s-miguel', 'aparicao-de-n-senhora', 'os-acontecimentos-agosto-de-1961', 'aparicao-do-6-agosto-1962', 'aparicao-8-dezembro-1963', 'marchas-e-quedas-extaticas'] },
+  { theme: 'profecias', title: { pt: 'O Aviso e o Milagre', en: 'The Warning and the Miracle', es: 'El Aviso y el Milagro' }, slugs: ['o-milagre-da-hostia', 'preparar-para-o-aviso', 'todos-eles-gritaram-milagre', 'lista-preparar-aviso'] },
+  { theme: 'testemunhos', title: { pt: 'Testemunhos', en: 'Testimonies', es: 'Testimonios' }, slugs: ['o-padre-pio', 'os-irmaos-andreu-em-garabandal', 'irma-maria-de-jesus', 'padre-laffineur', 'joey-lomangino', 'mercedes-salisachs'] },
+  { theme: 'ensinamentos', title: { pt: 'Oração e sacramentos', en: 'Prayer and the sacraments', es: 'Oración y sacramentos' }, slugs: ['a-oracao-do-rosario-foi-realcada-em-garabandal', 'a-eucaristia-e-garabandal', 'pecado-penitencia-e-a-paixao-de-jesus', 'garabandal-e-a-palavra-de-deus', 'garabandal-e-a-imaculada-conceicao'] },
 ];
 
 /** O que ler depois, quando a ordem importa. Sem entrada aqui, segue-se o grupo. */
@@ -199,19 +199,19 @@ export const THEME_SCENES: Record<CategoryKey, { cover: Cover; light: string; sh
 
 const SEASONS = {
   advento: {
-    title: { pt: 'Para o Advento', en: 'For Advent' },
+    title: { pt: 'Para o Advento', en: 'For Advent', es: 'Para el Adviento' },
     slugs: [`${GOSPEL}2o-domingo-do-advento${REFLECTION}-pe-viana`, `${GOSPEL}3o-domingo-do-advento${REFLECTION}`, `${GOSPEL}4o-domingo-do-advento${REFLECTION}-pe-viana`, 'garabandal-e-a-imaculada-conceicao'],
   },
   natal: {
-    title: { pt: 'Neste tempo de Natal', en: 'This Christmas season' },
+    title: { pt: 'Neste tempo de Natal', en: 'This Christmas season', es: 'En Navidad' },
     slugs: [`${GOSPEL}natal-do-senhor${REFLECTION}`, `${GOSPEL}solenidade-de-santa-maria-mae-de-deus${REFLECTION}`, `${GOSPEL}solenidade-da-epifania-do-senhor${REFLECTION}`, 'o-batismo-e-garabandal'],
   },
   quaresma: {
-    title: { pt: 'Nesta Quaresma', en: 'This Lent' },
+    title: { pt: 'Nesta Quaresma', en: 'This Lent', es: 'En Cuaresma' },
     slugs: ['o-caminho-da-paixao-garabandal', 'pecado-penitencia-e-a-paixao-de-jesus', `${GOSPEL}1o-domingo-da-quaresma-e-reflexao-sonre-a-mensagem-de-garabandal`, `${GOSPEL}2o-domingo-da-quaresma${REFLECTION}`, `${GOSPEL}3o-domingo-da-quaresma${REFLECTION}`, `${GOSPEL}4o-domingo-da-quaresma${REFLECTION}`, `${GOSPEL}5o-domingo-da-quaresma${REFLECTION}`],
   },
   pascoa: {
-    title: { pt: 'Neste tempo pascal', en: 'This Easter season' },
+    title: { pt: 'Neste tempo pascal', en: 'This Easter season', es: 'En Pascua' },
     slugs: ['garabandal-e-o-misterio-da-pascoa', 'garabandal-e-emaus-o-caminho-da-conversao', 'garabandal-e-a-voz-do-bom-pastor', 'garabandal-a-luz-do-pentecostes'],
   },
 } satisfies Record<string, { title: Record<LibraryLocale, string>; slugs: string[] }>;

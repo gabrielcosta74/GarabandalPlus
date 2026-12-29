@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useState, useEffect, useRef } from 'react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -17,6 +18,7 @@ type TutorialStep = {
 // --- Components ---
 
 const RealisticCandle = ({ onClick, pulse = true, isTutorialHighlight = false }: { onClick?: () => void, pulse?: boolean, isTutorialHighlight?: boolean }) => {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     return (
@@ -84,7 +86,7 @@ const RealisticCandle = ({ onClick, pulse = true, isTutorialHighlight = false }:
 
             {onClick && !isTutorialHighlight && (
                 <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity text-orange-200/80 text-sm font-medium tracking-widest uppercase">
-                    {isEn ? 'Tap to Light' : 'Tocai para Acender'}
+                    {isSpanishUI ? "Tocad a Acender" : isEn ? 'Tap to Light' : 'Tocai para Acender'}
                 </div>
             )}
         </div>
@@ -115,6 +117,7 @@ const SmallCandle = ({ date }: { date: string }) => (
 // --- Main Page ---
 
 export default function IntentionsPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -252,10 +255,10 @@ export default function IntentionsPage() {
                                 className="bg-[#1a1a1a] p-8 rounded-2xl border border-white/10 max-w-sm text-center shadow-2xl"
                             >
                                 <Sparkles className="w-12 h-12 text-orange-400 mx-auto mb-4" />
-                                <h3 className="text-xl font-serif text-white mb-2">{isEn ? 'Interactive Tutorial' : 'Tutorial Interativo'}</h3>
-                                <p className="text-white/60 mb-6">{isEn ? 'Welcome to the Sanctuary. We will teach you how to light your candles.' : 'Bem-vindo ao Santuário. Vamos ensinar-lhe como acender as suas velas.'}</p>
+                                <h3 className="text-xl font-serif text-white mb-2">{isSpanishUI ? "Tutorial interactivo" : isEn ? 'Interactive Tutorial' : 'Tutorial Interativo'}</h3>
+                                <p className="text-white/60 mb-6">{isSpanishUI ? "Bienvenido al Santuario. Te enseñaremos cómo encender sus velas." : isEn ? 'Welcome to the Sanctuary. We will teach you how to light your candles.' : 'Bem-vindo ao Santuário. Vamos ensinar-lhe como acender as suas velas.'}</p>
                                 <button onClick={advanceTutorial} className="bg-white text-black px-8 py-3 rounded-full font-bold hover:bg-orange-50 transition-colors">
-                                    {isEn ? 'Start' : 'Começar'}
+                                    {isSpanishUI ? "Comenzar" : isEn ? 'Start' : 'Começar'}
                                 </button>
                             </motion.div>
                         </div>
@@ -275,7 +278,7 @@ export default function IntentionsPage() {
                                     className="mt-72 flex flex-col items-center"
                                 >
                                     <div className="bg-orange-600 text-white px-6 py-2 rounded-full font-bold shadow-lg mb-4 whitespace-nowrap animate-bounce">
-                                        {isEn ? 'Tap the candle' : 'Toque na vela'}
+                                        {isSpanishUI ? "Toque en la vela" : isEn ? 'Tap the candle' : 'Toque na vela'}
                                     </div>
                                     <Hand className="w-12 h-12 text-white fill-white rotate-180 animate-pulse" />
                                 </motion.div>
@@ -294,10 +297,10 @@ export default function IntentionsPage() {
                                 <div className="mx-auto bg-orange-500/20 w-16 h-16 rounded-full flex items-center justify-center mb-4">
                                     <ArrowDown className="w-8 h-8 text-orange-500 animate-bounce" />
                                 </div>
-                                <h3 className="text-xl font-bold text-white mb-2">{isEn ? 'Your Candles' : 'As Suas Velas'}</h3>
-                                <p className="text-white/60 mb-6">{isEn ? 'All your intentions will be saved down here forever.' : 'Todas as suas intenções ficarão guardadas aqui em baixo para sempre.'}</p>
+                                <h3 className="text-xl font-bold text-white mb-2">{isSpanishUI ? "Sus Velas" : isEn ? 'Your Candles' : 'As Suas Velas'}</h3>
+                                <p className="text-white/60 mb-6">{isSpanishUI ? "Todas sus intenciones quedarán guardadas aquí abajo para siempre." : isEn ? 'All your intentions will be saved down here forever.' : 'Todas as suas intenções ficarão guardadas aqui em baixo para sempre.'}</p>
                                 <button onClick={advanceTutorial} className="text-white underline hover:text-orange-400">
-                                    {isEn ? 'Got it, Thanks' : 'Entendi, Obrigado'}
+                                    {isSpanishUI ? "Entiendo, gracias" : isEn ? 'Got it, Thanks' : 'Entendi, Obrigado'}
                                 </button>
                             </motion.div>
                         </div>
@@ -328,7 +331,7 @@ export default function IntentionsPage() {
                             )}
                         </h1>
                         <p className="text-white/60 font-light max-w-lg mx-auto leading-relaxed text-sm md:text-base px-4">
-                            {isEn ? 'Your intentions are presented to Our Lady of Garabandal in the Garabandal church.' : 'As suas intenções são apresentadas a Nossa Senhora de Garabandal na igreja em Garabandal.'}
+                            {isSpanishUI ? "Sus intenciones se presentan a Nuestra Señora de Garabandal en la iglesia de Garabandal." : isEn ? 'Your intentions are presented to Our Lady of Garabandal in the Garabandal church.' : 'As suas intenções são apresentadas a Nossa Senhora de Garabandal na igreja em Garabandal.'}
                         </p>
                     </motion.div>
 
@@ -353,7 +356,7 @@ export default function IntentionsPage() {
                         >
                             <div className="flex items-center gap-3 mb-6 justify-center text-white/30 text-xs uppercase tracking-widest font-bold">
                                 <Sparkles className="w-3 h-3" />
-                                {isEn ? 'My candles' : 'As minhas velas'}
+                                {isSpanishUI ? "Mis velas" : isEn ? 'My candles' : 'As minhas velas'}
                             </div>
 
                             <div className="flex flex-wrap justify-center gap-8 md:gap-12">
@@ -390,15 +393,15 @@ export default function IntentionsPage() {
                                             <Flame className="w-8 h-8 fill-green-500 animate-pulse" />
                                         </div>
                                         <h3 className="text-2xl font-serif text-white mb-2">{isEn ? 'Candle Lit' : 'Vela Acesa'}</h3>
-                                        <p className="text-white/50 mb-8">{isEn ? 'Your intention went up to heaven and will be presented in Garabandal.' : 'A sua intenção subiu aos céus e será apresentada em Garabandal.'}</p>
-                                        <button onClick={handleClose} className="text-sm text-white/40 hover:text-white transition-colors">{isEn ? 'Close this moment' : 'Fechar este momento'}</button>
+                                        <p className="text-white/50 mb-8">{isSpanishUI ? "Su intención subió a los cielos y será presentada en Garabandal." : isEn ? 'Your intention went up to heaven and will be presented in Garabandal.' : 'A sua intenção subiu aos céus e será apresentada em Garabandal.'}</p>
+                                        <button onClick={handleClose} className="text-sm text-white/40 hover:text-white transition-colors">{isSpanishUI ? "Cerrar este momento" : isEn ? 'Close this moment' : 'Fechar este momento'}</button>
                                     </div>
                                 ) : (
                                     <div className="p-8 md:p-10">
                                         <div className="flex justify-between items-start mb-8">
                                             <div>
-                                                <h2 className="text-2xl font-serif text-white">{isEn ? 'New Intention' : 'Nova Intenção'}</h2>
-                                                <p className="text-white/40 text-sm mt-1">{isEn ? "Write what's on your soul today." : 'Escreva o que vai na sua alma hoje.'}</p>
+                                                <h2 className="text-2xl font-serif text-white">{isSpanishUI ? "Nueva Intención" : isEn ? 'New Intention' : 'Nova Intenção'}</h2>
+                                                <p className="text-white/40 text-sm mt-1">{isSpanishUI ? "Escriba lo que va en su alma hoy." : isEn ? "Write what's on your soul today." : 'Escreva o que vai na sua alma hoje.'}</p>
                                             </div>
                                             <button onClick={handleClose} className="rounded-full p-2 bg-white/5 hover:bg-white/10 text-white/50 transition-colors">
                                                 <X className="w-5 h-5" />
@@ -408,7 +411,7 @@ export default function IntentionsPage() {
                                         <textarea
                                             value={intention}
                                             onChange={(e) => setIntention(e.target.value)}
-                                            placeholder={isEn ? "My heavenly mother, today I ask you..." : "Minha mãe do céu, hoje peço-te..."}
+                                            placeholder={isSpanishUI ? "Mi madre del cielo, hoy te pido..." : isEn ? "My heavenly mother, today I ask you..." : "Minha mãe do céu, hoje peço-te..."}
                                             className="w-full bg-white/5 border border-white/10 rounded-xl p-4 h-40 text-white placeholder:text-white/20 focus:outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/50 resize-none mb-8 font-serif leading-relaxed"
                                             autoFocus
                                         />

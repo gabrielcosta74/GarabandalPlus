@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from 'framer-motion';
@@ -54,6 +55,7 @@ function useIsDesktop() {
 }
 
 function Details({ summary, isEn, onAction }: { summary: BookingSummary; isEn: boolean; onAction?: () => void }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const open = (fn: () => void) => () => {
         onAction?.();
         fn();
@@ -65,8 +67,8 @@ function Details({ summary, isEn, onAction }: { summary: BookingSummary; isEn: b
                     {summary.hasIncludedInfo && (
                         <button type="button" className="pg-dock-link" onClick={open(summary.onOpenIncluded)}>
                             <span>
-                                <span className="pg-dock-link-title">{isEn ? "See what's included in the land package" : 'Ver o que está incluído no terrestre'}</span>
-                                <span className="pg-dock-link-hint">{isEn ? 'What is and is not included in the donation above.' : 'Incluído e não incluído na doação acima.'}</span>
+                                <span className="pg-dock-link-title">{isSpanishUI ? "Qué incluye el paquete terrestre" : isEn ? "See what's included in the land package" : 'Ver o que está incluído no terrestre'}</span>
+                                <span className="pg-dock-link-hint">{isSpanishUI ? "Consulta los servicios incluidos y excluidos." : isEn ? 'What is and is not included in the donation above.' : 'Incluído e não incluído na doação acima.'}</span>
                             </span>
                             <span className="pg-dock-link-icon" aria-hidden><ArrowUpRight size={15} /></span>
                         </button>
@@ -89,13 +91,13 @@ function Details({ summary, isEn, onAction }: { summary: BookingSummary; isEn: b
                 </div>
                 {summary.deadlineLabel && (
                     <div>
-                        <dt className="pg-meta">{isEn ? 'Registrations until' : 'Inscrições até'}</dt>
+                        <dt className="pg-meta">{isSpanishUI ? "Inscripciones hasta" : isEn ? 'Registrations until' : 'Inscrições até'}</dt>
                         <dd>{summary.deadlineLabel}</dd>
                     </div>
                 )}
             </dl>
             {summary.lastSpots && (
-                <p className="pg-meta pg-last-spots"><span className="pg-dot bg-red-500" aria-hidden /> {isEn ? 'Last spots — almost fully booked' : 'Últimos lugares — quase esgotado'}</p>
+                <p className="pg-meta pg-last-spots"><span className="pg-dot bg-red-500" aria-hidden /> {isSpanishUI ? "Últimas plazas disponibles" : isEn ? 'Last spots — almost fully booked' : 'Últimos lugares — quase esgotado'}</p>
             )}
         </>
     );
@@ -123,6 +125,7 @@ export default function BookingDock({
     /** Avisa a página quando a sheet abre/fecha (para esconder o botão do chat). */
     onSheetChange?: (open: boolean) => void;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const [mounted, setMounted] = useState(false);
     const zone = useZone();
@@ -201,9 +204,9 @@ export default function BookingDock({
             {/* Desktop: cartão */}
             <AnimatePresence>
                 {showCard && (
-                    <motion.aside key="card" className="pg-dock-card" aria-label={isEn ? 'Donation and booking' : 'Doação e inscrição'} {...cardMotion}>
+                    <motion.aside key="card" className="pg-dock-card" aria-label={isSpanishUI ? "Donación e inscripción" : isEn ? 'Donation and booking' : 'Doação e inscrição'} {...cardMotion}>
                         {peek && (
-                            <button type="button" className="pg-dock-close" onClick={() => setPeek(false)} aria-label={isEn ? 'Collapse' : 'Recolher'}>
+                            <button type="button" className="pg-dock-close" onClick={() => setPeek(false)} aria-label={isSpanishUI ? "Contraer" : isEn ? 'Collapse' : 'Recolher'}>
                                 <X size={16} aria-hidden />
                             </button>
                         )}
@@ -218,10 +221,10 @@ export default function BookingDock({
             <AnimatePresence>
                 {showPill && (
                     <motion.div key="pill" className="pg-dock-pill" {...pillMotion}>
-                        <button type="button" className="pg-dock-pill-price" onClick={() => setPeek(true)} aria-label={isEn ? 'Show donation details' : 'Ver detalhes da doação'}>
-                            <span className="pg-meta">{isEn ? 'Donation from' : 'Doação desde'}</span>
+                        <button type="button" className="pg-dock-pill-price" onClick={() => setPeek(true)} aria-label={isSpanishUI ? "Ver detalles de la donación" : isEn ? 'Show donation details' : 'Ver detalhes da doação'}>
+                            <span className="pg-meta">{isSpanishUI ? "Donación desde" : isEn ? 'Donation from' : 'Doação desde'}</span>
                             <span className="pg-display pg-dock-pill-value">{summary.startingEUR}</span>
-                            <span className="pg-meta pg-dock-pill-more">{isEn ? 'Details' : 'Detalhes'} <ChevronUp size={13} aria-hidden /></span>
+                            <span className="pg-meta pg-dock-pill-more">{isSpanishUI ? "Detalles" : isEn ? 'Details' : 'Detalhes'} <ChevronUp size={13} aria-hidden /></span>
                         </button>
                         <CtaButton cta={cta} placement="sticky_bar" compact />
                     </motion.div>
@@ -244,24 +247,24 @@ export default function BookingDock({
                             <div className={`pg-dock-bar-info ${summary.hasIncludedInfo && summary.hasFlightInfo ? 'has-two' : ''}`}>
                                 {summary.hasIncludedInfo && (
                                     <button type="button" className="pg-dock-bar-chip" onClick={summary.onOpenIncluded}>
-                                        <span>{isEn ? "What's included" : 'O que está incluído'}</span>
+                                        <span>{isSpanishUI ? "Qué está incluido" : isEn ? "What's included" : 'O que está incluído'}</span>
                                     </button>
                                 )}
                                 {summary.hasFlightInfo && (
                                     <button type="button" className="pg-dock-bar-chip" onClick={summary.onOpenFlights}>
-                                        <span>{isEn ? 'Flight options' : 'Opções de voo'}</span>
+                                        <span>{isSpanishUI ? "Opciones de vuelo" : isEn ? 'Flight options' : 'Opções de voo'}</span>
                                     </button>
                                 )}
                             </div>
                         )}
                         <div className="pg-dock-bar-main">
                             <button type="button" className="pg-dock-bar-price" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" aria-expanded={sheetOpen}>
-                                <span className="pg-dock-bar-label">{isEn ? 'Donation from / person · no flight' : 'Doação desde / pessoa · sem voo'}</span>
+                                <span className="pg-dock-bar-label">{isSpanishUI ? "Donación desde / persona · sin vuelo" : isEn ? 'Donation from / person · no flight' : 'Doação desde / pessoa · sem voo'}</span>
                                 <span className="pg-dock-bar-amounts">
                                     <span className="pg-display pg-dock-bar-value">{summary.startingEUR}</span>
                                     {summary.startingConverted && <span className="pg-dock-bar-estimate">≈ {summary.startingConverted}</span>}
                                 </span>
-                                <span className="pg-dock-bar-more">{isEn ? 'All details' : 'Todos os detalhes'} <ChevronUp size={12} aria-hidden /></span>
+                                <span className="pg-dock-bar-more">{isSpanishUI ? "Todos los detalles" : isEn ? 'All details' : 'Todos os detalhes'} <ChevronUp size={12} aria-hidden /></span>
                             </button>
                             <CtaButton cta={cta} placement="sticky_bar" compact />
                         </div>
@@ -286,7 +289,7 @@ export default function BookingDock({
                             key="sheet"
                             role="dialog"
                             aria-modal="true"
-                            aria-label={isEn ? 'Donation and booking' : 'Doação e inscrição'}
+                            aria-label={isSpanishUI ? "Donación e inscripción" : isEn ? 'Donation and booking' : 'Doação e inscrição'}
                             className="pg-sheet"
                             drag="y"
                             dragConstraints={{ top: 0, bottom: 0 }}
@@ -298,7 +301,7 @@ export default function BookingDock({
                             transition={{ duration: 0.55, ease: EASE_OUT }}
                         >
                             <span className="pg-sheet-handle" aria-hidden />
-                            <button type="button" className="pg-dock-close" onClick={() => setSheetOpen(false)} aria-label={isEn ? 'Close' : 'Fechar'}>
+                            <button type="button" className="pg-dock-close" onClick={() => setSheetOpen(false)} aria-label={isSpanishUI ? "Cerrar" : isEn ? 'Close' : 'Fechar'}>
                                 <X size={16} aria-hidden />
                             </button>
                             <PriceBlock summary={summary} isEn={isEn} />

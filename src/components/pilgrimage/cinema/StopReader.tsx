@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from 'framer-motion';
@@ -37,6 +38,7 @@ export default function StopReader({
     onClose: () => void;
     onChange: (index: number) => void;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const [mounted, setMounted] = useState(false);
     const [direction, setDirection] = useState(1);
@@ -135,10 +137,10 @@ export default function StopReader({
                                     <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label={isEn ? 'Previous stop' : 'Paragem anterior'}>
                                         <ArrowLeft size={17} aria-hidden />
                                     </button>
-                                    <button type="button" onClick={() => go(1)} disabled={index === stops.length - 1} aria-label={isEn ? 'Next stop' : 'Próxima paragem'}>
+                                    <button type="button" onClick={() => go(1)} disabled={index === stops.length - 1} aria-label={isSpanishUI ? "Siguiente parada" : isEn ? 'Next stop' : 'Próxima paragem'}>
                                         <ArrowRight size={17} aria-hidden />
                                     </button>
-                                    <button type="button" onClick={onClose} aria-label={isEn ? 'Close' : 'Fechar'}>
+                                    <button type="button" onClick={onClose} aria-label={isSpanishUI ? "Cerrar" : isEn ? 'Close' : 'Fechar'}>
                                         <X size={17} aria-hidden />
                                     </button>
                                 </div>
@@ -161,7 +163,7 @@ export default function StopReader({
                                         )}
                                         <div className="pg-reader-body">
                                             <p className="pg-film-day">
-                                                <span>{isEn ? 'Day' : 'Dia'} {stop.day}</span>
+                                                <span>{isSpanishUI ? "Día" : isEn ? 'Day' : 'Dia'} {stop.day}</span>
                                                 <span className="pg-film-day-of">{isEn ? `of ${totalDays}` : `de ${totalDays}`}</span>
                                             </p>
                                             <h3 className="pg-display pg-reader-title">{stop.title}</h3>

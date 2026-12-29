@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import {
@@ -147,10 +148,11 @@ function Layer({ stop, index, pos, mounted }: { stop: Stop; index: number; pos: 
  * acontece sempre com a legenda invisível, a meio da cortina.
  */
 function Caption({ stop, index, total, totalDays, isEn, onRead }: { stop: Stop; index: number; total: number; totalDays: number; isEn: boolean; onRead: () => void }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     return (
         <div className="pg-film-caption">
             <p className="pg-film-day">
-                <span>{isEn ? 'Day' : 'Dia'} {stop.day}</span>
+                <span>{isSpanishUI ? "Día" : isEn ? 'Day' : 'Dia'} {stop.day}</span>
                 <span className="pg-film-day-of">{isEn ? `of ${totalDays}` : `de ${totalDays}`}</span>
                 <span className="pg-film-day-sep" aria-hidden />
                 <span className="pg-film-day-of">{pad(index + 1)} / {pad(total)}</span>
@@ -159,7 +161,7 @@ function Caption({ stop, index, total, totalDays, isEn, onRead }: { stop: Stop; 
             {stop.excerpt && <p className="pg-film-excerpt">{stop.excerpt}</p>}
             {stop.description && (
                 <button type="button" className="pg-film-read" onClick={onRead}>
-                    {stop.truncated ? (isEn ? 'Read the full day' : 'Ler o dia completo') : (isEn ? 'Open this day' : 'Abrir este dia')}
+                    {stop.truncated ? (isSpanishUI ? "Leer el día completo" : isEn ? 'Read the full day' : 'Ler o dia completo') : (isSpanishUI ? "Abrir este día" : isEn ? 'Open this day' : 'Abrir este dia')}
                     <ArrowUpRight size={16} aria-hidden />
                 </button>
             )}
@@ -169,6 +171,7 @@ function Caption({ stop, index, total, totalDays, isEn, onRead }: { stop: Stop; 
 
 /** Versão sem animação (movimento reduzido): paragens umas a seguir às outras. */
 function StaticStops({ stops, totalDays, isEn }: { stops: Stop[]; totalDays: number; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     return (
         <div className="pg-film-static">
             {stops.map((stop, i) => (
@@ -176,7 +179,7 @@ function StaticStops({ stops, totalDays, isEn }: { stops: Stop[]; totalDays: num
                     {stop.image && <img src={stop.image} alt="" loading="lazy" decoding="async" />}
                     <div className="pg-wrap">
                         <p className="pg-film-day">
-                            <span>{isEn ? 'Day' : 'Dia'} {stop.day}</span>
+                            <span>{isSpanishUI ? "Día" : isEn ? 'Day' : 'Dia'} {stop.day}</span>
                             <span className="pg-film-day-of">{isEn ? `of ${totalDays}` : `de ${totalDays}`} · {pad(i + 1)} / {pad(stops.length)}</span>
                         </p>
                         <h3 className="pg-display pg-film-title">{stop.title}</h3>
@@ -202,6 +205,7 @@ export default function CinemaStops({
     /** Avisa a página quando o leitor abre/fecha (para esconder o botão do chat). */
     onReaderChange?: (open: boolean) => void;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const mobile = useIsMobile();
     const stops = useMemo(() => orderStops(items, isEn, mobile ? 170 : 260), [items, isEn, mobile]);
@@ -270,7 +274,7 @@ export default function CinemaStops({
     if (n === 0) {
         return (
             <section id="itinerary" className="pg-night pg-wrap py-[var(--pg-section)]">
-                <p className="pg-body text-[var(--pg-on-night-muted)]">{isEn ? 'Detailed itinerary coming soon.' : 'Roteiro detalhado em breve.'}</p>
+                <p className="pg-body text-[var(--pg-on-night-muted)]">{isSpanishUI ? "Ruta detallada en breve." : isEn ? 'Detailed itinerary coming soon.' : 'Roteiro detalhado em breve.'}</p>
             </section>
         );
     }
@@ -279,17 +283,17 @@ export default function CinemaStops({
         <section id="itinerary" className="pg-film pg-night" aria-labelledby="pg-film-heading">
             <div className="pg-wrap pg-film-intro">
                 <Reveal>
-                    <p className="pg-meta pg-eyebrow text-[var(--pg-on-night-muted)]">{isEn ? 'Day by day' : 'Dia a dia'}</p>
+                    <p className="pg-meta pg-eyebrow text-[var(--pg-on-night-muted)]">{isSpanishUI ? "Día a día" : isEn ? 'Day by day' : 'Dia a dia'}</p>
                 </Reveal>
                 <h2 id="pg-film-heading" className="pg-display pg-film-heading">
                     <MaskText text={isEn ? `${totalDays} days, ${n} stops.` : `${totalDays} dias, ${n} paragens.`} />
                 </h2>
                 <Reveal delay={0.2} className="pg-film-intro-foot">
                     <p className="pg-body text-[var(--pg-on-night-muted)]">
-                        {isEn ? 'The itinerary as you will live it. Scroll slowly.' : 'O roteiro, tal como o vai viver. Desça devagar.'}
+                        {isSpanishUI ? "El itinerario día a día. Desplázate para descubrirlo." : isEn ? 'The itinerary as you will live it. Scroll slowly.' : 'O roteiro, tal como o vai viver. Desça devagar.'}
                     </p>
                     <a href={skipHref} className="pg-route-link" data-track="pilgrimage_nav_clicked" data-track-target="pricing">
-                        {isEn ? 'Skip to donation and details' : 'Saltar para doação e detalhes'} <ArrowDown size={15} aria-hidden />
+                        {isSpanishUI ? "Saltar a la donación y detalles" : isEn ? 'Skip to donation and details' : 'Saltar para doação e detalhes'} <ArrowDown size={15} aria-hidden />
                     </a>
                 </Reveal>
             </div>
@@ -316,20 +320,20 @@ export default function CinemaStops({
                         {active === 0 && n > 1 && (
                             <motion.div className="pg-film-hint" style={{ opacity: hintVisible, y: hintY }} aria-hidden>
                                 <span className="pg-film-hint-icon"><span /></span>
-                                <span>{isEn ? 'Scroll to see more' : 'Deslize para ver mais'}</span>
+                                <span>{isSpanishUI ? "Deslice para ver más" : isEn ? 'Scroll to see more' : 'Deslize para ver mais'}</span>
                             </motion.div>
                         )}
 
                         {/* Progresso: um segmento por paragem, cada um salta para ela */}
                         <motion.div className="pg-film-progress" style={{ opacity: entryVisible }}>
-                            <ol className="pg-film-segments" aria-label={isEn ? 'Itinerary stops' : 'Paragens do roteiro'}>
+                            <ol className="pg-film-segments" aria-label={isSpanishUI ? "Paradas del itinerario" : isEn ? 'Itinerary stops' : 'Paragens do roteiro'}>
                                 {stops.map((stop, i) => (
                                     <li key={stop.id}>
                                         <button
                                             type="button"
                                             onClick={() => goTo(i)}
                                             className={`pg-film-seg ${i < active ? 'is-past' : ''} ${i === active ? 'is-current' : ''}`}
-                                            aria-label={`${isEn ? 'Day' : 'Dia'} ${stop.day} · ${stop.title}`}
+                                            aria-label={`${isSpanishUI ? "Día" : isEn ? 'Day' : 'Dia'} ${stop.day} · ${stop.title}`}
                                             aria-current={i === active ? 'step' : undefined}
                                         >
                                             {i === active && <motion.span className="pg-film-seg-fill" style={{ scaleX: segFill }} aria-hidden />}
@@ -338,7 +342,7 @@ export default function CinemaStops({
                                 ))}
                             </ol>
                             <a href={skipHref} className="pg-film-skip" data-track="pilgrimage_nav_clicked" data-track-target="pricing">
-                                {isEn ? 'Skip' : 'Saltar roteiro'} <ArrowDown size={13} aria-hidden />
+                                {isSpanishUI ? "Saltar itinerario" : isEn ? 'Skip' : 'Saltar roteiro'} <ArrowDown size={13} aria-hidden />
                             </a>
                         </motion.div>
 

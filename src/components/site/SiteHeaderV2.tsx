@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { accountAreas } from '../account/areas';
-import { useLocale } from '../../contexts/LocaleContext';
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { loadCart } from '../../app/loja-online/data';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
@@ -54,7 +54,7 @@ type NavHighlights = Record<string, { href: string; items: { title: string; href
 export default function SiteHeaderV2() {
   const pathname = usePathname();
   const router = useRouter();
-  const { t, locale } = useLocale();
+  const { t, locale } = useSiteLocale();
   const { user, isMember, memberData, loading, signOut } = useAuth();
 
   const [mobilePanel, setMobilePanel] = useState<MobilePanel | null>(null);
@@ -143,15 +143,13 @@ export default function SiteHeaderV2() {
   const membershipHref = hasMembership ? t.urls.member : t.urls.becomeMember;
   const accountHref = user ? t.urls.profile : t.urls.login;
   const accountLabel = user || loading ? t.mobileNav.account : t.mobileNav.signIn;
-  // Resolve the section from the URL, not from `locale` (which the i18n layer
-  // only ever reports as 'pt' | 'en'). On /es, /fr and /it this used to fall
-  // through to '/en', pointing the category menu at the wrong language.
+  // French and Italian have localized article routes even without a full UI bundle.
   const navLocale = getPublicLocaleFromPathname(pathname);
   const localePrefix = prefixFor(navLocale);
   // "Sobre o Apostolado" points to the migrated Webnode about page at its
   // original (SEO-preserved) URL, rather than a new /sobre-o-apostolado slug.
-  const aboutHref = navLocale === 'en' ? '/en/our-apostolate' : '/apostolado-garabandal';
-  const homeHref = locale === 'pt' ? '/' : '/en';
+  const aboutHref = locale === 'es' ? t.urls.about : navLocale === 'en' ? '/en/our-apostolate' : '/apostolado-garabandal';
+  const homeHref = t.urls.home;
 
   const handleLogout = async () => {
     await signOut();
@@ -171,7 +169,7 @@ export default function SiteHeaderV2() {
   // Num artigo a barra só é escura por cima da fotografia; na folha branca volta à normal.
   const cinema = heroGlass || isCinemaPage || onArticleOpening;
   // A página «Garabandal» existe em português e inglês; nos outros idiomas fica o menu dos temas.
-  const hasLibrary = navLocale === 'pt' || navLocale === 'en';
+  const hasLibrary = navLocale === 'pt' || navLocale === 'en' || navLocale === 'es';
   const contentActive = openDropdown === 'content' || pathname === t.urls.library;
   const contentPill = `cursor-pointer px-3.5 xl:px-4 py-2.5 rounded-full flex items-center gap-1.5 transition-colors duration-200 ${cinema ? (contentActive ? 'bg-white/10 text-white' : 'text-white/75 hover:text-white hover:bg-white/10') : contentActive ? 'bg-slate-100 text-garabandal-dark' : 'text-slate-700 hover:text-garabandal-dark hover:bg-slate-100/80'}`;
 
@@ -192,8 +190,8 @@ export default function SiteHeaderV2() {
           >
             {/* 1. Navigation (Desktop). "Início" is the first pill, same style as the rest. */}
             <nav className="hidden lg:flex items-center justify-start flex-1 gap-0.5 xl:gap-1">
-              <NavPill href={homeHref} label={locale === 'pt' ? 'Início' : 'Home'} active={pathname === '/' || pathname === '/en'} cinema={cinema} />
-              <NavPill href={aboutHref} label={locale === 'pt' ? 'Apostolado' : 'Apostolate'} active={pathname === aboutHref} cinema={cinema} />
+              <NavPill href={homeHref} label={t.mobileNav.home} active={pathname === homeHref} cinema={cinema} />
+              <NavPill href={aboutHref} label={locale === 'en' ? 'Apostolate' : 'Apostolado'} active={pathname === aboutHref} cinema={cinema} />
 
               {/* Mega Dropdown for Content Categories */}
               <div
@@ -263,16 +261,16 @@ export default function SiteHeaderV2() {
             <div className="flex items-center gap-4 xl:gap-5">
               {/* Language — intentionally text-only, with the active language checked in a compact menu. */}
               <div className="relative hidden sm:block">
-                {languageMenuOpen && <button aria-label="Close language menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setLanguageMenuOpen(false)} />}
+                {languageMenuOpen && <button aria-label={locale === 'es' ? 'Cerrar idiomas' : 'Close language menu'} className="fixed inset-0 z-40 cursor-default" onClick={() => setLanguageMenuOpen(false)} />}
                 <button
                   type="button"
                   onClick={() => setLanguageMenuOpen((open) => !open)}
                   className={`relative z-50 inline-flex cursor-pointer items-center py-2 text-[13px] font-semibold transition-colors duration-200 ${cinema ? 'text-white/85 hover:text-white' : 'text-slate-900 hover:text-brand-700'} focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-brand/30`}
-                  aria-label="Change language"
+                  aria-label={locale === 'es' ? 'Cambiar idioma' : 'Change language'}
                   aria-expanded={languageMenuOpen}
                   aria-haspopup="menu"
                 >
-                  <span>{locale === 'pt' ? 'PT' : 'EN'}</span>
+                  <span>{locale.toUpperCase()}</span>
                   <ChevronDown size={13} strokeWidth={2.25} className={`${cinema ? 'text-white/70' : 'text-slate-700'} transition-transform duration-200 ${languageMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
                 <AnimatePresence>
@@ -288,6 +286,7 @@ export default function SiteHeaderV2() {
                       {[
                         { code: 'pt' as const, label: 'Português' },
                         { code: 'en' as const, label: 'English' },
+                        { code: 'es' as const, label: 'Español' },
                       ].map((option) => {
                         const selected = locale === option.code;
                         return (
@@ -396,7 +395,8 @@ function NavPill({
 function UserPill({
   user, memberData, isMember, open, setOpen, t, onLogout, cinema = false,
 }: any) {
-  const isEnglish = useLocale().locale === 'en';
+  const { locale: menuLocale } = useSiteLocale();
+  const isEnglish = menuLocale === 'en';
   return (
     <div className="relative">
       <button
@@ -426,7 +426,7 @@ function UserPill({
                 <p className="text-sm font-bold text-garabandal-dark truncate">{memberData?.nome || user.email?.split('@')[0]}</p>
                 <p className="text-xs text-slate-500 truncate">{user.email}</p>
               </div>
-              {accountAreas(isEnglish, isMember || !!memberData?.numero_socio).map(({ label, icon: Icon, paths }) => (
+              {accountAreas(isEnglish, isMember || !!memberData?.numero_socio, menuLocale === 'es').map(({ label, icon: Icon, paths }) => (
                 <Link key={label} href={paths[0]} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-ink transition-colors hover:bg-slate-50">
                   <Icon size={18} className="text-slate-500" aria-hidden="true" /> {label}
                 </Link>

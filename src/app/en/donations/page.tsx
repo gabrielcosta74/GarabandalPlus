@@ -1,3 +1,4 @@
+import { sectionLanguages } from '../../../lib/content/public-seo';
 import { Metadata } from 'next';
 import DonationsClient from '../../donations/DonationsClient';
 import { APP_URL } from '../../../lib/config';
@@ -19,11 +20,7 @@ export const metadata: Metadata = {
   ],
   alternates: {
     canonical: `${APP_URL}/en/donations`,
-    languages: {
-      en: `${APP_URL}/en/donations`,
-      'pt-BR': `${APP_URL}/donations`,
-      'pt-PT': `${APP_URL}/donations`,
-    },
+    languages: sectionLanguages('donations'),
   },
   openGraph: {
     url: `${APP_URL}/en/donations`,

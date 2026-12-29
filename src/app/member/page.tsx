@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import VIPLayout from '../../components/member/VIPLayout';
@@ -58,6 +59,7 @@ type Event = {
 };
 
 export default function MemberDashboardPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const { locale } = useLocale();
   const { memberData: authMemberData } = useAuth();
   const isEn = locale === 'en';
@@ -113,7 +115,7 @@ export default function MemberDashboardPage() {
   const statusLoading = loading && !displayedMember;
 
   const firstName = displayedMember?.nome?.split(' ')[0] || (isEn ? 'Member' : 'Membro');
-  const memberRoot = isEn ? '/en/member' : '/member';
+  const memberRoot = isSpanishUI ? '/es/member' : isEn ? '/en/member' : '/member';
   const calendarPath = `${memberRoot}/calendar`;
   const spiritualityPath = isEn ? '/en/member/spirituality' : `${memberRoot}/espiritualidade`;
   const candlesPath = isEn ? '/en/member/candles' : `${memberRoot}/velas`;
@@ -148,16 +150,16 @@ export default function MemberDashboardPage() {
               <div className="flex flex-col items-center md:items-start">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/20 text-[10px] md:text-xs font-bold uppercase tracking-wider text-yellow-500 mb-3">
                   <Star className="w-3 h-3 fill-yellow-500" />
-                  {isEn ? 'Official Member' : 'Membro Oficial'}
+                  {isSpanishUI ? "Miembro Oficial" : isEn ? 'Official Member' : 'Membro Oficial'}
                 </div>
                 <h1 className="font-serif text-3xl md:text-5xl font-bold text-white mb-2 flex flex-col md:flex-row items-center md:items-baseline gap-1 md:gap-3">
-                  <span>{isEn ? 'Hello' : 'Olá'}, {firstName}</span>
+                  <span>{isSpanishUI ? "Hola" : isEn ? 'Hello' : 'Olá'}, {firstName}</span>
                   {displayedMember?.numero_socio && (
                     <span className="text-xl md:text-4xl text-slate-400 font-light tracking-wide mt-1 md:mt-0">#{displayedMember.numero_socio}</span>
                   )}
                 </h1>
                 <p className="text-slate-400 text-sm md:text-base max-w-xl">
-                  {isEn ? 'Welcome to your exclusive space.' : 'Bem-vindo ao teu espaço exclusivo.'}
+                  {isSpanishUI ? "Bienvenido a tu espacio exclusivo." : isEn ? 'Welcome to your exclusive space.' : 'Bem-vindo ao teu espaço exclusivo.'}
                 </p>
               </div>
             </div>
@@ -165,7 +167,7 @@ export default function MemberDashboardPage() {
             {/* Status Card */}
             <Link
               href={quotaPath}
-              aria-label={isEn ? 'Manage annual membership fee' : 'Gerir quota anual de membro'}
+              aria-label={isSpanishUI ? "Gestionar la cuota anual" : isEn ? 'Manage annual membership fee' : 'Gerir quota anual de membro'}
               className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4 transition-colors hover:border-yellow-500/25 hover:bg-white/[0.055] md:w-auto md:min-w-[300px]"
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-yellow-500/20 bg-yellow-500/10 text-yellow-400">
@@ -173,7 +175,7 @@ export default function MemberDashboardPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[11px] font-bold uppercase tracking-[0.13em] text-slate-400">
-                  {isEn ? 'Annual membership fee' : 'Quota anual de membro'}
+                  {isSpanishUI ? "Cuota anual de miembro" : isEn ? 'Annual membership fee' : 'Quota anual de membro'}
                 </span>
                 <span className={`mt-1 block text-base font-bold ${
                   statusLoading
@@ -183,10 +185,10 @@ export default function MemberDashboardPage() {
                       : 'text-rose-300'
                 }`}>
                   {statusLoading
-                    ? (isEn ? 'Loading...' : 'A carregar...')
+                    ? (isSpanishUI ? "Cargando..." : isEn ? 'Loading...' : 'A carregar...')
                     : isValidMember
-                      ? (isEn ? 'Membership fee up to date' : 'Quota de membro em dia')
-                      : (isEn ? 'Membership fee to regularise' : 'Quota por regularizar')}
+                      ? (isSpanishUI ? "Cuota al día" : isEn ? 'Membership fee up to date' : 'Quota de membro em dia')
+                      : (isSpanishUI ? "Cuota por regularizar" : isEn ? 'Membership fee to regularise' : 'Quota por regularizar')}
                 </span>
               </span>
               <ArrowRight className="h-5 w-5 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-yellow-400" aria-hidden="true" />
@@ -225,7 +227,7 @@ export default function MemberDashboardPage() {
                 {isEn ? 'Calendar' : 'Agenda'}
               </h2>
               <Link href={calendarPath} className="text-sm font-bold !text-white flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 px-5 py-2.5 rounded-full transition-colors shadow-sm">
-                {isEn ? 'View Full Calendar' : 'Ver Calendário Completo'} <ArrowRight className="w-4 h-4 text-white" />
+                {isSpanishUI ? "Ver Calendario completo" : isEn ? 'View Full Calendar' : 'Ver Calendário Completo'} <ArrowRight className="w-4 h-4 text-white" />
               </Link>
             </div>
 
@@ -237,7 +239,7 @@ export default function MemberDashboardPage() {
                   <Video className="w-5 h-5 text-indigo-400" />
                 </div>
                 <div>
-                  <h4 className="text-white text-sm font-bold mb-1">{isEn ? 'How to participate?' : 'Como participar?'}</h4>
+                  <h4 className="text-white text-sm font-bold mb-1">{isSpanishUI ? "¿Cómo participar?" : isEn ? 'How to participate?' : 'Como participar?'}</h4>
                   <p className="text-indigo-200/80 text-xs leading-relaxed max-w-3xl">
                     {isEn
                       ? <>Click &quot;Join Room&quot; when there are 30 minutes left before the event starts to enter via Zoom or Google Meet. The button will unlock automatically. <a href="#" className="font-bold text-indigo-400 hover:text-indigo-300 underline ml-1">Need support?</a></>
@@ -254,7 +256,7 @@ export default function MemberDashboardPage() {
           <div className="flex items-center justify-between mb-6">
             <h2 className="font-serif text-2xl font-bold text-white flex items-center gap-2">
               <Lock className="w-5 h-5 text-yellow-600" />
-              {isEn ? 'Exclusive Content' : 'Conteúdos Exclusivos'}
+              {isSpanishUI ? "Contenido destacado" : isEn ? 'Exclusive Content' : 'Conteúdos Exclusivos'}
             </h2>
           </div>
 
@@ -267,12 +269,12 @@ export default function MemberDashboardPage() {
                 <div className="w-12 h-12 bg-blue-600/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-4 text-blue-400">
                   <BookOpen className="w-6 h-6" />
                 </div>
-                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'About Garabandal' : 'Sobre Garabandal'}</h3>
+                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isSpanishUI ? "Acerca de Garabandal" : isEn ? 'About Garabandal' : 'Sobre Garabandal'}</h3>
                 <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'The full story of the apparitions. Explore the messages, prophetic warnings, and in-depth articles.' : 'A história completa das aparições. Explore as mensagens, os avisos proféticos e artigos de aprofundamento.'}
+                  {isSpanishUI ? "La historia completa de las apariciones. Explore los mensajes, las advertencias proféticas y artículos de profundización." : isEn ? 'The full story of the apparitions. Explore the messages, prophetic warnings, and in-depth articles.' : 'A história completa das aparições. Explore as mensagens, os avisos proféticos e artigos de aprofundamento.'}
                 </p>
                 <span className="text-sm font-bold text-white group-hover:text-yellow-500 flex items-center gap-2 transition-colors">
-                  {isEn ? 'Explore the Story' : 'Explorar História'} <ChevronRight className="w-4 h-4" />
+                  {isSpanishUI ? "Explorar Historia" : isEn ? 'Explore the Story' : 'Explorar História'} <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -286,12 +288,12 @@ export default function MemberDashboardPage() {
                 <div className="w-12 h-12 bg-orange-600/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-4 text-orange-400">
                   <Flame className="w-6 h-6" />
                 </div>
-                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'Send Intentions' : 'Enviar Intenções'}</h3>
+                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isSpanishUI ? "Enviar Intenciones" : isEn ? 'Send Intentions' : 'Enviar Intenções'}</h3>
                 <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'Light a candle for your intentions. They will be presented to Our Lady in the church at Garabandal.' : 'Acende uma vela pelas tuas intenções. Elas serão apresentadas a Nossa Senhora na igreja em Garabandal.'}
+                  {isSpanishUI ? "Enciende una vela por tus intenciones. Se presentarán a Nuestra Señora en la iglesia de Garabandal." : isEn ? 'Light a candle for your intentions. They will be presented to Our Lady in the church at Garabandal.' : 'Acende uma vela pelas tuas intenções. Elas serão apresentadas a Nossa Senhora na igreja em Garabandal.'}
                 </p>
                 <span className="text-sm font-bold text-white group-hover:text-orange-500 flex items-center gap-2 transition-colors">
-                  {isEn ? 'Send Now' : 'Enviar Agora'} <ChevronRight className="w-4 h-4" />
+                  {isSpanishUI ? "Enviar ahora" : isEn ? 'Send Now' : 'Enviar Agora'} <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -307,13 +309,13 @@ export default function MemberDashboardPage() {
                   <Film className="w-8 h-8 text-indigo-400 group-hover:text-indigo-300 transition-colors" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-white mb-2 group-hover:text-indigo-200 transition-colors">{isEn ? 'Courses & Multimedia' : 'Cursos & Multimédia'}</h3>
+                  <h3 className="text-xl font-bold text-white mb-2 group-hover:text-indigo-200 transition-colors">{isSpanishUI ? "Cursos y vídeos" : isEn ? 'Courses & Multimedia' : 'Cursos & Multimédia'}</h3>
                   <p className="text-slate-400 text-sm leading-relaxed">
-                    {isEn ? 'Start learning with our collection of films and courses about the apparitions.' : 'Começa a aprender com a nossa coleção de filmes e cursos sobre as aparições.'}
+                    {isSpanishUI ? "Comienza a aprender con nuestra colección de películas y cursos sobre las apariciones." : isEn ? 'Start learning with our collection of films and courses about the apparitions.' : 'Começa a aprender com a nossa coleção de filmes e cursos sobre as aparições.'}
                   </p>
                 </div>
                 <div className="mt-auto flex items-center text-sm font-bold text-indigo-400 opacity-0 group-hover:opacity-100 transition-all transform translate-y-2 group-hover:translate-y-0">
-                  {isEn ? 'Watch Now' : 'Assistir Agora'} <ArrowRight className="w-4 h-4 ml-1" />
+                  {isSpanishUI ? "Ver ahora" : isEn ? 'Watch Now' : 'Assistir Agora'} <ArrowRight className="w-4 h-4 ml-1" />
                 </div>
               </div>
             </Link>
@@ -328,7 +330,7 @@ export default function MemberDashboardPage() {
                 </div>
                 <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'Guided Novenas' : 'Novenas Assistidas'}</h3>
                 <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'Start a guided prayer journey. We help you complete all 9 days.' : 'Inicia uma jornada de oração guiada. Nós ajudamos-te a completar os 9 dias.'}
+                  {isSpanishUI ? "Inicia una jornada de oración guiada. Te ayudamos a completar los 9 días." : isEn ? 'Start a guided prayer journey. We help you complete all 9 days.' : 'Inicia uma jornada de oração guiada. Nós ajudamos-te a completar os 9 dias.'}
                 </p>
                 <span className="text-sm font-bold text-white group-hover:text-indigo-500 flex items-center gap-2 transition-colors">
                   {isEn ? 'Start Novena' : 'Iniciar Novena'} <ChevronRight className="w-4 h-4" />
@@ -349,12 +351,12 @@ export default function MemberDashboardPage() {
                   <span className="bg-red-500 text-white text-[10px] uppercase font-bold px-2 py-0.5 rounded animate-pulse">Live</span>
                 </div>
                   <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'Connect to the parish church of Garabandal and watch the daily Masses.' : 'Liga-te à Igreja Paroquial de Garabandal e assiste às missas diárias.'}
+                  {isSpanishUI ? "Te conecta a la Iglesia Paroquial de Garabandal y asiste a las misas diarias." : isEn ? 'Connect to the parish church of Garabandal and watch the daily Masses.' : 'Liga-te à Igreja Paroquial de Garabandal e assiste às missas diárias.'}
                   </p>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-xs font-medium text-red-200/80 bg-red-900/20 px-2 py-1 rounded w-fit">
                     <Clock className="w-3 h-3 text-red-400" />
-                    <span>{isEn ? 'Mon to Fri (11:00 ES)' : '2ª a 6ª Feira (11:00 ES)'}</span>
+                    <span>{isSpanishUI ? "2a a 6a Feria (11:00 ES)" : isEn ? 'Mon to Fri (11:00 ES)' : '2ª a 6ª Feira (11:00 ES)'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs font-medium text-red-200/80 bg-red-900/20 px-2 py-1 rounded w-fit">
                     <Clock className="w-3 h-3 text-red-400" />
@@ -362,7 +364,7 @@ export default function MemberDashboardPage() {
                   </div>
                 </div>
                 <span className="text-sm font-bold text-white group-hover:text-red-500 flex items-center gap-2 transition-colors mt-4">
-                  {isEn ? 'Watch Now' : 'Assistir Agora'} <ChevronRight className="w-4 h-4" />
+                  {isSpanishUI ? "Ver ahora" : isEn ? 'Watch Now' : 'Assistir Agora'} <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -375,12 +377,12 @@ export default function MemberDashboardPage() {
                 <div className="w-12 h-12 bg-yellow-600/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-4 text-yellow-400">
                   <Sparkles className="w-6 h-6" />
                 </div>
-                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'Prayers & Devotion' : 'Orações & Devoção'}</h3>
+                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isSpanishUI ? "Oraciones & Devoción" : isEn ? 'Prayers & Devotion' : 'Orações & Devoção'}</h3>
                 <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'Find peace with our collection of prayers, including the supplication to Our Lady of Garabandal.' : 'Encontra paz com a nossa coleção de orações, incluindo a súplica a Nossa Senhora de Garabandal.'}
+                  {isSpanishUI ? "Encuentra paz con nuestra colección de oraciones, incluyendo la súplica a Nuestra Señora de Garabandal." : isEn ? 'Find peace with our collection of prayers, including the supplication to Our Lady of Garabandal.' : 'Encontra paz com a nossa coleção de orações, incluindo a súplica a Nossa Senhora de Garabandal.'}
                 </p>
                 <span className="text-sm font-bold text-white group-hover:text-yellow-500 flex items-center gap-2 transition-colors">
-                  {isEn ? 'View Prayers' : 'Ver Orações'} <ChevronRight className="w-4 h-4" />
+                  {isSpanishUI ? "Ver Oraciones" : isEn ? 'View Prayers' : 'Ver Orações'} <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -393,12 +395,12 @@ export default function MemberDashboardPage() {
                 <div className="w-12 h-12 bg-emerald-600/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-4 text-emerald-400">
                   <FolderLock className="w-6 h-6" />
                 </div>
-                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'Private Documents' : 'Documentação Privada'}</h3>
+                <h3 className="text-2xl font-serif font-bold text-white mb-2">{isSpanishUI ? "Documentación privada" : isEn ? 'Private Documents' : 'Documentação Privada'}</h3>
                 <p className="text-base text-slate-400 mb-6 max-w-lg">
-                  {isEn ? 'Exclusive access to minutes, reports, photo galleries, and audio reserved for members.' : 'Acesso exclusivo a atas, relatórios, galerias de fotos e áudios reservados aos membros.'}
+                  {isSpanishUI ? "Acceso exclusivo a actas, informes, galerías de fotos y audios reservados a los miembros." : isEn ? 'Exclusive access to minutes, reports, photo galleries, and audio reserved for members.' : 'Acesso exclusivo a atas, relatórios, galerias de fotos e áudios reservados aos membros.'}
                 </p>
                 <span className="text-sm font-bold text-white group-hover:text-emerald-500 flex items-center gap-2 transition-colors">
-                  {isEn ? 'Access Files' : 'Aceder a Ficheiros'} <ChevronRight className="w-4 h-4" />
+                  {isSpanishUI ? "Acceder a archivos" : isEn ? 'Access Files' : 'Aceder a Ficheiros'} <ChevronRight className="w-4 h-4" />
                 </span>
               </div>
             </Link>
@@ -409,7 +411,7 @@ export default function MemberDashboardPage() {
               <div className="absolute bottom-0 left-0 right-0 p-8">
                 <div className="w-12 h-12 bg-blue-600/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-4 text-blue-400"><Home className="w-6 h-6" /></div>
                 <h3 className="text-2xl font-serif font-bold text-white mb-2">{isEn ? 'Apostolate House' : 'Casa do Apostolado'}</h3>
-                <p className="text-base text-slate-400 mb-6 max-w-lg">{isEn ? 'Request a stay in Garabandal and track your house bookings.' : 'Pede uma estadia em Garabandal e acompanha os teus pedidos de reserva.'}</p>
+                <p className="text-base text-slate-400 mb-6 max-w-lg">{isSpanishUI ? "Solicita una estancia en Garabandal y acompaña tus peticiones de reserva." : isEn ? 'Request a stay in Garabandal and track your house bookings.' : 'Pede uma estadia em Garabandal e acompanha os teus pedidos de reserva.'}</p>
                 <span className="text-sm font-bold text-white group-hover:text-blue-400 flex items-center gap-2 transition-colors">{isEn ? 'Request a stay' : 'Pedir reserva'} <ChevronRight className="w-4 h-4" /></span>
               </div>
             </Link>
@@ -424,8 +426,8 @@ export default function MemberDashboardPage() {
               <CreditCard className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-white font-bold mb-1">{isEn ? 'Fee Status' : 'Estado da Quota'}</h3>
-              <p className="text-sm text-slate-400">{isEn ? 'Check your payments and regularize your annual status.' : 'Verifica os pagamentos e regulariza a tua situação anual.'}</p>
+              <h3 className="text-white font-bold mb-1">{isSpanishUI ? "Estado de la cuota" : isEn ? 'Fee Status' : 'Estado da Quota'}</h3>
+              <p className="text-sm text-slate-400">{isSpanishUI ? "Verifica los pagos y regulariza tu situación anual." : isEn ? 'Check your payments and regularize your annual status.' : 'Verifica os pagamentos e regulariza a tua situação anual.'}</p>
             </div>
           </Link>
           <Link href={historyPath} id="tut-history" className="bg-slate-900/50 p-6 rounded-2xl border border-white/5 hover:bg-slate-800/50 hover:border-white/10 transition-all flex items-start gap-4">
@@ -433,8 +435,8 @@ export default function MemberDashboardPage() {
               <Clock className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-white font-bold mb-1">{isEn ? 'History' : 'Histórico'}</h3>
-              <p className="text-sm text-slate-400">{isEn ? 'Review all your previous interactions and donations.' : 'Consulta todas as tuas interações e donativos passados.'}</p>
+              <h3 className="text-white font-bold mb-1">{isSpanishUI ? "Historial" : isEn ? 'History' : 'Histórico'}</h3>
+              <p className="text-sm text-slate-400">{isSpanishUI ? "Consulta todas tus interacciones y donaciones pasadas." : isEn ? 'Review all your previous interactions and donations.' : 'Consulta todas as tuas interações e donativos passados.'}</p>
             </div>
           </Link>
 
@@ -443,8 +445,8 @@ export default function MemberDashboardPage() {
               <ScrollText className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-white font-bold mb-1">{isEn ? 'Rights and Duties' : 'Direitos e Deveres'}</h3>
-              <p className="text-sm text-slate-400">{isEn ? 'Review the rules, benefits, and obligations of members.' : 'Consulta o regulamento, benefícios e obrigações dos membros.'}</p>
+              <h3 className="text-white font-bold mb-1">{isSpanishUI ? "Derechos y deberes" : isEn ? 'Rights and Duties' : 'Direitos e Deveres'}</h3>
+              <p className="text-sm text-slate-400">{isSpanishUI ? "Consulta el Reglamento, beneficios y obligaciones de los miembros." : isEn ? 'Review the rules, benefits, and obligations of members.' : 'Consulta o regulamento, benefícios e obrigações dos membros.'}</p>
             </div>
           </Link>
         </section>

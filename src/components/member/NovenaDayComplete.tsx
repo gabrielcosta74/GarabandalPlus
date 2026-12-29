@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -34,6 +35,7 @@ function useCountUp(target: number, run: boolean) {
 }
 
 export default function NovenaDayComplete({ dayCompleted, isFinalDay, quote, isEn, onClose, onConfirm }: Props) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const shown = useCountUp(dayCompleted, !reduce && !isFinalDay);
     const nextDay = dayCompleted + 1;
@@ -111,10 +113,10 @@ export default function NovenaDayComplete({ dayCompleted, isFinalDay, quote, isE
                                 {isEn ? 'Novena Complete' : 'Novena Concluída'}
                             </p>
                             <h3 className="font-serif text-3xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-yellow-400 to-yellow-200 mb-4">
-                                {isEn ? 'You made it!' : 'Você chegou ao fim!'}
+                                {isSpanishUI ? "¡Ha llegado al final!" : isEn ? 'You made it!' : 'Você chegou ao fim!'}
                             </h3>
                             <p className="text-slate-300 leading-relaxed mb-6">
-                                {isEn
+                                {isSpanishUI ? "Usted completó los nueve días de esta novena. Que las gracias de esta oración permanezcan con usted y con quien amas." : isEn
                                     ? 'You prayed all nine days of this novena. May its graces remain with you and those you love.'
                                     : 'Você completou os nove dias desta novena. Que as graças desta oração permaneçam com você e com quem você ama.'}
                             </p>

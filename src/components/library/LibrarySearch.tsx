@@ -12,6 +12,13 @@ import { LibraryLink } from './LibraryLink';
 const PAGE = 12;
 
 const COPY = {
+  es: {
+    label: 'Buscar en Garabandal', close: 'Cerrar búsqueda', topics: 'Temas más buscados', most: 'Lo más leído', loading: 'Buscando…',
+    more: 'Mostrar más', none: 'No hemos encontrado artículos con esas palabras.', hint: 'Prueba con una sola palabra, como uno de estos temas.',
+    failed: 'No se ha podido realizar la búsqueda. Comprueba tu conexión e inténtalo de nuevo.', retry: 'Volver a intentarlo',
+    count: (n: number) => (n === 1 ? '1 artículo' : n + ' artículos'),
+    tags: ['Conchita', 'Aviso', 'Milagro', 'Padre Pío', 'Mensajes', 'Rosario'],
+  },
   pt: {
     label: 'Pesquisar em Garabandal', close: 'Fechar a pesquisa', topics: 'Mais procurados', most: 'Mais lidos', loading: 'A procurar…',
     more: 'Mostrar mais', none: 'Não encontrámos nenhum artigo com essas palavras.', hint: 'Experimente uma palavra só, como um destes assuntos.',

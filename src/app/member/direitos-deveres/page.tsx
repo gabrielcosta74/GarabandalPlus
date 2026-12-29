@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import Link from 'next/link';
 import VIPLayout from '../../../components/member/VIPLayout';
 import {
@@ -15,6 +16,7 @@ import {
 import { useLocale } from '../../../contexts/LocaleContext';
 
 export default function RightsAndDutiesPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
     return (
@@ -26,16 +28,16 @@ export default function RightsAndDutiesPage() {
                         href={isEn ? '/en/member' : '/member'}
                         className="inline-flex items-center text-sm font-bold text-slate-400 hover:text-white transition-colors gap-2"
                     >
-                        <ArrowLeft className="w-4 h-4" /> {isEn ? 'Back to Dashboard' : 'Voltar ao Painel'}
+                        <ArrowLeft className="w-4 h-4" /> {isSpanishUI ? "Volver al panel" : isEn ? 'Back to Dashboard' : 'Voltar ao Painel'}
                     </Link>
 
                     <div className="relative">
                         <div className="absolute -top-10 -left-10 w-32 h-32 bg-yellow-500/20 rounded-full blur-[60px] pointer-events-none" />
                         <h1 className="font-serif text-3xl md:text-5xl font-bold text-white mb-4 relative z-10">
-                            {isEn ? 'Member Rights and Duties' : 'Direitos e Deveres do Membro'}
+                            {isSpanishUI ? "Derechos y deberes del Miembro" : isEn ? 'Member Rights and Duties' : 'Direitos e Deveres do Membro'}
                         </h1>
                         <p className="text-slate-400 text-lg max-w-2xl relative z-10 leading-relaxed">
-                            {isEn ? 'As a member of the Garabandal Apostolate Association, you are part of a community united by faith. Review your benefits and commitments here.' : 'Como membro da Associação do Apostolado de Garabandal, fazes parte de uma comunidade unida pela fé. Conhece aqui os teus benefícios e compromissos.'}
+                            {isSpanishUI ? "Como miembro de la Asociación de Apuestos de Garabandal, forma parte de una comunidad unida por la fe. Conoce aquí tus beneficios y compromisos." : isEn ? 'As a member of the Garabandal Apostolate Association, you are part of a community united by faith. Review your benefits and commitments here.' : 'Como membro da Associação do Apostolado de Garabandal, fazes parte de uma comunidade unida pela fé. Conhece aqui os teus benefícios e compromissos.'}
                         </p>
                     </div>
                 </div>
@@ -50,45 +52,45 @@ export default function RightsAndDutiesPage() {
                                 <ShieldCheck className="w-6 h-6" />
                             </div>
                             <h2 className="text-2xl font-serif font-bold text-white">
-                                {isEn ? 'Rights of Associated Members' : 'Direitos dos Membros Associados'}
+                                {isSpanishUI ? "Derechos de los Miembros Asociados" : isEn ? 'Rights of Associated Members' : 'Direitos dos Membros Associados'}
                             </h2>
                         </div>
 
                         <div className="grid gap-4 relative">
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Online Store Discounts' : 'Descontos na Loja Online'}
-                                description={isEn ? 'Enjoy a 5% discount on books, publications, and religious items in the Garabandal Apostolate Association online store using the exclusive member discount code.' : 'Usufruir de desconto de 5% sobre livros, publicações e artigos religiosos da loja online da Associação do Apostolado de Garabandal, utilizando o código de desconto exclusivo de membro.'}
+                                title={isSpanishUI ? "Descuentos en la Tienda Online" : isEn ? 'Online Store Discounts' : 'Descontos na Loja Online'}
+                                description={isSpanishUI ? "Disfrute de un descuento del 5% sobre libros, publicaciones y artículos religiosos de la tienda en línea de la Asociación de Apuestos de Garabandal, utilizando el código de descuento exclusivo de miembro." : isEn ? 'Enjoy a 5% discount on books, publications, and religious items in the Garabandal Apostolate Association online store using the exclusive member discount code.' : 'Usufruir de desconto de 5% sobre livros, publicações e artigos religiosos da loja online da Associação do Apostolado de Garabandal, utilizando o código de desconto exclusivo de membro.'}
                             />
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Event Discounts' : 'Descontos em Eventos'}
-                                description={isEn ? 'Enjoy a 5% discount on tickets for colloquiums, congresses, and conferences organized directly by the Association.' : 'Usufruir de desconto de 5% do valor de entradas nos colóquios, Congressos e Conferências organizadas diretamente pela Associação.'}
+                                title={isSpanishUI ? "Descuentos en eventos" : isEn ? 'Event Discounts' : 'Descontos em Eventos'}
+                                description={isSpanishUI ? "Disfrutar de un descuento del 5% del valor de entradas en los colóquios, Congresos y Conferencias organizadas directamente por la Asociación." : isEn ? 'Enjoy a 5% discount on tickets for colloquiums, congresses, and conferences organized directly by the Association.' : 'Usufruir de desconto de 5% do valor de entradas nos colóquios, Congressos e Conferências organizadas diretamente pela Associação.'}
                             />
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Annual Mass Offerings' : 'Ofertas de Missas Anuais'}
-                                description={isEn ? 'Benefit from annual Mass offerings celebrated through the intercession of Our Lady of Mount Carmel of Garabandal for the intentions of associated members and their families.' : 'Usufruir de ofertas de Missas anuais celebradas com a intercessão de Nossa Senhora do Carmo de Garabandal, pelas intenções dos membros Associados e seus familiares.'}
+                                title={isSpanishUI ? "Ofertas de Misas anuales" : isEn ? 'Annual Mass Offerings' : 'Ofertas de Missas Anuais'}
+                                description={isSpanishUI ? "Disfrutar de ofertas de Misas anuales celebradas con la intercesión de Nuestra Señora del Carmo de Garabandal, por las intenciones de los miembros Asociados y sus familiares." : isEn ? 'Benefit from annual Mass offerings celebrated through the intercession of Our Lady of Mount Carmel of Garabandal for the intentions of associated members and their families.' : 'Usufruir de ofertas de Missas anuais celebradas com a intercessão de Nossa Senhora do Carmo de Garabandal, pelas intenções dos membros Associados e seus familiares.'}
                             />
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Participation in the General Assembly' : 'Participação na Assembleia Geral'}
-                                description={isEn ? 'Participate and vote in the General Assembly after completing two full years as an associated member and paying the corresponding fees.' : 'Participar e votar na Assembleia Geral após concluírem dois anos completos como membros associados e pagamento das respetivas quotas (caso façam parte dos órgãos sociais).'}
+                                title={isSpanishUI ? "Participación en la Asamblea General" : isEn ? 'Participation in the General Assembly' : 'Participação na Assembleia Geral'}
+                                description={isSpanishUI ? "Participar y votar en la Asamblea General después de completar dos años completos como miembros asociados y pago de sus cuotas (si forman parte de los órganos sociales)." : isEn ? 'Participate and vote in the General Assembly after completing two full years as an associated member and paying the corresponding fees.' : 'Participar e votar na Assembleia Geral após concluírem dois anos completos como membros associados e pagamento das respetivas quotas (caso façam parte dos órgãos sociais).'}
                             />
                             <RightCard
                                 icon={<Gavel className="w-5 h-5" />}
-                                title={isEn ? 'Elect and Be Elected' : 'Eleger e Ser Eleito'}
-                                description={isEn ? 'Elect and be elected to the Association governing bodies after completing two full years as an associated member and paying fees.' : 'Eleger e ser eleito para os órgãos sociais da Associação, após concluírem dois anos completos como membros associados e pagamento de quotas.'}
+                                title={isSpanishUI ? "Eleger y Ser Eleito" : isEn ? 'Elect and Be Elected' : 'Eleger e Ser Eleito'}
+                                description={isSpanishUI ? "Eleger y ser elegido para los órganos sociales de la Asociación, tras concluir dos años completos como miembros asociados y pago de cuotas." : isEn ? 'Elect and be elected to the Association governing bodies after completing two full years as an associated member and paying fees.' : 'Eleger e ser eleito para os órgãos sociais da Associação, após concluírem dois anos completos como membros associados e pagamento de quotas.'}
                             />
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Propose New Members' : 'Propor Novos Membros'}
-                                description={isEn ? 'Propose the admission of new associated members to the Association board.' : 'Propor a admissão de novos membros associados à direção da Associação.'}
+                                title={isSpanishUI ? "Propor nuevos miembros" : isEn ? 'Propose New Members' : 'Propor Novos Membros'}
+                                description={isSpanishUI ? "Proponer la admisión de nuevos miembros asociados a la dirección de la Asociación." : isEn ? 'Propose the admission of new associated members to the Association board.' : 'Propor a admissão de novos membros associados à direção da Associação.'}
                             />
                             <RightCard
                                 icon={<Users className="w-5 h-5" />}
-                                title={isEn ? 'Stay at the Hospitality House' : 'Estadia na Casa de Acolhimento'}
-                                description={isEn ? 'Be able to stay at the Garabandal Apostolate Association hospitality house after completing 3 consecutive years of fee payments.' : 'Poder usufruir da estadia na \'casa de acolhimento\' da Associação do Apostolado de Garabandal, após cumprirem 3 anos seguidos de pagamento de quotas.'}
+                                title={isSpanishUI ? "Estadía en la Casa de Acogida" : isEn ? 'Stay at the Hospitality House' : 'Estadia na Casa de Acolhimento'}
+                                description={isSpanishUI ? "Puede disfrutar de la estancia en la casa de acogida de la Asociación de Apuestos de Garabandal, después de cumplir 3 años seguidos de pago de cuotas." : isEn ? 'Be able to stay at the Garabandal Apostolate Association hospitality house after completing 3 consecutive years of fee payments.' : 'Poder usufruir da estadia na \'casa de acolhimento\' da Associação do Apostolado de Garabandal, após cumprirem 3 anos seguidos de pagamento de quotas.'}
                             />
                         </div>
                     </section>
@@ -102,30 +104,30 @@ export default function RightsAndDutiesPage() {
                                 <ScrollText className="w-6 h-6" />
                             </div>
                             <h2 className="text-2xl font-serif font-bold text-white">
-                                {isEn ? 'Duties of Associated Members' : 'Deveres dos Membros Associados'}
+                                {isSpanishUI ? "Deudar a los miembros asociados" : isEn ? 'Duties of Associated Members' : 'Deveres dos Membros Associados'}
                             </h2>
                         </div>
 
                         <div className="grid gap-4 relative">
                             <DutyCard
                                 index="a"
-                                text={isEn ? 'Comply with statutory and regulatory obligations, as well as the resolutions of the elected governing bodies.' : 'Cumprir as obrigações estatutárias e regulamentares, bem como as deliberações dos órgãos sociais eleitos.'}
+                                text={isSpanishUI ? "Cumplir las obligaciones estatutarias y reglamentarias, así como las deliberaciones de los órganos sociales elegidos." : isEn ? 'Comply with statutory and regulatory obligations, as well as the resolutions of the elected governing bodies.' : 'Cumprir as obrigações estatutárias e regulamentares, bem como as deliberações dos órgãos sociais eleitos.'}
                             />
                             <DutyCard
                                 index="b"
-                                text={isEn ? 'Perform functions in the governing bodies if elected or appointed to them.' : 'Exercer as funções nos órgãos sociais, caso sejam eleitos ou designados para os mesmos.'}
+                                text={isSpanishUI ? "Ejercar las funciones en los órganos sociales, en caso de ser elegidos o designados para los mismos." : isEn ? 'Perform functions in the governing bodies if elected or appointed to them.' : 'Exercer as funções nos órgãos sociais, caso sejam eleitos ou designados para os mesmos.'}
                             />
                             <DutyCard
                                 index="c"
-                                text={isEn ? 'Pay the established annual fee (€25) within the deadline (January 1 to 31). Non-payment implies automatic loss of member status.' : 'Pagar a quota anual estabelecida (25€) dentro do prazo (1 a 31 de janeiro). O não pagamento implica a perda automática do estatuto de membro.'}
+                                text={isSpanishUI ? "Pagar la cuota anual establecida (25€) dentro del plazo (1 al 31 de enero). El no pago implica la pérdida automática del estatuto de miembro." : isEn ? 'Pay the established annual fee (€25) within the deadline (January 1 to 31). Non-payment implies automatic loss of member status.' : 'Pagar a quota anual estabelecida (25€) dentro do prazo (1 a 31 de janeiro). O não pagamento implica a perda automática do estatuto de membro.'}
                             />
                             <DutyCard
                                 index="d"
-                                text={isEn ? 'Collaborate in the activities defined by the Garabandal Apostolate Association and contribute to fulfilling its statutory objectives.' : 'Colaborar nas atividades definidas pela Associação do Apostolado de Garabandal e contribuir para a realização dos seus objetivos estatutários.'}
+                                text={isSpanishUI ? "Colaborar en las actividades definidas por la Asociación del Apostolado de Garabandal y contribuir para la realización de sus objetivos estatutarios." : isEn ? 'Collaborate in the activities defined by the Garabandal Apostolate Association and contribute to fulfilling its statutory objectives.' : 'Colaborar nas atividades definidas pela Associação do Apostolado de Garabandal e contribuir para a realização dos seus objetivos estatutários.'}
                             />
                             <DutyCard
                                 index="e"
-                                text={isEn ? 'Always contribute to the unity of the Association and all its members. Failure to comply with this rule may lead to exclusion.' : 'Contribuir sempre para a união da Associação e de todos os seus membros. O não cumprimento desta norma pode levar à exclusão do membro.'}
+                                text={isSpanishUI ? "Contribuir siempre a la unión de la Asociación y de todos sus miembros. El incumplimiento de esta norma puede llevar a la exclusión del miembro." : isEn ? 'Always contribute to the unity of the Association and all its members. Failure to comply with this rule may lead to exclusion.' : 'Contribuir sempre para a união da Associação e de todos os seus membros. O não cumprimento desta norma pode levar à exclusão do membro.'}
                             />
                         </div>
 
@@ -135,7 +137,7 @@ export default function RightsAndDutiesPage() {
                             <div>
                                 <h4 className="font-bold text-red-200 mb-1">{isEn ? 'Important' : 'Importante'}</h4>
                                 <p className="text-sm text-red-200/70 leading-relaxed">
-                                    {isEn ? 'Failure to meet duties, especially payment of the annual fee or breaking unity among members, may result in loss of rights and exclusion from the Association.' : 'O incumprimento dos deveres, especialmente o pagamento da quota anual ou a quebra de união entre os membros, pode resultar na perda dos direitos e exclusão da Associação.'}
+                                    {isSpanishUI ? "El incumplimiento de los deberes, especialmente el pago de la cuota anual o la quiebra de unión entre los miembros, puede resultar en la pérdida de los derechos y la exclusión de la Asociación." : isEn ? 'Failure to meet duties, especially payment of the annual fee or breaking unity among members, may result in loss of rights and exclusion from the Association.' : 'O incumprimento dos deveres, especialmente o pagamento da quota anual ou a quebra de união entre os membros, pode resultar na perda dos direitos e exclusão da Associação.'}
                                 </p>
                             </div>
                         </div>

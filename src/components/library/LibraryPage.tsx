@@ -1,4 +1,4 @@
-import { CATEGORIES } from '../../lib/cms/categories';
+import { CATEGORIES, localePrefix } from '../../lib/cms/categories';
 import { APP_URL } from '../../lib/config';
 import { breadcrumbJsonLd, jsonLdScript } from '../../lib/content/content-seo';
 import { getLibraryHome } from '../../lib/library/data';
@@ -12,11 +12,17 @@ import { LibrarySearch } from './LibrarySearch';
 import { LibraryThemes } from './LibraryThemes';
 
 export const LIBRARY_META = {
+  es: { title: 'Garabandal por temas | Historia, mensajes y testimonios', description: 'Explora la historia de las apariciones de Garabandal, los dos mensajes, las profecías y los testimonios. Busca por tema, persona o lugar.' },
   pt: { title: 'Ler sobre Garabandal: artigos por tema', description: 'Artigos sobre Garabandal para ler por tema: história, mensagens, profecias, testemunhos e ensinamentos. Saiba por onde começar e pesquise em todos.' },
   en: { title: 'Read about Garabandal: articles by theme', description: 'Articles about Garabandal to read by theme: history, messages, prophecies, testimonies and teachings. See where to start, or search them all.' },
 };
 
 const COPY = {
+  es: {
+    heading: 'Lecturas sobre Garabandal', themes: 'Temas', start: 'Por dónde empezar', most: 'Lo más leído', home: 'Inicio',
+    heroTitle: 'La historia de las apariciones de Garabandal', heroText: 'Cuatro niñas, un pueblo de Cantabria y los mensajes de la Virgen del Carmen.', heroCta: 'Empezar a leer',
+    rail: { all: 'Ver todo', previous: 'Anteriores', next: 'Siguientes' },
+  },
   pt: {
     heading: 'Ler sobre Garabandal', themes: 'Temas', start: 'Por onde começar', most: 'Mais lidos', home: 'Início',
     heroTitle: 'A história das aparições de Garabandal', heroText: 'Quatro meninas, uma aldeia de Espanha e as mensagens de Nossa Senhora.', heroCta: 'Começar a ler',
@@ -35,14 +41,14 @@ const HERO_PHOTO = { src: THEME_PHOTOS.historia.src, focus: '32% 30%' };
 /** Entrada da parte «Garabandal»: /garabandal e /en/garabandal. */
 export async function LibraryPage({ locale }: { locale: LibraryLocale }) {
   const t = COPY[locale];
-  const prefix = locale === 'en' ? '/en' : '';
+  const prefix = localePrefix(locale);
   const { start, mostRead, rows } = await getLibraryHome(locale);
   const url = `${APP_URL}${LIBRARY_PATH[locale]}`;
 
   const jsonLd = [
     {
       '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': `${url}#webpage`, url,
-      name: t.heading, description: LIBRARY_META[locale].description, inLanguage: locale === 'en' ? 'en' : 'pt',
+      name: t.heading, description: LIBRARY_META[locale].description, inLanguage: locale === 'es' ? 'es-ES' : locale,
       isPartOf: { '@id': `${APP_URL}/#website` },
     },
     breadcrumbJsonLd([{ name: t.home, path: prefix || '/' }, { name: t.heading }]),

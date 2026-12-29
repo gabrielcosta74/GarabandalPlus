@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import RichText from '../RichText';
@@ -75,6 +76,7 @@ function RoleLine({ person, isEn }: { person: Person; isEn: boolean }) {
 
 /** Bio com "Ler mais" só quando passa do limite. */
 function Bio({ html, isEn, lines }: { html: string; isEn: boolean; lines: number }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const ref = useRef<HTMLDivElement>(null);
     const [expanded, setExpanded] = useState(false);
     const [overflowing, setOverflowing] = useState(false);
@@ -91,7 +93,7 @@ function Bio({ html, isEn, lines }: { html: string; isEn: boolean; lines: number
             </div>
             {(overflowing || expanded) && (
                 <button type="button" className="pg-link pg-meta" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
-                    {expanded ? (isEn ? 'Show less' : 'Ler menos') : (isEn ? 'Read more' : 'Ler mais')}
+                    {expanded ? (isSpanishUI ? "Leer menos" : isEn ? 'Show less' : 'Ler menos') : (isSpanishUI ? "Leer más" : isEn ? 'Read more' : 'Ler mais')}
                 </button>
             )}
         </>
@@ -100,13 +102,14 @@ function Bio({ html, isEn, lines }: { html: string; isEn: boolean; lines: number
 
 /** Desktop: lista de nomes + retrato grande que troca com uma cortina. */
 function Roster({ people, isEn }: { people: Person[]; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const [active, setActive] = useState(0);
     const person = people[active];
     return (
         <div className="pg-roster">
             <div className="pg-roster-left">
-                <ul className="pg-roster-list" role="tablist" aria-label={isEn ? 'Team members' : 'Membros da equipa'}>
+                <ul className="pg-roster-list" role="tablist" aria-label={isSpanishUI ? "Miembros del equipo" : isEn ? 'Team members' : 'Membros da equipa'}>
                     {people.map((p, i) => (
                         <li key={p.key}>
                             <button
@@ -179,6 +182,7 @@ function Roster({ people, isEn }: { people: Person[]; isEn: boolean }) {
 
 /** Mobile: carrossel horizontal com snap, cartões compactos. */
 function Carousel({ people, isEn }: { people: Person[]; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const trackRef = useRef<HTMLUListElement>(null);
     const [index, setIndex] = useState(0);
 
@@ -216,7 +220,7 @@ function Carousel({ people, isEn }: { people: Person[]; isEn: boolean }) {
                 ))}
             </ul>
             {people.length > 1 && (
-                <div className="pg-team-dots" role="tablist" aria-label={isEn ? 'Team members' : 'Membros da equipa'}>
+                <div className="pg-team-dots" role="tablist" aria-label={isSpanishUI ? "Miembros del equipo" : isEn ? 'Team members' : 'Membros da equipa'}>
                     {people.map((p, i) => (
                         <button
                             key={p.key}
@@ -235,6 +239,7 @@ function Carousel({ people, isEn }: { people: Person[]; isEn: boolean }) {
 }
 
 export default function TeamSection({ members, isEn }: { members: CinemaTeamMember[]; isEn: boolean }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const desktop = useIsDesktop();
     if (!members || members.length === 0) return null;
     const people = toPeople(members, isEn);
@@ -242,10 +247,10 @@ export default function TeamSection({ members, isEn }: { members: CinemaTeamMemb
         <section id="team" className="pg-team pg-stone" aria-labelledby="pg-team-heading">
             <div className="pg-wrap pg-wrap-docked">
                 <Reveal>
-                    <p className="pg-meta pg-eyebrow text-[var(--pg-ink-muted)]">{isEn ? 'The team' : 'A equipa'}</p>
+                    <p className="pg-meta pg-eyebrow text-[var(--pg-ink-muted)]">{isSpanishUI ? "El equipo" : isEn ? 'The team' : 'A equipa'}</p>
                 </Reveal>
                 <h2 id="pg-team-heading" className="pg-display pg-section-title">
-                    <MaskText text={isEn ? 'Who walks with the group.' : 'Quem acompanha o grupo.'} />
+                    <MaskText text={isSpanishUI ? "Quién te acompaña en el viaje" : isEn ? 'Who walks with the group.' : 'Quem acompanha o grupo.'} />
                 </h2>
                 <Reveal delay={0.1}>
                     {desktop ? <Roster people={people} isEn={isEn} /> : <Carousel people={people} isEn={isEn} />}

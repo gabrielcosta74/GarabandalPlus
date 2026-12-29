@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -40,6 +41,7 @@ export default function UpdatePasswordFlow({
   initialStatus,
   initialEmail,
 }: UpdatePasswordFlowProps) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const isEn = locale === 'en';
   const router = useRouter();
   const updatePath = isEn ? '/en/auth/update-password' : '/auth/update-password';
@@ -237,13 +239,13 @@ export default function UpdatePasswordFlow({
       <RecoveryShell
         locale={locale}
         step={3}
-        title={isEn ? 'Checking your link' : 'A verificar o seu link'}
-        subtitle={isEn ? 'This should only take a moment.' : 'Isto deverá demorar apenas um instante.'}
+        title={isSpanishUI ? "Verificando su enlace" : isEn ? 'Checking your link' : 'A verificar o seu link'}
+        subtitle={isSpanishUI ? "Esto debería tardar un momento." : isEn ? 'This should only take a moment.' : 'Isto deverá demorar apenas um instante.'}
         align="center"
       >
         <div role="status" aria-live="polite" className="flex min-h-32 flex-col items-center justify-center gap-4 text-muted">
           <Loader2 className="h-8 w-8 animate-spin text-brand" aria-hidden="true" />
-          <span className="text-[15px]">{isEn ? 'Validating secure access…' : 'A validar o acesso seguro…'}</span>
+          <span className="text-[15px]">{isSpanishUI ? "Validando el acceso seguro..." : isEn ? 'Validating secure access…' : 'A validar o acesso seguro…'}</span>
         </div>
       </RecoveryShell>
     );
@@ -254,25 +256,25 @@ export default function UpdatePasswordFlow({
       <RecoveryShell
         locale={locale}
         step={2}
-        title={isEn ? 'This link no longer works' : 'Este link já não funciona'}
-        subtitle={isEn
+        title={isSpanishUI ? "Este enlace ya no funciona" : isEn ? 'This link no longer works' : 'Este link já não funciona'}
+        subtitle={isSpanishUI ? "Use el código de 6 dígitos del mismo correo electrónico o pida un nuevo." : isEn
           ? 'Use the 6-digit code from the same email or request a new one.'
           : 'Use o código de 6 dígitos do mesmo email ou peça um novo.'}
         showHelp
       >
         <div className="rounded-xl bg-ink/[0.05] px-5 py-4 text-[17px] leading-relaxed">
-          {isEn
+          {isSpanishUI ? "Algunos servicios de correo electrónico abren enlaces seguros antes de usted. Su código sigue funcionando." : isEn
             ? 'Some email services open secure links before you do. Your code still works.'
             : 'Alguns serviços de email abrem links seguros antes de si. O seu código continua a funcionar.'}
         </div>
         <div className="mt-6 space-y-3">
           <button type="button" onClick={switchToCode} className={recoveryPrimaryButtonClassName}>
             <KeyRound className="h-5 w-5" aria-hidden="true" />
-            {isEn ? 'Use the code' : 'Usar o código'}
+            {isSpanishUI ? "Usar código" : isEn ? 'Use the code' : 'Usar o código'}
           </button>
           <button type="button" onClick={() => router.push(requestPath)} className={recoverySecondaryButtonClassName}>
             <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            {isEn ? 'Send a new email' : 'Enviar novo email'}
+            {isSpanishUI ? "Enviar nuevo correo" : isEn ? 'Send a new email' : 'Enviar novo email'}
           </button>
         </div>
       </RecoveryShell>
@@ -284,8 +286,8 @@ export default function UpdatePasswordFlow({
       <RecoveryShell
         locale={locale}
         step={2}
-        title={isEn ? 'Enter the code' : 'Introduza o código'}
-        subtitle={isEn ? 'It is in the email we just sent you.' : 'Está no email que acabámos de enviar.'}
+        title={isSpanishUI ? "Introduzca el código" : isEn ? 'Enter the code' : 'Introduza o código'}
+        subtitle={isSpanishUI ? "Está en el correo electrónico que acabamos de enviar." : isEn ? 'It is in the email we just sent you.' : 'Está no email que acabámos de enviar.'}
         showHelp
       >
         <form onSubmit={verifyCode} noValidate>
@@ -319,7 +321,7 @@ export default function UpdatePasswordFlow({
                 onClick={() => setEditingEmail(true)}
                 className="min-h-11 shrink-0 rounded-xl px-2 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
               >
-                {isEn ? 'Change' : 'Alterar'}
+                {isSpanishUI ? "Cambiar" : isEn ? 'Change' : 'Alterar'}
               </button>
             </div>
           )}
@@ -349,7 +351,7 @@ export default function UpdatePasswordFlow({
 
           <button type="submit" disabled={!codeFormCanSubmit} className={`${recoveryPrimaryButtonClassName} mt-5`}>
             {loading ? (
-              <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{isEn ? 'Checking…' : 'A confirmar…'}</>
+              <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{isSpanishUI ? "Confirmando..." : isEn ? 'Checking…' : 'A confirmar…'}</>
             ) : (
               <><ArrowRight className="h-5 w-5" aria-hidden="true" />{isEn ? 'Confirm code' : 'Confirmar código'}</>
             )}
@@ -360,7 +362,7 @@ export default function UpdatePasswordFlow({
             onClick={() => router.push(requestPath)}
             className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
           >
-            {isEn ? 'Send a new code' : 'Enviar novo código'}
+            {isSpanishUI ? "Enviar nuevo código" : isEn ? 'Send a new code' : 'Enviar novo código'}
           </button>
         </form>
       </RecoveryShell>
@@ -372,8 +374,8 @@ export default function UpdatePasswordFlow({
       <RecoveryShell
         locale={locale}
         step={3}
-        title={isEn ? 'Password changed' : 'Password alterada'}
-        subtitle={isEn ? 'You can now continue to your account.' : 'Já pode continuar para a sua conta.'}
+        title={isSpanishUI ? "Password modificado" : isEn ? 'Password changed' : 'Password alterada'}
+        subtitle={isSpanishUI ? "Ya puede continuar para su cuenta." : isEn ? 'You can now continue to your account.' : 'Já pode continuar para a sua conta.'}
         align="center"
       >
         <div className="mb-7 flex justify-center">
@@ -382,7 +384,7 @@ export default function UpdatePasswordFlow({
           </span>
         </div>
         <button type="button" onClick={() => window.location.assign(successTarget)} className={recoveryPrimaryButtonClassName}>
-          {isEn ? 'Go to my account' : 'Entrar na minha conta'}
+          {isSpanishUI ? "Entrar en mi cuenta" : isEn ? 'Go to my account' : 'Entrar na minha conta'}
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </RecoveryShell>
@@ -393,8 +395,8 @@ export default function UpdatePasswordFlow({
     <RecoveryShell
       locale={locale}
       step={3}
-      title={isEn ? 'Create a new password' : 'Crie uma nova password'}
-      subtitle={isEn ? 'Use at least 8 characters.' : 'Use pelo menos 8 caracteres.'}
+      title={isSpanishUI ? "Crea una nueva contraseña" : isEn ? 'Create a new password' : 'Crie uma nova password'}
+      subtitle={isSpanishUI ? "Utilice al menos 8 caracteres." : isEn ? 'Use at least 8 characters.' : 'Use pelo menos 8 caracteres.'}
     >
       <form onSubmit={updatePassword} noValidate>
         {error && (
@@ -405,7 +407,7 @@ export default function UpdatePasswordFlow({
         )}
 
         <label htmlFor="new-password" className="mb-2 block text-[15px] font-semibold">
-          {isEn ? 'New password' : 'Nova password'}
+          {isSpanishUI ? "Nueva contraseña" : isEn ? 'New password' : 'Nova password'}
         </label>
         <div className="relative">
           <input
@@ -423,8 +425,8 @@ export default function UpdatePasswordFlow({
             onClick={() => setShowPassword((current) => !current)}
             className="absolute inset-y-0 right-1 flex min-w-24 items-center justify-center gap-1.5 rounded-xl px-3 text-[15px]! font-semibold! text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
             aria-label={showPassword
-              ? (isEn ? 'Hide password' : 'Ocultar password')
-              : (isEn ? 'Show password' : 'Mostrar password')}
+              ? (isSpanishUI ? "Ocultar contraseña" : isEn ? 'Hide password' : 'Ocultar password')
+              : (isSpanishUI ? "Mostrar contraseña" : isEn ? 'Show password' : 'Mostrar password')}
           >
             {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             {showPassword ? (isEn ? 'Hide' : 'Ocultar') : (isEn ? 'Show' : 'Mostrar')}
@@ -432,11 +434,11 @@ export default function UpdatePasswordFlow({
         </div>
         <p id="password-requirement" className={`mt-2 flex items-center gap-2 text-[15px] ${passwordIsValid ? 'font-semibold text-brand-700' : 'text-muted'}`}>
           <LockKeyhole className="h-4 w-4" aria-hidden="true" />
-          {isEn ? 'At least 8 characters' : 'Pelo menos 8 caracteres'}
+          {isSpanishUI ? "Por lo menos 8 caracteres" : isEn ? 'At least 8 characters' : 'Pelo menos 8 caracteres'}
         </p>
 
         <label htmlFor="confirm-password" className="mb-2 mt-5 block text-[15px] font-semibold">
-          {isEn ? 'Confirm new password' : 'Confirmar nova password'}
+          {isSpanishUI ? "Confirmar nueva contraseña" : isEn ? 'Confirm new password' : 'Confirmar nova password'}
         </label>
         <input
           id="confirm-password"
@@ -455,15 +457,15 @@ export default function UpdatePasswordFlow({
         <p id="password-match-requirement" className={`mt-2 flex items-center gap-2 text-[15px] ${passwordsMatch ? 'font-semibold text-brand-700' : 'text-muted'}`}>
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           {passwordsMatch
-            ? (isEn ? 'Passwords match' : 'As passwords coincidem')
-            : (isEn ? 'Enter the same password again' : 'Repita a mesma password')}
+            ? (isSpanishUI ? "Las contraseñas coincidenn" : isEn ? 'Passwords match' : 'As passwords coincidem')
+            : (isSpanishUI ? "Repita la misma contraseña" : isEn ? 'Enter the same password again' : 'Repita a mesma password')}
         </p>
 
         <button type="submit" disabled={!passwordIsValid || !passwordsMatch || loading} className={`${recoveryPrimaryButtonClassName} mt-6`}>
           {loading ? (
-            <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{isEn ? 'Saving…' : 'A guardar…'}</>
+            <><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{isSpanishUI ? "Guardando..." : isEn ? 'Saving…' : 'A guardar…'}</>
           ) : (
-            <>{isEn ? 'Save and sign in' : 'Guardar e entrar'}<ArrowRight className="h-5 w-5" aria-hidden="true" /></>
+            <>{isSpanishUI ? "Guardar y entrar" : isEn ? 'Save and sign in' : 'Guardar e entrar'}<ArrowRight className="h-5 w-5" aria-hidden="true" /></>
           )}
         </button>
       </form>

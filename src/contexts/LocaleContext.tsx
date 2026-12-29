@@ -1,7 +1,9 @@
 'use client';
 
-import { createContext, useContext, useEffect, ReactNode } from 'react';
-import { type LocaleCode, getTranslations, type Translations } from '../i18n';
+import { createContext, useContext, ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { getPublicLocaleFromPathname } from '../lib/locale-routing';
+import { es, type LocaleCode, getTranslations, type Translations } from '../i18n';
 
 interface LocaleContextValue {
   locale: LocaleCode;
@@ -20,10 +22,6 @@ export function LocaleProvider({
   locale: LocaleCode;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    document.documentElement.lang = locale === 'en' ? 'en' : 'pt-BR';
-  }, [locale]);
-
   return (
     <LocaleContext.Provider value={{ locale, t: getTranslations(locale) }}>
       {children}
@@ -33,4 +31,12 @@ export function LocaleProvider({
 
 export function useLocale(): LocaleContextValue {
   return useContext(LocaleContext);
+}
+
+/** Public navigation is also available in Spanish. Transactional consumers
+ * retain the narrower locale contract until their forms and APIs support it. */
+export function useSiteLocale() {
+  const base = useLocale();
+  const locale = getPublicLocaleFromPathname(usePathname());
+  return locale === 'es' ? { locale, t: es } as const : base;
 }

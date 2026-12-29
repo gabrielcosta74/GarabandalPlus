@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { MONTHLY_PATH } from '../../../lib/donation-monthly';
 import type { ReactNode } from 'react';
 import Image from 'next/image';
@@ -49,7 +50,8 @@ export default function DonationLanding({
     /** Abre o DonationFlow já em «Todos os meses». */
     onDonateMonthly: () => void;
 }) {
-    const copy = isEn ? COPY.en : COPY.pt;
+    const { locale } = useSiteLocale();
+    const copy = COPY[locale];
     const percent = progress.goal > 0 ? Math.min(100, Math.round((progress.raised / progress.goal) * 100)) : 0;
 
     return (
@@ -132,7 +134,7 @@ export default function DonationLanding({
                             </button>
                             <p className="mt-6 text-[17px] leading-relaxed">
                                 {copy.monthly.already}{' '}
-                                <Link href={MONTHLY_PATH[isEn ? 'en' : 'pt']} className="font-semibold underline decoration-white/50 underline-offset-[6px] transition-colors hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{copy.monthly.manage}</Link>
+                                <Link href={locale === 'es' ? '/es/donaciones/mensual' : MONTHLY_PATH[isEn ? 'en' : 'pt']} className="font-semibold underline decoration-white/50 underline-offset-[6px] transition-colors hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{copy.monthly.manage}</Link>
                             </p>
                         </div>
                     </div>
@@ -178,7 +180,7 @@ export default function DonationLanding({
                         <div className="mt-7 flex flex-col items-start gap-4">
                             <a href={`mailto:${CONTACT_EMAIL}`} className="break-all text-lg font-semibold underline decoration-ink/25 underline-offset-[6px] transition-colors hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{CONTACT_EMAIL}</a>
                             {copy.faq.href && copy.faq.link && <TextLink href={copy.faq.href}>{copy.faq.link}</TextLink>}
-                            {MONTHLY_VISIBLE && <TextLink href={MONTHLY_PATH[isEn ? 'en' : 'pt']}>{copy.faq.monthly}</TextLink>}
+                            {MONTHLY_VISIBLE && <TextLink href={locale === 'es' ? '/es/donaciones/mensual' : MONTHLY_PATH[isEn ? 'en' : 'pt']}>{copy.faq.monthly}</TextLink>}
                         </div>
                     </div>
                     <div className="border-t border-ink/10">

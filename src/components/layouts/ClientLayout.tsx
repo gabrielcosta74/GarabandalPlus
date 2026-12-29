@@ -7,7 +7,7 @@ import SiteFooter from '../site/SiteFooter';
 import { CurrencyProvider } from '../providers/CurrencyProvider';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { LocaleProvider } from '../../contexts/LocaleContext';
-import { isEnglishPathname } from '../../lib/locale-routing';
+import { isEnglishPathname, getPublicLocaleFromPathname } from '../../lib/locale-routing';
 import type { LocaleCode } from '../../i18n';
 import AuthLandingGuard from '../auth/AuthLandingGuard';
 import SecondFactorGate from '../auth/SecondFactorGate';
@@ -30,23 +30,24 @@ export default function ClientLayout({
 }) {
     const pathname = usePathname();
     const resolvedLocale: LocaleCode = locale ?? (isEnglishPathname(pathname) ? 'en' : 'pt');
+    const isSpanish = getPublicLocaleFromPathname(pathname) === 'es';
     const isAdmin = pathname?.startsWith('/admin');
     const isEmbed = pathname?.startsWith('/embed');
     const isFocusedRecovery = isFocusedRecoveryPath(pathname);
     const isAuth = isAuthPath(pathname);
     const isEarlyAccessLanding = pathname === '/acesso-antecipado' || pathname?.startsWith('/acesso-antecipado/');
     const isCheckinForm = pathname?.startsWith('/dados-check-in/');
-    const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register)(?:\/|$)/.test(pathname || '');
+    const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register|es\/peregrinaciones\/[^/]+\/inscripcion)(?:\/|$)/.test(pathname || '');
     // Pagar a inscrição: só o botão de voltar, sem as barras do site.
-    const isPaymentPage = /^\/(?:peregrinacoes\/inscricao\/|en\/pilgrimages\/registration\/)/.test(pathname || '');
+    const isPaymentPage = /^\/(?:peregrinacoes\/inscricao\/|en\/pilgrimages\/registration\/|es\/peregrinaciones\/inscripcion\/)/.test(pathname || '');
     // Na quota, só no telemóvel: a barra de baixo tapava o total e o botão «Pagar».
-    const isQuota = /^\/(?:en\/)?member\/quota(?:\/|$)/.test(pathname || '');
+    const isQuota = /^\/(?:(?:en|es)\/)?member\/quota(?:\/|$)/.test(pathname || '');
     const isBookingAppPreview = process.env.NODE_ENV === 'development' && pathname === '/dev/booking-app-preview';
     const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
     // O convite da app para rezar juntos é uma página de ecrã inteiro, como a app.
     const isAppInvite = pathname?.startsWith('/rezar/') || pathname?.startsWith('/p/') || pathname?.startsWith('/amigo/');
     const isStore = /^\/(?:loja|loja-online|en\/store)(?:\/|$)/.test(pathname || '');
-    const suppressSenderPopup = isAdmin || isStore || isAuth || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
+    const suppressSenderPopup = isSpanish || isAdmin || isStore || isAuth || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
     const hideHeader = isPaymentPage || isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
     const hideFooter = isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
 
@@ -113,7 +114,7 @@ export default function ClientLayout({
                         {children}
                         {!hideFooter && <SiteFooter />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isCheckinForm && <CookieConsentBanner />}
-                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && !isAuth && <AppPromoPopup />}
+                        {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && !isAuth && !isSpanish && <AppPromoPopup />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isEarlyAccessLanding && !isCheckinForm && !isAppInvite && !isAuth && <WhatsAppFloatingButton />}
                     </CurrencyProvider>
                 </PilgrimagePaymentAlertsProvider>

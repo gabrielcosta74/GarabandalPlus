@@ -1,33 +1,41 @@
+import { loadMeta } from '../../lib/donations';
+import HomePageClient from '../../components/home/HomePageClient';
 import type { Metadata } from 'next';
-import { LocaleHomePage, LOCALE_HOME_COPY, localeHomeAlternates } from '../../components/content/LocaleHomePage';
-import { DEFAULT_OG_IMAGE, SITE_NAME } from '../../lib/seo';
+import { getPilgrimagesAction } from '../peregrinacoes/actions';
+import { getFeaturedProducts } from '../loja-online/actions';
+import { getHomeReading } from '../../lib/library/data';
+import { getHomeLives } from '../../lib/youtube';
 import { APP_URL } from '../../lib/config';
+import { localeHomeAlternates } from '../../components/content/LocaleHomePage';
+import { publicMetadata } from '../../lib/content/public-seo';
+import { jsonLdScript } from '../../lib/content/content-seo';
 
 export const revalidate = 600;
 
-const copy = LOCALE_HOME_COPY.es;
+const title = 'Garabandal: apariciones y mensajes | Apostolado de Garabandal';
+const description = 'Descubre la historia de San Sebastián de Garabandal en Cantabria, los dos mensajes de la Virgen del Carmen y los testimonios de las cuatro videntes.';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Apostolado de Garabandal — Apariciones, mensajes y peregrinaciones' },
-  description: copy.lead,
-  alternates: localeHomeAlternates('es'),
-  openGraph: {
-    type: 'website',
-    locale: 'es_ES',
-    url: `${APP_URL}/es`,
-    siteName: SITE_NAME,
-    title: 'Apostolado de Garabandal — Apariciones, mensajes y peregrinaciones',
-    description: copy.lead,
-    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: 'Apostolado de Garabandal' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Apostolado de Garabandal — Apariciones, mensajes y peregrinaciones',
-    description: copy.lead,
-    images: [DEFAULT_OG_IMAGE],
-  },
+  ...publicMetadata('es', title, description, '/es', localeHomeAlternates('es').languages),
+  title: { absolute: title },
 };
 
-export default async function Page() {
-  return <LocaleHomePage locale="es" />;
+export default async function EsHomePage() {
+  const [meta, { data: pilgrimages }, products, reading, lives] = await Promise.all([
+    loadMeta(),
+    getPilgrimagesAction(),
+    getFeaturedProducts(),
+    getHomeReading('es'),
+    getHomeLives(),
+  ]);
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript({
+        '@context': 'https://schema.org', '@type': 'WebPage', name: title, description,
+        url: APP_URL + '/es', inLanguage: 'es-ES',
+      }) }} />
+      <HomePageClient meta={meta} pilgrimages={pilgrimages} products={products} reading={reading} lives={lives} locale="es" />
+    </>
+  );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../../contexts/LocaleContext';
 import { useEffect, useState, useMemo } from 'react';
 import VIPLayout from '../../../../components/member/VIPLayout';
 import { getBrowserAccessToken } from '../../../../lib/supabase-browser';
@@ -31,6 +32,7 @@ type MemberContent = {
 };
 
 export default function ManuscritosPage() {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const [contents, setContents] = useState<MemberContent[]>([]);
     const [loading, setLoading] = useState(true);
@@ -67,29 +69,29 @@ export default function ManuscritosPage() {
                     <Link href={documentsPath} className="p-2 bg-slate-800 hover:bg-slate-700 text-white rounded-full transition-colors flex items-center justify-center">
                         <ArrowLeft className="w-5 h-5" />
                     </Link>
-                    <h1 className="text-3xl font-serif font-bold text-white tracking-tight">{isEn ? 'Manuscripts and Written Documents' : 'Manuscritos e Documentos Escritos'}</h1>
+                    <h1 className="text-3xl font-serif font-bold text-white tracking-tight">{isSpanishUI ? "Manuscritos y documentos escritos" : isEn ? 'Manuscripts and Written Documents' : 'Manuscritos e Documentos Escritos'}</h1>
                 </div>
 
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-32 animate-in fade-in duration-500">
                         <Loader2 className="w-12 h-12 text-emerald-500 animate-spin mb-6" />
-                        <p className="text-slate-400 font-medium tracking-wide">{isEn ? 'Accessing the private archive...' : 'Aceder ao Arquivo Confidencial...'}</p>
+                        <p className="text-slate-400 font-medium tracking-wide">{isSpanishUI ? "Aceder al Archivo Confidencial..." : isEn ? 'Accessing the private archive...' : 'Aceder ao Arquivo Confidencial...'}</p>
                     </div>
                 ) : pdfs.length === 0 ? (
                     <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-16 text-center animate-in fade-in zoom-in-95 duration-500">
                         <div className="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
                             <FileText className="w-10 h-10 text-red-500" />
                         </div>
-                        <h3 className="text-2xl font-serif font-bold text-white mb-3">{isEn ? 'The Archive Is Empty' : 'O Arquivo Encontra-se Vazio'}</h3>
-                        <p className="text-slate-400 max-w-md mx-auto leading-relaxed">{isEn ? 'There are no shared written documents at the moment.' : 'De momento não existem documentos escritos partilhados.'}</p>
+                        <h3 className="text-2xl font-serif font-bold text-white mb-3">{isSpanishUI ? "El archivo se encuentra vacío" : isEn ? 'The Archive Is Empty' : 'O Arquivo Encontra-se Vazio'}</h3>
+                        <p className="text-slate-400 max-w-md mx-auto leading-relaxed">{isSpanishUI ? "Actualmente no existen documentos escritos compartidos." : isEn ? 'There are no shared written documents at the moment.' : 'De momento não existem documentos escritos partilhados.'}</p>
                     </div>
                 ) : (
                     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
                         <section className="space-y-5">
                             <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-[0.3em] text-red-400/80">{isEn ? 'Archive' : 'Arquivo'}</p>
-                                    <h2 className="text-2xl font-serif font-bold text-white">{isEn ? 'All Written Documents' : 'Todos os Documentos Escritos'}</h2>
+                                    <p className="text-xs font-bold uppercase tracking-[0.3em] text-red-400/80">{isSpanishUI ? "Archivo" : isEn ? 'Archive' : 'Arquivo'}</p>
+                                    <h2 className="text-2xl font-serif font-bold text-white">{isSpanishUI ? "Todos los documentos escritos" : isEn ? 'All Written Documents' : 'Todos os Documentos Escritos'}</h2>
                                 </div>
                                 <span className="inline-flex items-center self-start px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">
                                     {pdfs.length} {pdfs.length === 1 ? (isEn ? 'document' : 'documento') : (isEn ? 'documents' : 'documentos')}
@@ -124,7 +126,7 @@ export default function ManuscritosPage() {
                                             )}
 
                                             <div className="absolute left-4 top-4 max-w-[calc(100%-5rem)] rounded-full bg-slate-950/80 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-300 backdrop-blur">
-                                                {pdf.category?.name || (isEn ? 'Uncategorized' : 'Sem categoria')}
+                                                {pdf.category?.name || (isSpanishUI ? "Sin categoría" : isEn ? 'Uncategorized' : 'Sem categoria')}
                                             </div>
 
                                             <div className="absolute right-4 top-4 rounded-lg bg-red-500/10 p-2 text-red-400 opacity-0 transition-opacity group-hover:opacity-100">
@@ -148,7 +150,7 @@ export default function ManuscritosPage() {
                                                     {new Date(pdf.created_at).toLocaleDateString('pt-PT')}
                                                 </span>
                                                 <span className="text-sm font-bold text-red-400 flex items-center gap-2 group-hover:translate-x-1 transition-transform">
-                                                    {isEn ? 'Read Document' : 'Ler Documento'} <ChevronRight className="w-4 h-4" />
+                                                    {isSpanishUI ? "Leer documento" : isEn ? 'Read Document' : 'Ler Documento'} <ChevronRight className="w-4 h-4" />
                                                 </span>
                                             </div>
                                         </div>

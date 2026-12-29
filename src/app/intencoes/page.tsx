@@ -8,6 +8,7 @@ export const metadata: Metadata = {
     alternates: {
         canonical: `${APP_URL}/intencoes`,
         languages: {
+            es: APP_URL + '/es/intenciones',
             'pt-BR': `${APP_URL}/intencoes`,
             'pt-PT': `${APP_URL}/intencoes`,
             en: `${APP_URL}/en/intentions`,

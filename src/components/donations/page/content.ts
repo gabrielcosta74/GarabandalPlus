@@ -102,6 +102,101 @@ export const COPY = {
         },
         closing: { title: 'Esta casa conta consigo', text: 'Dê o que puder. Grande ou pequeno, o seu donativo aproxima-a de abrir as portas. Deus lhe pague.' },
     },
+    es: {
+        hero: {
+            alt: 'La casa de piedra cerca de Garabandal en su estado actual',
+            title: 'Necesitamos tu ayuda',
+            text: 'Esta casa, cerca de Garabandal, está en ruinas. Con tu donativo podrá volver a abrir sus puertas a quienes vienen a rezar a la Virgen.',
+        },
+        give: {
+            question: '¿Cuánto quieres donar?',
+            hint: 'También puedes escribir el importe.',
+            less: 'Reducir el importe',
+            more: 'Aumentar el importe',
+            button: 'Donar',
+            about: 'aprox.',
+            charged: (euros: string) => `El pago se realiza en euros (${euros}).`,
+            use: { EUR: 'Usar euros', BRL: 'Usar reales', USD: 'Usar dólares' },
+            float: (p: number) => `${p} % recaudado`,
+        },
+        progress: {
+            title: (p: number) => `Ya hemos alcanzado el ${p} %. ¿Nos ayudas?`,
+            text: 'A la izquierda ves la casa hoy y a la derecha, el proyecto. La línea indica cuánto hemos recaudado. Deslízala para comparar las imágenes.',
+            today: 'Hoy',
+            project: 'Proyecto',
+            slider: 'Comparar la casa actual con el proyecto',
+            note: 'Fotografía real de la casa e ilustración del proyecto generada con IA. El resultado final puede variar.',
+            raised: 'Recaudado',
+            goal: 'Objetivo',
+            count: 'Donativos recibidos',
+        },
+        film: {
+            title: 'Ayúdanos a reconstruir esta casa',
+            text: 'El tejado está en ruinas y hay que reforzar los muros. En el vídeo puedes ver el estado de la casa.',
+            play: 'Ver el vídeo',
+            note: null,
+            endTitle: 'Esta casa te necesita',
+            endText: 'Aporta lo que puedas. Cada donativo nos ayuda a poner un tejado nuevo.',
+            again: 'Volver a ver',
+            close: 'Cerrar el vídeo',
+        },
+        monthly: {
+            title: 'Colabora cada mes',
+            text: 'Las obras durarán muchos meses. Con un donativo mensual podremos planificar los trabajos.',
+            steps: [
+                ['Elige el importe', 'Paga el primer mes con tarjeta en la página segura de Reduniq.'],
+                ['Se repite cada mes', 'El cargo se realiza el mismo día de cada mes. Recibirás un correo de confirmación.'],
+                ['Cancela cuando quieras', 'Abre el enlace de cualquiera de los correos. No hace falta tener cuenta ni llamar.'],
+            ],
+            button: 'Donar cada mes',
+            already: '¿Ya colaboras cada mes?',
+            manage: 'Gestionar o cancelar',
+            faq: [
+                ['¿Puedo donar todos los meses?', 'Sí, con tarjeta Visa o Mastercard. Elige la opción mensual al donar. MB WAY, PIX, Multibanco y transferencia solo se admiten para donativos puntuales.'],
+                ['¿Cómo cancelo mi donativo mensual?', 'Abre el enlace que recibes por correo o solicita otro en la página de gestión. También puedes cambiar el importe. No hay permanencia.'],
+            ],
+        },
+        works: {
+            title: 'Lo primero es reparar el tejado',
+            text: 'Es la obra más urgente. Con tu ayuda podremos empezar.',
+            items: [
+                ['Tejado y muros', 'Un tejado nuevo y el refuerzo de los cimientos y los muros de piedra.'],
+                ['Agua, luz y saneamiento', 'Instalaciones nuevas en toda la casa.'],
+                ['Aislamiento', 'Materiales que resistan los inviernos de montaña.'],
+                ['Dormitorios, cocina y zonas comunes', 'Los espacios donde recibiremos a los peregrinos.'],
+            ],
+        },
+        people: {
+            title: 'Una puerta abierta para quienes vienen a rezar',
+            text: [
+                'En una primera etapa la casa acogerá al Apostolado. Después recibiremos a sacerdotes y peregrinos de todo el mundo.',
+                'En el futuro queremos que sirva también de refugio para quienes acudan durante los acontecimientos anunciados por la Virgen.',
+            ],
+            alt: 'La casa vista desde la calle una mañana de niebla, con parte del tejado hundido',
+        },
+        auction: {
+            title: 'Subasta solidaria',
+            text: 'Objetos donados para financiar las obras de la casa.',
+            current: 'Puja actual',
+            start: 'Puja mínima',
+            ends: 'Finaliza el',
+        },
+        faq: {
+            title: 'Antes de donar',
+            text: 'El Apostolado de Garabandal es una asociación sin ánimo de lucro. Si tienes alguna duda, escríbenos.',
+            link: 'Transparencia y recibos (PT)',
+            href: '/transparencia',
+            monthly: 'Gestionar o cancelar el donativo mensual',
+            items: [
+                ['¿Cómo puedo pagar?', 'Con tarjeta, MB WAY, PIX, Multibanco o transferencia bancaria. Verás los métodos disponibles al continuar.'],
+                ['¿Es seguro el pago?', 'Sí. Los pagos en línea se realizan a través de proveedores certificados. No guardamos los datos de tu tarjeta.'],
+                ['¿Cómo funciona la transferencia bancaria?', 'Te mostraremos los datos bancarios. Envía el justificante en el propio formulario para registrar tu donativo.'],
+                ['¿Puedo pedir un recibo?', 'Sí. Te enviaremos la factura por correo electrónico al confirmar el pago. Si quieres, puedes incluir tu NIF o CPF.'],
+                ['¿A qué se destinan los donativos?', 'A las obras de la casa de acogida y a la misión del Apostolado, que incluye peregrinaciones, evangelización y otros proyectos en curso.'],
+            ],
+        },
+        closing: { title: 'Esta casa cuenta contigo', text: 'Aporta lo que puedas. Cada donativo nos acerca al día en que podamos abrir las puertas. Que Dios te lo pague.' },
+    },
     en: {
         hero: {
             alt: 'The stone house near Garabandal as it is today',
@@ -199,7 +294,7 @@ export const COPY = {
     },
 };
 
-export type DonationCopy = (typeof COPY)['pt'] | (typeof COPY)['en'];
+export type DonationCopy = (typeof COPY)[keyof typeof COPY];
 
 /** Euros sem casas decimais quando o valor é inteiro: «50 €», «€50». */
 export const formatAmount = (value: number, isEn: boolean) => formatMoney(value, 'EUR', isEn);

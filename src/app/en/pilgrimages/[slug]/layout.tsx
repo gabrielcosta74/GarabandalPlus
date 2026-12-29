@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: fallbackDescription,
       alternates: {
         canonical: enUrl,
-        languages: { en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
+        languages: { es: APP_URL + '/es/peregrinaciones/' + slug, en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
       },
     };
   }
@@ -98,7 +98,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ],
       alternates: {
         canonical: enUrl,
-        languages: { en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
+        languages: { es: APP_URL + '/es/peregrinaciones/' + slug, en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
       },
       openGraph: {
         url: enUrl,
@@ -122,7 +122,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: fallbackDescription,
       alternates: {
         canonical: enUrl,
-        languages: { en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
+        languages: { es: APP_URL + '/es/peregrinaciones/' + slug, en: enUrl, 'pt-BR': ptUrl, 'pt-PT': ptUrl },
       },
       openGraph: {
         url: enUrl,

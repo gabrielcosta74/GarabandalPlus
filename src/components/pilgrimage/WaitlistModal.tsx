@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { SpecificWaitlistForm } from './SpecificWaitlistForm';
@@ -22,6 +23,7 @@ export default function WaitlistModal({
     pilgrimageId,
     pilgrimageTitle,
 }: WaitlistModalProps) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
 
@@ -46,7 +48,7 @@ export default function WaitlistModal({
             className="fixed inset-0 z-[100000000] flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-5"
             role="dialog"
             aria-modal="true"
-            aria-label={isEn ? 'Join the waiting list' : 'Entrar na lista de espera'}
+            aria-label={isSpanishUI ? "Entrar en la lista de espera" : isEn ? 'Join the waiting list' : 'Entrar na lista de espera'}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose();
             }}
@@ -55,7 +57,7 @@ export default function WaitlistModal({
                 <button
                     type="button"
                     onClick={onClose}
-                    aria-label={isEn ? 'Close' : 'Fechar'}
+                    aria-label={isSpanishUI ? "Cerrar" : isEn ? 'Close' : 'Fechar'}
                     className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 shadow-sm transition hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-brand"
                 >
                     <X className="h-5 w-5" />

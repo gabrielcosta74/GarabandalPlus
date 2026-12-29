@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { ArrowUpRight } from 'lucide-react';
 import { MaskText, Reveal } from './primitives';
 import CtaButton from './CtaButton';
@@ -14,19 +15,20 @@ type Row = {
 
 /** Preço inline (só mobile/tablet; no desktop o painel lateral já o mostra). */
 export function PriceBlock({ summary, isEn, tone = 'light' }: { summary: BookingSummary; isEn: boolean; tone?: 'light' | 'night' }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     return (
         <div className={`pg-price ${tone === 'night' ? 'is-night' : ''}`}>
-            <p className="pg-meta text-[var(--pg-ink-muted)]">{isEn ? 'Donation from / person · flight not included' : 'Doação desde / pessoa · voo não incluído'}</p>
+            <p className="pg-meta text-[var(--pg-ink-muted)]">{isSpanishUI ? "Donativo por persona · vuelo no incluido" : isEn ? 'Donation from / person · flight not included' : 'Doação desde / pessoa · voo não incluído'}</p>
             <p className="pg-price-row">
                 <span className="pg-display pg-price-value">{summary.startingEUR}</span>
                 {summary.startingConverted && <span className="pg-price-converted">≈ {summary.startingConverted}</span>}
             </p>
             <p className="pg-price-breakdown">
-                {summary.baseEUR} {isEn ? 'land package' : 'terrestre'} + {summary.depositEUR} {isEn ? 'registration' : 'inscrição'}
+                {summary.baseEUR} {isEn ? 'land package' : 'terrestre'} + {summary.depositEUR} {isSpanishUI ? "inscripción" : isEn ? 'registration' : 'inscrição'}
             </p>
             <p className="pg-meta pg-price-terms">
-                <span>{isEn ? 'Donation in EUR' : 'Doação em EUR'}</span>
-                {summary.startingConverted && <span>· {summary.currency} {isEn ? "today's rate" : 'câmbio do dia'}</span>}
+                <span>{isSpanishUI ? "Donación en EUR" : isEn ? 'Donation in EUR' : 'Doação em EUR'}</span>
+                {summary.startingConverted && <span>· {summary.currency} {isSpanishUI ? "Cambio del día" : isEn ? "today's rate" : 'câmbio do dia'}</span>}
                 <span aria-hidden>·</span>
                 <span className="text-[var(--pg-ink)]">{isEn ? `up to ${summary.maxInstallments} instalments` : `até ${summary.maxInstallments} prestações`}</span>
             </p>
@@ -54,6 +56,7 @@ export default function PracticalSection({
     returnLabel: string;
     isEn: boolean;
 }) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
     const rows: Row[] = [];
     if (summary.hasIncludedInfo) {
         rows.push({
@@ -89,13 +92,13 @@ export default function PracticalSection({
                     <p className="pg-meta pg-eyebrow text-[var(--pg-ink-muted)]">{isEn ? 'Before you go' : 'Antes de partir'}</p>
                 </Reveal>
                 <h2 id="pg-practical-heading" className="pg-display pg-section-title">
-                    <MaskText text={isEn ? 'Donation and practical details.' : 'Doação e detalhes práticos.'} />
+                    <MaskText text={isSpanishUI ? "Donación y detalles prácticos." : isEn ? 'Donation and practical details.' : 'Doação e detalhes práticos.'} />
                 </h2>
 
                 <Reveal className="pg-practical-price">
                     <PriceBlock summary={summary} isEn={isEn} />
                     {summary.lastSpots && (
-                        <p className="pg-meta pg-last-spots"><span className="pg-dot bg-red-500" aria-hidden /> {isEn ? 'Last spots — almost fully booked' : 'Últimos lugares — quase esgotado'}</p>
+                        <p className="pg-meta pg-last-spots"><span className="pg-dot bg-red-500" aria-hidden /> {isSpanishUI ? "Últimas plazas disponibles" : isEn ? 'Last spots — almost fully booked' : 'Últimos lugares — quase esgotado'}</p>
                     )}
                     <CtaButton cta={cta} placement="pricing" className="w-full sm:w-auto" />
                 </Reveal>

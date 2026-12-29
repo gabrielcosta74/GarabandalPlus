@@ -1,5 +1,6 @@
 'use client';
 
+import type { SiteLanguage } from '../../i18n';
 import Image from 'next/image';
 import { useState } from 'react';
 import { Play } from 'lucide-react';
@@ -10,23 +11,22 @@ import { GUTTER } from '../library/LibraryCards';
 import { LibraryRail } from '../library/LibraryRail';
 
 /** Fila de lives. Ao tocar, o vídeo começa ali mesmo e o cartão cresce. */
-export default function HomeLives({ videos, locale }: { videos: YouTubeVideo[]; locale: 'pt' | 'en' }) {
+export default function HomeLives({ videos, locale }: { videos: YouTubeVideo[]; locale: SiteLanguage }) {
   const [playing, setPlaying] = useState<string | null>(null);
   if (!videos.length) return null;
-  const isEn = locale === 'en';
 
   return (
     <div className="bg-white text-ink">
       <LibraryRail
         id="lives"
-        title="Lives"
+        title={locale === 'es' ? 'Directos en portugués' : 'Lives'}
         gutter={GUTTER}
         tone="light"
         guide="line"
         event="home_clicked"
         allHref={YOUTUBE_CHANNEL_URL}
         allExternal
-        labels={{ all: isEn ? 'See the channel' : 'Ver o canal', previous: isEn ? 'Previous' : 'Anteriores', next: isEn ? 'Next' : 'Seguintes' }}
+        labels={{ all: { pt: 'Ver o canal', en: 'See the channel', es: 'Ver el canal' }[locale], previous: { pt: 'Anteriores', en: 'Previous', es: 'Anteriores' }[locale], next: { pt: 'Seguintes', en: 'Next', es: 'Siguientes' }[locale] }}
       >
         {videos.map((video) => {
           const active = playing === video.id;

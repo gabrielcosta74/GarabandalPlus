@@ -1,3 +1,4 @@
+import { es } from './locales/es';
 import { pt } from './locales/pt';
 import { en } from './locales/en';
 
@@ -10,4 +11,8 @@ export function getTranslations(locale: LocaleCode): Translations {
   return locale === 'en' ? (en as unknown as Translations) : pt;
 }
 
-export { pt, en };
+export { pt, en, es };
+
+// Spanish is a public-site locale, independent of the checkout/account language.
+export const siteTranslations = { pt, en, es };
+export type SiteLanguage = keyof typeof siteTranslations;

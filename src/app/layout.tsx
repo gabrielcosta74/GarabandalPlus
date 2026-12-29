@@ -1,3 +1,4 @@
+import DocumentLanguage from '../components/layouts/DocumentLanguage';
 import type { Metadata, Viewport } from 'next';
 import { Inter, Playfair_Display } from 'next/font/google';
 import ClientLayout from '../components/layouts/ClientLayout';
@@ -111,13 +112,10 @@ export default function RootLayout({
   // route, so a single dynamic API call opts the whole site into per-request
   // rendering — production was serving `cache-control: no-store` on all 1482
   // URLs and the `export const revalidate` in the page segments never applied.
-  //
-  // `lang` therefore defaults to Portuguese here; each locale segment
-  // (src/app/{en,es,fr,it}/layout.tsx) re-declares the language on its own
-  // wrapper, which is what the HTML spec resolves against for that subtree.
+  // DocumentLanguage resolves the HTML language from the active route.
   const navV2Enabled = process.env.NEXT_PUBLIC_NAV_V2 === '1';
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <DocumentLanguage>
       <head>
         <meta name="supported-color-schemes" content="light dark" />
         {/* Hide the SSR'd cookie banner before first paint for visitors who already
@@ -203,6 +201,6 @@ export default function RootLayout({
         />
         <ClientLayout navV2Enabled={navV2Enabled}>{children}</ClientLayout>
       </body>
-    </html>
+    </DocumentLanguage>
   );
 }

@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import type { ReactNode } from 'react';
 import { WHATSAPP_NUMBER } from '../../lib/chat-config';
 import { buttonClass } from '../home/ui';
@@ -23,6 +24,7 @@ export default function RecoveryShell({
   align = 'left',
   showHelp = false,
 }: RecoveryShellProps) {
+    const isSpanishUI = useSiteLocale().locale === 'es';
   const isEn = locale === 'en';
   const loginPath = isEn ? '/en/login' : '/login';
   const helpMessage = isEn
@@ -50,8 +52,8 @@ export default function RecoveryShell({
 
       {showHelp && (
         <p className="mt-7 text-center text-[15px] text-muted">
-          {isEn ? 'Need help?' : 'Precisa de ajuda?'}{' '}
-          <a href={helpUrl} target="_blank" rel="noopener noreferrer" className={LINK}>{isEn ? 'Talk to us on WhatsApp' : 'Fale connosco pelo WhatsApp'}</a>
+          {isSpanishUI ? "¿Necesita ayuda?" : isEn ? 'Need help?' : 'Precisa de ajuda?'}{' '}
+          <a href={helpUrl} target="_blank" rel="noopener noreferrer" className={LINK}>{isSpanishUI ? "Hable con nosotros por WhatsApp" : isEn ? 'Talk to us on WhatsApp' : 'Fale connosco pelo WhatsApp'}</a>
         </p>
       )}
     </AuthFrame>

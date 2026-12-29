@@ -8,6 +8,7 @@ import { LibraryScene } from './LibraryScene';
 export const NOT_ARTICLE = /contat|contact|obrigado|apostolado-garabandal|our-apostolate|apostolate-home|casa-de-acolhimento|socio|become-a-member|permissao|divulgador/;
 
 const COPY = {
+  es: { next: 'A continuación', cta: 'Seguir leyendo', related: 'También te puede interesar', all: 'Ver todo sobre Garabandal' },
   pt: { next: 'A seguir', cta: 'Ler a seguir', related: 'Também pode gostar', all: 'Ver tudo sobre Garabandal' },
   en: { next: 'Read next', cta: 'Read next', related: 'You may also like', all: 'See everything about Garabandal' },
 };

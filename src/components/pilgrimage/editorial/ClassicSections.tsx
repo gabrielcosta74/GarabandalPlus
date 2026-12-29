@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -122,6 +123,7 @@ function WhyUsCard({ point, index, image, progress, parallax }: { point: { title
 }
 
 export function WhyUs({ isEn, points, images }: { isEn: boolean; points: { title: string; text: string }[]; images: string[] }) {
+    const isEs = useSiteLocale().locale === 'es';
     const ref = useRef<HTMLElement>(null);
     const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
     const [parallax, setParallax] = useState(false);
@@ -138,16 +140,16 @@ export function WhyUs({ isEn, points, images }: { isEn: boolean; points: { title
             {/* Cabeçalho editorial: título à esquerda, texto à direita */}
             <div className="grid gap-8 md:grid-cols-[1.25fr_1fr] md:items-end md:gap-16">
                 <Reveal>
-                    <p className="pe-eyebrow text-[var(--pe-muted)]">{isEn ? 'Catholic Marian pilgrimages' : 'Peregrinações marianas católicas'}</p>
+                    <p className="pe-eyebrow text-[var(--pe-muted)]">{isEs ? 'Peregrinaciones marianas católicas' : isEn ? 'Catholic Marian pilgrimages' : 'Peregrinações marianas católicas'}</p>
                     <h2 className="pe-title mt-5 text-4xl leading-[1.02] md:text-[3.6rem]">
-                        {isEn
+                        {isEs ? 'Peregrinaciones a Garabandal, Fátima y otros santuarios de la península ibérica' : isEn
                             ? 'Pilgrimages to Garabandal, Fatima and Iberian Catholic shrines'
                             : 'Peregrinações a Garabandal, Fátima e santuários católicos ibéricos'}
                     </h2>
                 </Reveal>
                 <Reveal delay={0.12}>
                     <p className="text-lg leading-8 text-[var(--pe-muted)]">
-                        {isEn
+                        {isEs ? 'El Apostolado de Garabandal organiza peregrinaciones marianas en portugués con momentos de oración, misa, acompañamiento espiritual y vida en comunidad.' : isEn
                             ? 'The Apostolate of Garabandal organises Catholic Marian pilgrimages for pilgrims from Portugal, Brazil and the Portuguese-speaking world, combining prayer, Mass, spiritual guidance, community and clear travel logistics.'
                             : 'O Apostolado de Garabandal organiza peregrinações marianas católicas para peregrinos de Portugal, do Brasil e do mundo lusófono, unindo oração, Santa Missa, acompanhamento espiritual, vida em comunidade e logística clara de viagem.'}
                     </p>
@@ -216,6 +218,7 @@ function CollageTile({ src, index, className, onOpen, label }: { src: string; in
 }
 
 export function GalleryCollage({ images, title, subtitle, isEn }: { images: string[]; title: string; subtitle: string; isEn: boolean }) {
+    const isEs = useSiteLocale().locale === 'es';
     const reduce = useReducedMotion();
     const [selected, setSelected] = useState<string | null>(null);
     const tiles = Math.min(COLLAGE_TILES.length, images.length);
@@ -276,7 +279,7 @@ export function GalleryCollage({ images, title, subtitle, isEn }: { images: stri
                         className={COLLAGE_TILES[i]}
                         src={images[(i + steps[i]) % images.length]}
                         onOpen={setSelected}
-                        label={isEn ? 'Open photo' : 'Abrir fotografia'}
+                        label={isEs ? 'Abrir foto' : isEn ? 'Open photo' : 'Abrir fotografia'}
                     />
                 ))}
             </ul>
@@ -293,7 +296,7 @@ export function GalleryCollage({ images, title, subtitle, isEn }: { images: stri
                         onClick={() => setSelected(null)}
                         className="fixed inset-0 z-[60] flex cursor-zoom-out items-center justify-center bg-black/90 p-4 md:p-10"
                     >
-                        <button type="button" onClick={() => setSelected(null)} className="absolute right-5 top-5 p-2 text-white/60 transition-colors hover:text-white" aria-label={isEn ? 'Close' : 'Fechar'}>
+                        <button type="button" onClick={() => setSelected(null)} className="absolute right-5 top-5 p-2 text-white/60 transition-colors hover:text-white" aria-label={isEs ? 'Cerrar' : isEn ? 'Close' : 'Fechar'}>
                             <X size={30} />
                         </button>
                         <motion.img

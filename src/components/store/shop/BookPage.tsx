@@ -1,5 +1,6 @@
 'use client';
 
+import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronLeft, Globe, Minus, Plus } from 'lucide-react';
@@ -9,7 +10,7 @@ import { getAdditionalProductImageUrls } from '../../../lib/store-merchandising'
 import { getStoreHomePath } from '../../../lib/store-i18n';
 import { CONTAINER, H2_CLASS, Section, buttonClass } from '../../home/ui';
 import AddButton from './AddButton';
-import { COPY, arrangeProducts, workOf, type Edition } from './content';
+import { COPY, spanishShelf, spanishProductPath, arrangeProducts, workOf, type Edition } from './content';
 import Countries, { Flag } from './Countries';
 import Gallery from './Gallery';
 import PaymentMethods from './PaymentMethods';
@@ -27,9 +28,12 @@ type Props = {
 } & Actions;
 
 /** A página de um livro. É só apresentação: o carrinho e as estatísticas ficam em quem a usa. */
-export default function BookPage({ product, products, locale, onAddToCart, onAdd, onOpen, storeHref = getStoreHomePath(locale), hrefFor = productHref(locale) }: Props) {
+export default function BookPage({ product, products, locale, onAddToCart, onAdd, onOpen, storeHref: customStore, hrefFor: customHref }: Props) {
     const isEn = locale === 'en';
-    const copy = COPY[isEn ? 'en' : 'pt'];
+    const spanish = useSiteLocale().locale === 'es';
+    const hrefFor: HrefFor = customHref ?? (spanish ? (item) => spanishProductPath(item.id) : productHref(locale));
+    const storeHref = customStore ?? (spanish ? '/es/tienda' : getStoreHomePath(locale));
+    const copy = spanish ? spanishShelf : COPY[isEn ? 'en' : 'pt'];
     const page = copy.page;
     const work = workOf(product.id);
     const text = work && copy.works[work.key];
@@ -151,7 +155,7 @@ export default function BookPage({ product, products, locale, onAddToCart, onAdd
                 <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
                     <div>
                         <h2 id="book-about" className={H2_CLASS}>{page.about}</h2>
-                        <div className="mt-6 space-y-4 text-lg leading-relaxed text-pretty">{product.description.split(/\n\s*\n/).map((paragraph) => <p key={paragraph} className="whitespace-pre-line">{paragraph}</p>)}</div>
+                        <div className="mt-6 space-y-4 text-lg leading-relaxed text-pretty">{(spanish && text ? text.text : product.description).split(/\n\s*\n/).map((paragraph) => <p key={paragraph} className="whitespace-pre-line">{paragraph}</p>)}</div>
                         {work && (
                             <>
                                 <h3 className="mt-10 text-xl font-semibold tracking-[-0.02em]">{page.inside}</h3>

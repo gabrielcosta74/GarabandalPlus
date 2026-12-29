@@ -7,7 +7,7 @@ import MembershipLanding from "../../components/membership/MembershipLanding";
 import { QuotaWarning } from "../../components/membership/QuotaWarning";
 import { useAuth } from "../../contexts/AuthContext";
 import { getMembershipAmountClient } from "../../lib/membership-pricing";
-import { useLocale } from "../../contexts/LocaleContext";
+import { useLocale, useSiteLocale } from "../../contexts/LocaleContext";
 import { useCurrency } from "../../components/providers/CurrencyProvider";
 
 function TornarMembroContent() {
@@ -16,7 +16,8 @@ function TornarMembroContent() {
     const joinParam = search.get("join");
     const router = useRouter();
     const { isMember, memberData, loading, isAuthenticated } = useAuth();
-    const { t, locale } = useLocale();
+    const { locale } = useLocale();
+    const { t } = useSiteLocale();
     const m = t.membership;
     const { formatPrice } = useCurrency();
     const [modalOpen, setModalOpen] = useState(false);
@@ -57,7 +58,7 @@ function TornarMembroContent() {
         }
     }, [hasMembership, joinParam, refParam]);
 
-    if (loading) {
+    if (loading && t.locale !== "es") {
         return (
             <div className="min-h-screen flex items-center justify-center bg-white">
                 <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full" />
