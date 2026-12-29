@@ -23,7 +23,7 @@ export default function DashboardShell({ title, subtitle, avatar, lead, children
 
     useEffect(() => {
         if (!loading && !isAuthenticated) {
-            router.replace(`${isEn ? '/en' : ''}/login${pathname ? `?next=${encodeURIComponent(pathname)}` : ''}`);
+            router.replace(`${pathname?.startsWith('/es/') ? '/es' : isEn ? '/en' : ''}/login${pathname ? `?next=${encodeURIComponent(pathname)}` : ''}`);
         }
     }, [isAuthenticated, isEn, loading, pathname, router]);
 

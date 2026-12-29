@@ -11,13 +11,14 @@ import ChangePasswordModal from '../../../components/auth/ChangePasswordModal';
 import ChangeEmailModal from '../../../components/auth/ChangeEmailModal';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useLocale } from '../../../contexts/LocaleContext';
+import { useLocale, useSiteLocale } from '../../../contexts/LocaleContext';
 
 const NO_MEMBER = {};
 
 export default function AccountProfilePage() {
   const { memberData, user, refreshMemberData, signOut } = useAuth();
   const { locale } = useLocale();
+  const isEs = useSiteLocale().locale === 'es';
   const isEn = locale === 'en';
   const router = useRouter();
   const { data: trips } = useTrips(user?.id);
@@ -29,7 +30,7 @@ export default function AccountProfilePage() {
 
   const member = memberData ?? NO_MEMBER as NonNullable<typeof memberData>;
   const email = user?.email || '';
-  const loginPath = isEn ? '/en/login' : '/login';
+  const loginPath = isEs ? '/es/login' : isEn ? '/en/login' : '/login';
   const close = () => setOpen(null);
 
   const leave = async () => {
@@ -43,13 +44,13 @@ export default function AccountProfilePage() {
     setProblem('');
     const { error } = await supabaseBrowser.auth.signOut({ scope: 'global' }).catch((cause) => ({ error: cause }));
     if (!error) return router.replace(loginPath);
-    setProblem(isEn ? 'We could not sign you out everywhere. Please try again.' : 'Não foi possível sair de todos os aparelhos. Tenta outra vez.');
+    setProblem(isEs ? 'No se ha podido cerrar la sesión en todos los dispositivos. Vuelve a intentarlo.' : isEn ? 'We could not sign you out everywhere. Please try again.' : 'Não foi possível sair de todos os aparelhos. Tenta outra vez.');
     setBusy(false);
   };
 
   return (
     <DashboardShell
-      title={member.nome?.trim() || (isEn ? 'Your account' : 'A tua conta')}
+      title={member.nome?.trim() || (isEs ? 'Tu cuenta' : isEn ? 'Your account' : 'A tua conta')}
       subtitle={email}
       avatar={<AccountAvatar isEn={isEn} member={member} onEdit={() => setOpen('details')} />}
       lead={memberData && <QuotaHero isEn={isEn} member={memberData} />}

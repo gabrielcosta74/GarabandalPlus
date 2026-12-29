@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import React, { useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Loader2 } from 'lucide-react';
@@ -11,6 +12,7 @@ type Props = {
 };
 
 export default function ChangePasswordModal({ visible, onClose }: Props) {
+    const isEs = useSiteLocale().locale === 'es';
     const { locale } = useLocale();
     const isEn = locale === 'en';
 
@@ -65,33 +67,33 @@ export default function ChangePasswordModal({ visible, onClose }: Props) {
         }
     };
 
-    const t = (pt: string, en: string) => (isEn ? en : pt);
+    const t = (pt: string, en: string, es: string) => isEs ? es : isEn ? en : pt;
     return (
         <BookingSheet
             open={visible}
             onClose={onClose}
             isEn={isEn}
-            title={t('Nova palavra-passe', 'New password')}
+            title={t('Nova palavra-passe', 'New password', 'Nueva contraseña')}
             foot={success ? undefined : (
                 <button type="submit" form="change-password" className={sheet.solid} disabled={loading || !password || !confirmPassword}>
-                    {loading && <Loader2 size={19} className="animate-spin" />}{t('Guardar', 'Save')}
+                    {loading && <Loader2 size={19} className="animate-spin" />}{t('Guardar', 'Save', 'Guardar')}
                 </button>
             )}
         >
-            {success ? <p role="status" className={sheet.note}>{t('Palavra-passe alterada.', 'Your password has been changed.')}</p> : (
+            {success ? <p role="status" className={sheet.note}>{t('Palavra-passe alterada.', 'Your password has been changed.', 'Contraseña actualizada.')}</p> : (
                 <form id="change-password" onSubmit={handleSave}>
                     <div className={sheet.fields}>
                         <label className={`${sheet.field} ${sheet.wide}`}>
-                            <span>{t('Escreve a nova', 'Type the new one')}</span>
+                            <span>{t('Escreve a nova', 'Type the new one', 'Escribe la nueva')}</span>
                             <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={loading} />
                         </label>
                         <label className={`${sheet.field} ${sheet.wide}`}>
-                            <span>{t('Repete', 'Repeat it')}</span>
+                            <span>{t('Repete', 'Repeat it', 'Repite')}</span>
                             <input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" disabled={loading} />
                         </label>
                     </div>
                     <label className={sheet.switch}>
-                        <b>{t('Mostrar o que escrevo', 'Show what I type')}</b>
+                        <b>{t('Mostrar o que escrevo', 'Show what I type', 'Mostrar lo que escribo')}</b>
                         <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
                     </label>
                     {error && <p role="alert" className={sheet.problem}>{error}</p>}

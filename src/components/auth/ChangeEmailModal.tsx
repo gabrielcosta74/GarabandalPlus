@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import BookingSheet from '../booking/BookingSheet';
@@ -15,6 +16,7 @@ type Props = {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ChangeEmailModal({ visible, onClose, currentEmail, onRequested }: Props) {
+    const isEs = useSiteLocale().locale === 'es';
   const { locale } = useLocale();
   const isEn = locale === 'en';
 
@@ -84,17 +86,17 @@ export default function ChangeEmailModal({ visible, onClose, currentEmail, onReq
     }
   };
 
-  const t = (pt: string, en: string) => (isEn ? en : pt);
+  const t = (pt: string, en: string, es: string) => isEs ? es : isEn ? en : pt;
   return (
     <BookingSheet
       open={visible}
       onClose={onClose}
       isEn={isEn}
-      title={t('Mudar o email', 'Change your email')}
-      intro={currentEmail ? t(`Agora é ${currentEmail}`, `It is now ${currentEmail}`) : undefined}
+      title={t('Mudar o email', 'Change your email', 'Cambiar el correo')}
+      intro={currentEmail ? t(`Agora é ${currentEmail}`, `It is now ${currentEmail}`, `Actualmente es ${currentEmail}`) : undefined}
       foot={successMessage ? undefined : (
         <button type="submit" form="change-email" className={sheet.solid} disabled={loading || !newEmail || !confirmEmail}>
-          {loading && <Loader2 size={19} className="animate-spin" />}{t('Enviar confirmação', 'Send confirmation')}
+          {loading && <Loader2 size={19} className="animate-spin" />}{t('Enviar confirmação', 'Send confirmation', 'Enviar confirmación')}
         </button>
       )}
     >
@@ -102,15 +104,15 @@ export default function ChangeEmailModal({ visible, onClose, currentEmail, onReq
         <form id="change-email" onSubmit={handleSubmit}>
           <div className={sheet.fields}>
             <label className={`${sheet.field} ${sheet.wide}`}>
-              <span>{t('Novo email', 'New email')}</span>
+              <span>{t('Novo email', 'New email', 'Nuevo correo electrónico')}</span>
               <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} autoComplete="email" disabled={loading} />
             </label>
             <label className={`${sheet.field} ${sheet.wide}`}>
-              <span>{t('Repete o novo email', 'Repeat the new email')}</span>
+              <span>{t('Repete o novo email', 'Repeat the new email', 'Repite el nuevo correo')}</span>
               <input type="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} autoComplete="email" disabled={loading} />
             </label>
           </div>
-          <p className={sheet.note}>{t('Enviamos uma ligação para o novo email. A mudança só fica feita depois de a abrires.', 'We will send a link to the new email. The change is only made once you open it.')}</p>
+          <p className={sheet.note}>{t('Enviamos uma ligação para o novo email. A mudança só fica feita depois de a abrires.', 'We will send a link to the new email. The change is only made once you open it.', 'Te enviaremos un enlace al nuevo correo. El cambio se hará efectivo cuando lo abras.')}</p>
           {error && <p role="alert" className={sheet.problem}>{error}</p>}
         </form>
       )}

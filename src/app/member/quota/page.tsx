@@ -9,7 +9,7 @@ import base from '../../../components/booking/booking.module.css';
 import { QuotaView, type QuotaProfile } from '../../../components/membership/quota/QuotaView';
 import s from '../../../components/membership/quota/quota.module.css';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useLocale } from '../../../contexts/LocaleContext';
+import { useLocale, useSiteLocale } from '../../../contexts/LocaleContext';
 import { resolveCountryMeta } from '../../../lib/country-utils';
 import { calculateMembershipReduniqCharge, getMembershipAmountClient } from '../../../lib/membership-pricing';
 import { REDUNIQ_SOLUTIONS } from '../../../lib/payment-options';
@@ -21,6 +21,7 @@ const QUOTA_CHARGE = calculateMembershipReduniqCharge(QUOTA_AMOUNT);
 
 export default function MemberQuotaPage() {
   const { locale } = useLocale();
+  const isEs = useSiteLocale().locale === 'es';
   const isEn = locale === 'en';
   const router = useRouter();
   const { user } = useAuth();
@@ -95,8 +96,8 @@ export default function MemberQuotaPage() {
     <VIPLayout className={`${base.page} ${area.page}`} showQuotaWarning={false}>
       {data === 'failed' ? (
         <div className={`${base.wrap} ${s.problem}`} role="alert">
-          <h1 className={base.title}>{isEn ? 'We could not load your annual fee' : 'Não foi possível carregar a tua quota'}</h1>
-          <button type="button" className={base.solid} onClick={load}>{isEn ? 'Try again' : 'Tentar outra vez'}</button>
+          <h1 className={base.title}>{isEs ? 'No se ha podido cargar tu cuota' : isEn ? 'We could not load your annual fee' : 'Não foi possível carregar a tua quota'}</h1>
+          <button type="button" className={base.solid} onClick={load}>{isEs ? 'Volver a intentarlo' : isEn ? 'Try again' : 'Tentar outra vez'}</button>
         </div>
       ) : data ? (
         <QuotaView
@@ -107,10 +108,10 @@ export default function MemberQuotaPage() {
           processing={processing}
           error={error}
           onPay={pay}
-          onEditInvoice={() => router.push(isEn ? '/en/account/profile' : '/account/profile')}
+          onEditInvoice={() => router.push(isEs ? '/es/account/profile' : isEn ? '/en/account/profile' : '/account/profile')}
         />
       ) : (
-        <div className={s.wait} role="status" aria-label={isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={base.spin} /></div>
+        <div className={s.wait} role="status" aria-label={isEs ? 'Cargando' : isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={base.spin} /></div>
       )}
     </VIPLayout>
   );

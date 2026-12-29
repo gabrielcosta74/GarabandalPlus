@@ -7,7 +7,7 @@ import { HistoryView, type HistoryBooking } from '../../../components/account/Hi
 import type { QuotaPayment } from '../../../lib/quota-view';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useLocale } from '../../../contexts/LocaleContext';
+import { useLocale, useSiteLocale } from '../../../contexts/LocaleContext';
 
 const fetchHistory = async ([, userId]: [string, string]) => {
   const [quotas, bookings] = await Promise.all([
@@ -20,11 +20,12 @@ const fetchHistory = async ([, userId]: [string, string]) => {
 
 export default function MemberHistoryPage() {
   const { user } = useAuth();
+  const isEs = useSiteLocale().locale === 'es';
   const isEn = useLocale().locale === 'en';
   const { data, error, mutate } = useSWR(user ? ['my-history', user.id] as [string, string] : null, fetchHistory);
 
   return (
-    <DashboardShell title={isEn ? 'History' : 'Histórico'}>
+    <DashboardShell title={isEs ? 'Historial' : isEn ? 'History' : 'Histórico'}>
       {data ? <HistoryView isEn={isEn} payments={data.payments} bookings={data.bookings} />
         : error ? <LoadProblem isEn={isEn} onRetry={() => mutate()} />
           : <Waiting isEn={isEn} />}

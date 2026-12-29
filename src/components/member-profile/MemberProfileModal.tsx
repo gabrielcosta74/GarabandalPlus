@@ -1,3 +1,4 @@
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Camera, Loader2 } from 'lucide-react';
@@ -37,6 +38,7 @@ export default function MemberProfileModal({
   onSaved,
   onAvatarUpdated,
 }: Props) {
+    const isEs = useSiteLocale().locale === 'es';
   const { locale } = useLocale();
   const isEn = locale === 'en';
 
@@ -241,7 +243,7 @@ export default function MemberProfileModal({
   };
 
   const displayImage = previewUrl || avatarUrl;
-  const t = (pt: string, en: string) => (isEn ? en : pt);
+  const t = (pt: string, en: string, es: string) => isEs ? es : isEn ? en : pt;
   const edit = (set: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setDirty(true);
     set(event.target.value);
@@ -252,18 +254,18 @@ export default function MemberProfileModal({
       open={visible}
       onClose={() => onClose?.()}
       isEn={isEn}
-      title={t('Os teus dados', 'Your details')}
+      title={t('Os teus dados', 'Your details', 'Tus datos')}
       foot={(
         <>
           {error && <p role="alert" className={sheet.problem} style={{ margin: '0 0 12px' }}>{error}</p>}
           <button type="button" className={sheet.solid} onClick={handleSave} disabled={saving || uploadingAvatar}>
-            {saving && <Loader2 size={19} className="animate-spin" />}{t('Guardar', 'Save')}
+            {saving && <Loader2 size={19} className="animate-spin" />}{t('Guardar', 'Save', 'Guardar')}
           </button>
         </>
       )}
     >
       <div className={area.photo}>
-        <button type="button" className={area.avatar} onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar} aria-label={t('Mudar foto', 'Change photo')}>
+        <button type="button" className={area.avatar} onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar} aria-label={t('Mudar foto', 'Change photo', 'Cambiar foto')}>
           {displayImage
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={displayImage} alt="" />
@@ -274,11 +276,11 @@ export default function MemberProfileModal({
       </div>
       <div className={sheet.fields}>
         <label className={`${sheet.field} ${sheet.wide}`}>
-          <span>{t('Nome completo', 'Full name')}</span>
+          <span>{t('Nome completo', 'Full name', 'Nombre completo')}</span>
           <input value={nome} onChange={edit(setNome)} autoComplete="name" />
         </label>
         <label className={`${sheet.field} ${sheet.wide}`}>
-          <span>{t('Telefone', 'Phone')}</span>
+          <span>{t('Telefone', 'Phone', 'Teléfono')}</span>
           <input
             type="tel"
             value={telefone}
@@ -289,25 +291,25 @@ export default function MemberProfileModal({
           />
         </label>
         <label className={`${sheet.field} ${sheet.wide}`}>
-          <span>{countryMeta?.code === 'BR' ? 'CPF' : countryMeta?.code === 'PT' ? 'NIF' : t('NIF ou CPF', 'Tax ID')}</span>
+          <span>{countryMeta?.code === 'BR' ? 'CPF' : countryMeta?.code === 'PT' ? 'NIF' : t('NIF ou CPF', 'Tax ID', 'NIF o CPF')}</span>
           <input value={nif} onChange={edit(setNif)} />
         </label>
       </div>
-      <h3 className={area.group}>{t('Morada', 'Address')}</h3>
+      <h3 className={area.group}>{t('Morada', 'Address', 'Dirección')}</h3>
       <div className={sheet.fields}>
         <label className={`${sheet.field} ${sheet.wide}`}>
-          <span>{t('País', 'Country')}</span>
+          <span>{t('País', 'Country', 'País')}</span>
           <select value={country} onChange={edit(setCountry)}>
-            <option value="">{t('Escolhe o país', 'Choose a country')}</option>
+            <option value="">{t('Escolhe o país', 'Choose a country', 'Elige el país')}</option>
             {countryOptions.map((opt) => <option key={opt.code} value={opt.code}>{opt.label}</option>)}
           </select>
         </label>
         <label className={`${sheet.field} ${sheet.wide}`}>
-          <span>{t('Rua e número', 'Street and number')}</span>
+          <span>{t('Rua e número', 'Street and number', 'Calle y número')}</span>
           <input value={address} onChange={edit(setAddress)} autoComplete="street-address" />
         </label>
         <label className={sheet.field}>
-          <span>{countryMeta?.code === 'BR' ? 'CEP' : t('Código postal', 'Postal code')}</span>
+          <span>{countryMeta?.code === 'BR' ? 'CEP' : t('Código postal', 'Postal code', 'Código postal')}</span>
           <input
             value={postalCode}
             onChange={edit((value) => setPostalCode(formatPostalCode(value, country)))}
@@ -317,7 +319,7 @@ export default function MemberProfileModal({
           />
         </label>
         <label className={sheet.field}>
-          <span>{t('Cidade', 'City')}</span>
+          <span>{t('Cidade', 'City', 'Ciudad')}</span>
           <input value={city} onChange={edit(setCity)} autoComplete="address-level2" />
         </label>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSiteLocale } from '../../contexts/LocaleContext';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Camera, House, Loader2, MapPin, type LucideIcon } from 'lucide-react';
@@ -40,10 +41,11 @@ export function ProfileView({ isEn, member, trips, email, busy, problem, onEdit,
     onSignOut: () => void;
     onSignOutAll: () => void;
 }) {
-    const t = (pt: string, en: string) => (isEn ? en : pt);
+    const isEs = useSiteLocale().locale === 'es';
+    const t = (pt: string, en: string, es: string) => isEs ? es : isEn ? en : pt;
     const quota = readQuota(member);
     const country = resolveCountryMeta(member.country || null);
-    const taxId = country?.code === 'BR' ? 'CPF' : country?.code === 'PT' ? 'NIF' : t('NIF ou CPF', 'Tax ID');
+    const taxId = country?.code === 'BR' ? 'CPF' : country?.code === 'PT' ? 'NIF' : t('NIF ou CPF', 'Tax ID', 'NIF o CPF');
     const zipLine = [member.postal_code, member.city].filter(Boolean).join(' ');
     const address = [member.address, zipLine, country?.name || member.country].filter(Boolean);
     // Sem cidade, a fatura não sai sozinha.
@@ -51,7 +53,7 @@ export function ProfileView({ isEn, member, trips, email, busy, problem, onEdit,
 
     const fact = (label: string, value: ReactNode) => (
         <div>
-            <div><dt>{label}</dt><dd>{value || <span className={s.quiet}>{t('Por preencher', 'Not filled in')}</span>}</dd></div>
+            <div><dt>{label}</dt><dd>{value || <span className={s.quiet}>{t('Por preencher', 'Not filled in', 'Sin completar')}</span>}</dd></div>
         </div>
     );
     const action = (label: string, value: string, button: ReactNode, onClick: () => void, danger = false) => (
@@ -62,31 +64,31 @@ export function ProfileView({ isEn, member, trips, email, busy, problem, onEdit,
     );
 
     const until = quota.due?.toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const quotaPath = t('/member/quota', '/en/member/quota');
+    const quotaPath = t('/member/quota', '/en/member/quota', '/es/member/quota');
     const [trip] = upcomingTrips(trips ?? []);
     const owed = trip ? amountLeft(trip) : 0;
 
     /** O que há a fazer ou a saber agora. A quota por pagar está em grande no topo (`QuotaHero`). */
     const next: { icon: LucideIcon; title: string; text: string; button: string; go: string | (() => void) }[] = [];
-    if (quota.kind === 'current') next.push({ icon: BadgeCheck, title: t('A tua quota está em dia', 'Your annual fee is up to date'), text: t(`Até ${until}`, `Until ${until}`), button: t('Ver', 'View'), go: quotaPath });
+    if (quota.kind === 'current') next.push({ icon: BadgeCheck, title: t('A tua quota está em dia', 'Your annual fee is up to date', 'Tu cuota está al día'), text: t(`Até ${until}`, `Until ${until}`, `Até ${until}`), button: t('Ver', 'View', 'Ver'), go: quotaPath });
     if (trip) {
         next.push({
             icon: MapPin,
             title: trip.pilgrimage.title,
-            text: `${t('Partida a', 'Departs on')} ${civilDate(trip.pilgrimage.start_date, isEn)}. ${owed > 0.01 ? `${t('Falta pagar', 'Still to pay')} ${money(owed, isEn)}` : t('Tudo pago', 'Fully paid')}`,
-            button: t('Ver', 'View'),
+            text: `${t('Partida a', 'Departs on', 'Salida el')} ${civilDate(trip.pilgrimage.start_date, isEn)}. ${owed > 0.01 ? `${t('Falta pagar', 'Still to pay', 'Pendiente de pago')} ${money(owed, isEn)}` : t('Tudo pago', 'Fully paid', 'Todo pagado')}`,
+            button: t('Ver', 'View', 'Ver'),
             go: tripHref(trip, isEn),
         });
     } else if (trips) {
-        next.push({ icon: MapPin, title: t('Vem connosco em peregrinação', 'Join us on a pilgrimage'), text: t('Ainda não tens nenhuma marcada', 'You have none booked yet'), button: t('Escolher', 'Choose'), go: t('/peregrinacoes', '/en/pilgrimages') });
+        next.push({ icon: MapPin, title: t('Vem connosco em peregrinação', 'Join us on a pilgrimage', 'Ven de peregrinación con nosotros'), text: t('Ainda não tens nenhuma marcada', 'You have none booked yet', 'No tienes ningún viaje previsto'), button: t('Escolher', 'Choose', 'Elegir'), go: t('/peregrinacoes', '/en/pilgrimages', '/es/peregrinaciones') });
     }
-    if (incomplete) next.push({ icon: House, title: t('Completa a tua morada', 'Complete your address'), text: t('Para as encomendas e as faturas', 'For your orders and invoices'), button: t('Completar', 'Complete'), go: onEdit });
+    if (incomplete) next.push({ icon: House, title: t('Completa a tua morada', 'Complete your address', 'Completa tu dirección'), text: t('Para as encomendas e as faturas', 'For your orders and invoices', 'Para pedidos y facturas'), button: t('Completar', 'Complete', 'Completar'), go: onEdit });
 
     return (
         <>
-            <section className={s.now} data-card={!quota.canPay} aria-label={t('Agora', 'Now')}>
+            <section className={s.now} data-card={!quota.canPay} aria-label={t('Agora', 'Now', 'Ahora')}>
                 {!quota.canPay && (
-                    <Link href={quotaPath} className={s.cardLink} aria-label={t('Ver a minha quota', 'View my annual fee')}>
+                    <Link href={quotaPath} className={s.cardLink} aria-label={t('Ver a minha quota', 'View my annual fee', 'Ver mi cuota')}>
                         <QuotaCard isEn={isEn} member={member} />
                     </Link>
                 )}
@@ -106,22 +108,22 @@ export function ProfileView({ isEn, member, trips, email, busy, problem, onEdit,
 
             <div className={s.panels}>
                 <section className={s.panel} aria-labelledby="details">
-                    <h2 id="details">{t('Os teus dados', 'Your details')}</h2>
-                    <button type="button" className={`${base.soft} ${s.small} ${s.edit}`} onClick={onEdit}>{t('Editar', 'Edit')}</button>
+                    <h2 id="details">{t('Os teus dados', 'Your details', 'Tus datos')}</h2>
+                    <button type="button" className={`${base.soft} ${s.small} ${s.edit}`} onClick={onEdit}>{t('Editar', 'Edit', 'Editar')}</button>
                     <dl className={s.rows}>
-                        {fact(t('Nome', 'Name'), member.nome)}
-                        {fact(t('Telefone', 'Phone'), member.telefone)}
+                        {fact(t('Nome', 'Name', 'Nombre'), member.nome)}
+                        {fact(t('Telefone', 'Phone', 'Teléfono'), member.telefone)}
                         {fact(taxId, member.nif)}
-                        {fact(t('Morada', 'Address'), address.length > 0 && address.map((line) => <span key={line} className="block">{line}</span>))}
+                        {fact(t('Morada', 'Address', 'Dirección'), address.length > 0 && address.map((line) => <span key={line} className="block">{line}</span>))}
                     </dl>
                 </section>
                 <section className={s.panel} aria-labelledby="access">
-                    <h2 id="access">{t('Entrar na conta', 'Signing in')}</h2>
+                    <h2 id="access">{t('Entrar na conta', 'Signing in', 'Iniciar sesión')}</h2>
                     <div className={s.rows}>
-                        {action('Email', email, t('Mudar', 'Change'), onEmail)}
-                        {action(t('Palavra-passe', 'Password'), t('Escolhe uma nova', 'Choose a new one'), t('Mudar', 'Change'), onPassword)}
-                        {action(t('Este aparelho', 'This device'), t('Tens a sessão iniciada', 'You are signed in'), t('Sair', 'Sign out'), onSignOut)}
-                        {action(t('Todos os aparelhos', 'All devices'), t('Se perdeste o telemóvel, por exemplo', 'If you lost your phone, for example'), busy ? <Loader2 size={18} className={base.spin} /> : t('Sair de todos', 'Sign out of all'), onSignOutAll, true)}
+                        {action('Email', email, t('Mudar', 'Change', 'Cambiar'), onEmail)}
+                        {action(t('Palavra-passe', 'Password', 'Contraseña'), t('Escolhe uma nova', 'Choose a new one', 'Elige una nueva'), t('Mudar', 'Change', 'Cambiar'), onPassword)}
+                        {action(t('Este aparelho', 'This device', 'Este dispositivo'), t('Tens a sessão iniciada', 'You are signed in', 'Has iniciado sesión'), t('Sair', 'Sign out', 'Cerrar sesión'), onSignOut)}
+                        {action(t('Todos os aparelhos', 'All devices', 'Todos los dispositivos'), t('Se perdeste o telemóvel, por exemplo', 'If you lost your phone, for example', 'Por ejemplo, si has perdido el móvil'), busy ? <Loader2 size={18} className={base.spin} /> : t('Sair de todos', 'Sign out of all', 'Cerrar todas las sesiones'), onSignOutAll, true)}
                     </div>
                     {problem && <p role="alert" className={s.danger}>{problem}</p>}
                 </section>
