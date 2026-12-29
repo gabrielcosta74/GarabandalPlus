@@ -5,6 +5,8 @@ const keys = {
   popups: "garabandal.dashboard.muted",
   sound: "garabandal.admin.soundMuted",
 };
+/** Asks AdminAlerts to show an example notice. */
+export const TEST_ALERT = "garabandal:alert-test";
 const changed = "garabandal:alert-preference";
 type Preferences = { sound: boolean; popups: boolean };
 const defaults = { sound: true, popups: true };

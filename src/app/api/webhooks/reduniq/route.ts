@@ -66,6 +66,7 @@ export async function POST(request: Request) {
         }
 
         const verifiedStatus = manualCheck.status;
+        const paymentSolution = (manualCheck.raw as any)?.payment?.solution ?? null;
         const isSuccess = verifiedStatus === 'success';
         const isFailed = verifiedStatus === 'failed';
 
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: storeOrder.order_ref,
                     method: 'reduniq',
-                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId },
+                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId, reduniqSolution: paymentSolution },
                     customerDetails: {
                         name: storeOrder.buyer_name,
                         email: storeOrder.buyer_email
@@ -116,7 +117,7 @@ export async function POST(request: Request) {
                     paymentReference: token,
                     externalReference: storeOrder.order_ref,
                     method: 'reduniq',
-                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId },
+                    metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId, reduniqSolution: paymentSolution },
                     customerDetails: {
                         name: storeOrder.buyer_name,
                         email: storeOrder.buyer_email
@@ -231,6 +232,7 @@ export async function POST(request: Request) {
                     type: 'pilgrimage_payment',
                     booking_id: pilgrimagePayment.booking_id,
                     reduniqTransactionId: transactionId,
+                    reduniqSolution: paymentSolution,
                     existingNotes: pilgrimagePayment.notes || null,
                 }
             };

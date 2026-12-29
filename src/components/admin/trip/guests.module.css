@@ -1,0 +1,214 @@
+.top {
+  margin-bottom: 8px;
+}
+.top p,
+.none,
+.sum {
+  color: var(--color-muted);
+}
+.add,
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 19px 0 16px;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  border-radius: 22px;
+}
+.add {
+  color: white;
+  background: var(--color-ink);
+}
+.add span {
+  margin-left: -4px;
+}
+.name {
+  padding: 0 17px;
+  background: var(--near);
+}
+.top + ul,
+.warn + ul {
+  margin-top: 6px;
+}
+.none {
+  padding: 26px 0;
+}
+.sum {
+  margin-top: 6px;
+  padding-top: 18px;
+  text-align: right;
+  box-shadow: inset 0 1px var(--color-line);
+}
+.sum b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.warn {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+  color: var(--red);
+  font-size: 14.5px;
+}
+.warn svg {
+  margin-top: 1px;
+}
+.warn button {
+  font-weight: 600 !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Form */
+.form p a {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* With or without a booking */
+.ways {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+}
+.ways label {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 2px 14px;
+  align-items: center;
+  padding: 16px 18px;
+  background: var(--near);
+  border-radius: 20px;
+  cursor: pointer;
+}
+.ways label:has(:checked) {
+  background: white;
+  box-shadow: inset 0 0 0 1.5px var(--color-ink);
+}
+.ways label:has(:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.ways input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-ink);
+}
+.ways input:focus-visible {
+  outline: none;
+}
+.ways b {
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.ways small {
+  grid-column: 2;
+  color: var(--color-muted);
+  font-size: 14.5px;
+}
+.part {
+  margin-top: 26px;
+  animation: part 0.36s var(--out);
+}
+@keyframes part {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .part {
+    animation: none;
+  }
+}
+.part fieldset > :first-child {
+  margin-top: 0;
+}
+.part h3 {
+  margin-bottom: 4px;
+}
+.part .twice {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+  color: var(--red);
+}
+.part > p {
+  color: var(--color-muted);
+}
+.part .hint {
+  margin-top: 22px;
+  text-align: left;
+  font-size: 14px;
+}
+.go {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+.go > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 52px;
+  font-size: 16px;
+  font-weight: 600 !important;
+  background: var(--near);
+  border-radius: 26px;
+}
+.go > :first-child {
+  color: white;
+  background: var(--color-ink);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.chips button {
+  height: 44px;
+  padding: 0 17px;
+  font-size: 15px;
+  font-weight: 600 !important;
+  background: var(--near);
+  border-radius: 22px;
+}
+.chips [aria-pressed="true"] {
+  background: white;
+  box-shadow: inset 0 0 0 1.5px var(--color-ink);
+}
+.part .effect {
+  margin-top: 26px;
+}
+.part .effect[data-over] {
+  color: var(--red);
+}
+@media (hover: hover) {
+  .add:hover:not(:active),
+  .name:hover:not(:active),
+  .chips button:hover:not(:active) {
+    transform: scale(1.04);
+  }
+  .ways label:hover:not(:active),
+  .go > :hover:not(:active) {
+    transform: scale(1.012);
+  }
+}
+@container trip (max-width: 700px) {
+  .add span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .sum {
+    text-align: left;
+  }
+  .row p {
+    white-space: normal !important;
+  }
+}

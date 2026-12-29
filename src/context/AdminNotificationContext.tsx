@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import type { PaymentMethodInfo } from "../lib/payment-method";
 import { supabaseBrowser } from "../lib/supabase-browser";
 
 export type AdminNotification = {
@@ -9,6 +10,7 @@ export type AdminNotification = {
     title: string;
     message: string;
     paymentAmount?: string;
+    method?: PaymentMethodInfo;
     link?: string;
     read_at: string | null;
     created_at: string;
@@ -146,15 +148,23 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
         let timer: ReturnType<typeof setTimeout>;
         const schedule = () => {
             clearTimeout(timer);
-            if (!document.hidden) timer = setTimeout(fetchCounts, 180);
+            // Browsers slow down timers in background tabs, and the notice must still ring.
+            if (document.hidden) void fetchCounts();
+            else timer = setTimeout(fetchCounts, 180);
         };
-        const channel = supabaseBrowser
-            .channel('admin-notification-inserts')
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_notifications' }, schedule)
-            .subscribe(status => { if (status === 'SUBSCRIBED') schedule(); });
+        let channel: ReturnType<typeof supabaseBrowser.channel> | undefined;
+        // Login remounts the layout. Connecting while the previous connection is
+        // still closing is ignored, and nothing would arrive until a reload.
+        const start = setTimeout(() => {
+            channel = supabaseBrowser
+                .channel('admin-notification-inserts')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_notifications' }, schedule)
+                .subscribe(status => { if (status === 'SUBSCRIBED') schedule(); });
+        }, 1000);
         return () => {
+            clearTimeout(start);
             clearTimeout(timer);
-            void supabaseBrowser.removeChannel(channel);
+            if (channel) void supabaseBrowser.removeChannel(channel);
         };
     }, [adminId, fetchCounts]);
 

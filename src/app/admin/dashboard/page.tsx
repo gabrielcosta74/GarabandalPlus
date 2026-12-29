@@ -2,33 +2,17 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import AdminShell from "../AdminShell";
-import { supabaseBrowser } from "../../../lib/supabase-browser";
+import AdminLayout from "../../../components/admin/AdminLayout";
+import { adminFetch } from "../../../lib/admin-fetch";
 import DashboardView from "../../../components/admin/dashboard/DashboardView";
 import {
   civilDay,
   shiftDay,
+  type AccountingData,
   type FinanceData,
   type OperationsData,
 } from "../../../lib/admin-dashboard/model";
 
-async function fetcher(url: string) {
-  const {
-    data: { session },
-  } = await supabaseBrowser.auth.getSession();
-  if (!session) throw new Error("A sessão expirou. Inicie sessão novamente.");
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${session.access_token}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403)
-      throw new Error("A sessão expirou ou não tem acesso a estes dados.");
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.error || "Não foi possível carregar os dados.");
-  }
-  return response.json();
-}
 export default function AdminDashboardPage() {
   const [range, setRange] = useState("30");
   const [custom, setCustom] = useState(() => ({
@@ -48,27 +32,45 @@ export default function AdminDashboardPage() {
   };
   const operations = useSWR<OperationsData>(
     "/api/admin/dashboard/operations",
-    fetcher,
+    adminFetch,
     options,
   );
   // Never display the previous range under a newly selected range while it is loading.
   const finance = useSWR<FinanceData>(
     `/api/admin/dashboard?${params}`,
-    fetcher,
+    adminFetch,
     options,
   );
-  const refreshing = operations.isValidating || finance.isValidating;
+  // Same request as the default period, so it is only sent once.
+  const recent = useSWR<FinanceData>(
+    "/api/admin/dashboard?range=30",
+    adminFetch,
+    options,
+  );
+  const accounting = useSWR<AccountingData>(
+    "/api/admin/dashboard/accounting",
+    adminFetch,
+    { ...options, refreshInterval: 300000 },
+  );
   const refresh = () => {
-    void Promise.allSettled([operations.mutate(), finance.mutate()]);
+    void Promise.allSettled([
+      operations.mutate(),
+      finance.mutate(),
+      recent.mutate(),
+      accounting.mutate(),
+    ]);
   };
   return (
-    <AdminShell title="Visão geral" customHeader>
+    <AdminLayout title="Resumo" hideHeader tight className="bg-white!">
       <DashboardView
         operations={operations.data}
         finance={finance.data}
         operationsError={operations.error?.message}
         financeError={finance.error?.message}
-        refreshing={refreshing}
+        recent={recent.data}
+        recentError={recent.error?.message}
+        accounting={accounting.data}
+        accountingError={accounting.error?.message}
         onRefresh={refresh}
         range={range}
         onRange={setRange}
@@ -76,6 +78,6 @@ export default function AdminDashboardPage() {
         customTo={custom.to}
         onCustom={(from, to) => setCustom({ from, to })}
       />
-    </AdminShell>
+    </AdminLayout>
   );
 }

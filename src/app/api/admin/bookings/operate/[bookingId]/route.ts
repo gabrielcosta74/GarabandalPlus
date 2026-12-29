@@ -8,6 +8,9 @@ import { logAdminAction } from '../../../../../../lib/admin-logger';
  * 
  * Deletes a booking and all associated data (pilgrims, payments).
  * Protected: Admin only (via middleware/session check).
+ *
+ * With a body `{ withdrawal: { refunded } }` the person paid and gave up: what
+ * stayed is written down for the trip accounts first, both or neither.
  */
 export async function DELETE(
     req: Request,
@@ -26,6 +29,13 @@ export async function DELETE(
             return NextResponse.json({ error: authError || 'Unauthorized' }, { status: 401 });
         }
 
+        const body = await req.json().catch(() => null) as { withdrawal?: { refunded?: unknown } } | null;
+        const withdrawal = body?.withdrawal;
+        const refunded = Number(withdrawal?.refunded ?? 0);
+        if (withdrawal && (!Number.isFinite(refunded) || refunded < 0)) {
+            return NextResponse.json({ error: 'O valor devolvido não é válido.' }, { status: 400 });
+        }
+
         const { data: bookingRow, error: bookingError } = await supabaseServer
             .from('bookings')
             .select('id, pilgrimage_id')
@@ -38,13 +48,21 @@ export async function DELETE(
 
         // 2. Perform Delete
         // RELIES ON CASCADE DELETE in Postgres for pilgrims and payments
-        const { error } = await supabaseServer
-            .from('bookings')
-            .delete()
-            .eq('id', bookingId);
+        const { error } = withdrawal
+            ? await supabaseServer.rpc('withdraw_booking', { p_booking: bookingId, p_refunded: refunded })
+            : await supabaseServer
+                .from('bookings')
+                .delete()
+                .eq('id', bookingId);
 
         if (error) {
             console.error('Error deleting booking:', error);
+            if (withdrawal && (error.code === 'PGRST202' || error.code === '42883')) {
+                return NextResponse.json(
+                    { error: 'Ainda não é possível guardar desistências. A reserva não foi eliminada.' },
+                    { status: 503 },
+                );
+            }
             return NextResponse.json({ error: error.message }, { status: 500 });
         }
 
@@ -57,7 +75,7 @@ export async function DELETE(
             }
         }
 
-        await logAdminAction(user.email, 'DELETE_BOOKING', {}, bookingId);
+        await logAdminAction(user.email, withdrawal ? 'WITHDRAW_BOOKING' : 'DELETE_BOOKING', withdrawal ? { bookingId, refunded } : {}, bookingId);
         return NextResponse.json({ success: true });
 
     } catch (err: any) {

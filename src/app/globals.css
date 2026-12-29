@@ -704,34 +704,6 @@ html.cc-done #cookie-consent {
   display: none;
 }
 
-/* Scrollbar discreta da navegação do admin — a barra nativa era demasiado
-   pesada num painel branco e minimalista. */
-.admin-nav-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-.admin-nav-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.admin-nav-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.admin-nav-scroll::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 9999px;
-}
-
-.admin-nav-scroll:hover {
-  scrollbar-color: #cbd5e1 transparent;
-}
-
-.admin-nav-scroll:hover::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-}
-
 /* Carrinho: passos, quantidades e totais. Só transform e opacity, para ser fluido no telemóvel. */
 @keyframes checkout-step {
   from { opacity: 0; transform: translate3d(var(--checkout-from, 28px), 0, 0); }

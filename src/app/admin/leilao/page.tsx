@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { Plus, Gavel, Loader2, X } from 'lucide-react';
+import AdminLayout from '../../../components/admin/AdminLayout';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import AuctionFilters, { AuctionFiltersState } from './components/AuctionFilters';
 import AdminAuctionCard from './components/AdminAuctionCard';
@@ -241,7 +242,8 @@ export default function AdminAuctionPage() {
     };
 
     return (
-        <div className="p-6 md:p-8 max-w-6xl mx-auto pb-24">
+        <AdminLayout title="Leilão">
+        <div className="mx-auto max-w-6xl">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-3">
@@ -406,5 +408,6 @@ export default function AdminAuctionPage() {
                 </div>
             )}
         </div>
+        </AdminLayout>
     );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { guardAdmin } from '../../../../../../../lib/logistics-crud';
+import { nameScore, wantedNames } from '../../../../../../../lib/logistics/names';
 import { supabaseServer } from '../../../../../../../lib/supabase';
 
 /**
@@ -37,31 +38,6 @@ const LABEL: Record<string, string> = {
     triple: 'Triplo', family: 'Familiar',
 };
 
-const normalize = (v: string) =>
-    v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-
-/** Palavras que não distinguem ninguém. */
-const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'del', 'la', 'van', 'von']);
-
-const tokensOf = (name: string) =>
-    normalize(name).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOP.has(w));
-
-/**
- * Os nomes escritos à mão raramente batem certo com os da inscrição
- * ("Maria da Graça Teixeira" vs "Maria das Graças Teixeira Chaves", ou
- * "Victor" vs "Vitor"). Contamos palavras em comum, aceitando plurais e o
- * troca-troca de c/ç, em vez de exigir igualdade.
- */
-const stem = (w: string) => w.replace(/(s|es)$/, '').replace(/c/g, 'k');
-
-const nameScore = (a: string, b: string) => {
-    const left = new Set(tokensOf(a).map(stem));
-    const right = tokensOf(b).map(stem);
-    let hits = 0;
-    for (const token of right) if (left.has(token)) hits += 1;
-    return hits;
-};
-
 /** A tipologia da planta para o que a pessoa pediu na inscrição. */
 const planTypeOf = (person: Person): string => {
     const requested = person.room_type || 'double';
@@ -93,25 +69,27 @@ export async function POST(
                 { status: 409 },
             );
         }
-        await supabaseServer!.from('pilgrimage_rooms').delete().eq('pilgrimage_id', pilgrimageId);
     }
 
     // --- Quem há para alojar ------------------------------------------------
-    const { data: bookings } = await supabaseServer!
+    const { data: bookings, error: bookingsError } = await supabaseServer!
         .from('bookings').select('id').eq('pilgrimage_id', pilgrimageId).neq('status', 'cancelled');
-    const bookingIds = (bookings || []).map((b: any) => b.id);
+    if (bookingsError) return NextResponse.json({ error: bookingsError.message }, { status: 400 });
+    const bookingIds = (bookings || []).map((b: { id: string }) => b.id);
 
-    const { data: pilgrims } = bookingIds.length
+    const { data: pilgrims, error: pilgrimsError } = bookingIds.length
         ? await supabaseServer!
             .from('pilgrims')
             .select('id,booking_id,full_name,room_type,bed_preference,roommate_name')
             .in('booking_id', bookingIds)
-        : { data: [] as Person[] };
+        : { data: [] as Person[], error: null };
+    if (pilgrimsError) return NextResponse.json({ error: pilgrimsError.message }, { status: 400 });
 
-    const { data: seats } = await supabaseServer!
+    const { data: seats, error: seatsError } = await supabaseServer!
         .from('pilgrimage_seats')
         .select('id,full_name,room_type')
         .eq('pilgrimage_id', pilgrimageId);
+    if (seatsError) return NextResponse.json({ error: seatsError.message }, { status: 400 });
 
     const people: Person[] = (pilgrims || []) as Person[];
 
@@ -138,7 +116,7 @@ export async function POST(
     for (const p of people) {
         if (groupOf.has(p.id) || !p.roommate_name) continue;
 
-        const wanted = p.roommate_name.split(/[,;]|\se\s/).map(s => s.trim()).filter(Boolean);
+        const wanted = wantedNames(p.roommate_name);
         const type = planTypeOf(p);
         const capacity = CAPACITY[type] ?? 2;
 
@@ -226,6 +204,14 @@ export async function POST(
     });
 
     if (rows.length === 0) return NextResponse.json({ rooms: 0, placed: 0 });
+
+    // Só agora sai a planta antiga: uma leitura falhada não pode deixar a
+    // peregrinação sem quartos.
+    if (existing?.length) {
+        const { error: clearError } = await supabaseServer!
+            .from('pilgrimage_rooms').delete().in('id', existing.map((room: { id: string }) => room.id));
+        if (clearError) return NextResponse.json({ error: clearError.message }, { status: 400 });
+    }
 
     const { data: created, error } = await supabaseServer!
         .from('pilgrimage_rooms')

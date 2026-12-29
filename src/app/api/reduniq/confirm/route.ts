@@ -208,6 +208,8 @@ export async function POST(request: Request) {
     // Multibanco entity and reference, shown on the return page.
     const extraData = Array.isArray(data?.transaction?.extraData) ? data.transaction.extraData : [];
     const paymentSolution = data?.payment?.solution ? String(data.payment.solution) : null;
+    // The search above may have found another attempt: its method is not this one.
+    const confirmedSolution = transactionId && transactionId === String(data?.transaction?.id ?? '') ? paymentSolution : null;
     const amountCents = gatewayAmountCents(data);
     const proof = { token: tokenToUse, transactionId, orderRef: orderRefFromResult, paid: isSuccess, raw: data };
     const needsReview = async (kind: PaymentKind, row: Record<string, any>) => {
@@ -248,7 +250,7 @@ export async function POST(request: Request) {
         paymentReference: tokenToUse,
         externalReference: storeOrder.order_ref,
         method: 'reduniq',
-        metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId },
+        metadata: { type: 'store', orderRef: storeOrder.order_ref, reduniqTransactionId: transactionId, reduniqSolution: confirmedSolution },
         customerDetails: { name: storeOrder.buyer_name, email: storeOrder.buyer_email },
         paymentDate,
       };
@@ -372,6 +374,7 @@ export async function POST(request: Request) {
             type: 'pilgrimage_payment',
             booking_id: pilgrimagePayment.booking_id,
             reduniqTransactionId: transactionId,
+            reduniqSolution: confirmedSolution,
             existingNotes: pilgrimagePayment.notes || null,
           },
           paymentDate,
