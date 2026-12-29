@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Mail, Loader2, CheckCircle2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import BookingSheet from '../booking/BookingSheet';
+import sheet from '../booking/sheet.module.css';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useLocale } from '../../contexts/LocaleContext';
 
@@ -83,114 +84,36 @@ export default function ChangeEmailModal({ visible, onClose, currentEmail, onReq
     }
   };
 
+  const t = (pt: string, en: string) => (isEn ? en : pt);
   return (
-    <AnimatePresence>
-      {visible && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-garabandal-mist/90 backdrop-blur-sm"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden"
-          >
-            <div className="p-6 sm:p-8">
-              <button
-                onClick={onClose}
-                className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="w-16 h-16 rounded-full bg-garabandal-gold/10 flex items-center justify-center mb-4 text-garabandal-dark mx-auto">
-                <Mail className="w-8 h-8" />
-              </div>
-              <h2 className="font-serif text-2xl font-bold text-garabandal-dark text-center mb-2">
-                {isEn ? 'Change Email' : 'Alterar Email'}
-              </h2>
-              <p className="text-gray-500 text-sm text-center mb-6">
-                {isEn ? 'You will receive a confirmation email to complete the change.' : 'Vais receber um email de confirmação para concluir a alteração.'}
-              </p>
-
-              {currentEmail && (
-                <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
-                  {isEn ? 'Current email:' : 'Email atual:'} <span className="font-semibold text-gray-800">{currentEmail}</span>
-                </div>
-              )}
-
-              {error && (
-                <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-xl text-sm font-medium border border-red-100">
-                  {error}
-                </div>
-              )}
-
-              {successMessage ? (
-                <div className="p-4 rounded-xl bg-green-50 border border-green-100 text-green-700 text-sm flex items-start gap-2">
-                  <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
-                  <span>{successMessage}</span>
-                </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5 ml-1">
-                      {isEn ? 'New Email' : 'Novo Email'}
-                    </label>
-                    <input
-                      type="email"
-                      value={newEmail}
-                      onChange={(e) => setNewEmail(e.target.value)}
-                      className="w-full rounded-xl border-gray-200 bg-gray-50/50 py-3 px-4 text-gray-900 focus:bg-white focus:border-garabandal-gold focus:ring-garabandal-gold/20 transition-all outline-none md:text-sm"
-                      placeholder={isEn ? 'new-email@example.com' : 'novo-email@exemplo.com'}
-                      autoComplete="email"
-                      disabled={loading}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5 ml-1">
-                      {isEn ? 'Confirm New Email' : 'Confirmar Novo Email'}
-                    </label>
-                    <input
-                      type="email"
-                      value={confirmEmail}
-                      onChange={(e) => setConfirmEmail(e.target.value)}
-                      className="w-full rounded-xl border-gray-200 bg-gray-50/50 py-3 px-4 text-gray-900 focus:bg-white focus:border-garabandal-gold focus:ring-garabandal-gold/20 transition-all outline-none md:text-sm"
-                      placeholder={isEn ? 'new-email@example.com' : 'novo-email@exemplo.com'}
-                      autoComplete="email"
-                      disabled={loading}
-                    />
-                  </div>
-
-                  <div className="pt-2 flex gap-3">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="flex-1 h-12 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
-                      disabled={loading}
-                    >
-                      {isEn ? 'Cancel' : 'Cancelar'}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={loading || !newEmail || !confirmEmail}
-                      className="flex-1 h-12 bg-garabandal-dark text-white rounded-xl font-bold hover:bg-slate-800 transition-all shadow-lg disabled:opacity-70 flex items-center justify-center gap-2"
-                    >
-                      {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (isEn ? 'Send' : 'Enviar')}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </motion.div>
-        </div>
+    <BookingSheet
+      open={visible}
+      onClose={onClose}
+      isEn={isEn}
+      title={t('Mudar o email', 'Change your email')}
+      intro={currentEmail ? t(`Agora é ${currentEmail}`, `It is now ${currentEmail}`) : undefined}
+      foot={successMessage ? undefined : (
+        <button type="submit" form="change-email" className={sheet.solid} disabled={loading || !newEmail || !confirmEmail}>
+          {loading && <Loader2 size={19} className="animate-spin" />}{t('Enviar confirmação', 'Send confirmation')}
+        </button>
       )}
-    </AnimatePresence>
+    >
+      {successMessage ? <p role="status" className={sheet.note}>{successMessage}</p> : (
+        <form id="change-email" onSubmit={handleSubmit}>
+          <div className={sheet.fields}>
+            <label className={`${sheet.field} ${sheet.wide}`}>
+              <span>{t('Novo email', 'New email')}</span>
+              <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} autoComplete="email" disabled={loading} />
+            </label>
+            <label className={`${sheet.field} ${sheet.wide}`}>
+              <span>{t('Repete o novo email', 'Repeat the new email')}</span>
+              <input type="email" value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} autoComplete="email" disabled={loading} />
+            </label>
+          </div>
+          <p className={sheet.note}>{t('Enviamos uma ligação para o novo email. A mudança só fica feita depois de a abrires.', 'We will send a link to the new email. The change is only made once you open it.')}</p>
+          {error && <p role="alert" className={sheet.problem}>{error}</p>}
+        </form>
+      )}
+    </BookingSheet>
   );
 }

@@ -14,7 +14,8 @@ import {
   fiscalBillingMissingFields,
   normalizeFiscalBilling,
 } from './fiscal-billing';
-import { getMembershipAmountServer } from './membership-pricing';
+import { calculateMembershipReduniqCharge, getMembershipAmountServer } from './membership-pricing';
+import { buildPilgrimageReduniqFeeNote } from './pilgrimage-reduniq-fees';
 import { type AppLocale, withLocalePrefix } from './locale-routing';
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
@@ -149,7 +150,14 @@ export async function createCheckoutSession({
   }
 
   const membershipAmount = getMembershipAmountServer();
-  const normalizedAmount = type === 'membership' ? membershipAmount : amount;
+  // The processing fee is added here, on the server, whatever amount the page or the app sent.
+  const membershipCharge = provider === 'reduniq'
+    ? calculateMembershipReduniqCharge(membershipAmount).chargedAmount
+    : membershipAmount;
+  const normalizedAmount = type === 'membership' ? membershipCharge : amount;
+  if (type === 'membership' && provider === 'reduniq') {
+    membershipNotes = `${membershipNotes} ${buildPilgrimageReduniqFeeNote(membershipAmount)}`.trim();
+  }
 
   // Prep Common Data
   let donorNameValue = donorName?.trim().slice(0, 200) || '';

@@ -1,0 +1,222 @@
+/* Renovar a quota: o cartão de membro e o histórico de um lado, o pagamento do outro. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+}
+.intro h1 {
+  font-size: clamp(32px, 4.4vw, 50px);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+}
+.intro p {
+  max-width: 44ch;
+  margin-top: 14px;
+  color: var(--color-muted);
+  font-size: 18px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.intro b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Cartão */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  max-width: 480px;
+  min-height: 292px;
+  padding: 26px 28px;
+  overflow: hidden;
+  color: white;
+  background: linear-gradient(120deg, #0b1122, #16264f 70%, #2445a0);
+  border-radius: 28px;
+  box-shadow: 0 34px 60px -34px #0b1122d9;
+  isolation: isolate;
+}
+.card .art {
+  left: auto !important;
+  z-index: -2;
+  width: 62% !important;
+  object-fit: cover;
+  object-position: 50% 16%;
+  mask-image: linear-gradient(90deg, #0000 0, #000a 46%, #000 78%);
+}
+.card::before {
+  position: absolute;
+  inset: 36% 0 0;
+  z-index: -1;
+  background: linear-gradient(#0b112200, #0b1122d9 58%, #0b1122f2);
+  content: "";
+}
+.card::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, #0000 38%, #ffffff38 50%, #0000 62%);
+  transform: translateX(-110%);
+  pointer-events: none;
+  content: "";
+}
+.card[data-kind="late"] .art,
+.card[data-kind="first"] .art {
+  filter: saturate(0.35) brightness(0.8);
+}
+.cardTop p {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.status i {
+  width: 9px;
+  height: 9px;
+  background: #4fd6a0;
+  border-radius: 50%;
+}
+.card[data-kind="late"] .status i {
+  background: #ff8a7a;
+}
+.card[data-kind="first"] .status i {
+  background: #b9c5e0;
+}
+.holder {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin-top: 14px;
+}
+.facts dt {
+  color: #ffffffbf;
+  font-size: 14px;
+}
+.facts dd {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Histórico */
+.history {
+  max-width: 480px;
+}
+.history h2 {
+  margin-bottom: 18px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.empty {
+  color: var(--color-muted);
+}
+.pay {
+  min-width: 0;
+  scroll-margin-top: 110px;
+}
+.problem {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.wait {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  color: var(--color-muted);
+}
+
+@media (min-width: 1000px) {
+  .layout {
+    grid-template-areas:
+      "intro pay"
+      "card pay"
+      "history pay";
+    grid-template-columns: minmax(0, 480px) minmax(0, 500px);
+    grid-template-rows: auto auto 1fr;
+    justify-content: space-between;
+    gap: 34px 56px;
+  }
+  .layout[data-pay="false"] {
+    grid-template-areas:
+      "intro intro"
+      "card history";
+    grid-template-rows: auto auto;
+  }
+  .intro {
+    grid-area: intro;
+  }
+  .cardArea {
+    grid-area: card;
+  }
+  .pay {
+    grid-area: pay;
+    padding-top: 12px;
+  }
+  .history {
+    grid-area: history;
+  }
+}
+@media (max-width: 640px) {
+  .layout {
+    gap: 26px;
+  }
+  .intro p {
+    margin-top: 10px;
+    font-size: 17px;
+  }
+  .card {
+    min-height: 218px;
+    gap: 16px;
+    padding: 20px 22px;
+    border-radius: 24px;
+  }
+  .holder {
+    font-size: 23px;
+  }
+  .facts {
+    gap: 4px 20px;
+    margin-top: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: arrive 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card::after {
+    animation: shine 1.1s 0.45s ease-out;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: perspective(60rem) translateY(1.25rem) rotateX(-14deg);
+  }
+}
+@keyframes shine {
+  to {
+    transform: translateX(110%);
+  }
+}

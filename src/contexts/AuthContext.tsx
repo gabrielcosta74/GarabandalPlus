@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
 import { Session } from '@supabase/supabase-js';
 import { isActiveMember } from '../lib/store-discounts';
@@ -24,6 +24,8 @@ type MemberData = {
     nif?: string | null;
     address?: string | null;
     postal_code?: string | null;
+    city?: string | null;
+    data_adesao?: string | null;
     country?: string | null;
 };
 
@@ -52,18 +54,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const { data } = await supabaseBrowser
             .from('membros')
-            .select('is_membro, estado_quota, tipo_subscricao, proxima_quota, numero_socio, nome, avatar_url, email, telefone, nif, address, postal_code, country')
+            .select('is_membro, estado_quota, tipo_subscricao, proxima_quota, numero_socio, nome, avatar_url, email, telefone, nif, address, postal_code, city, country, data_adesao')
             .eq('id', userId)
             .maybeSingle();
 
         setMemberData(data || null);
     };
 
-    const refreshMemberData = async () => {
-        if (user?.id) {
-            await loadMemberData(user.id);
-        }
-    };
+    // Estável: a página do perfil chama-a num efeito e, sem isto, repetia o pedido sem parar.
+    const userId = user?.id;
+    const refreshMemberData = useCallback(async () => {
+        if (userId) await loadMemberData(userId);
+    }, [userId]);
 
     useEffect(() => {
         let mounted = true;

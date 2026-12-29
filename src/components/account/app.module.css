@@ -1,0 +1,97 @@
+.app {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 340px;
+  margin-top: 24px;
+  overflow: hidden;
+  color: white;
+  background: linear-gradient(100deg, #0a3fb4, #0b56de);
+  border-radius: 32px;
+  isolation: isolate;
+}
+.app .phones {
+  left: auto !important;
+  z-index: -1;
+  width: 44% !important;
+  object-fit: cover;
+  object-position: 50% 56%;
+  mask-image: linear-gradient(90deg, #0000, #000 26%);
+}
+.words {
+  width: 56%;
+  padding: 36px 0 36px 48px;
+}
+.icon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+}
+.words h2 {
+  max-width: 14ch;
+  font-size: clamp(27px, 3vw, 38px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.words p {
+  max-width: 34ch;
+  margin-top: 10px;
+  color: #ffffffe0;
+  font-size: 17px;
+}
+.scan {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+.scan img {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+}
+.scan span {
+  max-width: 20ch;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.words .go {
+  margin-top: 24px;
+  color: var(--color-ink);
+  background: white;
+}
+.words .go[data-qr="true"] {
+  display: none;
+}
+@media (max-width: 767px) {
+  .app {
+    align-items: flex-end;
+    min-height: 470px;
+    margin-top: 14px;
+    border-radius: 28px;
+  }
+  .app .phones {
+    bottom: auto !important;
+    width: 100% !important;
+    height: 60% !important;
+    object-position: 50% 56%;
+    mask-image: linear-gradient(#000 55%, #0000);
+  }
+  .words {
+    width: 100%;
+    padding: 0 22px 22px;
+  }
+  .icon {
+    display: none;
+  }
+  .words h2 {
+    max-width: none;
+  }
+  .words .go {
+    width: 100%;
+    margin-top: 18px;
+  }
+}

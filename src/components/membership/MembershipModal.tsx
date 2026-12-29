@@ -19,7 +19,7 @@ import {
 import { useCurrency } from "../providers/CurrencyProvider";
 import { GoogleButton } from "../auth/AuthLayout";
 import { UNIFIED_ONLINE_PAYMENT_OPTIONS } from "../../lib/payment-options";
-import { getMembershipAmountClient } from "../../lib/membership-pricing";
+import { calculateMembershipReduniqCharge, getMembershipAmountClient } from "../../lib/membership-pricing";
 import { normalizeQuotaStatus } from "../../lib/membership-status";
 import { fiscalBillingErrorMessage, isValidFiscalEmail, normalizeFiscalTaxId } from "../../lib/fiscal-billing";
 import {
@@ -197,6 +197,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
     const termsUrl = t.urls.terms;
     const privacyUrl = t.urls.privacy;
     const membershipAmount = getMembershipAmountClient();
+    const membershipCharge = calculateMembershipReduniqCharge(membershipAmount);
     const modalOpenTrackedRef = useRef(false);
     const [step, setStep] = useState(1);
     const [slideIndex, setSlideIndex] = useState(0);
@@ -763,7 +764,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
             disabled: false,
             label: m.step2.confirm,
         }
-        : step === 3 ? { onClick: handlePayment, disabled: authLoading, label: authLoading ? m.step3.processing : m.step3.payButton.replace('{amount}', formatPrice(membershipAmount)) }
+        : step === 3 ? { onClick: handlePayment, disabled: authLoading, label: authLoading ? m.step3.processing : m.step3.payButton.replace('{amount}', formatPrice(membershipCharge.chargedAmount)) }
         : null;
 
     const stepMotion = {
@@ -1114,7 +1115,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                                     {/* STEP 3: PAYMENT */}
                                     {step === 3 && (
                                         <motion.div key="step3" {...stepMotion} className="mx-auto max-w-xl pt-2">
-                                            <p className="mb-6 text-[15px] leading-relaxed text-muted">{m.step3.subheading.replace('{amount}', formatPrice(membershipAmount))}</p>
+                                            <p className="mb-6 text-[15px] leading-relaxed text-muted">{m.step3.subheading.replace('{amount}', formatPrice(membershipCharge.baseAmount)).replace('{fee}', formatPrice(membershipCharge.feeAmount))}</p>
 
                                             <div className="space-y-3" role="radiogroup">
                                                 {UNIFIED_ONLINE_PAYMENT_OPTIONS.map(opt => {

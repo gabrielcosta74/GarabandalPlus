@@ -7,7 +7,7 @@ export const MEMBERSHIP_FAQS: MembershipFaqItem[] = [
   {
     question: 'Qual é o valor da quota de membro?',
     answer:
-      'A quota anual é de 25€. O valor é fixo e é usado para sustentar as atividades do Apostolado e os serviços da comunidade.',
+      'A quota anual é de 25€. O valor é fixo e é usado para sustentar as atividades do Apostolado e os serviços da comunidade. Nos pagamentos online acresce uma taxa de processamento de 2,4%.',
   },
   {
     question: 'Quais métodos de pagamento estão disponíveis?',

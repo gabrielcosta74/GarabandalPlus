@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { resolveCountryMeta } from '../../../../lib/country-utils';
-import { getMembershipAmountServer } from '../../../../lib/membership-pricing';
+import { calculateMembershipReduniqCharge, getMembershipAmountServer } from '../../../../lib/membership-pricing';
 import { isPaidStatus, isRevokedStatus } from '../../../../lib/membership-status';
 import { createCheckoutSession, isWithinRenewWindow } from '../../../../lib/payments';
 import { isQuotaCheckoutEnabled, parseMobilePlatform } from '../../../../lib/quota-checkout-platforms';
@@ -34,11 +34,12 @@ const selectionSchema = z.object({
   amountCents: z.number().int().positive(),
 }).strict();
 
-/** Whether the app may show the button on this store, and the amount to write on it. */
+/** Whether the app may show the button on this store, and the amount to write on it: the total, processing fee included. */
 export async function GET(request: Request) {
   const available = Boolean(supabaseServer) && isQuotaCheckoutEnabled(platformOf(request));
+  const charge = calculateMembershipReduniqCharge(getMembershipAmountServer());
   return mobileSuccess(
-    { available, amount: getMembershipAmountServer(), currency: 'EUR' },
+    { available, amount: charge.chargedAmount, baseAmount: charge.baseAmount, feeAmount: charge.feeAmount, currency: 'EUR' },
     { headers: privateCacheHeaders },
   );
 }
@@ -55,9 +56,9 @@ export async function POST(request: Request) {
   if (auth.error) return auth.error;
   if (!supabaseServer) return mobileError(503, 'not_configured', 'Serviço temporariamente indisponível.');
 
-  const amount = getMembershipAmountServer();
+  const { baseAmount: amount, chargedAmount } = calculateMembershipReduniqCharge(getMembershipAmountServer());
   const selection = selectionSchema.safeParse(await request.json().catch(() => null)).data;
-  if (!selection || selection.amountCents !== Math.round(amount * 100)) {
+  if (!selection || selection.amountCents !== Math.round(chargedAmount * 100)) {
     return mobileError(400, 'invalid_request', 'Confirme o método e o valor da quota.');
   }
 

@@ -249,7 +249,7 @@ export const en = {
       title: 'Frequently Asked Questions',
       subtitle: 'Common questions about the membership process.',
       items: [
-        { q: 'How much is the membership fee?', a: 'The annual fee is €25. It is a fixed amount used to support the Apostolate\'s activities and community services.' },
+        { q: 'How much is the membership fee?', a: 'The annual fee is €25. It is a fixed amount used to support the Apostolate\'s activities and community services. Online payments add a 2.4% processing fee.' },
         { q: 'Which payment methods are available?', a: 'You can pay online with Card, MB WAY, PIX or Multibanco. After payment confirmation, your membership status is updated in your member area.' },
         { q: 'Is membership renewal automatic?', a: 'No. Renewal is manual. When your fee is close to expiring, you can renew directly in your member area in just a few steps.' },
         { q: 'Do I receive confirmation after paying?', a: 'Yes. After payment confirmation, you receive a confirmation email and can check the fee history in your account.' },
@@ -348,7 +348,7 @@ export const en = {
       step3: {
         headingNew: 'Become a Member',
         headingRenew: 'Renew Membership',
-        subheading: 'Choose how you would like to pay the {amount} fee.',
+        subheading: 'Choose how you would like to pay the {amount} fee. A processing fee of {fee} is added.',
         referralLabel: 'Referral Code (Optional)',
         referralPlaceholder: 'E.g. RUI-R033',
         referralHint: 'If a friend invited you, enter their code (unless it is already filled in) so you both earn a bonus!',

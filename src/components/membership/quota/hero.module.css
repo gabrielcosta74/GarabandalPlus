@@ -1,0 +1,140 @@
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 372px;
+  margin-bottom: 40px;
+  overflow: hidden;
+  color: white;
+  background: linear-gradient(115deg, #0b1122, #14234a 62%, #2445a0);
+  border-radius: 32px;
+  box-shadow: 0 40px 70px -44px #0b1122e6;
+  isolation: isolate;
+}
+.hero .art {
+  left: auto !important;
+  z-index: -1;
+  width: 50% !important;
+  object-fit: cover;
+  object-position: 50% 20%;
+  mask-image: linear-gradient(90deg, #0000, #000a 34%, #000 62%);
+}
+.hero[data-kind="late"] .art {
+  filter: saturate(0.6) brightness(0.85);
+}
+.words {
+  width: 60%;
+  padding: 44px 0 44px 48px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.status i {
+  width: 9px;
+  height: 9px;
+  background: #4fd6a0;
+  border-radius: 50%;
+}
+.hero[data-kind="late"] .status i {
+  background: #ff8a7a;
+}
+.words h2 {
+  max-width: 11ch;
+  font-size: clamp(38px, 4.6vw, 56px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.text {
+  max-width: 34ch;
+  margin-top: 14px;
+  color: #ffffffd9;
+  font-size: 18px;
+  text-wrap: pretty;
+}
+.act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: 28px;
+}
+.act .go {
+  min-height: 58px;
+  padding: 0 32px;
+  color: var(--color-ink);
+  background: white;
+}
+.price {
+  color: #ffffffd9;
+}
+.price b {
+  color: white;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+/* No telemóvel, a pintura em cima e o convite por baixo. */
+@media (max-width: 767px) {
+  .hero {
+    align-items: flex-end;
+    min-height: 452px;
+    margin-bottom: 14px;
+    border-radius: 28px;
+    box-shadow: none;
+  }
+  .hero .art {
+    bottom: auto !important;
+    width: 100% !important;
+    height: 60% !important;
+    object-position: 50% 14%;
+    mask-image: linear-gradient(#000 48%, #0000 96%);
+  }
+  .words {
+    width: 100%;
+    padding: 0 22px 22px;
+  }
+  .status {
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+  .words h2 {
+    max-width: none;
+    font-size: 33px;
+  }
+  .text {
+    margin-top: 8px;
+    font-size: 16.5px;
+  }
+  .act {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .act .go {
+    width: 100%;
+  }
+  .price {
+    text-align: center;
+  }
+  .price b {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero {
+    animation: in 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}

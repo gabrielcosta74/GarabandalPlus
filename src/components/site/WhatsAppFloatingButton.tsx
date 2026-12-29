@@ -55,6 +55,9 @@ export default function WhatsAppFloatingButton() {
         pathname?.startsWith('/en/pilgrimages');
     if (isPilgrimage) return null;
 
+    // Na conta, tapava o «Pagar», os valores e o «Sair». A ajuda é uma linha no fim da página.
+    if (/^\/(?:en\/)?(?:account|member\/(?:quota|history|donativos|donations)|encomendas|orders|biblioteca|library|my-registrations)(?:\/|$)/.test(pathname || '')) return null;
+
     // Hide on CMS article/page reading views, per request.
     if (pathname && isCmsReadingPage(pathname)) return null;
 

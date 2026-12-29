@@ -104,6 +104,20 @@ const diary = { product_id: '978-989-33-8094--9', sku: '978-989-33-8094--9', is_
 const childrenPdf = { product_id: '200000056', sku: '200000056', is_physical: false };
 
 describe('FACT.pt quota and store snapshots', () => {
+  it('invoices the total charged when a quota carries the processing fee', async () => {
+    const db = fakeDb({
+      pagamentos_quotas: [{
+        id: 'quota-fee', user_id: 'member-1', valor: 25.6, estado: 'pago', metodo_pagamento: 'reduniq_pix',
+        data_pagamento: '2026-12-29', external_reference: 'Q-FEE',
+        notes: 'Pagamento via Reduniq | Valor base: 25.00€ | Taxa Reduniq: 0.60€ | Total cobrado: 25.60€',
+      }],
+      membros: [member],
+    });
+    expect(await loadFactPtSourceSnapshot(db as never, 'quota', 'quota-fee')).toMatchObject({
+      sourceType: 'quota', amount: 25.6, language: 'pt', items: [{ reference: 'AAG-001', price: 25.6, taxRate: 0 }],
+    });
+  });
+
   it('invoices a quota with the hand-issued AAG-001 article, exempt at 0 %', async () => {
     const db = fakeDb({
       pagamentos_quotas: [{

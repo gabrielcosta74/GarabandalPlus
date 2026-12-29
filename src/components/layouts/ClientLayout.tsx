@@ -37,15 +37,17 @@ export default function ClientLayout({
     const isEarlyAccessLanding = pathname === '/acesso-antecipado' || pathname?.startsWith('/acesso-antecipado/');
     const isCheckinForm = pathname?.startsWith('/dados-check-in/');
     const isPilgrimageRegistration = /^\/(?:peregrinacoes\/[^/]+\/inscrever|en\/pilgrimages\/[^/]+\/register)(?:\/|$)/.test(pathname || '');
-    // A página de pagamento da inscrição: só o botão de voltar, sem as barras do site.
-    const isBookingPage = /^\/(?:peregrinacoes\/inscricao|en\/pilgrimages\/registration)\//.test(pathname || '');
+    // Pagar a inscrição: só o botão de voltar, sem as barras do site.
+    const isPaymentPage = /^\/(?:peregrinacoes\/inscricao\/|en\/pilgrimages\/registration\/)/.test(pathname || '');
+    // Na quota, só no telemóvel: a barra de baixo tapava o total e o botão «Pagar».
+    const isQuota = /^\/(?:en\/)?member\/quota(?:\/|$)/.test(pathname || '');
     const isBookingAppPreview = process.env.NODE_ENV === 'development' && pathname === '/dev/booking-app-preview';
     const isThankYou = pathname === '/thank-you' || pathname === '/en/thank-you';
     // O convite da app para rezar juntos é uma página de ecrã inteiro, como a app.
     const isAppInvite = pathname?.startsWith('/rezar/') || pathname?.startsWith('/p/') || pathname?.startsWith('/amigo/');
     const isStore = /^\/(?:loja|loja-online|en\/store)(?:\/|$)/.test(pathname || '');
     const suppressSenderPopup = isAdmin || isStore || isAuth || isBookingAppPreview || isThankYou || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration;
-    const hideHeader = isBookingPage || isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
+    const hideHeader = isPaymentPage || isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
     const hideFooter = isAdmin || isAuth || isEmbed || isFocusedRecovery || isEarlyAccessLanding || isCheckinForm || isPilgrimageRegistration || isAppInvite;
 
     useEffect(() => {
@@ -106,8 +108,8 @@ export default function ClientLayout({
                     <SecondFactorGate />
                     <PublicAnalytics />
                     <CurrencyProvider>
-                        {!hideHeader && <SiteHeaderSwitch navV2Enabled={navV2Enabled} />}
-                        {!hideHeader && <PilgrimagePaymentAlerts />}
+                        {!hideHeader && <div className={isQuota ? 'max-lg:hidden' : 'contents'}><SiteHeaderSwitch navV2Enabled={navV2Enabled} /></div>}
+                        {!hideHeader && !isQuota && <PilgrimagePaymentAlerts />}
                         {children}
                         {!hideFooter && <SiteFooter />}
                         {!isAdmin && !isEmbed && !isFocusedRecovery && !isCheckinForm && <CookieConsentBanner />}

@@ -9,6 +9,7 @@ import { CATEGORIES, localePrefix, type CategoryKey, type PublicLocale } from '.
 import { trackSiteEvent } from '../../lib/site-tracker';
 import { cn } from '../../lib/utils';
 import { usePilgrimagePaymentAlerts } from '../../contexts/PilgrimagePaymentAlertsContext';
+import MobileAccountCard, { AccountPhoto, MobileAppRow, type MenuMember } from './MobileAccountCard';
 import MobilePilgrimagePaymentCard from './MobilePilgrimagePaymentCard';
 
 export type MobilePanel = 'garabandal' | 'menu';
@@ -51,10 +52,12 @@ export const trackMobileNav = (area: 'top' | 'bottom' | MobilePanel, target: str
 
 /** Topo do telemóvel: Loja (ou Carrinho), «Ser membro» para quem ainda não é, e conta. Fica sempre visível, ao contrário da barra de baixo. */
 export function MobileTopBar({
-  accountHref, accountLabel, showJoin, cartCount, overlay, dark, scrolled, panelOpen, onNavigate,
+  accountHref, accountLabel, account, showJoin, cartCount, overlay, dark, scrolled, panelOpen, onNavigate,
 }: {
   accountHref: string;
   accountLabel: string;
+  /** Quem tem sessão vê a sua foto, ou a inicial. */
+  account: { photo?: string | null; initial: string } | null;
   showJoin: boolean;
   cartCount: number;
   /** A página começa com uma imagem a todo o ecrã: a barra fica por cima dela. */
@@ -111,7 +114,9 @@ export function MobileTopBar({
             </Link>
           )}
           <Link href={accountHref} onClick={() => { trackMobileNav('top', 'account'); onNavigate(); }} className={action}>
-            <User size={20} aria-hidden="true" className="max-[359px]:hidden" />
+            {account
+              ? <AccountPhoto {...account} className="size-7 text-[13px]" />
+              : <User size={20} aria-hidden="true" className="max-[359px]:hidden" />}
             {accountLabel}
           </Link>
         </div>
@@ -177,20 +182,23 @@ function ThemeCard({ theme, navLocale, pathname, onClick, large = false }: { the
 
 /** Painel entre o topo e a barra de baixo, que continuam visíveis e a funcionar. */
 export function MobileNavPanel({
-  panel, onClose, navLocale, aboutHref, pathname, isAuthenticated, hasMembership, onLogout, onLocale,
+  panel, onClose, navLocale, aboutHref, pathname, user, member, onLogout, onLocale,
 }: {
   panel: MobilePanel;
   onClose: () => void;
   navLocale: PublicLocale;
   aboutHref: string;
   pathname: string | null;
-  isAuthenticated: boolean;
-  hasMembership: boolean;
+  user: { email?: string | null } | null;
+  member: MenuMember | null;
   onLogout: () => void;
   onLocale: (code: 'pt' | 'en') => void;
 }) {
   const { t, locale } = useLocale();
   const isEn = locale === 'en';
+  const isAuthenticated = !!user;
+  const { primaryAlert } = usePilgrimagePaymentAlerts();
+  const hasMembership = !!member?.is_membro;
   const title = panel === 'garabandal' ? 'Garabandal' : t.mobileNav.menu;
   const panelRef = useRef<HTMLDivElement>(null);
   const pick = (target: string) => () => { trackMobileNav(panel, target); onClose(); };
@@ -252,7 +260,10 @@ export function MobileNavPanel({
         </nav>
       ) : (
         <nav aria-label={t.mobileNav.menu}>
-          {isAuthenticated && (
+          <MobileAccountCard isEn={isEn} pathname={pathname} user={user} member={member} onPick={(target) => pick(target)()} />
+          <MobileAppRow isEn={isEn} onPick={pick('app')} />
+          {/* Sem nada em aberto, basta a linha «As tuas peregrinações». */}
+          {isAuthenticated && primaryAlert && (
             <MobilePilgrimagePaymentCard href={t.urls.myRegistrations} isAuthenticated isEnglish={isEn} isActive={pathname === t.urls.myRegistrations} onClick={pick('registrations')} />
           )}
           <StoreCard href={t.urls.store} title={t.nav.store} text={isEn ? 'Books about Garabandal' : 'Livros sobre Garabandal'} onClick={pick('store')} />
@@ -269,8 +280,8 @@ export function MobileNavPanel({
           <div className="mt-6 divide-y divide-slate-200/80">
             {isAuthenticated ? (
               <>
-                <Row href={t.urls.profile} onClick={pick('profile')} active={pathname === t.urls.profile}>{t.nav.userMenu.myProfile}</Row>
-                <Row href={t.urls.orders} onClick={pick('orders')} active={pathname === t.urls.orders}>{t.nav.userMenu.myPurchases}</Row>
+                <Row href={t.urls.myRegistrations} onClick={pick('registrations')} active={pathname === t.urls.myRegistrations}>{isEn ? 'Your pilgrimages' : 'As tuas peregrinações'}</Row>
+                <Row href={t.urls.orders} onClick={pick('orders')} active={pathname === t.urls.orders}>{isEn ? 'Your purchases' : 'As tuas compras'}</Row>
               </>
             ) : (
               <Row href={t.urls.register} onClick={pick('register')}>{isEn ? 'Create account' : 'Criar conta'}</Row>

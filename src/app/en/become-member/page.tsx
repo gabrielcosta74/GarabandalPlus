@@ -6,7 +6,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME } from '../../../lib/seo';
 const MEMBERSHIP_FAQS_EN = [
   {
     question: 'How much is the annual membership fee?',
-    answer: 'The annual fee is €25. The amount is fixed and supports the Apostolate activities and community services.',
+    answer: 'The annual fee is €25. The amount is fixed and supports the Apostolate activities and community services. Online payments add a 2.4% processing fee.',
   },
   {
     question: 'Which payment methods are available?',

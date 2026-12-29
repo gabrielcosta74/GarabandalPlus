@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { accountAreas } from '../account/areas';
 import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { isActiveMember } from '../../lib/store-discounts';
 import { loadCart } from '../../app/loja-online/data';
 import { motion, AnimatePresence, useScroll } from 'framer-motion';
 import {
-  ShoppingBag, ChevronDown, User, LogOut, Check, ShieldCheck, BookOpen, LayoutDashboard, Ticket, Scroll, MessageCircleHeart, Users, Sparkles, Info,
+  ShoppingBag, ChevronDown, LogOut, Check, ShieldCheck, BookOpen, LayoutDashboard, Scroll, MessageCircleHeart, Users, Sparkles, Info,
 } from 'lucide-react';
 import { isCinemaPath, isHomePath, isLibraryPath } from './header-surface';
 import { useOnArticleOpening } from './useOnArticleOpening';
@@ -141,7 +141,7 @@ export default function SiteHeaderV2() {
 
   const hasMembership = !!memberData?.is_membro;
   const membershipHref = hasMembership ? t.urls.member : t.urls.becomeMember;
-  const accountHref = hasMembership ? t.urls.member : user ? t.urls.profile : t.urls.login;
+  const accountHref = user ? t.urls.profile : t.urls.login;
   const accountLabel = user || loading ? t.mobileNav.account : t.mobileNav.signIn;
   // Resolve the section from the URL, not from `locale` (which the i18n layer
   // only ever reports as 'pt' | 'en'). On /es, /fr and /it this used to fall
@@ -345,6 +345,7 @@ export default function SiteHeaderV2() {
       <MobileTopBar
         accountHref={accountHref}
         accountLabel={accountLabel}
+        account={user ? { photo: memberData?.avatar_url, initial: (memberData?.nome || user.email || '?').charAt(0) } : null}
         showJoin={!hasMembership}
         cartCount={mounted ? cartCount : 0}
         overlay={isHomePage || isCinemaPage}
@@ -361,8 +362,8 @@ export default function SiteHeaderV2() {
           navLocale={navLocale}
           aboutHref={aboutHref}
           pathname={pathname}
-          isAuthenticated={!!user}
-          hasMembership={hasMembership}
+          user={user}
+          member={memberData}
           onLogout={handleLogout}
           onLocale={(code) => {
             closeMobilePanel();
@@ -395,6 +396,7 @@ function NavPill({
 function UserPill({
   user, memberData, isMember, open, setOpen, t, onLogout, cinema = false,
 }: any) {
+  const isEnglish = useLocale().locale === 'en';
   return (
     <div className="relative">
       <button
@@ -424,27 +426,14 @@ function UserPill({
                 <p className="text-sm font-bold text-garabandal-dark truncate">{memberData?.nome || user.email?.split('@')[0]}</p>
                 <p className="text-xs text-slate-500 truncate">{user.email}</p>
               </div>
-              <Link href={t.urls.profile} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-garabandal-dark transition-colors">
-                <User size={16} className="opacity-70" /> {t.nav.userMenu.myProfile}
-              </Link>
-              <Link href={t.urls.myRegistrations} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-garabandal-dark transition-colors">
-                <Ticket size={16} className="opacity-70" /> {t.nav.userMenu.myRegistrations}
-              </Link>
-              <Link href={t.urls.orders} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-garabandal-dark transition-colors">
-                <ShoppingBag size={16} className="opacity-70" /> {t.nav.userMenu.myPurchases}
-              </Link>
-              {(isMember || !!memberData?.numero_socio) && (
-                <Link
-                  href={t.urls.memberQuota}
-                  onClick={() => setOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold transition-colors mt-1 ${isActiveMember(memberData) ? 'bg-brand-50 text-brand-700' : 'bg-red-50 text-red-700 hover:bg-red-100'}`}
-                >
-                  <ShieldCheck size={16} className="opacity-70" /> {t.nav.userMenu.manageQuota}
+              {accountAreas(isEnglish, isMember || !!memberData?.numero_socio).map(({ label, icon: Icon, paths }) => (
+                <Link key={label} href={paths[0]} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-ink transition-colors hover:bg-slate-50">
+                  <Icon size={18} className="text-slate-500" aria-hidden="true" /> {label}
                 </Link>
-              )}
+              ))}
               {isMember && (
-                <Link href={t.urls.member} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 rounded-2xl text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-garabandal-dark transition-colors mt-1">
-                  <LayoutDashboard size={16} className="opacity-70" /> {t.nav.memberArea}
+                <Link href={t.urls.member} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium text-ink transition-colors hover:bg-slate-50">
+                  <LayoutDashboard size={18} className="text-slate-500" /> {t.nav.memberArea}
                 </Link>
               )}
               {isAdminEmail(user.email) && (

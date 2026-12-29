@@ -249,7 +249,7 @@ export const pt = {
       title: 'Perguntas Frequentes',
       subtitle: 'Dúvidas comuns sobre o processo de adesão.',
       items: [
-        { q: 'Qual é o valor da quota de membro?', a: 'A quota anual é de 25€. O valor é fixo e é usado para sustentar as atividades do Apostolado e os serviços da comunidade.' },
+        { q: 'Qual é o valor da quota de membro?', a: 'A quota anual é de 25€. O valor é fixo e é usado para sustentar as atividades do Apostolado e os serviços da comunidade. Nos pagamentos online acresce uma taxa de processamento de 2,4%.' },
         { q: 'Quais métodos de pagamento estão disponíveis?', a: 'Podes pagar online com Cartão, MB WAY, PIX ou Multibanco. Depois da confirmação do pagamento, o estado da tua quota é atualizado na tua área.' },
         { q: 'A renovação da quota é automática?', a: 'Não. A renovação é manual. Quando a tua quota estiver perto do vencimento, podes renovar diretamente na área de membro, em poucos passos.' },
         { q: 'Recebo confirmação depois de pagar?', a: 'Sim. Após confirmação do pagamento, recebes email de confirmação e consegues consultar o histórico de quotas na tua conta.' },
@@ -348,7 +348,7 @@ export const pt = {
       step3: {
         headingNew: 'Tornar-se Membro',
         headingRenew: 'Renovar Quota',
-        subheading: 'Escolha como pretende pagar a quota de {amount}.',
+        subheading: 'Escolha como pretende pagar a quota de {amount}. Acresce uma taxa de processamento de {fee}.',
         referralLabel: 'Código de Convite (Opcional)',
         referralPlaceholder: 'Ex: RUI-R033',
         referralHint: 'Se foste convidado por um amigo, insere o código dele (se ainda não estiver preenchido) para ambos ganharem bónus!',

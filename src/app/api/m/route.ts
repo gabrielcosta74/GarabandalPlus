@@ -50,6 +50,9 @@ const cleanProps = (raw: unknown) => {
 };
 
 export async function POST(req: Request) {
+  // Em desenvolvimento a base de dados é a de produção: as visitas locais não contam.
+  if (process.env.NODE_ENV === 'development') return new NextResponse(null, { status: 204 });
+
   const ua = req.headers.get('user-agent') || '';
   if (!ua || BOT_PATTERN.test(ua)) return new NextResponse(null, { status: 204 });
 

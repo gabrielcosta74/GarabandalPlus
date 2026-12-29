@@ -18,7 +18,7 @@ vi.mock('../lib/rate-limit', () => ({ checkRateLimit: () => ({ allowed: true }) 
 import { GET, POST } from '../app/api/mobile/quota-checkout/route';
 
 const url = (platform = 'ios') => `https://x.test/api/mobile/quota-checkout?platform=${platform}&locale=en`;
-const card = { method: 'reduniq_card', amountCents: 2500 };
+const card = { method: 'reduniq_card', amountCents: 2560 };
 const pay = (platform?: string, token: string | null = 'token', body: object | null = card) =>
   POST(new Request(url(platform), {
     method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, ...(body ? { body: JSON.stringify(body) } : {}),
@@ -37,7 +37,7 @@ describe('mobile quota checkout', () => {
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
   it('tells each store whether the button is on, with the amount', async () => {
-    expect((await (await GET(new Request(url('ios')))).json()).data).toEqual({ available: true, amount: 25, currency: 'EUR' });
+    expect((await (await GET(new Request(url('ios')))).json()).data).toEqual({ available: true, amount: 25.6, baseAmount: 25, feeAmount: 0.6, currency: 'EUR' });
     expect((await (await GET(new Request(url('android')))).json()).data.available).toBe(false);
   });
 
@@ -52,12 +52,12 @@ describe('mobile quota checkout', () => {
 
   it.each([['card', 117], ['mbway', 110], ['multibanco', 111], ['pix', 116]])('opens %s directly on Reduniq', async (name, solution) => {
     const method = `reduniq_${name}`;
-    expect((await pay('ios', 'token', { method, amountCents: 2500 })).status).toBe(200);
+    expect((await pay('ios', 'token', { method, amountCents: 2560 })).status).toBe(200);
     expect(state.checkout).toHaveBeenCalledWith(expect.objectContaining({ paymentOptionId: method, reduniqSolution: solution }));
   });
 
   it.each([
-    [null], [{ ...card, amountCents: 100 }], [{ ...card, method: 'bank_transfer' }], [{ ...card, userId: 'someone-else' }],
+    [null], [{ ...card, amountCents: 100 }], [{ ...card, amountCents: 2500 }], [{ ...card, method: 'bank_transfer' }], [{ ...card, userId: 'someone-else' }],
   ])('refuses a selection the member did not see %#', async (body) => {
     expect((await pay('ios', 'token', body)).status).toBe(400);
     expect(state.checkout).not.toHaveBeenCalled();

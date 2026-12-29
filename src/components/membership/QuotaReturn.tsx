@@ -39,16 +39,20 @@ export default function QuotaReturn({ fromApp, locale, quotaPath, state }: {
   const copy = COPY[locale];
   const { title, text } = copy[state];
   const Icon = ICONS[state];
-  const button = 'mt-8 flex h-12 w-full items-center justify-center rounded-full bg-white px-6 text-base font-semibold !text-black';
+  // A app é escura; no site, o regresso é claro como a página onde se pagou.
+  const look = fromApp
+    ? { page: 'bg-[#0C0D10] text-white', icon: 'bg-white/10', text: 'text-white/70', button: 'bg-white !text-black' }
+    : { page: 'bg-white text-ink', icon: state === 'paid' ? 'bg-[#1f9d6e] text-white' : 'bg-[#f6f6f8]', text: 'text-muted', button: 'bg-ink !text-white' };
+  const button = `mt-8 flex h-14 w-full items-center justify-center rounded-full px-6 text-[17px] font-semibold ${look.button}`;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0C0D10] p-6 text-center text-white">
+    <main className={`flex min-h-screen items-center justify-center p-6 text-center ${look.page}`}>
       <div aria-live="polite" className="w-full max-w-sm">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/10">
+        <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${look.icon}`}>
           <Icon aria-hidden="true" className={`h-8 w-8 ${state === 'confirming' ? 'animate-spin' : ''}`} />
         </div>
-        <h1 className="mt-6 text-2xl font-bold">{title}</h1>
-        {text ? <p className="mt-2 text-base text-white/70">{text}</p> : null}
+        <h1 className="mt-6 text-[28px] font-bold leading-tight tracking-[-0.035em]">{title}</h1>
+        {text ? <p className={`mt-2 text-base ${look.text}`}>{text}</p> : null}
         {state === 'confirming' ? null : fromApp
           ? <a className={button} href={APP_QUOTA_URL}>{copy.app}</a>
           : <Link className={button} href={quotaPath}>{copy.site}</Link>}
