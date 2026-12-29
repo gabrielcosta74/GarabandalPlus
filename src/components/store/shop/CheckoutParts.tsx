@@ -6,7 +6,8 @@ import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
 import type { Product } from '../../../app/loja-online/data';
 import type { AppLocale } from '../../../lib/locale-routing';
 import { CONTROL, Collapse } from '../../auth/fields';
-import { COPY, workOf } from './content';
+import { useSiteLocale } from '../../../contexts/LocaleContext';
+import { COPY, workOf, spanishShelf, spanishProductPath } from './content';
 import type { CheckoutCopy } from './checkoutCopy';
 import { Cover, isDigital, productHref } from './parts';
 
@@ -15,8 +16,8 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 export type CartEntry = Product & { cartKey: string; qty: number; total: number; baseTotal: number; basePrice: number; variantName?: string; promoActive: boolean };
 
 /** Título e linha de apoio de um livro, iguais aos da loja. */
-function describe(item: CartEntry, locale: AppLocale) {
-    const copy = COPY[locale === 'en' ? 'en' : 'pt'];
+function describe(item: CartEntry, locale: AppLocale, spanish: boolean) {
+    const copy = spanish ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt'];
     const work = workOf(item.id);
     const language = work && (work.key === 'guia' && work.edition === 'pt' ? copy.page.bilingual : copy.editions[work.edition]);
     return {
@@ -55,8 +56,9 @@ export function Steps({ step, copy, onGo }: { step: number; copy: CheckoutCopy; 
 }
 
 export function CartLine({ item, locale, copy, format, owned, onQty }: { item: CartEntry; locale: AppLocale; copy: CheckoutCopy; format: (eur: number) => string; owned: boolean; onQty: (qty: number) => void }) {
-    const page = COPY[locale === 'en' ? 'en' : 'pt'].page;
-    const { title, meta } = describe(item, locale);
+    const spanish = useSiteLocale().locale === 'es';
+    const page = (spanish ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt']).page;
+    const { title, meta } = describe(item, locale, spanish);
     const digital = isDigital(item);
     const [leaving, setLeaving] = useState(false);
     // Primeiro a linha fecha-se, só depois sai do carrinho.
@@ -75,7 +77,7 @@ export function CartLine({ item, locale, copy, format, owned, onQty }: { item: C
                 <div className="flex flex-col gap-x-6 gap-y-2 sm:flex-row sm:justify-between">
                     <div className="min-w-0">
                         <h2 className="text-lg font-semibold leading-snug tracking-[-0.02em] text-balance sm:text-xl">
-                            <Link href={productHref(locale)(item)} className={`rounded underline-offset-4 hover:underline ${FOCUS}`}>{title}</Link>
+                            <Link href={spanish ? spanishProductPath(item.id) : productHref(locale)(item)} className={`rounded underline-offset-4 hover:underline ${FOCUS}`}>{title}</Link>
                         </h2>
                         <p className="mt-1 text-[15px] leading-relaxed text-muted">{meta.join(', ')}</p>
                     </div>
@@ -106,12 +108,13 @@ export function CartLine({ item, locale, copy, format, owned, onQty }: { item: C
 
 /** Os livros em tamanho pequeno, para acompanhar os dados e o pagamento. */
 export function MiniLines({ items, locale, format }: { items: CartEntry[]; locale: AppLocale; format: (eur: number) => string }) {
+    const spanish = useSiteLocale().locale === 'es';
     return (
         <ul className="mt-5 space-y-4 border-b border-ink/10 pb-6">
             {items.map((item) => (
                 <li key={item.cartKey} className="flex items-center gap-4">
                     <div className="relative h-16 w-[3.25rem] shrink-0 overflow-hidden rounded-lg bg-white"><Cover product={item} sizes="52px" onWhite /></div>
-                    <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{describe(item, locale).title}{item.qty > 1 && <span className="font-normal text-muted"> × {item.qty}</span>}</p>
+                    <p className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{describe(item, locale, spanish).title}{item.qty > 1 && <span className="font-normal text-muted"> × {item.qty}</span>}</p>
                     <p className="shrink-0 text-[15px] tabular-nums">{format(item.total)}</p>
                 </li>
             ))}

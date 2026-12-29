@@ -7,7 +7,7 @@ import { Check, Globe } from 'lucide-react';
 import type { Product } from '../../../app/loja-online/data';
 import type { AppLocale } from '../../../lib/locale-routing';
 import { CONTAINER, H2_CLASS, Section } from '../../home/ui';
-import { COPY, spanishShelf, spanishProductPath, arrangeProducts, type Edition } from './content';
+import { COPY, spanishShelf, spanishProductPath, arrangeProducts, EDITIONS, type Edition } from './content';
 import Countries, { Flag } from './Countries';
 import PaymentMethods from './PaymentMethods';
 import { BookCard, BuyButton, Cover, LINK, Price, PriceNote, Row, isDigital, isSoldOut, productHref, type Actions, type HrefFor } from './parts';
@@ -18,7 +18,7 @@ export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor: c
     const spanish = useSiteLocale().locale === 'es';
     const hrefFor: HrefFor = customHref ?? (spanish ? (item) => spanishProductPath(item.id) : productHref(locale));
     const copy = spanish ? spanishShelf : isEn ? COPY.en : COPY.pt;
-    const [edition, setEdition] = useState<Edition>(isEn ? 'en' : 'pt');
+    const [edition, setEdition] = useState<Edition>(spanish ? 'es' : isEn ? 'en' : 'pt');
     const { featured, digital, others } = arrangeProducts(products);
     const pagesOf = (product: Product) => (product.metadata?.pages ? `PDF, ${product.metadata.pages} ${copy.pages}` : 'PDF');
 
@@ -85,11 +85,11 @@ export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor: c
                         </div>
                         <fieldset className="shrink-0">
                             <legend className="mb-2.5 text-[15px] font-semibold">{copy.language}</legend>
-                            <div className="inline-flex rounded-full bg-paper p-1.5">
-                                {(['pt', 'en'] as Edition[]).map((value) => (
+                            <div className="inline-flex flex-wrap rounded-3xl bg-paper p-1.5">
+                                {EDITIONS.filter((value) => digital.some((work) => work.editions[value])).map((value) => (
                                     <label key={value} className="cursor-pointer">
                                         <input type="radio" name="store-edition" value={value} checked={edition === value} onChange={() => setEdition(value)} className="peer sr-only" />
-                                        <span className="flex h-12 items-center rounded-full px-6 text-base font-semibold text-muted transition-[background-color,color,box-shadow] duration-200 peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_2px_8px_-2px_rgba(15,27,51,0.2)] peer-focus-visible:outline-2 peer-focus-visible:outline-brand">{copy.editions[value]}</span>
+                                        <span className="flex h-12 items-center rounded-full px-3 text-sm sm:px-5 sm:text-base font-semibold text-muted transition-[background-color,color,box-shadow] duration-200 peer-checked:bg-white peer-checked:text-ink peer-checked:shadow-[0_2px_8px_-2px_rgba(15,27,51,0.2)] peer-focus-visible:outline-2 peer-focus-visible:outline-brand">{copy.editions[value]}</span>
                                     </label>
                                 ))}
                             </div>
@@ -97,9 +97,11 @@ export default function StoreShelf({ products, locale, onAdd, onOpen, hrefFor: c
                     </div>
                     <ul className="grid gap-x-8 gap-y-10 sm:grid-cols-2 sm:gap-y-14 lg:grid-cols-3">
                         {digital.map((work) => {
-                            const product = work.editions[edition] ?? work.editions.pt ?? work.editions.en;
-                            if (!product) return null;
-                            return <BookCard key={work.key} product={product} title={copy.works[work.key].title} text={copy.works[work.key].text} meta={pagesOf(product)} locale={locale} onAdd={onAdd} onOpen={onOpen} hrefFor={hrefFor} />;
+                            const selected = work.editions[edition] ? edition : EDITIONS.find((value) => work.editions[value]);
+                            const product = selected && work.editions[selected];
+                            if (!selected || !product) return null;
+                            const language = product.id === '200000057' ? copy.page.bilingual : copy.editions[selected];
+                            return <BookCard key={work.key} product={product} title={copy.works[work.key].title} text={copy.works[work.key].text} meta={pagesOf(product) + " · " + language} locale={locale} onAdd={onAdd} onOpen={onOpen} hrefFor={hrefFor} />;
                         })}
                     </ul>
                 </Section>

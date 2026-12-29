@@ -12,7 +12,7 @@ export type HomeProduct = { id: string; name: string; name_en?: string | null; p
 function bookTitle(product: HomeProduct, locale: SiteLanguage) {
   const work = locale === 'es' && workOf(product.id);
   if (work) {
-    const edition = product.id === '200000057' ? 'español y portugués' : work.edition === 'pt' ? 'portugués' : 'inglés';
+    const edition = product.id === '200000057' ? 'español y portugués' : spanishShelf.editions[work.edition].toLowerCase();
     return spanishShelf.works[work.key].title + ' (' + edition + ')';
   }
   return product.name.replace(/^(?:Livro|Book)\s+-\s+|\s+-\s+PDF$/gi, '');
@@ -26,7 +26,7 @@ export default function HomeBooks({ products, locale }: { products: HomeProduct[
   const isEn = locale === 'en';
   const price = new Intl.NumberFormat({ pt: 'pt-PT', en: 'en-IE', es: 'es-ES' }[locale], { style: 'currency', currency: 'EUR' });
   const storeLocale = locale === 'es' ? 'pt' : locale;
-  const own = (product: HomeProduct) => locale === 'es' ? product.id === '200000057' : ENGLISH.test(product.name) === isEn;
+  const own = (product: HomeProduct) => locale === 'es' ? (workOf(product.id)?.edition === 'es' || product.id === '200000057') : ENGLISH.test(product.name) === isEn;
   const ordered = [...products.filter(own), ...products.filter((product) => !own(product))]
     .map((product) => ({ ...product, name: localizeStoreProductText(product, storeLocale).name }));
 

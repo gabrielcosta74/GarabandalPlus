@@ -1,19 +1,20 @@
 import type { Product } from '../../../app/loja-online/data';
 
-export type Edition = 'pt' | 'en';
+export const EDITIONS = ['pt', 'en', 'es'] as const;
+export type Edition = typeof EDITIONS[number];
 
 /** Uma obra pode ter edições noutra língua, que na loja são produtos à parte. */
 type Work = { key: string; ids: Partial<Record<Edition, string>>; featured?: boolean };
 
 const WORKS: Work[] = [
     { key: 'livro', ids: { pt: '200000048' }, featured: true },
-    { key: 'diario', ids: { pt: '978-989-33-8094--9', en: '200000059' } },
+    { key: 'diario', ids: { pt: '978-989-33-8094--9', en: '200000059', es: '200000061' } },
     { key: 'guia', ids: { pt: '200000057', en: '200000058' } },
     { key: 'criancas', ids: { pt: '200000056', en: '200000060' } },
 ];
 
 /** Capas sem margem na imagem: precisam de espaço à volta para ficarem do tamanho das outras. */
-export const BARE_COVERS = new Set(['978-989-33-8094--9']);
+export const BARE_COVERS = new Set(['978-989-33-8094--9', '200000061']);
 
 type WorkText = { title: string; text: string };
 
@@ -40,7 +41,7 @@ export const COPY = {
         digitalTitle: 'Livros digitais',
         digitalText: 'O PDF fica disponível logo após o pagamento, para ler no telemóvel, no tablet ou no computador.',
         language: 'Língua do livro',
-        editions: { pt: 'Português', en: 'Inglês' } as Record<Edition, string>,
+        editions: { pt: 'Português', en: 'Inglês', es: 'Espanhol' } as Record<Edition, string>,
         pages: 'páginas',
         vat: 'IVA incluído',
         charged: 'O pagamento é feito em euros, ao câmbio do dia.',
@@ -126,7 +127,7 @@ export const COPY = {
         digitalTitle: 'Digital books',
         digitalText: 'You receive the PDF as soon as you pay, to read on your phone, tablet or computer.',
         language: 'Book language',
-        editions: { pt: 'Portuguese', en: 'English' } as Record<Edition, string>,
+        editions: { pt: 'Portuguese', en: 'English', es: 'Spanish' } as Record<Edition, string>,
         pages: 'pages',
         vat: 'VAT included',
         charged: 'You are charged in euros, at the day’s exchange rate.',
@@ -238,7 +239,7 @@ export const spanishShelf = {
     added: 'Añadido', soldOut: 'Agotado', options: 'Elegir opción', see: 'Ver el libro', payWith: 'Puedes pagar con',
     featuredNote: 'Nuestro libro en papel más solicitado', featuredFacts: ['360 páginas en portugués', 'Envío gratuito a Portugal y Brasil', '30 días para devolverlo'],
     digitalTitle: 'Libros digitales', digitalText: 'Tras el pago podrás leer el PDF en el móvil, la tableta o el ordenador. Comprueba el idioma de la edición antes de comprar.',
-    language: 'Idioma del libro', editions: { pt: 'Portugués', en: 'Inglés' } as Record<Edition, string>,
+    language: 'Idioma del libro', editions: { pt: 'Portugués', en: 'Inglés', es: 'Español' } as Record<Edition, string>,
     pages: 'páginas', vat: 'IVA incluido', charged: 'El pago se realiza en euros al cambio del día.', moreTitle: 'Más en la tienda',
     payTitle: 'Pago y entrega', payText: 'Elige el método de pago al finalizar el pedido.',
     rows: {
@@ -277,6 +278,8 @@ export const spanishShelf = {
         criancas: { title: 'Garabandal para niños', text: 'La historia de Garabandal contada con ilustraciones para leer en familia.' },
     } as Record<string, WorkText>,
 };
+
+export const spanishDiaryDescription = 'Conchita González relata las apariciones de Garabandal en primera persona. El PDF de 148 páginas incluye fotografías, cartas, notas y páginas de su manuscrito.\n\nEsta traducción automática de la edición portuguesa se ha revisado parcialmente.';
 
 export function spanishProductPath(id: string) {
     const work = workOf(id);

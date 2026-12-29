@@ -7,7 +7,8 @@ import type { AppLocale } from '../../../lib/locale-routing';
 import { getStoreCheckoutPath } from '../../../lib/store-i18n';
 import AddedToCart from './AddedToCart';
 import type { Variant } from './BookPage';
-import { COPY, workOf } from './content';
+import { useSiteLocale } from '../../../contexts/LocaleContext';
+import { COPY, spanishShelf, workOf } from './content';
 
 const countItems = (items: CartItem[]) => items.reduce((sum, item) => sum + item.qty, 0);
 
@@ -59,8 +60,10 @@ export function useStoreCart(locale: AppLocale) {
         });
     };
 
-    const key = added && workOf(added.id)?.key;
-    const confirmation = <AddedToCart product={added} title={(key && COPY[locale === 'en' ? 'en' : 'pt'].works[key].title) || added?.name || ''} cartCount={count} checkoutHref={getStoreCheckoutPath(locale)} locale={locale} onClose={close} />;
+    const copy = useSiteLocale().locale === 'es' ? spanishShelf : COPY[locale === 'en' ? 'en' : 'pt'];
+    const work = added && workOf(added.id);
+    const title = work ? copy.works[work.key].title + ' · ' + (added?.id === '200000057' ? copy.page.bilingual : copy.editions[work.edition]) : added?.name ?? '';
+    const confirmation = <AddedToCart product={added} title={title} cartCount={count} checkoutHref={getStoreCheckoutPath(locale)} locale={locale} onClose={close} />;
 
     return { add, open, confirmation };
 }

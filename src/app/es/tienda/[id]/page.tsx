@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { fetchProductForPage } from '../../../loja/[id]/product';
 import ProductDetailsClient from '../../../loja/[id]/ProductDetailsClient';
 import { fetchStoreProductsForPage } from '../../../../lib/store-products';
-import { spanishProductPath, spanishShelf, workOf } from '../../../../components/store/shop/content';
+import { spanishProductPath, spanishShelf, spanishDiaryDescription, workOf } from '../../../../components/store/shop/content';
 import { APP_URL } from '../../../../lib/config';
 import { buildProductPath } from '../../../../lib/slug';
 import { publicMetadata } from '../../../../lib/content/public-seo';
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props) {
   const title = copy && edition ? copy.title + ' · ' + edition : book.name;
   const pt = APP_URL + buildProductPath(book.id, book.name);
   const path = spanishProductPath(book.id);
-  const metadata = publicMetadata('es', title, copy?.text || book.description, path, {
+  const metadata = publicMetadata('es', title, work?.edition === 'es' ? spanishDiaryDescription.split('\n')[0] : copy?.text || book.description, path, {
     'pt-BR': pt, 'pt-PT': pt, en: APP_URL + buildProductPath(book.id, english?.name || book.name, 'en'), es: APP_URL + path,
   });
   return { ...metadata, openGraph: { ...metadata.openGraph, images: [book.image] }, twitter: { ...metadata.twitter, images: [book.image] } };

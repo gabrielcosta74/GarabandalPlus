@@ -32,6 +32,17 @@ const PRODUCT_SEO: Record<string, ProductSeo> = {
       description: 'The Garabandal apparitions in Conchita González’s own words. First Portuguese edition, with notes, letters and manuscript pages. PDF, 148 pages.',
     },
   },
+  '200000061': {
+    bookLanguages: ['es'],
+    pt: {
+      title: 'Diário de Conchita em espanhol (PDF)',
+      description: 'O relato de Conchita González sobre as aparições de Garabandal, em espanhol. PDF de 148 páginas com notas, cartas e imagens do manuscrito.',
+    },
+    en: {
+      title: 'Conchita’s Diary in Spanish (PDF)',
+      description: 'Conchita González recounts the Garabandal apparitions. Spanish edition with notes, letters and manuscript images. 148-page PDF.',
+    },
+  },
   '200000059': {
     bookLanguages: ['en'],
     pt: {

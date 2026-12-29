@@ -10,7 +10,7 @@ import { getAdditionalProductImageUrls } from '../../../lib/store-merchandising'
 import { getStoreHomePath } from '../../../lib/store-i18n';
 import { CONTAINER, H2_CLASS, Section, buttonClass } from '../../home/ui';
 import AddButton from './AddButton';
-import { COPY, spanishShelf, spanishProductPath, arrangeProducts, workOf, type Edition } from './content';
+import { COPY, spanishShelf, spanishProductPath, arrangeProducts, EDITIONS, workOf, spanishDiaryDescription } from './content';
 import Countries, { Flag } from './Countries';
 import Gallery from './Gallery';
 import PaymentMethods from './PaymentMethods';
@@ -49,7 +49,7 @@ export default function BookPage({ product, products, locale, onAddToCart, onAdd
     const related = [
         ...(featured && featured.id !== product.id ? [{ key: 'livro', product: featured }] : []),
         ...works.filter((item) => item.key !== work?.key).flatMap((item) => {
-            const other = item.editions[work?.edition ?? (isEn ? 'en' : 'pt')] ?? item.editions.pt ?? item.editions.en;
+            const other = item.editions[spanish ? 'es' : work?.edition ?? (isEn ? 'en' : 'pt')] ?? item.editions.pt ?? item.editions.en;
             return other ? [{ key: item.key, product: other }] : [];
         }),
         ...others.filter((item) => item.id !== product.id).map((item) => ({ key: '', product: item })),
@@ -94,12 +94,12 @@ export default function BookPage({ product, products, locale, onAddToCart, onAdd
                             {meta.author && <p className="mt-3 text-[17px] text-muted">{page.by} {meta.author}</p>}
                             {text && <p className="mt-5 text-lg leading-relaxed text-pretty">{text.text}</p>}
 
-                            {editions.pt && editions.en && (
+                            {Object.keys(editions).length > 1 && (
                                 <nav aria-label={copy.language} className="mt-6">
                                     <p className="mb-2.5 text-[15px] font-semibold">{copy.language}</p>
-                                    <div className="inline-flex rounded-full bg-paper p-1.5">
-                                        {(['pt', 'en'] as Edition[]).map((value) => (
-                                            <Link key={value} href={hrefFor(editions[value]!)} aria-current={work?.edition === value ? 'page' : undefined} className={`flex h-12 items-center rounded-full px-6 text-base font-semibold focus-visible:outline-2 focus-visible:outline-brand ${work?.edition === value ? 'bg-white text-ink shadow-[0_2px_8px_-2px_rgba(15,27,51,0.2)]' : 'text-muted hover:text-ink'}`}>{copy.editions[value]}</Link>
+                                    <div className="inline-flex flex-wrap rounded-3xl bg-paper p-1.5">
+                                        {EDITIONS.filter((value) => editions[value]).map((value) => (
+                                            <Link key={value} href={hrefFor(editions[value]!)} aria-current={work?.edition === value ? 'page' : undefined} className={`flex h-12 items-center rounded-full px-3 text-sm sm:px-5 sm:text-base font-semibold focus-visible:outline-2 focus-visible:outline-brand ${work?.edition === value ? 'bg-white text-ink shadow-[0_2px_8px_-2px_rgba(15,27,51,0.2)]' : 'text-muted hover:text-ink'}`}>{copy.editions[value]}</Link>
                                         ))}
                                     </div>
                                 </nav>
@@ -155,7 +155,7 @@ export default function BookPage({ product, products, locale, onAddToCart, onAdd
                 <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
                     <div>
                         <h2 id="book-about" className={H2_CLASS}>{page.about}</h2>
-                        <div className="mt-6 space-y-4 text-lg leading-relaxed text-pretty">{(spanish && text ? text.text : product.description).split(/\n\s*\n/).map((paragraph) => <p key={paragraph} className="whitespace-pre-line">{paragraph}</p>)}</div>
+                        <div className="mt-6 space-y-4 text-lg leading-relaxed text-pretty">{(spanish && work?.edition === 'es' ? spanishDiaryDescription : spanish && text ? text.text : product.description).split(/\n\s*\n/).map((paragraph) => <p key={paragraph} className="whitespace-pre-line">{paragraph}</p>)}</div>
                         {work && (
                             <>
                                 <h3 className="mt-10 text-xl font-semibold tracking-[-0.02em]">{page.inside}</h3>

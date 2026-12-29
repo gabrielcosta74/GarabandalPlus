@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { localeSwitchHref } from '../lib/i18n/locale-switch';
-import { spanishProductPath } from '../components/store/shop/content';
+import { spanishProductPath, workOf, arrangeProducts, spanishShelf } from '../components/store/shop/content';
 import { FLOW_COPY } from '../components/donations/flow/copy';
 import { CHECKOUT_COPY } from '../components/store/shop/checkoutCopy';
 import { sectionLanguages } from '../lib/content/public-seo';
@@ -19,6 +19,18 @@ describe('Spanish site', () => {
     expect(spanishProductPath('200000057')).toBe('/es/tienda/200000057-guia-del-peregrino');
     expect(spanishProductPath('978-989-33-8094--9')).toContain('978-989-33-8094--9-');
     expect(sectionLanguages('store').es).toMatch(/\/es\/tienda$/);
+  });
+
+  it('keeps the three editions of the diary separate on one shelf', () => {
+    const ids = ['978-989-33-8094--9', '200000059', '200000061'];
+    const books = ids.map(id => ({ id })) as Parameters<typeof arrangeProducts>[0];
+    const shelf = arrangeProducts(books);
+    expect(shelf.digital).toHaveLength(1);
+    expect(shelf.others).toEqual([]);
+    expect(shelf.digital[0].editions).toEqual({ pt: books[0], en: books[1], es: books[2] });
+    expect(workOf(ids[2])).toEqual({ key: 'diario', edition: 'es' });
+    expect(spanishShelf.editions.es).toBe('Español');
+    expect(spanishProductPath(ids[2])).toBe('/es/tienda/200000061-diario-de-conchita');
   });
 
   it('preserves payment method IDs and validation keys', () => {
