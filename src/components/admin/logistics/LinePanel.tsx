@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 import useSWR from "swr";
 import { adminFetch } from "../../../lib/admin-fetch";
+import type { Match } from "../../../lib/logistics/bank-match";
 import {
   costTotalOf,
+  proformaOf,
   stayCostOf,
   type LogisticsAccounts,
 } from "../../../lib/logistics-accounts";
@@ -30,8 +32,8 @@ import {
   agreements,
   logisticsApi,
   type AgreementDetail,
-  type BankPayment,
 } from "./api";
+import { Choose, LinkForm, useBank } from "./BankPayments";
 import { Num, Problem, Remove, Words } from "./fields";
 import {
   CostForm,
@@ -65,7 +67,8 @@ export type Opened =
 type View =
   | { name: "main" | "pay" | "plan" | "proforma" | "bank" | "merge" | "delete" }
   | { name: "edit"; stay?: string }
-  | { name: "quote"; quote?: string };
+  | { name: "quote"; quote?: string }
+  | { name: "link"; match: Match };
 
 const find = (lines: Line[], key: string) => {
   const id = key.slice(2);
@@ -98,6 +101,9 @@ export function LinePanel({
   const [view, setView] = useState<View>({ name: "main" });
   const [notice, say] = useNotice();
   const api = logisticsApi(id);
+  const bank = useBank(id, { title: accounts.pilgrimage.title, start: accounts.pilgrimage.startDate }, lines);
+  // A payment linked or released here also changes what is left to link.
+  const changed = () => Promise.all([onChange(), bank.reload()]);
   const at = JSON.stringify(opened);
   useEffect(() => setView({ name: "main" }), [at]);
   const back = () => setView({ name: "main" });
@@ -108,7 +114,7 @@ export function LinePanel({
     onDone: (message) => {
       say(message);
       back();
-      void onChange();
+      void changed();
     },
   };
 
@@ -162,13 +168,13 @@ export function LinePanel({
   };
   return (
     <Sheet
-      view={main ? opened.line : `${view.name}${"quote" in view ? view.quote || "" : ""}`}
-      onBack={main ? undefined : back}
+      view={main ? opened.line : `${view.name}${"quote" in view ? view.quote || "" : ""}${"match" in view ? view.match.payment.id : ""}`}
+      onBack={main ? undefined : view.name === "link" ? () => setView({ name: "bank" }) : back}
       onClose={onClose}
       notice={notice}
       foot={
         main && !line.outside && (line.left > 0 || !line.total) ? (
-          line.agreement ? (
+          bank.ready ? (
             <button type="button" className={p.solid} onClick={() => setView({ name: "bank" })}>
               <Landmark size={19} />
               Ligar pagamento do banco
@@ -194,7 +200,8 @@ export function LinePanel({
           go={setView}
           api={api}
           say={say}
-          onChange={onChange}
+          onChange={changed}
+          onPay={bank.ready ? () => setView({ name: "pay" }) : undefined}
         />
       )}
       {view.name === "edit" &&
@@ -222,7 +229,19 @@ export function LinePanel({
       )}
       {view.name === "merge" && <Merge {...form} line={line} />}
       {view.name === "proforma" && <Proforma {...form} line={line} id={id} />}
-      {view.name === "bank" && line.agreement && <Bank {...form} line={line} />}
+      {view.name === "bank" && (
+        <div className={p.form}>
+          <h2>Qual foi o pagamento?</h2>
+          <p>Saídas do banco que ainda não estão ligadas a nenhum custo.</p>
+          <Choose
+            matches={bank.matches}
+            lines={lines}
+            line={line.key}
+            onPick={(match) => setView({ name: "link", match })}
+          />
+        </div>
+      )}
+      {view.name === "link" && <LinkForm {...form} className={p.form} match={view.match} to={line.key} lines={lines} onPayment={() => setView({ name: "bank" })} />}
       {view.name === "delete" && <Delete {...form} line={line} onDone={gone} />}
     </Sheet>
   );
@@ -235,6 +254,7 @@ function Main({
   api,
   say,
   onChange,
+  onPay,
 }: {
   line: Line;
   accounts: LogisticsAccounts;
@@ -242,6 +262,8 @@ function Main({
   api: FormProps["api"];
   say: (text: string) => void;
   onChange: () => Promise<unknown>;
+  /** Cash or another card, when the bank is the usual way. */
+  onPay?: () => void;
 }) {
   const [first] = line.stays;
   const contact = first && {
@@ -251,6 +273,7 @@ function Main({
   };
   const chat = whatsapp(contact?.phone || undefined);
   const settled = line.total > 0 && line.left < 0.5;
+  const proforma = proformaOf(line);
   const notes = [...new Set(line.stays.map((stay) => stay.notes).concat(line.cost?.notes ?? null).filter(Boolean))];
   const quotes = line.kind === "hotel" ? quotesFor(accounts.quotes, line.place) : [];
   const [step, setStep] = useState<string | null>(null);
@@ -339,6 +362,11 @@ function Main({
               Pagos {price(line.paid)} de {price(line.total)}
             </p>
           )}
+          {onPay && line.total > 0 && (
+            <button type="button" className={s.more} onClick={onPay}>
+              {settled ? "Corrigir o que foi pago fora do banco" : "Foi pago fora do banco"}
+            </button>
+          )}
         </section>
       )}
 
@@ -412,14 +440,13 @@ function Main({
 
       {line.total > 0 && !line.outside && (
         <section>
-          <Head title="Proforma">
-            {line.agreement && (
+          <Head title={line.agreement && !proforma ? "Pagamentos do banco" : "Proforma"}>
+            {proforma && (
               <button type="button" onClick={() => go({ name: "proforma" })}>Corrigir</button>
             )}
           </Head>
-          {line.agreement ? (
-            <Agreement line={line} say={say} onChange={onChange} />
-          ) : (
+          {line.agreement && <Agreement line={line} say={say} onChange={onChange} />}
+          {!proforma && (
             <button
               type="button"
               className={s.offer}
@@ -431,7 +458,7 @@ function Main({
                 <small>
                   {line.stays.length > 1
                     ? "Primeiro juntam-se as duas reservas numa só"
-                    : "Fica na Contabilidade, e os pagamentos vêm do banco"}
+                    : "O total passa a ser o dela, e fica na Contabilidade"}
                 </small>
               </span>
               <ChevronRight size={18} />
@@ -616,10 +643,10 @@ function Bill({
       <dl className={s.bill}>
         {own}
         <div data-total>
-          <dt>{line.agreement ? "Pela nossa conta" : "Total"}</dt>
+          <dt>{proformaOf(line) ? "Pela nossa conta" : "Total"}</dt>
           <dd>{price(ours)}</dd>
         </div>
-        {line.agreement && (
+        {proformaOf(line) && (
           <div data-total>
             <dt>Pela proforma</dt>
             <dd>{price(line.total)}</dd>
@@ -674,7 +701,7 @@ function Agreement({
     }
   };
   if (!data)
-    return <p className={p.note}>{error ? "Não foi possível ler a proforma." : "A abrir…"}</p>;
+    return <p className={p.note}>{error ? "Não foi possível ler os pagamentos." : "A abrir…"}</p>;
   const has = (kind: string) => data.documents.some((file) => file.kind === kind);
   return (
     <div className={s.agreement} aria-busy={busy}>
@@ -720,7 +747,8 @@ function Agreement({
       </ul>
       <div className={s.files}>
         {(["proforma", "fatura"] as const)
-          .filter((kind) => !has(kind))
+          // Without a proforma yet, its file goes in together with its total.
+          .filter((kind) => !has(kind) && (kind === "fatura" || !line.agreement!.estimated))
           .map((kind) => (
             <label key={kind} data-busy={busy || undefined}>
               <Plus size={16} />
@@ -751,12 +779,13 @@ function Proforma({
   onDone,
 }: FormProps & { line: Line; id: string }) {
   const saved = line.agreement;
+  const first = !saved || !!saved.estimated;
   const { data } = useSWR<AgreementDetail>(saved ? agreements.url(saved.id) : null, adminFetch, {
     shouldRetryOnError: false,
   });
   const { busy, error, setError, send } = useSend(onBusy);
   const [supplier, setSupplier] = useState(saved?.supplier || line.cost?.supplier || line.name);
-  const [total, setTotal] = useState<number | null>(saved?.total ?? null);
+  const [total, setTotal] = useState<number | null>(first ? null : saved!.total);
   const [outside, setOutside] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
   // What was written here by hand must not vanish when the bank takes over.
@@ -770,16 +799,14 @@ function Proforma({
         e.preventDefault();
         if (!supplier.trim()) return setError("Escreva o fornecedor.");
         if (!total) return setError("Escreva o total da proforma.");
-        if (apart > total) return setError("O que já foi pago não pode passar do total.");
+        const fromBank = saved ? line.paid - (saved.outside ?? 0) : 0;
+        if (apart + fromBank > total + 0.01) return setError("O que já foi pago não pode passar do total.");
         let missing = "";
         void send(
           async () => {
             const values = { supplier: supplier.trim(), totalAmount: total, paidOutsideBank: apart, ...target };
-            if (saved) {
-              await agreements.change(saved.id, { ...values, description: data!.agreement.description });
-              return;
-            }
-            const made = await agreements.create({ ...values, pilgrimageId: id });
+            if (saved) await agreements.change(saved.id, { ...values, description: data!.agreement.description });
+            const made = saved ?? (await agreements.create({ ...values, pilgrimageId: id }));
             // The agreement stands even when the file fails; it can go in later.
             if (file)
               await agreements.attach(made.id, file, "proforma").catch((problem) => {
@@ -790,7 +817,7 @@ function Proforma({
         );
       }}
     >
-      <h2>{saved ? "Corrigir proforma" : "Proforma"}</h2>
+      <h2>{first ? "Proforma" : "Corrigir proforma"}</h2>
       <p>O total da proforma passa a ser o que conta, em vez da nossa conta de {price(line.total)}.</p>
       <fieldset disabled={busy || waiting}>
         <Words label="Fornecedor" value={supplier} onChange={setSupplier} />
@@ -802,7 +829,7 @@ function Proforma({
           onChange={(value) => setOutside(value ?? 0)}
           hint="Em dinheiro ou por outra conta. O que sai do banco liga-se depois."
         />
-        {!saved && (
+        {first && (
           <label className={s.file}>
             <FileText size={20} />
             <span>{file ? file.name : "Juntar o ficheiro, PDF ou foto"}</span>
@@ -812,74 +839,22 @@ function Proforma({
       </fieldset>
       <Problem>{error}</Problem>
       <Actions busy={busy} disabled={waiting} onCancel={onCancel}>Guardar</Actions>
-      {saved && data && !data.payments.length && (
+      {!first && data && !data.payments.length && (
         <Remove
           label="Retirar a proforma"
           busy={busy}
-          onRemove={() => void send(() => agreements.cancel(saved.id), () => onDone("Proforma retirada"))}
+          onRemove={() => void send(() => agreements.cancel(saved!.id), () => onDone("Proforma retirada"))}
         />
       )}
     </form>
   );
 }
 
-/** Bank payments that may be for this supplier, the likeliest first. */
-function Bank({ line, onBusy, onCancel, onDone }: FormProps & { line: Line }) {
-  const { data, error: failed } = useSWR<{ candidates: BankPayment[] }>(
-    agreements.candidates(line.agreement!.id),
-    adminFetch,
-    { shouldRetryOnError: false, revalidateOnFocus: false },
-  );
-  const { busy, error, send } = useSend(onBusy);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const payment = data?.candidates.find((item) => item.id === chosen);
-  return (
-    <form
-      className={p.form}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!payment) return;
-        void send(
-          () => agreements.link(payment.id, line.agreement!.id),
-          () => onDone(`${price(Math.abs(payment.amount))} ligados`),
-        );
-      }}
-    >
-      <h2>Qual foi o pagamento?</h2>
-      <p>Saídas do banco que cabem no que falta pagar, {price(line.left)}.</p>
-      {!data ? (
-        <p className={s.hint}>{failed ? "Não foi possível ler o banco." : "A ler o banco…"}</p>
-      ) : data.candidates.length ? (
-        <fieldset className={s.bank} disabled={busy}>
-          <legend className="sr-only">Pagamentos do banco</legend>
-          {data.candidates.map((item) => (
-            <label key={item.id}>
-              <input type="radio" name="movement" checked={chosen === item.id} onChange={() => setChosen(item.id)} />
-              <span>
-                <b>{item.counterparty || item.description}</b>
-                <small>
-                  {day(item.bookingDate)}
-                  {item.reason && ` · ${item.reason}`}
-                </small>
-              </span>
-              <strong>{price(Math.abs(item.amount))}</strong>
-            </label>
-          ))}
-        </fieldset>
-      ) : (
-        <p className={s.hint}>Não há saídas do banco por ligar que caibam neste valor.</p>
-      )}
-      <Problem>{error}</Problem>
-      <Actions busy={busy} disabled={!payment} onCancel={onCancel}>
-        {payment ? `Ligar ${price(Math.abs(payment.amount))}` : "Ligar"}
-      </Actions>
-    </form>
-  );
-}
-
 function Merge({ line, api, onBusy, onCancel, onDone }: FormProps & { line: Line }) {
   const { busy, error, send } = useSend(onBusy);
-  const [keep, ...rest] = line.stays;
+  // The one with payments or proforma in the accounting has to be the one that stays.
+  const keep = line.stays.find((stay) => stay.agreement) ?? line.stays[0];
+  const rest = line.stays.filter((stay) => stay !== keep);
   const boards = [...new Set(line.stays.map((stay) => stay.board))];
   return (
     <form
@@ -891,7 +866,8 @@ function Merge({ line, api, onBusy, onCancel, onDone }: FormProps & { line: Line
             // The payments written on the others move to the one that stays.
             const paid = rest.reduce((sum, stay) => sum + stay.paidAmount, 0);
             for (const stay of rest) await api.merge(keep.id, stay.id);
-            if (paid) await api.stays.change(keep.id, { paid_amount: line.paid });
+            if (paid && keep.agreement) await api.bank.outside(keep.agreement.id, (keep.agreement.outside ?? 0) + paid);
+            else if (paid) await api.stays.change(keep.id, { paid_amount: line.paid });
           },
           () => onDone("Ficaram numa só reserva"),
         );
@@ -927,7 +903,9 @@ function Delete({ line, api, onBusy, onCancel, onDone }: FormProps & { line: Lin
       <h2>Apagar {line.name}?</h2>
       <p>
         {line.agreement
-          ? "Tem uma proforma na Contabilidade. Retire-a primeiro e depois já pode apagar."
+          ? line.agreement.estimated
+            ? "Tem pagamentos do banco ligados. Desligue-os primeiro e depois já pode apagar."
+            : "Tem uma proforma na Contabilidade. Retire-a primeiro e depois já pode apagar."
           : `Sai da viagem e das contas${line.total ? `, menos ${price(line.total)}` : ""}. Não é possível recuperar.`}
       </p>
       <Problem>{error}</Problem>

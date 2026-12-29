@@ -17,6 +17,7 @@ const crud = makeLogisticsCrud({
         kind: (v) => ['restaurant', 'transport', 'flight', 'museum', 'other'].includes(String(v)),
     },
     requiredOnCreate: ['kind'],
+    agreementColumn: 'cost_id',
 });
 
 export const POST = crud.POST;

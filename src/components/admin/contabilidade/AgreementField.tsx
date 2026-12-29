@@ -23,6 +23,14 @@ const STATE_TEXT = {
 export function AgreementProgress({ agreement }: { agreement: AgreementSummary }) {
   const share = agreement.total ? Math.min(1, agreement.paid / agreement.total) : 0;
   const state = agreementState(agreement);
+  if (agreement.estimated) {
+    return (
+      <p className="flex items-baseline justify-between gap-3 text-[13px] text-zinc-600">
+        <span>Pago <span className="font-semibold tabular-nums text-zinc-900">{formatEur(agreement.paid)}</span></span>
+        <span className="shrink-0 font-medium text-zinc-500">Ainda sem proforma</span>
+      </p>
+    );
+  }
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3 text-[13px]">
@@ -46,11 +54,12 @@ function AgreementCard({ agreement, action }: { agreement: AgreementSummary; act
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-zinc-900">{agreement.supplier}</p>
           <p className="truncate text-[13px] text-zinc-500">{agreement.pilgrimageTitle}{agreement.logisticsLabel ? ` · ${agreement.logisticsLabel}` : ''}</p>
+          <a href={`/admin/peregrinacoes/${agreement.pilgrimageId}/logistica?tab=contas`} className="mt-1 inline-block text-[13px] font-medium text-zinc-900 underline-offset-2 hover:underline">Ver as contas da viagem</a>
         </div>
         {action}
       </div>
       <div className="mt-3"><AgreementProgress agreement={agreement} /></div>
-      {!agreement.hasProforma && <p className="mt-2 text-xs text-orange-600">Falta anexar a proforma ao acordo.</p>}
+      {!agreement.hasProforma && !agreement.estimated && <p className="mt-2 text-xs text-orange-600">Falta anexar a proforma ao acordo.</p>}
     </div>
   );
 }
@@ -143,7 +152,7 @@ export default function AgreementField({
   if (!data) return <p className="flex items-center gap-2 text-sm text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A procurar proformas…</p>;
   if (!data.ready) return <p className="text-sm text-zinc-500">Os acordos com fornecedores ainda não estão ativos.</p>;
 
-  const open = data.agreements.filter(agreement => agreement.status === 'open' && agreement.remaining > 0);
+  const open = data.agreements.filter(agreement => agreement.status === 'open' && (agreement.estimated || agreement.remaining > 0));
   const suggested = data.suggested.map(id => open.find(agreement => agreement.id === id)).filter(Boolean) as AgreementSummary[];
 
   if (creating) {
@@ -177,7 +186,7 @@ export default function AgreementField({
           <option value="" disabled>Escolhe a proforma</option>
           {open.map(agreement => (
             <option key={agreement.id} value={agreement.id}>
-              {agreement.supplier} · {agreement.pilgrimageTitle} · falta {formatEur(agreement.remaining)}
+              {agreement.supplier} · {agreement.pilgrimageTitle} · {agreement.estimated ? 'sem proforma' : `falta ${formatEur(agreement.remaining)}`}
             </option>
           ))}
         </select>

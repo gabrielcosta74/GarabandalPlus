@@ -6,12 +6,14 @@ const cents = (value: unknown) => Math.round(Number(value) * 100);
 type AgreementRow = {
   id: string; pilgrimage_id: string; hotel_stay_id: string | null; cost_id: string | null; supplier: string;
   description: string | null; total_amount: number; paid_outside_bank: number; status: 'open' | 'cancelled';
+  /** Missing before migration 20261229100000. */
+  total_estimated?: boolean;
 };
 
 /** Null before the agreements migration: callers show the feature as not yet active. */
 export async function listAgreements(filter: { pilgrimageId?: string; ids?: string[] } = {}): Promise<AgreementSummary[] | null> {
   let query = db().from('supplier_agreements')
-    .select('id, pilgrimage_id, hotel_stay_id, cost_id, supplier, description, total_amount, paid_outside_bank, status')
+    .select('*')
     .order('created_at', { ascending: true });
   if (filter.pilgrimageId) query = query.eq('pilgrimage_id', filter.pilgrimageId);
   if (filter.ids) query = query.in('id', filter.ids.length ? filter.ids : ['00000000-0000-0000-0000-000000000000']);
@@ -65,7 +67,7 @@ export async function listAgreements(filter: { pilgrimageId?: string; ids?: stri
       total: Number(row.total_amount), paidOutsideBank: Number(row.paid_outside_bank),
       paidByBank: bank.sum / 100, paid, remaining: Math.max(0, (cents(row.total_amount) - cents(paid)) / 100),
       payments: bank.count, hasProforma: set.has('proforma'), hasFinalInvoice: set.has('fatura') || set.has('recibo'),
-      status: row.status,
+      status: row.status, estimated: !!row.total_estimated,
     };
   });
 }

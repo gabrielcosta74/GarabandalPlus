@@ -1,4 +1,5 @@
 import {
+  proformaOf,
   stayCostOf,
   type CostRow,
   type HotelStayRow,
@@ -28,7 +29,7 @@ export const sourceOf = (
   row: Pick<HotelStayRow | CostRow, "agreement" | "priceSource" | "status">,
   total: number,
 ): Source =>
-  row.agreement
+  proformaOf(row)
     ? "proforma"
     : total <= 0
       ? "none"

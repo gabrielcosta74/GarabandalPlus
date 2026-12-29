@@ -36,6 +36,11 @@ export function logisticsApi(id: string) {
       remove: (stay: string, row: string) =>
         adminFetch(`${plan(stay)}?installmentId=${encodeURIComponent(row)}`, { method: "DELETE" }),
     },
+    bank: {
+      link: (values: Values) => adminFetch<{ id: string }>(`${base}/bank`, json("POST", values)),
+      outside: (agreementId: string, outside: number) =>
+        adminFetch(`${base}/bank`, json("PATCH", { agreementId, outside })),
+    },
     place: (person: { id: string; kind: string }, roomId: string | null) =>
       adminFetch(
         `${base}/rooms/members`,
@@ -72,20 +77,11 @@ export type AgreementDetail = {
   }[];
   documents: { id: string; fileName: string | null; kind: string; url: string | null }[];
 };
-export type BankPayment = {
-  id: string;
-  bookingDate: string;
-  amount: number;
-  description: string;
-  counterparty: string | null;
-  reason: string | null;
-};
 
 /** The agreement lives in the accounting; these are its own routes. */
 const ledger = "/api/admin/contabilidade";
 export const agreements = {
   url: (id: string) => `${ledger}/acordos/${id}`,
-  candidates: (id: string) => `${ledger}/acordos/${id}/candidatos`,
   create: (values: Values) =>
     adminFetch<{ id: string }>(`${ledger}/acordos`, json("POST", values)),
   change: (id: string, values: Values) =>

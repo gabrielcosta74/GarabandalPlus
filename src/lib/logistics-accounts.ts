@@ -114,10 +114,14 @@ export type LogisticsAccounts = {
     pricing: boolean;
 };
 
+/** O acordo só manda no total quando há proforma; sem ela, só diz o que foi pago. */
+export const proformaOf = (row: { agreement?: StayAgreement | null }) =>
+    row.agreement && !row.agreement.estimated ? row.agreement : null;
+
 /** Total de uma linha de custo. `pax` a null segue o número de camas. Com
  *  acordo na Contabilidade manda a proforma, como nos hotéis. */
 export const costTotalOf = (cost: CostRow, beds: number) =>
-    cost.agreement ? cost.agreement.total : cost.unitPrice * (cost.pax ?? beds) - cost.discount;
+    proformaOf(cost) ? cost.agreement!.total : cost.unitPrice * (cost.pax ?? beds) - cost.discount;
 
 /** Quem deu o preço. null = ainda não se disse. */
 export type PriceSource = 'estimate' | 'supplier';
@@ -208,6 +212,10 @@ export type StayAgreement = {
     total: number;
     hasProforma: boolean;
     hasFinalInvoice: boolean;
+    /** Ainda sem proforma: os pagamentos vêm do banco e o total é a nossa conta. */
+    estimated?: boolean;
+    /** Parte do pago que não passou por esta conta do banco. */
+    outside?: number;
 };
 
 export const eur = (v: number) =>
@@ -304,8 +312,9 @@ export function stayCostOf(stay: HotelStayRow, mix: { shared: number; single: nu
     const lines = stay.lines ?? [];
     const fromLines = lines.length > 0;
     const summary = linesSummary(lines);
-    const fromProforma = !!stay.agreement;
-    const transferTotal = stay.agreement ? stay.agreement.total : fromLines ? summary.transfer : estimate;
+    const proforma = proformaOf(stay);
+    const fromProforma = !!proforma;
+    const transferTotal = proforma ? proforma.total : fromLines ? summary.transfer : estimate;
     const onSite = fromLines ? summary.onSite : 0;
     const total = transferTotal + onSite;
     return {
@@ -374,7 +383,7 @@ export async function getPilgrimageAccounts(
         // Acordos da Contabilidade. Antes da migração dos acordos a tabela não
         // existe: a logística continua a funcionar só com a fórmula.
         supabase.from('supplier_agreements')
-            .select('id,hotel_stay_id,cost_id,supplier,total_amount')
+            .select('*')
             .eq('pilgrimage_id', pilgrimageId).eq('status', 'open'),
         supabase.from('pilgrimage_hotel_quotes')
             .select('*').eq('pilgrimage_id', pilgrimageId).order('city').order('display_order'),
@@ -561,12 +570,14 @@ export async function getPilgrimageAccounts(
 
     const beds = paying.length + courtesy.length + held.length;
     const agreementByLine = new Map<string, StayAgreement>(
-        ((aErr ? [] : agreementRows || []) as { id: string; hotel_stay_id: string | null; cost_id: string | null; supplier: string | null; total_amount: number | string }[]).map(a => [
+        ((aErr ? [] : agreementRows || []) as { id: string; hotel_stay_id: string | null; cost_id: string | null; supplier: string | null; total_amount: number | string; paid_outside_bank?: number | string; total_estimated?: boolean }[]).map(a => [
             String(a.hotel_stay_id || a.cost_id),
             {
                 id: a.id, supplier: a.supplier || '', total: num(a.total_amount),
                 hasProforma: !!docKinds.get(a.id)?.has('proforma'),
                 hasFinalInvoice: !!(docKinds.get(a.id)?.has('fatura') || docKinds.get(a.id)?.has('recibo')),
+                estimated: !!a.total_estimated,
+                outside: num(a.paid_outside_bank),
             },
         ]),
     );

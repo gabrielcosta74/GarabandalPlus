@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   BOARD_OPTIONS,
   costTotalOf,
+  proformaOf,
   stayCostOf,
   type CostRow,
   type HotelStayRow,
@@ -260,7 +261,7 @@ export function StayForm({
           </Pair>
         )}
         <p className={s.live}>
-          <span>{stay.agreement ? "Total da proforma" : "Total"}</span>
+          <span>{proformaOf(stay) ? "Total da proforma" : "Total"}</span>
           <b>{price(cost.total)}</b>
         </p>
 
@@ -409,7 +410,7 @@ export function CostForm({
               />
             )}
             <p className={s.live}>
-              <span>{cost.agreement ? "Total da proforma" : "Total"}</span>
+              <span>{proformaOf(cost) ? "Total da proforma" : "Total"}</span>
               <b>{price(costTotalOf(cost, beds))}</b>
             </p>
             {accounts.pricing && <Origin row={cost} kind={kind} total={costTotalOf(cost, beds)} onChange={set} />}
@@ -433,7 +434,10 @@ export function PayForm({ line, api, onBusy, onCancel, onDone }: FormProps & { l
   const [amount, setAmount] = useState("");
   const value = fix ? readFigure(amount) : readAmount(amount);
   const { next } = line.plan;
+  // With payments tied to the bank, only the rest is written by hand.
+  const byHand = line.agreement ? (line.agreement.outside ?? 0) : line.paid;
   const save = (paid: number) => {
+    if (line.agreement) return api.bank.outside(line.agreement.id, paid);
     if (line.cost) return api.costs.change(line.cost.id, { paid_amount: paid });
     const [first, ...rest] = line.stays;
     // Nights in a row share one payment, kept on the first of them.
@@ -442,7 +446,7 @@ export function PayForm({ line, api, onBusy, onCancel, onDone }: FormProps & { l
       ...rest.filter((stay) => stay.paidAmount).map((stay) => api.stays.change(stay.id, { paid_amount: 0 })),
     ]);
   };
-  const total = value === null ? null : Math.round((fix ? value : line.paid + value) * 100) / 100;
+  const total = value === null ? null : Math.round((fix ? value : byHand + value) * 100) / 100;
   return (
     <form
       className={p.form}
@@ -455,7 +459,7 @@ export function PayForm({ line, api, onBusy, onCancel, onDone }: FormProps & { l
         );
       }}
     >
-      <h2>{fix ? "Corrigir o que já foi pago" : "Registar pagamento"}</h2>
+      <h2>{fix ? "Corrigir o que foi escrito à mão" : "Pago de outra forma"}</h2>
       <p>{line.name}</p>
       <Amount value={amount} onChange={setAmount} disabled={busy} />
       {!fix && (
@@ -482,24 +486,24 @@ export function PayForm({ line, api, onBusy, onCancel, onDone }: FormProps & { l
           )}
         </div>
       )}
-      {total !== null && total > line.total + 0.01 && (
+      {total !== null && line.paid - byHand + total > line.total + 0.01 && (
         <p className={p.hint}>Fica acima do total, que é {price(line.total)}.</p>
       )}
       <p className={p.hint}>
-        {line.paid > 0 && `Já estavam registados ${price(line.paid)}. `}
-        Fica anotado aqui e não mexe na Contabilidade.
+        {byHand > 0 && `Já estavam escritos à mão ${price(byHand)}. `}
+        Só para o que não saiu desta conta do banco, como dinheiro ou outro cartão.
       </p>
-      {line.paid > 0 && (
+      {byHand > 0 && (
         <button
           type="button"
           className={s.quiet}
           disabled={busy}
           onClick={() => {
             setFix(!fix);
-            setAmount(fix ? "" : written(line.paid));
+            setAmount(fix ? "" : written(byHand));
           }}
         >
-          {fix ? "Afinal é um pagamento novo" : "Corrigir o que já foi pago"}
+          {fix ? "Afinal é um pagamento novo" : "Corrigir o que foi escrito à mão"}
         </button>
       )}
       <Problem>{error}</Problem>

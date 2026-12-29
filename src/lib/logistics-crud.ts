@@ -19,6 +19,8 @@ export type CrudConfig = {
     validate?: Record<string, (value: unknown) => boolean>;
     /** Campos obrigatórios ao criar. */
     requiredOnCreate?: string[];
+    /** Coluna de `supplier_agreements` que aponta para esta tabela. */
+    agreementColumn?: 'cost_id';
 };
 
 const guard = async (req: Request) => {
@@ -30,6 +32,15 @@ const guard = async (req: Request) => {
 
 export function makeLogisticsCrud(config: CrudConfig) {
     const allowed = new Set(config.fields);
+
+    /** Com pagamentos do banco ou proforma, o pago vem da Contabilidade e a linha não se apaga. */
+    const tied = async (id: string, message: string) => {
+        if (!config.agreementColumn) return null;
+        const { data, error } = await supabaseServer!
+            .from('supplier_agreements').select('id').eq(config.agreementColumn, id).eq('status', 'open').maybeSingle();
+        if (error) return /does not exist|schema cache/i.test(error.message || '') ? null : NextResponse.json({ error: error.message }, { status: 500 });
+        return data ? NextResponse.json({ error: message }, { status: 409 }) : null;
+    };
 
     const pick = (body: any) => {
         const out: Record<string, unknown> = {};
@@ -79,6 +90,10 @@ export function makeLogisticsCrud(config: CrudConfig) {
             if (Object.keys(values).length === 0) {
                 return NextResponse.json({ error: 'Nada para actualizar.' }, { status: 400 });
             }
+            const locked = 'paid_amount' in values
+                ? await tied(id, 'O que foi pago aqui vem da Contabilidade e não se escreve à mão.')
+                : null;
+            if (locked) return locked;
 
             // O filtro por pilgrimage_id impede editar linhas de outra peregrinação.
             const { data, error } = await supabaseServer!
@@ -100,6 +115,8 @@ export function makeLogisticsCrud(config: CrudConfig) {
             const { pilgrimageId } = await params;
             const id = new URL(req.url).searchParams.get('id');
             if (!id) return NextResponse.json({ error: 'Falta o id.' }, { status: 400 });
+            const locked = await tied(id, 'Este custo tem pagamentos do banco ou proforma. Desligue-os antes de o apagar.');
+            if (locked) return locked;
 
             const { error } = await supabaseServer!
                 .from(config.table)

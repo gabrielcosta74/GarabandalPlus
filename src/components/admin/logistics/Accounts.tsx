@@ -5,6 +5,7 @@ import type { LogisticsAccounts } from "../../../lib/logistics-accounts";
 import { Count } from "../dashboard/Count";
 import { euros } from "../dashboard/format";
 import t from "../trip/trip.module.css";
+import { BankPayments, Paid, useBank } from "./BankPayments";
 import { ICONS, Mark } from "./Mark";
 import { KINDS, day, paymentsOf, simulator, type Kind, type Line } from "./model";
 import { Withdrawals } from "./Withdrawals";
@@ -32,6 +33,7 @@ export function Accounts({
   const { revenue, expenses, balance, withdrawals } = accounts;
   const kept = revenue.kept || 0;
   const payments = useMemo(() => paymentsOf(lines), [lines]);
+  const bank = useBank(id, { title: accounts.pilgrimage.title, start: accounts.pilgrimage.startDate }, lines);
   const parts = (
     [
       ["hotel", expenses.hotels],
@@ -84,6 +86,8 @@ export function Accounts({
         </section>
       </div>
 
+      <BankPayments id={id} bank={bank} lines={lines} onChange={onChange} />
+
       <div className={s.columns}>
         <section className={s.stage}>
           <h3>Para onde vai o dinheiro</h3>
@@ -116,6 +120,8 @@ export function Accounts({
       </div>
 
       {withdrawals && <Withdrawals id={id} rows={withdrawals} onChange={onChange} />}
+
+      <Paid lines={lines} linked={bank.linked} onOpen={onOpen} />
 
       {(payments.dated.length > 0 || payments.undated.length > 0) && (
         <section className={s.stage}>

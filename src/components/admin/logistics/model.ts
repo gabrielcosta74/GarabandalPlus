@@ -1,5 +1,6 @@
 import {
   costTotalOf,
+  proformaOf,
   stayCostOf,
   type CostRow,
   type HotelStayRow,
@@ -352,7 +353,7 @@ export function todosOf(
               ? stayCostOf(line.stays[0], accounts.roomMix).linesTransfer
               : null,
             installments: line.stays.flatMap((stay) => stay.installments),
-            agreement: line.agreement,
+            agreement: proformaOf(line),
             optionUntil: over ? null : (line.stays[0]?.optionUntil ?? null),
             roomingListDue: over ? null : (line.stays[0]?.roomingListDue ?? null),
             legacyDueDate: line.plan.next?.id === "due" ? line.plan.next.dueDate : null,
@@ -390,7 +391,7 @@ export function todosOf(
         detail: `${many === 1 ? `Há 1 no orçamento, com ${seats} lugares` : `Há ${many} no orçamento, com ${seats} lugares cada`}, para ${people(beds)}.`,
         to: { line: line.key },
         // With a proforma the total is the supplier's, not ours to change.
-        fixes: line.agreement
+        fixes: proformaOf(line)
           ? undefined
           : [
               {
@@ -405,7 +406,7 @@ export function todosOf(
     }
   }
   for (const line of lines) {
-    if (line.kind !== "hotel" || line.agreement) continue;
+    if (line.kind !== "hotel" || proformaOf(line)) continue;
     const twice = line.stays.filter(
       (stay) => stay.includes?.includes("tax") && stay.cityTaxPerPersonNight > 0 && !stay.lines.length,
     );
@@ -632,7 +633,7 @@ export function simulator(accounts: LogisticsAccounts) {
     const scale = beds ? pax / beds : 1;
     const hotels = accounts.stays.reduce((sum, stay) => {
       const cost = stayCostOf(stay, mix);
-      return sum + (stay.agreement || cost.fromLines ? cost.total * scale : cost.total);
+      return sum + (cost.fromProforma || cost.fromLines ? cost.total * scale : cost.total);
     }, 0);
     let buses = 0;
     const services = accounts.costs.reduce((sum, cost) => {
@@ -640,7 +641,7 @@ export function simulator(accounts: LogisticsAccounts) {
       const seats = cost.kind === "transport" ? seatsIn(cost) : 0;
       if (!seats) {
         const total = costTotalOf(cost, pax);
-        return sum + (cost.agreement && cost.pax === null ? total * scale : total);
+        return sum + (proformaOf(cost) && cost.pax === null ? total * scale : total);
       }
       // The budget as it is, plus one for each group of seats beyond today.
       const now = Math.max(1, cost.pax ?? 1);

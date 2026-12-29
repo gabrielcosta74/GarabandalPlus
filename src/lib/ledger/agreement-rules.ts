@@ -19,6 +19,8 @@ export type AgreementSummary = {
   hasProforma: boolean;
   hasFinalInvoice: boolean;
   status: 'open' | 'cancelled';
+  /** No proforma yet: the total is only the trip's own estimate and limits nothing. */
+  estimated?: boolean;
 };
 
 const cents = (value: number) => Math.round(value * 100);
@@ -54,14 +56,14 @@ export function isRoundShare(amount: number, total: number): boolean {
 export function rankAgreements(movement: { text: string; amount: number }, agreements: AgreementSummary[]): AgreementSummary[] {
   const mine = words(movement.text);
   const paid = cents(Math.abs(movement.amount));
-  const fits = (agreement: AgreementSummary) => paid <= cents(agreement.remaining);
+  const fits = (agreement: AgreementSummary) => agreement.estimated || paid <= cents(agreement.remaining);
   return agreements
     .filter(agreement => agreement.status === 'open' && fits(agreement))
     .map(agreement => {
       const theirs = words(`${agreement.supplier} ${agreement.logisticsLabel || ''}`);
       const shared = [...theirs].filter(word => mine.has(word)).length;
       const exactInstalment = paid === cents(agreement.remaining) || paid * 2 === cents(agreement.remaining);
-      const share = isRoundShare(movement.amount, agreement.total);
+      const share = !agreement.estimated && isRoundShare(movement.amount, agreement.total);
       return { agreement, score: shared * 10 + (exactInstalment ? 3 : 0) + (share ? 2 : 0) };
     })
     .filter(item => item.score > 0)
@@ -81,40 +83,4 @@ export function nightsLabel(checkIn: string | null, checkOut: string | null): st
   return a.getUTCMonth() === b.getUTCMonth()
     ? `${day(a)} → ${day(b)} ${month(b)}`
     : `${day(a)} ${month(a)} → ${day(b)} ${month(b)}`;
-}
-
-export type PaymentCandidate = {
-  id: string;
-  bookingDate: string;
-  amount: number;
-  description: string;
-  counterparty: string | null;
-};
-
-/**
- * The other way round: which bank debits most likely pay this agreement.
- * Only debits that still fit what is left. A round share of the proforma
- * (30 %, 50 %…), the exact balance or the supplier's name in the bank line
- * rank first; the rest follow by date, newest first.
- */
-export function rankPaymentsForAgreement(
-  agreement: Pick<AgreementSummary, 'supplier' | 'logisticsLabel' | 'total' | 'remaining'>,
-  movements: PaymentCandidate[],
-): Array<PaymentCandidate & { reason: string | null }> {
-  const theirs = words(`${agreement.supplier} ${agreement.logisticsLabel || ''}`);
-  return movements
-    .filter(movement => movement.amount < 0 && cents(Math.abs(movement.amount)) <= cents(agreement.remaining))
-    .map(movement => {
-      const paid = cents(Math.abs(movement.amount));
-      const mine = words(`${movement.description} ${movement.counterparty || ''}`);
-      const named = [...theirs].some(word => mine.has(word));
-      const balance = paid === cents(agreement.remaining);
-      const share = isRoundShare(movement.amount, agreement.total);
-      const percent = share ? Math.round((paid * 100) / cents(agreement.total)) : null;
-      const score = (named ? 10 : 0) + (balance ? 4 : 0) + (share ? 3 : 0);
-      const reason = named ? 'Tem o nome do fornecedor' : balance ? 'É o valor que falta' : percent ? `É ${percent} % da proforma` : null;
-      return { ...movement, reason, score };
-    })
-    .sort((a, b) => b.score - a.score || b.bookingDate.localeCompare(a.bookingDate))
-    .map(({ score, ...rest }) => { void score; return rest; });
 }

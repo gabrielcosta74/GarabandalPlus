@@ -42,6 +42,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ agreement
     p_hotel_stay_id: hotelStayId, p_cost_id: costId,
   });
   if (error) return Response.json({ error: error.message }, { status: error.code === 'P0001' ? 409 : 500 });
+  // A total typed here comes from the proforma, so it stops being an estimate.
+  const settled = await db().from('supplier_agreements').update({ total_estimated: false }).eq('id', agreementId);
+  if (settled.error && !['42703', 'PGRST204'].includes(settled.error.code)) {
+    return Response.json({ error: settled.error.message }, { status: 500 });
+  }
   await logAdminAudit({
     adminEmail: admin.email, action: 'ledger.update_agreement',
     details: { agreement_id: agreementId, supplier, total, paid_outside_bank: outside, hotel_stay_id: hotelStayId, cost_id: costId },
