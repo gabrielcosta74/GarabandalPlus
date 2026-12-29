@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '../../../../lib/auth-utils';
 import { supabaseServer } from '../../../../lib/supabase';
 import { isActiveMember } from '../../../../lib/store-discounts';
 import { toMemberContent } from '../../../../lib/member-contents';
+import { withSignedFiles } from '../../../../lib/member-files';
 
 export async function GET(req: Request) {
     try {
@@ -41,7 +42,11 @@ export async function GET(req: Request) {
 
         if (error) throw error;
 
-        const contents = (data || []).map((item: any) => toMemberContent(item, locale));
+        const contents = await withSignedFiles(
+            supabaseServer,
+            (data || []).map((item: any) => toMemberContent(item, locale)),
+            { reuse: true },
+        );
 
         return NextResponse.json({ contents });
 

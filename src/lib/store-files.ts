@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { storageObjectPath } from './storage-path';
 
 const STORE_FILES_BUCKET = 'store_files';
 const SIGNED_URL_SECONDS = 5 * 60;
-const OBJECT_PATH = /^\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/;
 
 export const PAID_STORE_ORDER_STATUSES = ['paid', 'pago', 'succeeded'];
 
@@ -11,15 +11,7 @@ export const isPaidStoreOrder = (status?: string | null) =>
 
 /** Object path inside the store bucket, or null when the address is hosted elsewhere. */
 export function storeFilePath(address: string, supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL): string | null {
-  if (!supabaseUrl) return null;
-  try {
-    const url = new URL(address);
-    if (url.host !== new URL(supabaseUrl).host) return null;
-    const match = OBJECT_PATH.exec(url.pathname);
-    return match && match[1] === STORE_FILES_BUCKET ? decodeURIComponent(match[2]) : null;
-  } catch {
-    return null;
-  }
+  return storageObjectPath(address, STORE_FILES_BUCKET, supabaseUrl);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../../lib/admin-auth';
+import { permanentFileUrl } from '../../../../../../lib/member-files';
 
 // POST add image to gallery
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             .from('member_gallery_images')
             .insert({
                 content_id: resolvedParams.id,
-                image_url,
+                image_url: permanentFileUrl(image_url),
                 display_order: display_order || 0,
                 created_at: new Date().toISOString()
             })
