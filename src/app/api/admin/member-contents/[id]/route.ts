@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { englishVersionProblem } from '../../../../../lib/member-contents';
+import { permanentFileUrl, withSignedFiles } from '../../../../../lib/member-files';
 
 // GET a specific member content
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +26,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
         if (error) throw error;
 
-        return NextResponse.json({ content: data });
+        const [content] = await withSignedFiles(supabaseServer!, [data]);
+        return NextResponse.json({ content });
 
     } catch (error: any) {
         console.error("Admin API Error fetching member content:", error);
@@ -50,12 +52,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         if ('title' in body) updatePayload.title = body.title;
         if ('description' in body) updatePayload.description = body.description;
         if ('is_published' in body) updatePayload.is_published = body.is_published;
-        if ('file_url' in body) updatePayload.file_url = body.file_url || null;
+        if ('file_url' in body) updatePayload.file_url = permanentFileUrl(body.file_url);
         if ('category_id' in body) updatePayload.category_id = body.category_id || null;
-        if ('cover_image_url' in body) updatePayload.cover_image_url = body.cover_image_url || null;
+        if ('cover_image_url' in body) updatePayload.cover_image_url = permanentFileUrl(body.cover_image_url);
         if ('title_en' in body) updatePayload.title_en = body.title_en?.trim() || null;
         if ('description_en' in body) updatePayload.description_en = body.description_en?.trim() || null;
-        if ('file_url_en' in body) updatePayload.file_url_en = body.file_url_en || null;
+        if ('file_url_en' in body) updatePayload.file_url_en = permanentFileUrl(body.file_url_en);
         if ('is_published_en' in body) updatePayload.is_published_en = body.is_published_en === true;
 
         const touchesEnglish = ['title_en', 'file_url_en', 'is_published_en'].some((field) => field in updatePayload);
@@ -81,7 +83,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
         if (error) throw error;
 
-        return NextResponse.json({ success: true, content: data });
+        const [content] = await withSignedFiles(supabaseServer!, [data]);
+        return NextResponse.json({ success: true, content });
 
     } catch (error: any) {
         console.error("Admin API Error updating member content:", error);
