@@ -119,12 +119,13 @@ export async function GET(req: Request) {
     const rows = (data || []) as unknown as Record<string, any>[];
     const ids = rows.map(row => row.id as string);
 
-    const [links, documents, closed, closes] = await Promise.all([
+    const [links, documents, closed, closedMonths, closes] = await Promise.all([
       ids.length
         ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, amount, label, method').in('bank_transaction_id', ids)
         : Promise.resolve({ data: [], error: null }),
       documentsByMovement(ids),
       db().from('ledger_periods').select('status, closed_by, closed_at').eq('period', period).maybeSingle(),
+      db().from('ledger_periods').select('period').eq('status', 'closed'),
       // The month must open even if this extra reading fails.
       loadTerminalCloses(rows.filter(row => row.parsed_kind === 'tpa_close' && row.status !== 'ignored') as Parameters<typeof loadTerminalCloses>[0])
         .catch(closeError => {
@@ -232,6 +233,7 @@ export async function GET(req: Request) {
       closed: closed.data?.status === 'closed' ? closed.data : null,
       bank,
       openByPeriod,
+      closedPeriods: (closedMonths.data || []).map(row => row.period as string),
       monthBalance,
       movements,
     });

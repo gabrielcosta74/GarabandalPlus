@@ -3,6 +3,7 @@ import { supabaseServer } from '../../../../lib/supabase';
 import { runReconcile } from '../../../../lib/reduniq-reconcile';
 import { notifyPaymentReview } from '../../../../lib/admin-notifications';
 import { reconcileMonthlyBatch } from '../../../../lib/reduniq/monthly-donations';
+import { reconcileAutopayBatch } from '../../../../lib/reduniq/booking-autopay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +44,12 @@ export async function GET(req: Request) {
             }),
         ]);
 
+        // Depois dos pagamentos normais: é deles que depende o que falta cobrar em cada inscrição.
+        const autopay = await reconcileAutopayBatch(supabaseServer).catch(() => {
+            console.error('[cron/reduniq-reconcile] pilgrimage autopay could not run');
+            return { checked: 0, failed: 1 };
+        });
+
         const reconciled = results
             .filter((r) => r.applied || r.markedFailed)
             .map((r) => ({
@@ -78,6 +85,7 @@ export async function GET(req: Request) {
             blockingFailures,
             reviewRequired,
             monthlyDonations,
+            autopay,
         }));
         if (blockingFailures.length > 0) {
             return NextResponse.json(
@@ -97,6 +105,7 @@ export async function GET(req: Request) {
             reconciled,
             reviewRequired,
             monthlyDonations,
+            autopay,
         });
     } catch (e: any) {
         console.error('[cron/reduniq-reconcile] error', e);

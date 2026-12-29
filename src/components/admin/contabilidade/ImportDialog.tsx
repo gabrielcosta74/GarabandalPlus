@@ -129,7 +129,7 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
             )}
           >
             <Upload className="h-6 w-6 text-zinc-400" aria-hidden />
-            <span className="text-base font-medium text-zinc-900">Arraste o extrato do Montepio para aqui</span>
+            <span className="text-base font-medium text-zinc-900">Arrasta o extrato do Montepio para aqui</span>
             <span className="text-sm text-zinc-500">ou clique para escolher · Excel (.xlsx) ou CSV · até 10 MB</span>
           </button>
           {phase.name === 'error' && (
@@ -141,12 +141,12 @@ export default function ImportDialog({ open, onClose, onPreview, onImported }: P
           <Panel className="px-5 py-4">
             <p className="text-sm font-medium text-zinc-900">Como exportar do Montepio Net</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-zinc-600">
-              <li>Entre na conta da associação e abra os movimentos da conta à ordem.</li>
-              <li>Escolha o período (por exemplo, desde o último extrato importado até hoje).</li>
+              <li>Entra na conta da associação e abre os movimentos da conta à ordem.</li>
+              <li>Escolhe o período (por exemplo, desde o último extrato importado até hoje).</li>
               <li>Exporte em Excel ou CSV e carregue o ficheiro aqui.</li>
             </ol>
             <p className="mt-2 text-sm text-zinc-500">
-              Pode repetir dias já importados: as linhas que já existem são reconhecidas e não entram duas vezes.
+              Podes repetir dias já importados. As linhas que já existem são reconhecidas e não entram duas vezes.
             </p>
           </Panel>
         </>

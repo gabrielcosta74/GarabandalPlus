@@ -87,6 +87,25 @@ export type QuotaReminderInput = {
   locale?: EmailLocale;
 };
 
+export type BookingAutopayEmailKind = 'started' | 'not_saved' | 'notice' | 'paid' | 'failed' | 'stopped' | 'finished';
+
+export type BookingAutopayEmailInput = {
+  kind: BookingAutopayEmailKind;
+  recipientName: string;
+  pilgrimageName: string;
+  locale: EmailLocale;
+  cardSuffix?: string | null;
+  /** Valor e dia da cobrança de que o email fala, já com a taxa. */
+  amount?: number | null;
+  chargeOn?: string | null;
+  /** As prestações por pagar, já com a taxa. */
+  upcoming: { date: string; amount: number }[];
+  /** Validade do cartão, só quando acaba antes da última prestação. */
+  cardExpires?: string | null;
+  /** `null` se a inscrição já não existir. */
+  bookingUrl: string | null;
+};
+
 export type PilgrimagePaymentReminderInput = {
   toEmail: string;
   recipientName?: string | null;

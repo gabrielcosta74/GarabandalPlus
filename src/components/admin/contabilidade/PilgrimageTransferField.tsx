@@ -114,14 +114,14 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
     ...registered.map(payment => ({
       id: payment.id, kind: 'link' as const,
       title: `Pagamento já registado de ${formatEur(payment.amount)}`,
-      detail: `Registado a ${day(payment.createdAt)} na página da peregrinação, com FR emitida. Só liga este movimento — não cria nem emite nada.`,
+      detail: `Registado a ${day(payment.createdAt)} na página da peregrinação, com fatura emitida. Só liga este movimento, não cria nem emite nada.`,
       blocked: expectedPaymentId && expectedPaymentId !== payment.id ? 'Há outro pagamento mais provável para este movimento.'
-        : manualPendingPaymentIds.length ? 'Há prestações pendentes semelhantes; escolha uma delas.' : null,
+        : manualPendingPaymentIds.length ? 'Há prestações pendentes semelhantes. Escolhe uma delas.' : null,
     })),
     ...pending.map(payment => ({
       id: payment.id, kind: 'confirm' as const,
       title: `Pagamento pendente de ${formatEur(payment.amount)}`,
-      detail: `Criado a ${day(payment.createdAt)} à espera da transferência. Confirma-o e pede a FR à FACT.pt.`,
+      detail: `Criado a ${day(payment.createdAt)} à espera da transferência. Confirma-o e pede a fatura à FACT.pt.`,
       hint: expectedPaymentId === payment.id ? 'Correspondência provável' : undefined,
       blocked: expectedPaymentId && expectedPaymentId !== payment.id ? 'Há outro pagamento mais provável para este movimento.'
         : manualPendingPaymentIds.length && !manualPendingPaymentIds.includes(payment.id) ? 'Não é uma das prestações candidatas.'
@@ -130,10 +130,10 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
     {
       id: 'new', kind: 'new' as const,
       title: `Nova prestação de ${formatEur(amount)}`,
-      detail: 'Cria o pagamento na reserva e pede a FR à FACT.pt.',
-      blocked: unlinked.length ? 'Já existe um pagamento deste valor sem movimento — escolha-o acima.'
-        : expectedPaymentId ? 'Há um pagamento provável para este movimento — escolha-o.'
-          : manualPendingPaymentIds.length ? 'Há prestações pendentes semelhantes — escolha uma delas.'
+      detail: 'Cria o pagamento na reserva e pede a fatura à FACT.pt.',
+      blocked: unlinked.length ? 'Já existe um pagamento deste valor sem movimento. Escolhe-o acima.'
+        : expectedPaymentId ? 'Há um pagamento provável para este movimento. Escolhe-o.'
+          : manualPendingPaymentIds.length ? 'Há prestações pendentes semelhantes. Escolhe uma delas.'
             : overBalance ? 'Excede o que falta pagar nesta reserva.' : null,
     },
   ];
@@ -265,7 +265,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
             <p className="text-xs text-zinc-400">Procura em todas as peregrinações. O nome no extrato pode ser de outra pessoa da família.</p>
             {searchError && <p className="text-xs text-rose-700">{searchError}</p>}
             {!searching && query.trim().length >= 3 && !searchError && results.length === 0 && (
-              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">Nenhuma reserva com este nome. Experimente só o apelido ou o nome de outro peregrino.</p>
+              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">Nenhuma reserva com este nome. Experimenta só o apelido ou o nome de outro peregrino.</p>
             )}
             {results.map(result => {
               const cancelled = CANCELLED.includes(result.status.toLowerCase());
@@ -328,7 +328,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
               )}
             </div>
 
-            {!activeBooking && <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">Esta reserva está cancelada. Escolha outra reserva.</p>}
+            {!activeBooking && <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">Esta reserva está cancelada. Escolhe outra.</p>}
 
             {activeBooking && <div className="space-y-2">
               {options.map(option => (
@@ -340,15 +340,15 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
                 >
                   <span className="flex flex-wrap items-center gap-1.5">
                     <span className="font-semibold text-zinc-900">{option.title}</span>
-                    {option.kind === 'link' && <Pill tone="good">FR já emitida</Pill>}
+                    {option.kind === 'link' && <Pill tone="good">Fatura já emitida</Pill>}
                     {option.hint && <Pill tone="info">{option.hint}</Pill>}
                   </span>
                   <span className="mt-0.5 block text-xs text-zinc-500">{option.blocked || option.detail}</span>
                 </ChoiceCard>
               ))}
               {linkedEarlier.length > 0 && <p className="text-xs text-zinc-500">{linkedEarlier.length === 1 ? 'Uma prestação' : `${linkedEarlier.length} prestações`} deste valor já {linkedEarlier.length === 1 ? 'está ligada' : 'estão ligadas'} a outros movimentos — pode ser uma prestação nova.</p>}
-              {unlinkedOther.length > 0 && <p className="text-xs text-orange-700">Há outro registo deste valor ainda sem movimento bancário (estado {unlinkedOther.map(payment => payment.status).join(', ')}). Reveja-o na reserva antes de criar outro.</p>}
-              {expectedPaymentId && !unlinked.some(payment => payment.id === expectedPaymentId) && <p className="text-xs text-orange-700">O pagamento provável para este movimento está noutra reserva. Confirme que escolheu a reserva certa.</p>}
+              {unlinkedOther.length > 0 && <p className="text-xs text-orange-700">Há outro registo deste valor ainda sem movimento bancário (estado {unlinkedOther.map(payment => payment.status).join(', ')}). Vê-o na reserva antes de criar outro.</p>}
+              {expectedPaymentId && !unlinked.some(payment => payment.id === expectedPaymentId) && <p className="text-xs text-orange-700">O pagamento provável para este movimento está noutra reserva. Confirma que escolheste a reserva certa.</p>}
             </div>}
           </>}
         </Step>
@@ -357,7 +357,7 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
         <Step n={3} title={linking ? 'Confirmar' : 'Fatura-recibo e confirmar'} state={stateOf(3)}>
           {chosen && booking && <>
             {linking ? (
-              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-zinc-900">A FR deste pagamento já foi emitida. Ao confirmar, este movimento fica ligado a ele — nada é criado nem emitido.</p>
+              <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-zinc-900">A fatura deste pagamento já foi emitida. Confirmar só liga este movimento, não cria nem emite nada.</p>
             ) : (
               <div className="rounded-[10px] bg-zinc-50 p-3">
                 <p className="text-xs font-medium text-zinc-500">A fatura-recibo sai em nome de</p>
@@ -376,12 +376,12 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
                         : 'Da ficha de peregrino de quem fez a reserva (a conta não tem nome no perfil).'}
                   </p>
                   {holder.lastInvoice && (holder.sameAsLast
-                    ? <p className="mt-1 text-xs font-medium text-zinc-900">✓ Igual à última FR desta reserva ({holder.lastInvoice.number})</p>
-                    : <p className="mt-1 text-sm text-orange-700">A última FR desta reserva ({holder.lastInvoice.number}) foi para {holder.lastInvoice.name}{holder.lastInvoice.nif ? ` (NIF ${holder.lastInvoice.nif})` : ''}. Confirme que é a pessoa certa.</p>)}
+                    ? <p className="mt-1 text-xs font-medium text-zinc-900">✓ Igual à última fatura desta reserva ({holder.lastInvoice.number})</p>
+                    : <p className="mt-1 text-sm text-orange-700">A última fatura desta reserva ({holder.lastInvoice.number}) foi para {holder.lastInvoice.name}{holder.lastInvoice.nif ? ` (NIF ${holder.lastInvoice.nif})` : ''}. Confirma que é a pessoa certa.</p>)}
                 </>}
                 {holder?.problem && <div className="mt-1 space-y-1.5">
                   <p className="font-medium text-orange-800">{holder.problem}</p>
-                  <p className="text-xs text-zinc-500">Corrija na reserva e volte aqui. Nada foi criado.</p>
+                  <p className="text-xs text-zinc-500">Corrige na reserva e volta aqui. Nada foi criado.</p>
                   <a href={`/admin/peregrinacoes/${picked?.pilgrimageId}?tab=bookings`} target="_blank" rel="noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-900 underline-offset-2 hover:underline">
                     Abrir inscrições desta peregrinação <ExternalLink className="h-3 w-3" />
@@ -394,8 +394,8 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
               <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
                 <input type="checkbox" className="mt-0.5" checked={acknowledgeNearby} onChange={event => setAcknowledgeNearby(event.target.checked)} />
                 <span>
-                  <span className="font-semibold">Já há {nearbyIssuedCount === 1 ? 'uma FR emitida pela app' : `${nearbyIssuedCount} FR emitidas pela app`} com este valor e data próxima.</span>{' '}
-                  Confirmo que esta transferência é um pagamento diferente e precisa de uma FR nova.
+                  <span className="font-semibold">Já há {nearbyIssuedCount === 1 ? 'uma fatura emitida pela app' : `${nearbyIssuedCount} faturas emitidas pela app`} com este valor e data próxima.</span>{' '}
+                  Confirmo que esta transferência é um pagamento diferente e precisa de uma fatura nova.
                 </span>
               </label>
             )}
@@ -403,12 +403,12 @@ export default function PilgrimageTransferField({ movementId, amount, disabled, 
             <p className="text-sm leading-relaxed text-zinc-600">
               {linking
                 ? <>Liga <strong className="text-zinc-900">{formatEur(amount)}</strong> ao pagamento já registado de <strong className="text-zinc-900">{picked?.name}</strong>.</>
-                : <>Regista <strong className="text-zinc-900">{formatEur(amount)}</strong> na reserva de <strong className="text-zinc-900">{picked?.name}</strong> e pede a FR à FACT.pt{holder?.holder && !holder.problem ? <> em nome de <strong className="text-zinc-900">{holder.holder.name}</strong></> : null}. Uma FR emitida não se apaga.</>}
+                : <>Regista <strong className="text-zinc-900">{formatEur(amount)}</strong> na reserva de <strong className="text-zinc-900">{picked?.name}</strong> e pede a fatura à FACT.pt{holder?.holder && !holder.problem ? <> em nome de <strong className="text-zinc-900">{holder.holder.name}</strong></> : null}. Uma fatura emitida não se apaga.</>}
             </p>
             {error && <p className="font-medium text-rose-700">{error}</p>}
             <Button variant="primary" size="lg" className="w-full" disabled={!canSubmit} onClick={() => void register()}>
               {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
-              {linking ? 'Associar ao pagamento' : chosen.kind === 'new' ? 'Registar e emitir FR' : 'Confirmar pagamento e emitir FR'}
+              {linking ? 'Ligar a este pagamento' : chosen.kind === 'new' ? 'Registar e emitir a fatura' : 'Confirmar e emitir a fatura'}
             </Button>
             {!linking && <p className="text-center text-xs text-zinc-500">Se a FACT.pt falhar, o pedido fica por resolver em Faturação.</p>}
           </>}

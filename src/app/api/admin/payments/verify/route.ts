@@ -3,6 +3,7 @@ import { supabaseServer } from '../../../../../lib/supabase';
 
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../lib/admin-logger';
+import { syncBookingAutopay } from '../../../../../lib/reduniq/booking-autopay';
 
 export async function POST(req: Request) {
     try {
@@ -135,6 +136,7 @@ export async function POST(req: Request) {
 
         console.log("🚀 [API] Success!");
         await logAdminAction(user.email, 'VERIFY_PAYMENT', { paymentId, bookingId, totalPaid }, paymentId);
+        await syncBookingAutopay(supabaseServer, bookingId);
         return NextResponse.json({ success: true, totalPaid, payment: updatedPayment });
 
     } catch (error: any) {

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { FileText, Languages, Loader2, Save, UploadCloud } from 'lucide-react';
 import { getBrowserAccessToken, supabaseBrowser } from '../../lib/supabase-browser';
 import { englishVersionProblem } from '../../lib/member-contents';
+import { MEMBER_FILES_BUCKET } from '../../lib/member-files';
 
 type EnglishContent = {
     id: string;
@@ -37,6 +38,7 @@ export default function EnglishVersionCard({ content }: { content: EnglishConten
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.error || 'Não foi possível guardar.');
+        return data.content as EnglishContent;
     };
 
     const handleSave = async (event: React.FormEvent) => {
@@ -58,12 +60,12 @@ export default function EnglishVersionCard({ content }: { content: EnglishConten
         try {
             const extension = file.name.split('.').pop() || '';
             const path = `docs/en/${crypto.randomUUID()}.${extension}`;
-            const bucket = supabaseBrowser.storage.from('member-private-files');
+            const bucket = supabaseBrowser.storage.from(MEMBER_FILES_BUCKET);
             const { error } = await bucket.upload(path, file);
             if (error) throw error;
             const { publicUrl } = bucket.getPublicUrl(path).data;
-            await update({ file_url_en: publicUrl });
-            setFileUrl(publicUrl);
+            const saved = await update({ file_url_en: publicUrl });
+            setFileUrl(saved.file_url_en);
             toast.success('Ficheiro em inglês carregado.');
         } catch (error: any) {
             toast.error(error.message || 'Falha no upload');

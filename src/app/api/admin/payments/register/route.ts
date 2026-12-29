@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../../lib/supabase';
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../lib/admin-logger';
+import { syncBookingAutopay } from '../../../../../lib/reduniq/booking-autopay';
 
 export async function POST(req: Request) {
     try {
@@ -118,6 +119,7 @@ export async function POST(req: Request) {
             label,
         }, insertedPayment?.id || bookingId);
 
+        await syncBookingAutopay(supabaseServer, bookingId);
         return NextResponse.json({ success: true, newTotal: newTotalPaid, payment: insertedPayment });
     } catch (error: any) {
         console.error('Critical internal error in admin/payments/register:', error);

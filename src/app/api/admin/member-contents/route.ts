@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { verifyAdmin } from '../../../../lib/admin-auth';
+import { permanentFileUrl, withSignedFiles } from '../../../../lib/member-files';
 
 // GET all member contents for admin
 export async function GET(req: Request) {
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
 
         if (error) throw error;
 
-        return NextResponse.json({ contents: data });
+        return NextResponse.json({ contents: await withSignedFiles(supabaseServer!, data || []) });
 
     } catch (error: any) {
         console.error("Admin API Error fetching member contents:", error);
@@ -52,9 +53,9 @@ export async function POST(req: Request) {
                 title,
                 description,
                 type,
-                file_url: file_url || null,
+                file_url: permanentFileUrl(file_url),
                 category_id: type === 'pdf' ? category_id || null : null,
-                cover_image_url: type === 'pdf' ? cover_image_url || null : null,
+                cover_image_url: type === 'pdf' ? permanentFileUrl(cover_image_url) : null,
                 is_published: is_published || false,
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString()
@@ -64,7 +65,8 @@ export async function POST(req: Request) {
 
         if (error) throw error;
 
-        return NextResponse.json({ success: true, content: data });
+        const [content] = await withSignedFiles(supabaseServer!, [data]);
+        return NextResponse.json({ success: true, content });
 
     } catch (error: any) {
         console.error("Admin API Error creating member content:", error);

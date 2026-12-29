@@ -31,3 +31,29 @@ export async function findTransaction(orderRef: string): Promise<{ ok: true; fou
     }
     return { ok: true, found: null };
 }
+
+const listed = (search: Awaited<ReturnType<typeof reduniqClient.searchTransactions>>) =>
+    search.ok && search.data?.result?.code === '00000000' && Array.isArray(search.data.transactions) ? search.data.transactions as Array<{ token?: unknown }> : null;
+
+/**
+ * The paid transaction of a charge made with a saved card. `null`: none; `undefined`: could not tell.
+ * getResult only repeats the reference we sent as private data, and scheduled charges cannot send any.
+ * The search matches references exactly, so its answer counts unless the transaction names another order.
+ */
+export async function findPaid(orderRef: string) {
+    const transactions = listed(await reduniqClient.searchTransactions({ orderRef, status: 4, limit: 10 }));
+    if (!transactions) return undefined;
+    for (const item of transactions) {
+        if (statusOf(item) !== '4' || typeof item.token !== 'string') continue;
+        const proof = await reduniqClient.getOrderStatus(item.token);
+        if (proof.success && proof.status === 'success' && (proof.orderRef ?? orderRef) === orderRef) {
+            return { proof: { ...proof, orderRef }, token: item.token };
+        }
+    }
+    return transactions.length ? undefined : null;
+}
+
+/** Did Reduniq try to charge this order and get refused? */
+export async function wasRefused(orderRef: string) {
+    return Boolean(listed(await reduniqClient.searchTransactions({ orderRef, status: 3, limit: 1 }))?.length);
+}

@@ -76,7 +76,7 @@ export function useDonationGate(movementId: string | null) {
       .catch(checkError => {
         if (!active) return;
         const reason = checkError instanceof Error ? checkError.message : 'erro desconhecido';
-        setGate({ available: false, blockedReason: `Não foi possível verificar se a app pode emitir (${reason}). Não emita à mão sem confirmar.`, nearbyManual: [] });
+        setGate({ available: false, blockedReason: `Não foi possível verificar se a app pode emitir (${reason}). Não emitas à mão sem confirmar.`, nearbyManual: [] });
       });
     return () => { active = false; };
   }, [movementId]);
@@ -238,7 +238,7 @@ export default function DonationInvoiceField({
       >
         {selected?.match === 'partial' && (
           <p className="rounded-[10px] bg-zinc-50 px-3.5 py-3 text-orange-700">
-            Só parte do nome coincide com o extrato ({gate.payerName}). Confirme que é a mesma pessoa.
+            Só parte do nome coincide com o extrato ({gate.payerName}). Confirma que é a mesma pessoa.
           </p>
         )}
         {selected?.source === 'factpt' && (
@@ -248,7 +248,7 @@ export default function DonationInvoiceField({
               : 'Dados da ficha FACT.pt deste cliente. Se mudar o nome ou o email, a FACT.pt pode criar outro cliente.'}
           </p>
         )}
-        {selected?.source === 'donation' && <p className="text-xs text-zinc-500">Dados de uma doação feita no site. Confirme que continuam certos.</p>}
+        {selected?.source === 'donation' && <p className="text-xs text-zinc-500">Dados de uma doação feita no site. Confirma que continuam certos.</p>}
         {selectedKey === MANUAL && <p className="text-xs text-zinc-500">Será criado um cliente novo na FACT.pt com estes dados.</p>}
 
         <div className="grid grid-cols-2 gap-2">
@@ -271,7 +271,7 @@ export default function DonationInvoiceField({
             <p className="text-xs font-medium text-orange-800">Já existe na FACT.pt um cliente com este nome e outros dados:</p>
             <p className="mt-1 font-semibold">{conflict.name}</p>
             <p className="mt-0.5 text-xs text-zinc-600">{[conflict.email, conflict.address, conflict.zip, conflict.city, conflict.country].filter(Boolean).join(' · ')}</p>
-            <p className="mt-2 text-xs text-zinc-500">Se for outra pessoa com o mesmo nome, emita esta FR diretamente na FACT.pt.</p>
+            <p className="mt-2 text-xs text-zinc-500">Se for outra pessoa com o mesmo nome, emite esta fatura diretamente na FACT.pt.</p>
             <Button
               variant="secondary"
               className="mt-2 w-full"
@@ -298,7 +298,7 @@ export default function DonationInvoiceField({
         {gate.nearbyManual.length > 0 && (
           <label className="flex cursor-pointer items-start gap-2 rounded-[10px] bg-zinc-50 p-3 text-orange-700">
             <input type="checkbox" className="mt-0.5" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
-            <span>Há FR emitidas à mão com este valor e data próxima ({gate.nearbyManual.join(', ')}). Verifiquei que não {gate.nearbyManual.length > 1 ? 'pertencem' : 'pertence'} a esta transferência.</span>
+            <span>Há faturas emitidas à mão com este valor e data próxima ({gate.nearbyManual.join(', ')}). Verifiquei que não {gate.nearbyManual.length > 1 ? 'pertencem' : 'pertence'} a esta transferência.</span>
           </label>
         )}
         <div className="rounded-[10px] bg-zinc-50 p-3 text-sm leading-relaxed text-zinc-700">
@@ -313,7 +313,7 @@ export default function DonationInvoiceField({
         {error && !conflict && <p className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700">{error}</p>}
         <Button variant="primary" size="lg" className="w-full" disabled={disabled || busy || !manualRuledOut || (!generic && missing.length > 0)} onClick={() => void issue()}>
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-          {busy ? 'A registar…' : gate.notice ? 'Pôr a FR na fila' : 'Emitir FR'}
+          {busy ? 'A registar…' : gate.notice ? 'Pôr a fatura na fila' : 'Emitir fatura'}
         </Button>
       </Step>
     </Steps>

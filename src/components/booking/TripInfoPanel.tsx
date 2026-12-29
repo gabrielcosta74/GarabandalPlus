@@ -1,27 +1,19 @@
 "use client";
 
-import { useState } from 'react';
-import { differenceInCalendarDays, format, type Locale } from 'date-fns';
+import { useEffect, useRef, useState } from 'react';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { enUS, pt } from 'date-fns/locale';
-import {
-    BedDouble,
-    Check,
-    ChevronRight,
-    Clock3,
-    Info,
-    Luggage,
-    Mail,
-    MapPin,
-    MessageCircle,
-    Plane,
-    PlaneLanding,
-    PlaneTakeoff,
-    UserRound,
-    X,
-} from 'lucide-react';
+import { BedDouble, Check, ChevronLeft, ChevronRight, Info, Mail, MapPin, Plane, Utensils, X } from 'lucide-react';
+import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import RichText from '../pilgrimage/RichText';
+import BookingSheet from './BookingSheet';
 import { buildWhatsAppLink } from '../../lib/chat-config';
 import { getDietaryInfo } from '../../lib/pilgrimage-dietary';
+import { readMeetingPoint } from '../../lib/pilgrimage-meeting';
+import { isRichTextEmpty } from '../../lib/rich-text';
+import { parseCivilDate } from '../../lib/utils';
+import sheet from './sheet.module.css';
+import s from './trip.module.css';
 
 export type TripPilgrim = {
     id?: string;
@@ -42,6 +34,8 @@ export type TripItineraryItem = {
     description?: string | null;
     description_en?: string | null;
     day_number?: number | null;
+    image_url?: string | null;
+    images?: string[] | null;
 };
 
 export type TripPilgrimage = {
@@ -68,738 +62,378 @@ export type TripPilgrimage = {
     not_included_items_en?: string[] | null;
 };
 
-/* -------------------------------------------------------------------------- */
-/*                                   Helpers                                  */
-/* -------------------------------------------------------------------------- */
+type Day = { number: number; date: Date | null; title: string; stops: { id: string; title: string; text: string | null; photos: string[] }[] };
 
-const CARD = 'rounded-3xl bg-[#0d1117] ring-1 ring-white/10';
-const LABEL = 'text-xs font-bold uppercase tracking-[0.16em] text-white/35';
-
-const hasText = (value: unknown): value is string =>
-    typeof value === 'string' && value.replace(/<[^>]*>/g, '').trim().length > 0;
-
-/** Picks the English variant when available, falling back to Portuguese. */
-const localized = (ptValue: unknown, enValue: unknown, isEn: boolean): string | null => {
-    const preferred = isEn && hasText(enValue) ? enValue : ptValue;
-    return hasText(preferred) ? preferred : null;
+/** O campo na língua da página; se o inglês estiver vazio, fica o português. */
+const localized = (ptValue: string | null | undefined, enValue: string | null | undefined, isEn: boolean) => {
+    const value = isEn && !isRichTextEmpty(enValue) ? enValue : ptValue;
+    return value && !isRichTextEmpty(value) ? value : null;
 };
 
-/** Admin stores lists loosely — one entry may hold several comma/newline items. */
-const normalizeList = (items: unknown): string[] => {
-    if (!Array.isArray(items)) return [];
-    const flattened = items
+/** Primeiro e último nome. */
+export const shortName = (name?: string | null) => {
+    const words = (name ?? '').trim().split(/\s+/);
+    return words.length > 2 ? `${words[0]} ${words[words.length - 1]}` : words.join(' ');
+};
+
+/** O admin às vezes escreve vários itens na mesma linha da lista. */
+const readList = (items: string[] | null | undefined) => Array.from(new Set(
+    (Array.isArray(items) ? items : [])
         .flatMap((item) => String(item ?? '').split(/[\n;•]+/u))
-        .map((item) => item.trim())
-        .filter(Boolean);
-    return Array.from(new Set(flattened));
-};
+        .map((item) => item.replace(/^[\s-]+/, '').trim())
+        .filter(Boolean),
+));
 
-const parseDate = (value: unknown): Date | null => {
-    if (typeof value !== 'string' || !value) return null;
-    const date = new Date(value);
+const civilDate = (value?: string | null) => {
+    const date = parseCivilDate(value);
     return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const roomLabel = (type: string | null | undefined, isEn: boolean): string | null => {
-    if (!type) return null;
-    const labels: Record<string, [string, string]> = {
-        single: ['Quarto individual', 'Single room'],
-        double: ['Quarto duplo', 'Double room'],
-        triple: ['Quarto triplo', 'Triple room'],
-        quadruple: ['Quarto quádruplo', 'Quadruple room'],
-        family: ['Quarto familiar', 'Family room'],
-    };
-    const match = labels[String(type).toLowerCase()];
-    return match ? match[isEn ? 1 : 0] : String(type);
+/** Só vale se for dos dias da viagem: há voos guardados com o ano errado. */
+const flightTime = (value: string | null | undefined, near: Date | null) => {
+    const date = value ? new Date(value) : null;
+    if (!date || !near || Number.isNaN(date.getTime())) return null;
+    return Math.abs(differenceInCalendarDays(date, near)) <= 3 ? date : null;
 };
 
-const flightLabel = (option: string | null | undefined, isEn: boolean): string => {
-    switch (String(option || '').toLowerCase()) {
-        case 'agency':
-            return isEn ? 'Flight with the organization' : 'Voo com a organização';
-        case 'own':
-            return isEn ? 'Flight arranged by you' : 'Voo por tua conta';
-        default:
-            return isEn ? 'No flight included' : 'Sem voo incluído';
-    }
+const ROOMS: Record<string, [string, string]> = {
+    single: ['Individual', 'Single'],
+    double: ['Duplo', 'Double'],
+    triple: ['Triplo', 'Triple'],
+    quadruple: ['Quádruplo', 'Quadruple'],
+    family: ['Familiar', 'Family'],
 };
 
-const mapsLink = (query: string) =>
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+const LEAVING = /^(transfer|regresso|partida para o aeroporto|return|departure)/i;
 
-/**
- * Meeting points are free text written by the admin ("Aeroporto de Lisboa ás 09:00").
- * Splitting the hour out keeps the map query geocodable and lets the time stand on
- * its own — it is the part people actually need to remember.
- */
-const splitPlaceAndTime = (text: string): { place: string; time: string | null } => {
-    // Optionally swallows the connector ("às", "-", ",") so "Lisboa ás 09:00"
-    // and "São Paulo - 10h30" both leave a clean place behind.
-    const timeExpression = /(?:[\s,–-]+(?:às|ás|as|at|@|pelas))?[\s,–-]*(\d{1,2})\s*[:hH]\s*([0-5]\d)(?!\d)/;
-    const match = text.match(timeExpression);
-    const hours = match ? Number(match[1]) : NaN;
+function readDays(items: TripItineraryItem[], start: Date | null, isEn: boolean): Day[] {
+    const byDay = new Map<number, TripItineraryItem[]>();
+    items.forEach((item) => {
+        const number = Number(item.day_number) || 0;
+        byDay.set(number, [...(byDay.get(number) ?? []), item]);
+    });
+    return [...byDay].sort(([a], [b]) => a - b).map(([number, own]) => {
+        const stops = own
+            .map((item) => ({
+                id: item.id,
+                title: localized(item.title, item.title_en, isEn)?.trim() ?? '',
+                text: localized(item.description, item.description_en, isEn),
+                photos: Array.from(new Set([...(Array.isArray(item.images) ? item.images : []), item.image_url].filter((src): src is string => Boolean(src)))),
+            }))
+            // No último dia, a partida vem depois das visitas.
+            .sort((a, b) => Number(LEAVING.test(a.title)) - Number(LEAVING.test(b.title)));
+        const date = start && number > 0 ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + number - 1, 12) : null;
+        return { number, date, title: stops[0].title || (isEn ? 'Programme' : 'Programa'), stops };
+    });
+}
 
-    if (!match || hours > 23) return { place: text.trim(), time: null };
+const photosOf = (day: Day) => day.stops.flatMap((stop) => stop.photos);
 
-    const place = text
-        .replace(timeExpression, ' ')
-        .replace(/(?:,?\s*(?:dia\s*)?\d{1,2}\s+de\s+[a-záàâãéêíóôõúç]+\s+de\s+\d{4})/iu, ' ')
-        .replace(/\s{2,}/g, ' ')
-        .replace(/^[\s,–-]+|[\s,–-]+$/g, '')
-        .trim();
-
-    return {
-        place: place || text.trim(),
-        time: `${String(hours).padStart(2, '0')}:${match[2]}`,
-    };
+/** A fotografia da viagem: uma que ainda não esteja nos cartões do roteiro, se houver. */
+export const tripPhoto = (itinerary: TripItineraryItem[]): string | null => {
+    const days = readDays(itinerary, null, false).map(photosOf);
+    return days.map((photos) => photos[1]).find(Boolean) ?? days[0]?.[0] ?? null;
 };
 
-/* -------------------------------------------------------------------------- */
-/*                                    Panel                                   */
-/* -------------------------------------------------------------------------- */
+/** Onde e a que horas o grupo se encontra. */
+export const tripMeeting = (pilgrimage: TripPilgrimage, isEn: boolean) => readMeetingPoint(
+    localized(pilgrimage.meeting_point_text, pilgrimage.meeting_point_text_en, isEn),
+    civilDate(pilgrimage.start_date)?.getDate(),
+);
 
-export default function TripInfoPanel({
-    isEn,
-    pilgrimage,
-    pilgrims,
-    itinerary,
-}: {
+/** Uma fotografia que não abra desaparece, e fica o fundo escuro. */
+function Photo({ src, eager }: { src?: string; eager?: boolean }) {
+    const [failed, setFailed] = useState<string | null>(null);
+    if (!src || failed === src) return null;
+    // As fotografias do roteiro vêm de vários sites, fora do que o next/image aceita.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(src)} />;
+}
+
+export default function TripInfoPanel({ isEn, pilgrimage, pilgrims, itinerary, onDietary }: {
     isEn: boolean;
     pilgrimage: TripPilgrimage;
     pilgrims: TripPilgrim[];
     itinerary: TripItineraryItem[];
+    onDietary: () => void;
 }) {
-    const [activePilgrimIndex, setActivePilgrimIndex] = useState(0);
-    const dateLocale = isEn ? enUS : pt;
+    const t = (ptText: string, enText: string) => (isEn ? enText : ptText);
+    const locale = isEn ? enUS : pt;
+    const [who, setWho] = useState(0);
+    const [flightOpen, setFlightOpen] = useState(false);
+    const [dayOpen, setDayOpen] = useState(false);
+    const [dayIndex, setDayIndex] = useState(0);
+    const strip = useRef<HTMLUListElement>(null);
+    const dayBody = useRef<HTMLDivElement>(null);
 
-    const startDate = parseDate(pilgrimage.start_date);
-    const endDate = parseDate(pilgrimage.end_date);
-    const meetingPoint = localized(pilgrimage.meeting_point_text, pilgrimage.meeting_point_text_en, isEn);
-    const meetingEnd = localized(pilgrimage.meeting_end_text, pilgrimage.meeting_end_text_en, isEn);
-    const flightInfo = localized(pilgrimage.flight_info_text, pilgrimage.flight_info_text_en, isEn);
+    const start = civilDate(pilgrimage.start_date);
+    const end = civilDate(pilgrimage.end_date);
+    const total = start && end ? differenceInCalendarDays(end, start) + 1 : null;
+    const until = start ? differenceInCalendarDays(start, new Date()) : null;
+    const running = until !== null && until <= 0 && total !== null && 1 - until <= total ? 1 - until : null;
+
+    const days = readDays(itinerary, start, isEn);
+    const day = days[dayIndex];
+    const today = days.find((item) => item.number === running);
+    const heroPhoto = today ? photosOf(today)[0] : tripPhoto(itinerary) ?? undefined;
+    const route = localized(pilgrimage.itinerary_summary, pilgrimage.itinerary_summary_en, isEn)?.split(/\s+[-–]\s+/).map((place) => place.trim()).join('\u00a0· ');
+
+    const meet = tripMeeting(pilgrimage, isEn);
+    const finish = readMeetingPoint(localized(pilgrimage.meeting_end_text, pilgrimage.meeting_end_text_en, isEn), end?.getDate());
+    const ends = [
+        ...(meet ? [{ key: 'start', label: t('Encontro com o grupo', 'Meet the group'), date: start, ...meet }] : []),
+        ...(finish ? [{ key: 'end', label: t('Fim da viagem', 'End of the trip'), date: end, ...finish }] : []),
+    ];
+
+    const included = readList(isEn && pilgrimage.included_items_en?.length ? pilgrimage.included_items_en : pilgrimage.included_items);
+    const excluded = readList(isEn && pilgrimage.not_included_items_en?.length ? pilgrimage.not_included_items_en : pilgrimage.not_included_items);
+
+    const person = pilgrims[who] ?? pilgrims[0];
     const groupFlight = localized(pilgrimage.group_flight_details, pilgrimage.group_flight_details_en, isEn);
-    const itinerarySummary = localized(pilgrimage.itinerary_summary, pilgrimage.itinerary_summary_en, isEn);
-    const included = normalizeList(isEn && pilgrimage.included_items_en?.length ? pilgrimage.included_items_en : pilgrimage.included_items);
-    const notIncluded = normalizeList(isEn && pilgrimage.not_included_items_en?.length ? pilgrimage.not_included_items_en : pilgrimage.not_included_items);
+    const ownFlight = localized(pilgrimage.flight_info_text, pilgrimage.flight_info_text_en, isEn);
+    const option = String(person?.flight_option || '').toLowerCase();
+    const withGroup = option === 'agency';
+    const flightText = withGroup ? groupFlight : ownFlight;
+    const flightName = withGroup
+        ? t('Com a organização', 'With the organisers')
+        // Sem opção registada, as indicações para quem compra o voo continuam a servir.
+        : option === 'own' || ownFlight ? t('Por tua conta', 'Arranged by you') : t('Sem voo incluído', 'No flight included');
+    const legs = withGroup ? [
+        { label: t('Ida', 'Outbound'), at: flightTime(pilgrimage.flight_departure_time, start) },
+        { label: t('Volta', 'Return'), at: flightTime(pilgrimage.flight_return_time, end) },
+    ].filter((leg): leg is { label: string; at: Date } => leg.at !== null) : [];
+    const priceFrom = withGroup && Number(pilgrimage.flight_price_from) > 0 ? Number(pilgrimage.flight_price_from) : null;
+    const room = person?.room_type ? ROOMS[String(person.room_type).toLowerCase()]?.[isEn ? 1 : 0] ?? person.room_type : null;
+    const dietary = person ? getDietaryInfo(person) : null;
 
-    const activePilgrim = pilgrims[activePilgrimIndex] || pilgrims[0] || null;
+    // Durante a viagem, o roteiro abre no dia de hoje.
+    const todayIndex = today ? days.indexOf(today) : 0;
+    useEffect(() => {
+        const list = strip.current;
+        const card = list?.children[todayIndex];
+        if (list && card && todayIndex > 0) list.scrollLeft += card.getBoundingClientRect().left - list.getBoundingClientRect().left - 20;
+    }, [todayIndex]);
 
-    const hasFlightBlock = Boolean(
-        activePilgrim || flightInfo || groupFlight || pilgrimage.flight_departure_time,
+    const showDay = (index: number) => {
+        setDayIndex(index);
+        setDayOpen(true);
+        dayBody.current?.parentElement?.scrollTo(0, 0);
+    };
+    const slide = (direction: 1 | -1) => {
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        strip.current?.scrollBy({ left: direction * strip.current.clientWidth * 0.8, behavior: still ? 'auto' : 'smooth' });
+    };
+
+    const flightRow = (
+        <>
+            <Plane size={21} />
+            <span><small>{t('Voo', 'Flight')}</small><b>{flightName}</b></span>
+        </>
     );
-    const hasAnything = Boolean(
-        startDate || meetingPoint || meetingEnd || hasFlightBlock
-        || itinerary.length > 0 || included.length > 0 || notIncluded.length > 0
-        || pilgrims.length > 0,
-    );
-
-    if (!hasAnything) {
-        return (
-            <div className={`${CARD} p-6 text-center md:p-8`}>
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.06] text-white/35">
-                    <Info className="h-5 w-5" />
-                </div>
-                <h2 className="text-lg font-bold text-white">
-                    {isEn ? 'Logistics coming soon' : 'Logística a caminho'}
-                </h2>
-                <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/45">
-                    {isEn
-                        ? 'We are still closing the trip details. You will get an email as soon as they are ready.'
-                        : 'Ainda estamos a fechar os detalhes da viagem. Recebes um email assim que estiverem prontos.'}
-                </p>
-            </div>
-        );
-    }
+    const hasFlightDetails = Boolean(flightText || legs.length);
+    const title = pilgrimage.title?.replace(/\s{2,}/g, ' ').trim();
 
     return (
-        <div className="space-y-6">
-            {/* ---------- DATES ---------- */}
-            {startDate && (
-                <DatesCard
-                    startDate={startDate}
-                    endDate={endDate}
-                    summary={itinerarySummary}
-                    isEn={isEn}
-                    dateLocale={dateLocale}
-                />
-            )}
-
-            {/* ---------- PILGRIM SELECTOR (multi-booking only) ---------- */}
-            {pilgrims.length > 1 && (
-                <div className="no-scrollbar -mb-1 flex gap-2 overflow-x-auto pb-1">
-                    {pilgrims.map((pilgrim, index) => (
-                        <button
-                            key={pilgrim.id || index}
-                            type="button"
-                            onClick={() => setActivePilgrimIndex(index)}
-                            className={`min-h-9 shrink-0 rounded-full px-4 text-sm transition-colors ${index === activePilgrimIndex
-                                ? 'bg-white font-bold text-slate-900'
-                                : 'bg-white/[0.07] font-medium text-white/60 hover:bg-white/[0.13] hover:text-white'
-                                }`}
-                        >
-                            {pilgrim.full_name?.split(' ').slice(0, 2).join(' ') || (isEn ? 'Pilgrim' : 'Peregrino')}
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {/* ---------- FLIGHT ---------- */}
-            {hasFlightBlock && (
-                <FlightCard
-                    isEn={isEn}
-                    dateLocale={dateLocale}
-                    option={activePilgrim?.flight_option}
-                    departure={parseDate(pilgrimage.flight_departure_time)}
-                    ret={parseDate(pilgrimage.flight_return_time)}
-                    groupFlight={groupFlight}
-                    flightInfo={flightInfo}
-                    priceFrom={pilgrimage.flight_price_from}
-                    meetingPoint={meetingPoint}
-                    tripStartDate={startDate}
-                />
-            )}
-
-            {/* ---------- MEETING POINTS ---------- */}
-            {(meetingPoint || meetingEnd) && (
-                <MeetingCard meetingPoint={meetingPoint} meetingEnd={meetingEnd} isEn={isEn} />
-            )}
-
-            {/* ---------- ITINERARY ---------- */}
-            {itinerary.length > 0 && (
-                <ItineraryCard itinerary={itinerary} isEn={isEn} />
-            )}
-
-            {/* ---------- INCLUDED / NOT INCLUDED ---------- */}
-            {(included.length > 0 || notIncluded.length > 0) && (
-                <IncludedCard included={included} notIncluded={notIncluded} isEn={isEn} />
-            )}
-
-            {/* ---------- YOUR DETAILS ---------- */}
-            {activePilgrim && (
-                <PilgrimDetailsCard pilgrim={activePilgrim} isEn={isEn} />
-            )}
-
-            {/* ---------- HELP ---------- */}
-            <HelpCard isEn={isEn} pilgrimageTitle={pilgrimage.title} />
-        </div>
-    );
-}
-
-/* -------------------------------------------------------------------------- */
-/*                                   Cards                                    */
-/* -------------------------------------------------------------------------- */
-
-function DatesCard({
-    startDate,
-    endDate,
-    summary,
-    isEn,
-    dateLocale,
-}: {
-    startDate: Date;
-    endDate: Date | null;
-    summary: string | null;
-    isEn: boolean;
-    dateLocale: Locale;
-}) {
-    const daysUntil = differenceInCalendarDays(startDate, new Date());
-    const nights = endDate ? Math.max(0, differenceInCalendarDays(endDate, startDate)) : null;
-
-    return (
-        <div className={CARD}>
-            <div className="px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? 'Your trip' : 'A tua viagem'}</p>
-            </div>
-            <div className="px-5 pb-5 pt-3 md:px-6">
-                <p className="text-3xl font-black tracking-tight text-white md:text-4xl">
-                    {format(startDate, 'd MMM', { locale: dateLocale })}
-                    {endDate && (
-                        <span className="text-white/45">
-                            {' – '}
-                            {format(endDate, 'd MMM yyyy', { locale: dateLocale })}
-                        </span>
-                    )}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#4ea4f6]/15 px-3 py-1.5 text-sm font-bold text-[#b9dcff]">
-                        {daysUntil > 0
-                            ? (isEn ? `In ${daysUntil} days` : `Faltam ${daysUntil} dias`)
-                            : daysUntil === 0
-                                ? (isEn ? 'Departure is today' : 'A partida é hoje')
-                                : (isEn ? 'Already under way' : 'Já a decorrer')}
-                    </span>
-                    {nights ? (
-                        <span className="rounded-full bg-white/[0.05] px-3 py-1.5 text-sm font-medium text-white/50">
-                            {nights} {isEn ? 'days' : 'dias'}
-                        </span>
-                    ) : null}
-                </div>
-
-                {summary && (
-                    <div className="mt-4 flex items-start gap-2.5 border-t border-white/[0.07] pt-4 text-sm text-white/55">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-white/30" />
-                        <span>{summary}</span>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function FlightCard({
-    isEn,
-    dateLocale,
-    option,
-    departure,
-    ret,
-    groupFlight,
-    flightInfo,
-    priceFrom,
-    meetingPoint,
-    tripStartDate,
-}: {
-    isEn: boolean;
-    dateLocale: Locale;
-    option: string | null | undefined;
-    departure: Date | null;
-    ret: Date | null;
-    groupFlight: string | null;
-    flightInfo: string | null;
-    priceFrom: number | null | undefined;
-    meetingPoint: string | null;
-    tripStartDate: Date | null;
-}) {
-    const normalized = String(option || '').toLowerCase();
-    const isAgency = normalized === 'agency';
-    // "none" bookings still get the self-arranged guidance whenever the
-    // pilgrimage wrote any — that text is what tells them where to show up.
-    const isSelfArranged = !isAgency && (normalized === 'own' || hasText(flightInfo));
-
-    return (
-        <div className={CARD}>
-            <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? 'Flights' : 'Voos'}</p>
-                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#4ea4f6]">
-                    <Plane className="h-4 w-4" />
-                </span>
-            </div>
-
-            <div className="px-5 pb-5 pt-2 md:px-6">
-                <p className="text-xl font-bold text-white">
-                    {isAgency
-                        ? flightLabel('agency', isEn)
-                        : isSelfArranged
-                            ? flightLabel('own', isEn)
-                            : flightLabel('none', isEn)}
-                </p>
-                {Boolean(String(option || '').trim()) && (
-                    <p className="mt-1 text-sm font-medium text-white/50">
-                        {isEn ? 'This is the flight option registered for you.' : 'Esta é a opção de voo registada para ti.'}
+        <div className={s.trip}>
+            {until !== null && (
+                <div className={s.hero}>
+                    <Photo src={heroPhoto} eager />
+                    <p>
+                        {until > 1 && <><span>{t('Faltam', 'Only')}</span><strong>{until} {t('dias', 'days')}</strong>{isEn && <span>to go</span>}</>}
+                        {until === 1 && <strong>{t('É amanhã', 'It’s tomorrow')}</strong>}
+                        {until === 0 && <><strong>{t('É hoje', 'It’s today')}</strong><span>{t('Boa peregrinação!', 'Have a blessed pilgrimage!')}</span></>}
+                        {until < 0 && (running
+                            ? <><span>{t(`Dia ${running} de ${total}`, `Day ${running} of ${total}`)}</span><strong data-long="true">{today?.title ?? t('Boa peregrinação', 'Have a blessed pilgrimage')}</strong></>
+                            : <strong data-long="true">{t('Esta viagem já terminou', 'This trip has ended')}</strong>)}
                     </p>
-                )}
+                </div>
+            )}
 
-                {isAgency && (departure || ret) && (
-                    <div className="mt-4 space-y-2.5">
-                        {departure && (
-                            <FlightLeg
-                                icon={PlaneTakeoff}
-                                label={isEn ? 'Outbound' : 'Ida'}
-                                date={departure}
-                                dateLocale={dateLocale}
-                            />
-                        )}
-                        {ret && (
-                            <FlightLeg
-                                icon={PlaneLanding}
-                                label={isEn ? 'Return' : 'Volta'}
-                                date={ret}
-                                dateLocale={dateLocale}
-                            />
-                        )}
-                    </div>
-                )}
+            {ends.length === 0 && days.length === 0 && (
+                <p className={s.soon}><Info size={21} />{t(
+                    'Ainda estamos a fechar os detalhes da viagem. Recebes um email assim que estiverem prontos.',
+                    'We are still closing the trip details. You will get an email as soon as they are ready.',
+                )}</p>
+            )}
 
-                {isAgency && groupFlight && (
-                    <RichText
-                        value={groupFlight}
-                        className="flight-package-rich mt-5 text-base leading-relaxed text-white/75 md:text-lg"
-                    />
-                )}
-
-                {isAgency && typeof priceFrom === 'number' && priceFrom > 0 && (
-                    <p className="mt-3 text-sm text-white/40">
-                        {isEn ? 'Estimated flight cost from ' : 'Custo estimado do voo desde '}
-                        <span className="font-semibold text-white/70">
-                            {new Intl.NumberFormat(isEn ? 'en-GB' : 'pt-PT', {
-                                style: 'currency',
-                                currency: 'EUR',
-                                maximumFractionDigits: 0,
-                            }).format(priceFrom)}
-                        </span>
-                    </p>
-                )}
-
-                {!isAgency && flightInfo && (
-                    <RichText
-                        value={flightInfo}
-                        className="flight-guidance-rich mt-5 text-base leading-relaxed text-white/75 md:text-lg"
-                    />
-                )}
-
-                {!isAgency && meetingPoint && (() => {
-                    const { place, time } = splitPlaceAndTime(meetingPoint);
-                    return (
-                        <div className="mt-5 overflow-hidden rounded-3xl bg-[#4ea4f6]/[0.09] ring-1 ring-inset ring-[#4ea4f6]/30">
-                            <div className="flex items-start gap-3 px-4 pb-4 pt-4 sm:px-5">
-                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0b1220]">
-                                    <Clock3 className="h-5 w-5" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-black uppercase tracking-[0.14em] text-[#b9dcff]">
-                                        {isEn ? 'Mandatory arrival' : 'Chegada obrigatória'}
-                                    </p>
-                                    {tripStartDate && (
-                                        <p className="mt-1 text-sm font-semibold text-white/70">
-                                            {format(tripStartDate, 'd MMMM yyyy', { locale: dateLocale })}
-                                        </p>
+            <div className={s.pair}>
+                {ends.length > 0 && (
+                    <section>
+                        <h2>{t('Onde e quando', 'Where and when')}</h2>
+                        <ol className={s.ends}>
+                            {ends.map((item) => (
+                                <li key={item.key}>
+                                    {item.date && (
+                                        <time dateTime={format(item.date, 'yyyy-MM-dd')} className={s.date}>
+                                            <b>{format(item.date, 'd')}</b>{format(item.date, 'MMM', { locale })}
+                                        </time>
                                     )}
-                                </div>
-                                {time && (
-                                    <span className="shrink-0 text-3xl font-black tabular-nums tracking-tight text-[#b9dcff] sm:text-4xl">
-                                        {time}
-                                    </span>
-                                )}
+                                    <div>
+                                        <small>{item.label}</small>
+                                        <b>{item.place}</b>
+                                        {item.note && <p>{item.note}</p>}
+                                        {item.key === 'start' && item.time && !withGroup && until !== null && until >= 0 && (
+                                            <p>{t('Chega antes desta hora, para não perderes o grupo.', 'Arrive before this time so you don’t miss the group.')}</p>
+                                        )}
+                                        <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.place)}`} target="_blank" rel="noopener noreferrer">
+                                            <MapPin size={17} />{t('Ver no mapa', 'See on the map')}
+                                        </a>
+                                    </div>
+                                    {item.time && <strong>{item.time}</strong>}
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
+                )}
+
+                {(person || ownFlight) && (
+                    <section>
+                        <h2>{pilgrims.length > 1 ? t('Quem vai', 'Who is going') : t('Os teus dados', 'Your details')}</h2>
+                        {pilgrims.length > 1 && (
+                            <div className={s.people}>
+                                {pilgrims.map((pilgrim, index) => (
+                                    <button key={pilgrim.id || index} type="button" aria-pressed={pilgrim === person} onClick={() => setWho(index)}>
+                                        {shortName(pilgrim.full_name) || t('Peregrino', 'Pilgrim')}
+                                    </button>
+                                ))}
                             </div>
-                            <div className="border-t border-[#4ea4f6]/20 bg-black/10 px-4 py-3 sm:px-5">
-                                <p className="text-base font-bold leading-snug text-white">{place}</p>
-                                <p className="mt-1 text-sm leading-relaxed text-white/60">
-                                    {isEn
-                                        ? 'Please arrive before this time so you can join the group without delay.'
-                                        : 'Chega antes desta hora para te juntares ao grupo sem atraso.'}
-                                </p>
-                            </div>
-                        </div>
-                    );
-                })()}
-            </div>
-        </div>
-    );
-}
-
-function FlightLeg({
-    icon: Icon,
-    label,
-    date,
-    dateLocale,
-}: {
-    icon: typeof PlaneTakeoff;
-    label: string;
-    date: Date;
-    dateLocale: Locale;
-}) {
-    return (
-        <div className="flex items-center gap-3.5 rounded-2xl bg-white/[0.04] p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#b9dcff]">
-                <Icon className="h-4 w-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-white/35">{label}</p>
-                <p className="mt-0.5 text-base font-semibold text-white">
-                    {format(date, 'd MMM yyyy', { locale: dateLocale })}
-                </p>
-            </div>
-            <p className="shrink-0 text-lg font-black tabular-nums text-white">
-                {format(date, 'HH:mm')}
-            </p>
-        </div>
-    );
-}
-
-function MeetingCard({
-    meetingPoint,
-    meetingEnd,
-    isEn,
-}: {
-    meetingPoint: string | null;
-    meetingEnd: string | null;
-    isEn: boolean;
-}) {
-    const points = [
-        meetingPoint
-            ? { label: isEn ? 'Start' : 'Início', ...splitPlaceAndTime(meetingPoint) }
-            : null,
-        meetingEnd
-            ? { label: isEn ? 'End' : 'Fim', ...splitPlaceAndTime(meetingEnd) }
-            : null,
-    ].filter(Boolean) as { label: string; place: string; time: string | null }[];
-
-    return (
-        <div className={CARD}>
-            <div className="flex items-start justify-between gap-3 px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? 'Meeting points' : 'Pontos de encontro'}</p>
-                <span className="-mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#4ea4f6]">
-                    <MapPin className="h-4 w-4" />
-                </span>
-            </div>
-
-            <div className="px-5 pb-5 pt-3 md:px-6">
-                {points.map((point, index) => (
-                    // Each point carries its own map — one shared map under both rows
-                    // read as if Paris were in Lisbon.
-                    <div
-                        key={point.label}
-                        className={index > 0 ? 'mt-5 border-t border-white/[0.06] pt-5' : ''}
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="min-w-0 flex-1">
-                                <p className="text-xs font-bold uppercase tracking-wider text-white/35">
-                                    {point.label}
-                                </p>
-                                <p className="mt-0.5 text-base font-semibold leading-snug text-white">
-                                    {point.place}
-                                </p>
-                            </div>
-                            {point.time && (
-                                <span className="shrink-0 rounded-full bg-[#4ea4f6]/15 px-3 py-1.5 text-sm font-bold tabular-nums text-[#b9dcff]">
-                                    {point.time}
-                                </span>
+                        )}
+                        <div className={s.rows}>
+                            {hasFlightDetails
+                                ? <button type="button" onClick={() => setFlightOpen(true)}>{flightRow}<em>{t('Ver detalhes', 'See details')}</em><ChevronRight size={19} /></button>
+                                : <div>{flightRow}</div>}
+                            {person && (
+                                <>
+                                    <div>
+                                        <BedDouble size={21} />
+                                        <span><small>{t('Quarto', 'Room')}</small><b>{room || t('Por escolher', 'Not chosen yet')}</b></span>
+                                    </div>
+                                    <button type="button" onClick={onDietary}>
+                                        <Utensils size={21} />
+                                        <span>
+                                            <small>{t('Alergias', 'Allergies')}</small>
+                                            <b data-missing={dietary?.status === 'pending' || undefined}>{dietary?.details
+                                                || (dietary?.status === 'none' ? t('Nenhuma', 'None') : t('Falta preencher', 'Missing: please fill in'))}</b>
+                                        </span>
+                                        <ChevronRight size={19} />
+                                    </button>
+                                </>
                             )}
                         </div>
-                        <MapEmbed place={point.place} isEn={isEn} />
+                    </section>
+                )}
+            </div>
+
+            {days.length > 0 ? (
+                <section>
+                    <div className={s.bar}>
+                        <h2>{t('Roteiro', 'Itinerary')}</h2>
+                        <div className={s.arrows}>
+                            <button type="button" onClick={() => slide(-1)} aria-label={t('Dias anteriores', 'Previous days')}><ChevronLeft size={21} /></button>
+                            <button type="button" onClick={() => slide(1)} aria-label={t('Dias seguintes', 'Next days')}><ChevronRight size={21} /></button>
+                        </div>
                     </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-/** Lazy Google Maps preview — no API key needed, keyed off the free-text place. */
-function MapEmbed({ place, isEn }: { place: string; isEn: boolean }) {
-    return (
-        <div className="mt-3 overflow-hidden rounded-2xl ring-1 ring-white/10">
-            <iframe
-                title={`${isEn ? 'Map' : 'Mapa'}: ${place}`}
-                src={`https://www.google.com/maps?q=${encodeURIComponent(place)}&output=embed&hl=${isEn ? 'en' : 'pt-PT'}&z=14`}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="h-36 w-full border-0 md:h-44"
-            />
-            <a
-                href={mapsLink(place)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex min-h-12 items-center justify-center gap-2 bg-white text-sm font-bold text-[#0b1220] transition-colors hover:bg-[#eef3ff]"
-            >
-                <MapPin className="h-4 w-4" />
-                {isEn ? 'Open in Google Maps' : 'Abrir no Google Maps'}
-            </a>
-        </div>
-    );
-}
-
-function ItineraryCard({ itinerary, isEn }: { itinerary: TripItineraryItem[]; isEn: boolean }) {
-    const days = new Map<number, TripItineraryItem[]>();
-    itinerary.forEach((item) => {
-        const day = Number(item.day_number) || 0;
-        days.set(day, [...(days.get(day) || []), item]);
-    });
-    const sortedDays = Array.from(days.entries()).sort((a, b) => a[0] - b[0]);
-
-    return (
-        <div className={CARD}>
-            <div className="px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? 'Itinerary' : 'Roteiro'}</p>
-            </div>
-            <ul className="mt-1 divide-y divide-white/[0.06] px-5 md:px-6">
-                {sortedDays.map(([day, items]) => {
-                    const titles = items
-                        .map((item) => (isEn && hasText(item.title_en) ? item.title_en : item.title))
-                        .filter(hasText);
-                    return (
-                        <li key={day}>
-                            <details className="group py-1">
-                                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3.5">
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-sm font-bold text-[#b9dcff]">
-                                        {day || '·'}
+                    {route && <p className={s.route}>{route}</p>}
+                    <ul className={s.strip} ref={strip}>
+                        {days.map((item, index) => (
+                            <li key={item.number}>
+                                <button type="button" onClick={() => showDay(index)}>
+                                    <Photo src={photosOf(item)[0]} />
+                                    <span>
+                                        <small>
+                                            {item.number > 0 && t(`Dia ${item.number}`, `Day ${item.number}`)}
+                                            {item.date && ` · ${format(item.date, 'd MMM', { locale })}`}
+                                        </small>
+                                        <b>{item.title}</b>
                                     </span>
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block text-xs font-bold uppercase tracking-wider text-white/35">
-                                            {isEn ? `Day ${day}` : `Dia ${day}`}
-                                        </span>
-                                        <span className="mt-0.5 block truncate text-base font-semibold text-white">
-                                            {titles[0] || (isEn ? 'Programme' : 'Programa')}
-                                        </span>
-                                    </span>
-                                    <ChevronRight className="h-4 w-4 shrink-0 text-white/25 transition-transform group-open:rotate-90" />
-                                </summary>
-                                <div className="space-y-3 pb-4 pl-[3.125rem] pr-1">
-                                    {items.map((item) => {
-                                        const title = isEn && hasText(item.title_en) ? item.title_en : item.title;
-                                        const description = isEn && hasText(item.description_en)
-                                            ? item.description_en
-                                            : item.description;
-                                        return (
-                                            <div key={item.id}>
-                                                {hasText(title) && items.length > 1 && (
-                                                    <p className="text-sm font-semibold text-white/80">{title}</p>
-                                                )}
-                                                {hasText(description) && (
-                                                    <RichText
-                                                        value={description}
-                                                        className="mt-1 text-sm leading-relaxed text-white/50"
-                                                    />
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </details>
-                        </li>
-                    );
-                })}
-            </ul>
-            <div className="h-2" />
-        </div>
-    );
-}
-
-function IncludedCard({
-    included,
-    notIncluded,
-    isEn,
-}: {
-    included: string[];
-    notIncluded: string[];
-    isEn: boolean;
-}) {
-    return (
-        <div className={CARD}>
-            <div className="px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? "What's included" : 'O que está incluído'}</p>
-            </div>
-            <div className="grid gap-x-8 gap-y-5 px-5 pb-5 pt-4 md:grid-cols-2 md:px-6">
-                {included.length > 0 && (
-                    <ul className="space-y-2.5">
-                        {included.map((item) => (
-                            <li key={item} className="flex items-start gap-2.5 text-sm leading-snug text-white/70">
-                                <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                                <span>{item}</span>
+                                </button>
                             </li>
                         ))}
                     </ul>
-                )}
-                {notIncluded.length > 0 && (
-                    <div>
-                        <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-white/35">
-                            {isEn ? 'Not included' : 'Não incluído'}
-                        </p>
-                        <ul className="space-y-2.5">
-                            {notIncluded.map((item) => (
-                                <li key={item} className="flex items-start gap-2.5 text-sm leading-snug text-white/45">
-                                    <X className="mt-0.5 h-4 w-4 shrink-0 text-white/25" />
-                                    <span>{item}</span>
-                                </li>
-                            ))}
+                </section>
+            ) : route && (
+                <section>
+                    <h2>{t('Roteiro', 'Itinerary')}</h2>
+                    <p className={s.route}>{route}</p>
+                </section>
+            )}
+
+            <div className={s.pair}>
+                {included.length + excluded.length > 0 && (
+                    <section>
+                        <h2>{t('O que está incluído', 'What’s included')}</h2>
+                        <ul className={s.list}>
+                            {included.map((item) => <li key={item}><Check size={19} />{item}</li>)}
+                            {excluded.map((item) => <li key={item} data-out="true"><X size={19} /><span><span className="sr-only">{t('Não incluído: ', 'Not included: ')}</span>{item}</span></li>)}
                         </ul>
+                    </section>
+                )}
+                <section>
+                    <h2>{t('Precisas de ajuda?', 'Need help?')}</h2>
+                    <p className={s.help}>{t('Dúvidas sobre a viagem, ou algum dado errado? Fala connosco.', 'Questions about the trip, or something wrong in your details? Talk to us.')}</p>
+                    <div className={s.contact}>
+                        <a
+                            href={buildWhatsAppLink(title || undefined, t(
+                                `Olá, tenho uma dúvida sobre a logística da ${title || 'minha peregrinação'}.`,
+                                `Hello, I have a question about the logistics of ${title || 'my pilgrimage'}.`,
+                            ), isEn)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <WhatsAppIcon className="h-[22px] w-[22px] text-[#1fa855]" />WhatsApp
+                        </a>
+                        <a href="mailto:geral@apostoladodegarabandal.com"><Mail size={20} />Email</a>
+                    </div>
+                </section>
+            </div>
+
+            <BookingSheet open={flightOpen} onClose={() => setFlightOpen(false)} isEn={isEn} title={t('O teu voo', 'Your flight')} intro={flightName}>
+                {legs.length > 0 && (
+                    <div className={sheet.facts}>
+                        {legs.map((leg) => (
+                            <div key={leg.label}>
+                                <dl><dt>{leg.label}</dt><dd data-big="true">{format(leg.at, t("d 'de' MMMM, HH:mm", 'd MMMM, HH:mm'), { locale })}</dd></dl>
+                            </div>
+                        ))}
                     </div>
                 )}
-            </div>
-        </div>
-    );
-}
-
-function PilgrimDetailsCard({ pilgrim, isEn }: { pilgrim: TripPilgrim; isEn: boolean }) {
-    const room = roomLabel(pilgrim.room_type, isEn);
-    const dietary = getDietaryInfo(pilgrim);
-    const notes = [dietary.details || (dietary.status === 'none'
-        ? (isEn ? 'No food allergies or dietary requirements declared.' : 'Sem alergias ou restrições alimentares declaradas.')
-        : (isEn ? 'Not yet provided. Complete the Food allergies tab.' : 'Por preencher. Completa o separador Alergias.'))];
-
-    return (
-        <div className={CARD}>
-            <div className="px-5 pt-5 md:px-6">
-                <p className={LABEL}>{isEn ? 'Your details' : 'Os teus dados'}</p>
-            </div>
-            <div className="px-5 pb-5 pt-3 md:px-6">
-                <div className="flex items-center gap-3.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4ea4f6]/15 text-[#b9dcff]">
-                        <UserRound className="h-4 w-4" />
-                    </span>
-                    <p className="min-w-0 flex-1 truncate text-base font-semibold text-white">
-                        {pilgrim.full_name || (isEn ? 'Pilgrim' : 'Peregrino')}
+                {flightText && <RichText value={flightText} className={`${withGroup ? 'flight-package-rich' : 'flight-guidance-rich'} ${s.text}`} />}
+                {priceFrom && (
+                    <p className={sheet.note}>{t('Custo estimado do voo: desde ', 'Estimated flight cost: from ')}
+                        {new Intl.NumberFormat(isEn ? 'en-GB' : 'pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(priceFrom)}
                     </p>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl bg-white/[0.04] p-4">
-                        <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/35">
-                            <BedDouble className="h-3.5 w-3.5" /> {isEn ? 'Room' : 'Quarto'}
-                        </p>
-                        <p className="text-sm font-semibold text-white">{room || '—'}</p>
-                    </div>
-                    <div className="rounded-2xl bg-white/[0.04] p-4">
-                        <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/35">
-                            <Plane className="h-3.5 w-3.5" /> {isEn ? 'Flight' : 'Voo'}
-                        </p>
-                        <p className="text-sm font-semibold text-white">{flightLabel(pilgrim.flight_option, isEn)}</p>
-                    </div>
-                </div>
-
-                {notes.length > 0 && (
-                    <div className="mt-3 flex items-start gap-2.5 rounded-2xl bg-white/[0.04] p-4">
-                        <Luggage className="mt-0.5 h-4 w-4 shrink-0 text-white/30" />
-                        <div className="min-w-0">
-                            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/35">
-                                {isEn ? 'Health & diet notes' : 'Saúde e alimentação'}
-                            </p>
-                            <p className="text-sm leading-snug text-white/60">{notes.join(' · ')}</p>
-                        </div>
-                    </div>
                 )}
+            </BookingSheet>
 
-                <p className="mt-4 text-sm text-white/30">
-                    {isEn
-                        ? 'Something wrong? Talk to us and we will correct it.'
-                        : 'Algo errado? Fala connosco e corrigimos.'}
-                </p>
-            </div>
-        </div>
-    );
-}
-
-function HelpCard({ isEn, pilgrimageTitle }: { isEn: boolean; pilgrimageTitle?: string | null }) {
-    const whatsappLink = buildWhatsAppLink(
-        pilgrimageTitle || undefined,
-        isEn
-            ? `Hello, I have a question about the logistics of ${pilgrimageTitle || 'my pilgrimage'}.`
-            : `Olá, tenho uma dúvida sobre a logística da ${pilgrimageTitle || 'minha peregrinação'}.`,
-        isEn,
-    );
-
-    return (
-        <div className={`${CARD} px-5 py-5 md:px-6`}>
-            <p className={LABEL}>{isEn ? 'Need help?' : 'Precisas de ajuda?'}</p>
-            <p className="mt-2 text-sm leading-relaxed text-white/45">
-                {isEn
-                    ? 'Any doubt about flights, meeting points or your details — we answer quickly.'
-                    : 'Qualquer dúvida sobre voos, pontos de encontro ou os teus dados — respondemos rápido.'}
-            </p>
-            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-                <a
-                    href={whatsappLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-4 text-sm font-bold text-slate-950 transition-colors hover:bg-emerald-400"
+            {day && (
+                <BookingSheet
+                    open={dayOpen}
+                    onClose={() => setDayOpen(false)}
+                    isEn={isEn}
+                    title={day.title}
+                    intro={[day.number > 0 && t(`Dia ${day.number}`, `Day ${day.number}`), day.date && format(day.date, t("EEEE, d 'de' MMMM", 'EEEE, d MMMM'), { locale })].filter(Boolean).join(' · ')}
+                    foot={days.length > 1 && (
+                        <div className={s.turn}>
+                            <button type="button" className={sheet.small} disabled={dayIndex === 0} onClick={() => showDay(dayIndex - 1)}><ChevronLeft size={19} />{t('Anterior', 'Previous')}</button>
+                            <button type="button" className={sheet.small} disabled={dayIndex === days.length - 1} onClick={() => showDay(dayIndex + 1)}>{t('Seguinte', 'Next')}<ChevronRight size={19} /></button>
+                        </div>
+                    )}
                 >
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
-                </a>
-                <a
-                    href="mailto:geral@apostoladodegarabandal.com"
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white/[0.08] px-4 text-sm font-bold text-white ring-1 ring-inset ring-white/15 transition-colors hover:bg-white/[0.14]"
-                >
-                    <Mail className="h-4 w-4" /> Email
-                </a>
-            </div>
+                    <div ref={dayBody} key={day.number} className={s.day}>
+                        {day.stops.map((stop, index) => (
+                            <article key={stop.id}>
+                                {index > 0 && stop.title && <h3>{stop.title}</h3>}
+                                {stop.photos.length > 0 && dayOpen && (
+                                    <div className={s.photos} data-one={stop.photos.length === 1 || undefined}>
+                                        {stop.photos.map((src) => <span key={src}><Photo src={src} eager /></span>)}
+                                    </div>
+                                )}
+                                {stop.text && <RichText value={stop.text} className={s.text} />}
+                            </article>
+                        ))}
+                    </div>
+                </BookingSheet>
+            )}
         </div>
     );
 }

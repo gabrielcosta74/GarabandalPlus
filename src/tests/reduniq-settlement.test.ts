@@ -89,6 +89,8 @@ describe('settlement rules', () => {
     expect(settlementProblem('pilgrimage', booking, proof(answer({ payment: { amount: '1' } })))).toBe('amount');
     expect(settlementProblem('pilgrimage', booking, proof(answer({ payment: { currency: '840' } })))).toBe('details');
     expect(settlementProblem('pilgrimage', booking, proof(answer({ transaction: { isFraud: '1' } })))).toBe('details');
+    // Só reservado no cartão, nunca cobrado.
+    expect(settlementProblem('pilgrimage', booking, proof(answer({ payment: { action: '100' } })))).toBe('details');
     expect(settlementProblem('pilgrimage', booking, proof(answer(), { transactionId: null }))).toBe('details');
   });
 

@@ -218,9 +218,29 @@ describe('donativos mensais', () => {
     expect(await monthlySnapshot(store.db, sub().id)).toMatchObject({ amountCents: 2500, nextAmountCents: 1000 });
   });
 
+  it('regista a cobrança do mês mesmo quando a Reduniq não diz a referência', async () => {
+    await activate();
+    vi.setSystemTime(new Date('2027-02-16T18:00:00Z'));
+    gateway.searchTransactions.mockResolvedValue(ok({ transactions: [{ token: 'month-token', transaction: { status: '4' } }] }));
+    gateway.getOrderStatus.mockResolvedValue({ ...paid(charges()[1].id, 1000, 'tx-2', null), orderRef: undefined });
+    await reconcileMonthlyBatch(store.db);
+    expect(store.tables.donations).toHaveLength(2);
+    expect(sub().status).toBe('active');
+  });
+
+  it('dada como concluída sem se ver o dinheiro nem a recusa: não diz à pessoa que falhou', async () => {
+    await activate();
+    vi.setSystemTime(new Date('2027-02-25T12:00:00Z'));
+    gateway.getRecurringPayment.mockImplementation(async (id: string) => ok({ recurring: { id, status: '3' } }));
+    await reconcileMonthlyBatch(store.db);
+    expect(sub().status).toBe('active');
+    expect(emails()).toEqual(['started']);
+  });
+
   it('cartão recusado: avisa uma vez, não insiste e deixa pagar com outro cartão', async () => {
     await activate();
     vi.setSystemTime(new Date('2027-02-18T12:00:00Z'));
+    gateway.searchTransactions.mockImplementation(async ({ status }: Row) => ok({ transactions: status === 3 ? [{ token: 'refused', transaction: { status: '3' } }] : [] }));
     gateway.getRecurringPayment.mockImplementation(async (id: string) => ok({ recurring: { id, status: '3' } }));
     await reconcileMonthlyBatch(store.db);
     await reconcileMonthlyBatch(store.db);

@@ -10,6 +10,7 @@ import type { FiscalBillingDetails } from '../fiscal-billing';
 import { handleDonationSuccess } from '../payment-handlers';
 import { canAutoIssueReconciledFactPt, type ReconcileRow } from '../reduniq-reconcile';
 import { reduniqClient } from './client';
+import { findPaid, wasRefused } from './find-transaction';
 import { billingQuote, verifiedCharge } from './rezar-plus';
 
 /**
@@ -144,18 +145,6 @@ const notifyAdmin = (title: string, sub: Subscription, key: string) =>
 
 /* --------------------------------- pagamentos ------------------------------- */
 
-/** Pagamento confirmado desta referência; `null` se não houver; `undefined` se não deu para saber. */
-async function searchPaid(ref: string) {
-  const result = await reduniqClient.searchTransactions({ orderRef: ref, status: 4, limit: 10 });
-  if (!accepted(result) || !Array.isArray(result.data.transactions)) return undefined;
-  for (const item of result.data.transactions) {
-    if (String(item?.transaction?.status) !== '4' || typeof item.token !== 'string') continue;
-    const proof = await reduniqClient.getOrderStatus(item.token);
-    if (proof.success && proof.status === 'success' && proof.orderRef === ref) return { proof, token: item.token };
-  }
-  return result.data.transactions.length ? undefined : null;
-}
-
 const cardLabel = (card?: Record<string, unknown>): Card | null => {
   const suffix = String(card?.suffix ?? '');
   if (!card || !/^\d{4}$/.test(suffix)) return null;
@@ -250,7 +239,7 @@ async function checkCheckout(db: SupabaseClient, sub: Subscription, charge: Char
   if (proof.success && proof.status === 'success') return settle(db, charge, proof, charge.checkout_token!);
   if (proof.success && proof.status === 'failed' && proof.orderRef === reference(charge.id)) return failCheckout(db, sub, charge);
   if (age(charge.created_at) < DAY) return;
-  const paid = await searchPaid(reference(charge.id));
+  const paid = await findPaid(reference(charge.id));
   if (paid) return settle(db, charge, paid.proof, paid.token);
   if (paid === null) await failCheckout(db, sub, charge);
 }
@@ -386,7 +375,7 @@ async function checkRenewal(db: SupabaseClient, sub: Subscription, charge: Charg
   }
   const late = daysSince(charge.due_on);
   if (late < 0) return;
-  const paid = await searchPaid(reference(charge.id));
+  const paid = await findPaid(reference(charge.id));
   if (paid) return settle(db, charge, paid.proof, paid.token);
   // Dar um dia de folga à Reduniq antes de dizer a alguém que o cartão falhou.
   if (paid === undefined || late < 2) return;
@@ -395,8 +384,13 @@ async function checkRenewal(db: SupabaseClient, sub: Subscription, charge: Charg
     return;
   }
   const details = await reduniqClient.getRecurringPayment(charge.gateway_id);
-  const ended = accepted(details) && ['2', '3'].includes(String(details.data?.recurring?.status));
-  if (ended || (late >= LOST_AFTER_DAYS && await stopAtGateway(charge))) await failRenewal(db, sub, charge);
+  const status = accepted(details) ? String(details.data?.recurring?.status) : '';
+  // «Concluída» tanto pode ser cobrada como recusada. Sem ver a recusa, nunca dizer à pessoa que falhou.
+  if (status === '3' && !await wasRefused(reference(charge.id))) {
+    await notifyAdmin('Donativo mensal por confirmar: a Reduniq deu-o como concluído, mas não encontramos o pagamento', sub, `dm-unknown-${charge.id}`);
+    return;
+  }
+  if (status === '2' || status === '3' || (late >= LOST_AFTER_DAYS && await stopAtGateway(charge))) await failRenewal(db, sub, charge);
 }
 
 async function finishCancel(db: SupabaseClient, sub: Subscription) {

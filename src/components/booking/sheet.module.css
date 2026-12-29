@@ -1,0 +1,333 @@
+/* Folha lateral (de baixo, no telemóvel), com o mesmo movimento do painel do admin. */
+.sheet {
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --near: #f6f6f8;
+  --spring: linear(0, 0.091, 0.303, 0.553, 0.787, 0.97, 1.09, 1.15, 1.162, 1.143, 1.106, 1.065, 1.028, 1.001, 0.983, 0.975, 0.974, 0.978, 0.984, 0.991, 0.996, 1.001, 1.003, 1);
+  width: min(500px, calc(100% - 24px));
+  max-width: none;
+  height: calc(100dvh - 24px);
+  max-height: none;
+  margin: 12px 12px 12px auto;
+  padding: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  background: white;
+  border: 0;
+  border-radius: 28px;
+  transform: translateX(calc(100% + 30px));
+  transition:
+    transform 0.28s cubic-bezier(0.4, 0, 0.6, 1),
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+.sheet[open] {
+  box-shadow: 0 24px 80px #0f1b3338;
+  transform: none;
+  transition-timing-function: var(--out);
+  transition-duration: 0.5s;
+}
+.sheet::backdrop {
+  background: #0f1b3300;
+  transition:
+    background-color 0.28s,
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+.sheet[open]::backdrop {
+  background: #0f1b3345;
+}
+@starting-style {
+  .sheet[open] {
+    transform: translateX(calc(100% + 30px));
+  }
+  .sheet[open]::backdrop {
+    background: #0f1b3300;
+  }
+}
+.inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 24px 0 30px;
+}
+.head h2 {
+  padding-top: 5px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+.head p {
+  margin-top: 6px;
+  color: var(--color-muted);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 24px 30px 30px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.foot {
+  padding: 14px 30px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -1px var(--color-line);
+}
+.sheet :is(button, label) {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    box-shadow 0.16s,
+    transform 0.5s var(--spring);
+}
+.sheet button {
+  cursor: pointer;
+}
+.sheet button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 0.16s, 0.16s, 0.16s, 0.09s;
+}
+.sheet button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.sheet :is(button, input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.sheet svg {
+  flex: none;
+}
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--near);
+  border-radius: 50%;
+}
+.solid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 20px;
+  color: white;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  background: var(--color-ink);
+  border-radius: 28px;
+}
+.small {
+  min-height: 44px;
+  padding: 0 18px;
+  font-weight: 600;
+  background: var(--near);
+  border-radius: 22px;
+}
+
+/* Linhas que se copiam com um toque */
+.facts > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+}
+.facts > div + div {
+  box-shadow: inset 0 1px var(--color-line);
+}
+.facts dl,
+.facts dt {
+  color: var(--color-muted);
+  font-size: 14.5px;
+}
+.facts dd {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.facts dd[data-big="true"] {
+  font-size: 19px;
+}
+.facts div > div {
+  flex: 1;
+  min-width: 0;
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 104px;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+  background: var(--near);
+  border-radius: 22px;
+}
+.copy[data-done="true"] {
+  color: #0f6444;
+  background: #17805a14;
+}
+.note {
+  margin-top: 20px;
+  padding: 16px 18px;
+  font-size: 15px;
+  background: var(--near);
+  border-radius: 18px;
+}
+
+/* Campos */
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 12px;
+}
+.field {
+  display: block;
+  min-width: 0;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.field > span {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.field :is(input, select) {
+  display: block;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  color: var(--color-ink);
+  font-size: 16px;
+  background: var(--near);
+  border: 0;
+  border-radius: 15px;
+  outline: none;
+}
+.field :is(input, select):focus {
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.switch {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 14px;
+  cursor: pointer;
+}
+.switch b {
+  display: block;
+  font-weight: 600;
+}
+.switch small {
+  color: var(--color-muted);
+  font-size: 14.5px;
+}
+.switch input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--color-ink);
+}
+.problem {
+  margin-top: 16px;
+  color: #b42318;
+}
+
+/* Moedas */
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  padding: 0 14px;
+  text-align: left;
+  border-radius: 18px;
+}
+.choices button[aria-pressed="true"] {
+  background: var(--near);
+}
+.choices span {
+  flex: 1;
+}
+.choices b {
+  display: block;
+  font-weight: 600;
+}
+.choices small {
+  color: var(--color-muted);
+  font-size: 14.5px;
+}
+.big {
+  margin: 2px 0 4px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+}
+.quiet {
+  color: var(--color-muted);
+}
+
+@media (hover: hover) {
+  .sheet :is(.close, .copy, .small):hover:not(:active) {
+    transform: scale(1.05);
+  }
+  .sheet .solid:hover:not(:disabled, :active) {
+    transform: scale(1.02);
+  }
+}
+@media (max-width: 640px) {
+  .sheet {
+    width: 100%;
+    height: fit-content;
+    max-height: calc(100dvh - 34px);
+    margin: auto 0 0;
+    border-radius: 28px 28px 0 0;
+    transform: translateY(100%);
+  }
+  .inner {
+    height: auto;
+    max-height: calc(100dvh - 34px);
+  }
+  @starting-style {
+    .sheet[open] {
+      transform: translateY(100%);
+    }
+  }
+  .head {
+    padding: 22px 16px 0 20px;
+  }
+  .body {
+    padding: 20px 20px 24px;
+  }
+  .foot {
+    padding-inline: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet *,
+  .sheet::backdrop {
+    transition: none !important;
+  }
+}

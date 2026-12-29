@@ -1,3 +1,4 @@
+import type { AdminAutopay } from "../../../lib/reduniq/booking-autopay";
 import { calculateInstallmentStatus } from "../../../lib/utils";
 import {
   countDepositEligiblePilgrims,
@@ -55,6 +56,7 @@ export type AdminBooking = {
   payment_plan?: unknown;
   pilgrims: Pilgrim[] | null;
   payments: TripPayment[] | null;
+  autopay?: AdminAutopay | null;
   pilgrimage?: { title?: string; deposit_value?: number | string } | null;
 };
 export type WaitlistEntry = {

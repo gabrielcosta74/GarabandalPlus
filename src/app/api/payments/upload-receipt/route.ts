@@ -12,6 +12,7 @@ import {
     pilgrimageBillingSnapshot,
     savePilgrimageBillingProfile,
 } from '../../../../lib/pilgrimage-billing';
+import { syncBookingAutopay } from '../../../../lib/reduniq/booking-autopay';
 
 /**
  * POST /api/payments/upload-receipt
@@ -198,6 +199,8 @@ export async function POST(req: Request) {
             }
         }
 
+        // Com um comprovativo por confirmar, o cartão não é cobrado.
+        await syncBookingAutopay(supabaseServer, bookingId);
         return NextResponse.json({ success: true, url: signedUrl || null, path: filePath });
 
     } catch (error: any) {

@@ -31,7 +31,9 @@ export function gatewayOrderRef(raw: any): string | null {
 export function acceptableSettlement(raw: any): boolean {
     const currencies = [raw?.payment?.currency, raw?.transaction?.currency, raw?.order?.currency, raw?.currency];
     return currencies.every((value) => value == null || ['EUR', '978'].includes(String(value).trim().toUpperCase()))
-        && !['true', '1'].includes(String(raw?.transaction?.isFraud).toLowerCase());
+        && !['true', '1'].includes(String(raw?.transaction?.isFraud).toLowerCase())
+        // 100 only reserves the money on the card: nothing was collected.
+        && String(raw?.payment?.action) !== '100';
 }
 
 /** Store credits are taken off before the card is charged, but stay in the order total. */

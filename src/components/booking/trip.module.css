@@ -1,0 +1,436 @@
+/* Separador «A viagem»: contagem, onde e quando, os dados da pessoa e o roteiro em fotografias. */
+.trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 44px;
+  margin-top: 24px;
+}
+.trip h2 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.trip small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 14.5px;
+}
+.trip section b {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Contagem */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 250px;
+  padding: 22px 24px;
+  overflow: hidden;
+  color: white;
+  background: var(--color-ink);
+  border-radius: 28px;
+  isolation: isolate;
+}
+.hero img,
+.strip img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero::after,
+.strip button::after {
+  position: absolute;
+  inset: 30% 0 0;
+  z-index: -1;
+  background: linear-gradient(#0a122400, #0a1224d9);
+  content: "";
+}
+.hero span {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+}
+.hero strong {
+  display: block;
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+}
+.hero strong[data-long="true"] {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.soon {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  background: var(--near);
+  border-radius: 18px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 44px;
+}
+
+/* Onde e quando */
+.ends {
+  margin-top: 10px;
+}
+.ends li {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 0;
+}
+.ends li + li,
+.rows > * + * {
+  box-shadow: inset 0 1px var(--color-line);
+}
+.ends li:last-child {
+  padding-bottom: 0;
+}
+.date {
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 58px;
+  height: 64px;
+  font-size: 14.5px;
+  line-height: 1.2;
+  text-align: center;
+  background: var(--near);
+  border-radius: 17px;
+}
+.ends .date b {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.ends li > div {
+  flex: 1;
+  min-width: 0;
+}
+.ends li > div > b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ends p {
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: 15px;
+}
+.ends a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: -10px;
+  color: var(--color-brand);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ends strong {
+  margin-top: 17px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+
+/* Os dados da pessoa */
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 0 -14px;
+}
+.people button {
+  height: 44px;
+  padding: 0 16px;
+  color: var(--color-muted);
+  font-weight: 600;
+  border-radius: 22px;
+}
+.people [aria-pressed="true"] {
+  color: var(--color-ink);
+  background: var(--near);
+}
+.rows {
+  margin-top: 10px;
+}
+.rows > * {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 74px;
+  padding: 12px 0;
+  text-align: left;
+}
+.rows span {
+  flex: 1;
+  min-width: 0;
+}
+.rows b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.rows [data-missing] {
+  color: #a15c07;
+}
+.rows em {
+  color: var(--color-brand);
+  font-size: 15px;
+  font-weight: 600;
+  font-style: normal;
+}
+.rows > button > svg:last-child {
+  margin-left: -8px;
+  color: var(--color-muted);
+}
+
+/* Roteiro */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.arrows {
+  display: none;
+  gap: 8px;
+}
+.arrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--near);
+  border-radius: 50%;
+}
+.route {
+  max-width: 68ch;
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+.strip {
+  display: flex;
+  gap: 12px;
+  margin: 18px -20px 0;
+  padding: 0 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 20px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.strip li {
+  flex: none;
+  width: min(236px, 68vw);
+  scroll-snap-align: start;
+}
+.strip button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 100%;
+  min-height: 308px;
+  padding: 18px;
+  overflow: hidden;
+  color: white;
+  text-align: left;
+  background: var(--color-ink);
+  border-radius: 24px;
+  isolation: isolate;
+}
+.strip small {
+  margin-bottom: 3px;
+  color: #ffffffd9;
+}
+.strip b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.22;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+/* Incluído e ajuda */
+.list {
+  display: grid;
+  gap: 13px;
+  margin-top: 18px;
+}
+.list li {
+  display: flex;
+  gap: 12px;
+}
+.list svg {
+  margin-top: 2px;
+  color: var(--green);
+}
+.list [data-out],
+.list [data-out] svg {
+  color: var(--color-muted);
+}
+.help {
+  margin-top: 6px;
+  color: var(--color-muted);
+}
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+.contact a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 56px;
+  font-weight: 600;
+  background: var(--near);
+  border-radius: 28px;
+}
+
+/* Um dia, na folha */
+.day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+  animation: appear 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.day h3 {
+  margin-bottom: 12px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.photos {
+  display: flex;
+  gap: 10px;
+  margin: 0 -20px 18px;
+  padding: 0 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 20px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.photos::-webkit-scrollbar {
+  display: none;
+}
+.photos span {
+  flex: none;
+  width: 86%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #f6f6f8;
+  border-radius: 20px;
+  scroll-snap-align: start;
+}
+.photos[data-one] span {
+  width: 100%;
+}
+.photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.text {
+  font-size: 17px;
+  line-height: 1.6;
+}
+.turn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.turn button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 52px;
+  border-radius: 26px;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 1000px) {
+  .hero {
+    min-height: 340px;
+    padding: 32px 36px;
+  }
+  .hero strong {
+    font-size: 76px;
+  }
+  .hero strong[data-long="true"] {
+    max-width: 18ch;
+    font-size: 44px;
+  }
+  .trip,
+  .pair {
+    gap: 56px 72px;
+  }
+  .pair:has(> section + section) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strip {
+    margin-inline: 0;
+    padding: 0;
+    scroll-padding: 0;
+  }
+  .strip li {
+    width: 250px;
+  }
+  .strip button {
+    min-height: 340px;
+  }
+}
+@media (hover: hover) {
+  .arrows {
+    display: flex;
+  }
+  .strip img {
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .strip button:hover img {
+    transform: scale(1.05);
+  }
+  .contact a:hover:not(:active) {
+    transform: scale(1.02);
+  }
+  .arrows button:hover:not(:active) {
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day {
+    animation: none;
+  }
+  .strip button:hover img {
+    transform: none;
+  }
+}

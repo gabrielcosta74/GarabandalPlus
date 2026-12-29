@@ -12,7 +12,7 @@ import { Card, EmptyState, isOpen, missingDocument, missingInvoice } from './ui'
 type Filter = 'all' | 'in' | 'out' | 'open' | 'no_invoice' | 'no_document';
 
 const FILTERS: { key: Filter; label: string; test: (m: LedgerMovement) => boolean }[] = [
-  { key: 'all', label: 'Todos', test: () => true },
+  { key: 'all', label: 'Entradas e saídas', test: () => true },
   { key: 'in', label: 'Entradas', test: m => m.amount > 0 },
   { key: 'out', label: 'Saídas', test: m => m.amount < 0 },
   { key: 'open', label: 'Por confirmar', test: isOpen },

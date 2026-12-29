@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  CreditCard,
   FileText,
   Mail,
   MessageCircle,
@@ -40,7 +41,7 @@ import {
 import { dayOf } from "./Bookings";
 import { reminder } from "./messages";
 import { Note } from "./Note";
-import { DeleteBooking, DeletePayment, Pay, Validate } from "./PaymentForms";
+import { DeleteBooking, DeletePayment, Pay, StopAutopay, Validate } from "./PaymentForms";
 import { Ring } from "./Ring";
 import s from "./panel.module.css";
 
@@ -48,6 +49,7 @@ type View =
   | { name: "main" }
   | { name: "pay" }
   | { name: "delete" }
+  | { name: "autopay" }
   | { name: "receipt" | "remove"; payment: TripPayment };
 
 const fullDay = (date: string) =>
@@ -99,6 +101,46 @@ function Plan({ steps }: { steps: Step[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** The card that pays the plan by itself. Nothing here when the person never turned it on. */
+function Autopay({ entry, onStop }: { entry: Entry; onStop: () => void }) {
+  const auto = entry.booking.autopay;
+  if (!auto || auto.status === "pending") return null;
+  const live = auto.status === "active" || auto.status === "past_due";
+  const card = auto.card
+    ? [auto.card.brand || "Cartão", auto.card.suffix && `•••• ${auto.card.suffix}`]
+        .filter(Boolean)
+        .join(" ")
+    : "Cartão guardado";
+  const state = auto.review
+    ? "Por rever: confirma esta cobrança na Reduniq"
+    : {
+        active: auto.next
+          ? `${money(auto.next.amount)} a ${dayOf(auto.next.date)}`
+          : "Sem cobrança marcada",
+        past_due: `O cartão foi recusado${auto.failedOn ? ` na prestação de ${dayOf(auto.failedOn)}` : ""}`,
+        stopping: "A desligar, à espera da Reduniq",
+        stopped: "Desligado",
+        finished: "Terminou: está tudo pago",
+      }[auto.status];
+  return (
+    <section>
+      <h3>Pagamento automático</h3>
+      <div className={s.auto} data-alert={auto.review || auto.status === "past_due" || undefined}>
+        <CreditCard size={22} aria-hidden />
+        <div>
+          <b>{live || auto.status === "stopping" ? card : state}</b>
+          {(live || auto.status === "stopping") && <span>{state}</span>}
+        </div>
+        {live && (
+          <button type="button" onClick={onStop}>
+            Desligar
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -349,6 +391,7 @@ function Main({
           <Plan steps={entry.steps} />
         </section>
       )}
+      <Autopay entry={entry} onStop={() => go({ name: "autopay" })} />
       <section>
         <h3>Pagamentos</h3>
         {done.length ? (
@@ -526,6 +569,7 @@ export function BookingPanel({
             {view.name === "remove" && (
               <DeletePayment {...form} payment={view.payment} />
             )}
+            {view.name === "autopay" && <StopAutopay {...form} />}
             {view.name === "delete" && (
               <DeleteBooking {...form} onDone={onDeleted} />
             )}

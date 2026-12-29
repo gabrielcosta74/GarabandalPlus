@@ -1,8 +1,8 @@
 "use client";
 
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
+import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, ChevronDown, FileUp, Landmark, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CalendarClock, FileUp, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 
 import type { BankInfo } from './useLedger';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
@@ -76,114 +76,75 @@ function derive(bank: BankInfo | null, now: number) {
   };
 }
 
-/**
- * The bank in one capsule: a status light and how fresh the data is. The
- * details (next automatic read, validity, balance) open in a popover; the
- * refresh button sits right beside it because it is used every day.
- */
-export default function BankSyncStatus({
-  bank,
-  connected,
-  canSync,
-  syncing,
-  onSync,
-  onImport,
-}: {
+const syncProblem = ({ limited, recentlyTried }: ReturnType<typeof derive>) =>
+  (limited ? 'O banco limitou as consultas de hoje.' : recentlyTried ? 'Espera um minuto entre consultas.' : null);
+
+/** How fresh the movements are, with the button used every day. The rest is in Definições. */
+export function BankLine({ bank, connected, syncing, onSync, settingsHref }: {
+  bank: BankInfo | null; connected: boolean; syncing: boolean; onSync: () => void; settingsHref: string;
+}) {
+  const now = useNow();
+  const problem = syncProblem(derive(bank, now));
+  return (
+    <div className="flex items-center text-zinc-500 max-md:hidden">
+      <Link href={settingsHref} title="Ver o banco em Definições" className="rounded-sm py-2.5 text-inherit no-underline underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand" aria-live="polite">
+        Montepio, {syncing ? 'a atualizar' : !connected ? 'por ligar' : bank?.fetchedAt ? `atualizado ${relative(bank.fetchedAt, now)}` : 'por atualizar'}
+      </Link>
+      <IconButton label={problem || 'Atualizar agora'} disabled={syncing || !!problem} onClick={onSync}>
+        <RefreshCw className={cx('h-4 w-4', syncing && 'animate-spin')} aria-hidden />
+      </IconButton>
+    </div>
+  );
+}
+
+/** The bank in full: when it was read, until when it is allowed, and the two ways to bring movements in. */
+export function BankPanel({ bank, connected, canSync, loading, syncing, onSync, onImport }: {
   bank: BankInfo | null;
-  /** The account is linked (live data or a bank read). */
   connected: boolean;
   /** Whether "Atualizar agora" applies in this mode. */
   canSync: boolean;
+  loading: boolean;
   syncing: boolean;
   onSync: () => void;
   onImport: () => void;
 }) {
   const now = useNow();
-  const { nextAutomatic, limited, recentlyTried, failed } = derive(bank, now);
-  const light = syncing ? 'animate-pulse bg-brand' : failed || limited ? 'bg-rose-700' : connected && bank?.fetchedAt ? 'bg-brand' : 'bg-zinc-300';
-  const syncTitle = limited ? 'O banco limitou as consultas de hoje.' : recentlyTried ? 'Aguarde um minuto entre consultas.' : 'Atualizar agora';
-
+  const state = derive(bank, now);
+  const problem = syncProblem(state);
+  if (loading) return <p className="flex items-center gap-2 text-zinc-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> A ler o banco</p>;
   return (
-    <div className="flex items-center gap-1">
-      <Popover className="relative">
-        <PopoverButton className="flex h-11 items-center gap-2 rounded-sm font-semibold! text-zinc-600 underline-offset-[3px] outline-none hover:text-zinc-900 hover:underline focus-visible:ring-2 focus-visible:ring-brand">
-          <span className={cx('h-2 w-2 rounded-full', light)} aria-hidden />
-          <span>Montepio</span>
-          <span className="font-normal text-zinc-500" aria-live="polite">
-            {syncing ? 'a ler…' : !connected ? 'por ligar' : bank?.fetchedAt ? relative(bank.fetchedAt, now) : 'por sincronizar'}
-          </span>
-          <ChevronDown className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-        </PopoverButton>
-        <PopoverPanel
-          transition
-          anchor={{ to: 'bottom start', gap: 8 }}
-          className="lg-float z-50 w-72 origin-top-left rounded-[20px] p-1.5 transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] focus:outline-none data-[closed]:scale-95 data-[closed]:opacity-0"
-        >
-          <div className="flex items-center gap-3 px-3 pb-2 pt-2.5">
-            <span className={cx('lg-icon flex h-9 w-9 items-center justify-center rounded-[8px]', 'text-zinc-700')} aria-hidden>
-              <Landmark className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-semibold tracking-[-0.01em] text-zinc-900">Montepio</p>
-              <p className="text-xs text-zinc-500">
-                {connected
-                  ? `Ligado${bank?.validUntil ? ` até ${formatDay(bank.validUntil.slice(0, 10), true)}` : ''}`
-                  : 'Por ligar'}
-              </p>
-            </div>
-          </div>
-          {connected && (
-            <dl className="mx-1.5 mb-1.5 divide-y divide-zinc-900/[0.07] rounded-[14px] bg-zinc-900/[0.04] px-3 text-sm">
-              <Detail label="Última leitura">{bank?.fetchedAt ? relative(bank.fetchedAt, now) : '—'}</Detail>
-              <Detail label="Próxima automática">{clock(nextAutomatic, now)}</Detail>
-              {bank?.balance !== null && bank?.balance !== undefined && <Detail label="Saldo">{formatEur(bank.balance)}</Detail>}
-            </dl>
-          )}
-          <div className="flex flex-col gap-0.5">
-            {canSync && (
-              <MenuAction icon={<RefreshCw className={cx('h-4 w-4', syncing && 'animate-spin')} />} disabled={syncing || limited || recentlyTried} onClick={onSync} title={syncTitle}>
-                Atualizar agora
-              </MenuAction>
-            )}
-            <MenuAction icon={<FileUp className="h-4 w-4" />} onClick={onImport}>Importar extrato</MenuAction>
-          </div>
-        </PopoverPanel>
-      </Popover>
-      {canSync && (
-        <IconButton label={syncTitle} disabled={syncing || limited || recentlyTried} onClick={onSync}>
-          <RefreshCw className={cx('h-3.5 w-3.5', syncing && 'animate-spin')} aria-hidden />
-        </IconButton>
-      )}
+    <div>
+      <dl className="border-t border-zinc-200/70">
+        <Detail label="Montepio">{connected ? bank?.validUntil ? `Ligado até ${formatDay(bank.validUntil.slice(0, 10), true)}` : 'Ligado' : 'Por ligar'}</Detail>
+        {connected && <Detail label="Última atualização">{bank?.fetchedAt ? relative(bank.fetchedAt, now) : 'Ainda nenhuma'}</Detail>}
+        {connected && <Detail label="Próxima automática">{clock(state.nextAutomatic, now)}</Detail>}
+        {bank?.balance !== null && bank?.balance !== undefined && <Detail label="Saldo">{formatEur(bank.balance)}</Detail>}
+      </dl>
+      <BankAlerts bank={bank} />
+      <div className="mt-5 flex flex-wrap gap-2">
+        {canSync && (
+          <Button variant="primary" disabled={syncing || !!problem} title={problem || undefined} onClick={onSync}>
+            <RefreshCw className={cx('h-4 w-4', syncing && 'animate-spin')} aria-hidden /> {syncing ? 'A atualizar' : 'Atualizar agora'}
+          </Button>
+        )}
+        <Button onClick={onImport}><FileUp className="h-4 w-4" aria-hidden /> Importar extrato</Button>
+      </div>
+      {problem && !state.limited && <p className="mt-2 text-sm text-zinc-500">{problem}</p>}
     </div>
   );
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2">
+    <div className="flex items-center justify-between gap-4 border-b border-zinc-200/70 py-3">
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="font-medium text-zinc-900">{children}</dd>
+      <dd className="text-right font-semibold text-zinc-900">{children}</dd>
     </div>
   );
 }
 
-function MenuAction({ icon, children, onClick, disabled, title }: { icon: ReactNode; children: ReactNode; onClick: () => void; disabled?: boolean; title?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-sm font-medium text-zinc-900 outline-none transition-colors duration-150 hover:bg-zinc-900/[0.05] focus-visible:bg-zinc-900/[0.05] disabled:text-zinc-400 disabled:hover:bg-transparent"
-    >
-      <span className="text-zinc-500" aria-hidden>{icon}</span>
-      {children}
-    </button>
-  );
-}
-
 /** Only speaks up when the bank needs attention; one line each. */
-export function BankAlerts({ bank, onImport }: { bank: BankInfo | null; onImport: () => void }) {
+export function BankAlerts({ bank, onImport }: { bank: BankInfo | null; /** Absent where the button is already on the page. */ onImport?: () => void }) {
   const now = useNow();
   const { limited, failed, expiresInDays } = derive(bank, now);
   const alerts: { key: string; icon: ReactNode; text: string; action?: ReactNode }[] = [];
@@ -192,11 +153,11 @@ export function BankAlerts({ bank, onImport }: { bank: BankInfo | null; onImport
       key: 'limited',
       icon: <TriangleAlert className="h-4 w-4" />,
       text: `O Montepio limitou as consultas de hoje. Próxima tentativa ${clock(new Date(bank.manualBlockedUntil), now)}.`,
-      action: <Button size="sm" onClick={onImport}><FileUp className="h-3.5 w-3.5" aria-hidden />Importar extrato</Button>,
+      action: onImport && <Button size="sm" onClick={onImport}><FileUp className="h-3.5 w-3.5" aria-hidden />Importar extrato</Button>,
     });
   }
   if (failed && !limited) {
-    alerts.push({ key: 'failed', icon: <TriangleAlert className="h-4 w-4" />, text: 'A última leitura do banco falhou. Volta a tentar sozinha dentro de 1 hora.' });
+    alerts.push({ key: 'failed', icon: <TriangleAlert className="h-4 w-4" />, text: 'A última leitura do banco falhou. O sistema tenta de novo dentro de 1 hora.' });
   }
   if (expiresInDays !== null && expiresInDays <= 14) {
     alerts.push({
@@ -204,12 +165,12 @@ export function BankAlerts({ bank, onImport }: { bank: BankInfo | null; onImport
       icon: <CalendarClock className="h-4 w-4" />,
       text: expiresInDays < 0
         ? 'A autorização do Montepio expirou. Os movimentos novos só entram depois de a renovar.'
-        : `A autorização do Montepio expira dentro de ${expiresInDays} ${expiresInDays === 1 ? 'dia' : 'dias'}. Renove-a para não interromper a sincronização.`,
+        : `A autorização do Montepio expira dentro de ${expiresInDays} ${expiresInDays === 1 ? 'dia' : 'dias'}. Renova-a para os movimentos continuarem a entrar.`,
     });
   }
   if (alerts.length === 0) return null;
   return (
-    <ul className="mt-5 border-t border-zinc-200/70">
+    <ul className="mb-6 border-t border-zinc-200/70 empty:hidden">
       {alerts.map(alert => (
         <li key={alert.key} className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/70 py-3">
           <p className="flex items-center gap-2.5 font-medium text-orange-700"><span className="shrink-0" aria-hidden>{alert.icon}</span>{alert.text}</p>

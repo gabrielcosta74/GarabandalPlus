@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '../../../../lib/supabase';
 import { getAppUrl } from '../../../../lib/config';
 import { reduniqClient } from '../../../../lib/reduniq/client';
+import { REDUNIQ_SOLUTIONS } from '../../../../lib/payment-options';
 import { checkRateLimit } from '../../../../lib/rate-limit';
 import { inferRequestLocale } from '../../../../lib/locale-routing';
 import {
@@ -21,6 +22,9 @@ import {
     pilgrimageBillingSnapshot,
     savePilgrimageBillingProfile,
 } from '../../../../lib/pilgrimage-billing';
+import { bookingInstallments } from '../../../../lib/booking-autopay-plan';
+import { autopayMessage } from '../../../../lib/booking-autopay-messages';
+import { AutopayError, autopayEnabled, openAutopayCheckout } from '../../../../lib/reduniq/booking-autopay';
 
 const normalizeRedirectUrl = (candidate: string, baseOrigin: string): string => {
     const raw = String(candidate || '').trim();
@@ -105,13 +109,17 @@ export async function POST(req: Request) {
         const hasBillingOverride = Boolean(body?.billing && typeof body.billing === 'object');
         const priceType = body?.priceType === 'deposit' ? 'deposit' : 'full';
         const provider = body?.provider === 'reduniq' ? 'reduniq' : null;
+        const requestedOptionId = String(body?.paymentOptionId || '');
+        // A página da Reduniq do método escolhido. Sem método conhecido, abre a lista geral.
+        const solution = Object.entries(REDUNIQ_SOLUTIONS).find(([id]) => id === requestedOptionId)?.[1];
+        // `pilgrimage_payments.method` só aceita estes quatro: o Apple Pay fica como cartão.
         const paymentOptionId = [
             'reduniq_card',
             'reduniq_mbway',
             'reduniq_pix',
             'reduniq_multibanco',
-        ].includes(String(body?.paymentOptionId || ''))
-            ? String(body.paymentOptionId)
+        ].includes(requestedOptionId)
+            ? requestedOptionId
             : 'reduniq_card';
         const dryRun = body?.dryRun === true;
         const requestedAmountRaw = Number(body?.amountToPay);
@@ -247,7 +255,6 @@ export async function POST(req: Request) {
         const isLocalHost = fallbackOrigin.includes('localhost') || fallbackOrigin.includes('127.0.0.1');
         const allowDryRun = dryRun && (process.env.NODE_ENV !== 'production' || isLocalHost);
 
-        // Online pilgrimage checkout uses the general Reduniq terminal only.
         const orderRef = `pil${bookingPrefix}${Date.now().toString().slice(-8)}`;
         const safeDescription = `Peregrinacao ${bookingPrefix}`;
         const charge = calculatePilgrimageReduniqCharge(safeAmountToPay);
@@ -258,7 +265,8 @@ export async function POST(req: Request) {
             return NextResponse.json({
                 dryRun: true,
                 provider: 'reduniq',
-                terminalMode: 'general',
+                terminalMode: solution ? 'direct' : 'general',
+                solution: solution ?? null,
                 bookingId: booking.id,
                 priceType,
                 lineItemTitle,
@@ -272,6 +280,21 @@ export async function POST(req: Request) {
             });
         }
 
+        if (body?.autopay === true) {
+            // Guardar o cartão para as próximas prestações. Só com o cartão, e só se ficar alguma por pagar.
+            const baseCents = Math.round(safeAmountToPay * 100);
+            if (requestedOptionId !== 'reduniq_card' || !autopayEnabled(booking.id) || bookingInstallments(booking, baseCents).length === 0) {
+                return NextResponse.json({ error: autopayMessage('not_allowed', locale === 'en') }, { status: 409 });
+            }
+            await savePilgrimageBillingProfile(supabaseAdmin, booking, billing);
+            try {
+                return NextResponse.json({ url: await openAutopayCheckout(supabaseAdmin, { booking, baseCents, locale: locale === 'en' ? 'en' : 'pt', billing }) });
+            } catch (problem) {
+                if (!(problem instanceof AutopayError)) throw problem;
+                return NextResponse.json({ error: autopayMessage(problem.code, locale === 'en') }, { status: 502 });
+            }
+        }
+
         await savePilgrimageBillingProfile(supabaseAdmin, booking, billing);
 
         let initResult: any = null;
@@ -282,7 +305,7 @@ export async function POST(req: Request) {
             const cancelUrl = `${candidateOrigin}${bookingPathBase}/${booking.id}?provider=reduniq&orderRef=${orderRef}&status=failed&canceled=true`;
             const notificationUrl = `${candidateOrigin}/api/webhooks/reduniq`;
 
-            const attemptInit = async (action: 100 | 101 = 101) => reduniqClient.initiatePayment({
+            const attemptInit = async (method?: number) => reduniqClient.initiatePayment({
                 amount: chargedAmount,
                 orderRef,
                 returnUrlOk: successUrl,
@@ -290,16 +313,24 @@ export async function POST(req: Request) {
                 notificationUrl,
                 description: safeDescription,
                 languageCode: locale === 'en' ? 'eng' : 'por',
-                action,
+                action: 101,
+                solution: method,
             });
 
-            initResult = await attemptInit(101);
-            if (initResult?.success && initResult?.url) {
-                selectedOrigin = candidateOrigin;
-                break;
+            if (solution) {
+                initResult = await attemptInit(solution);
+                if (initResult?.success && initResult?.url) {
+                    selectedOrigin = candidateOrigin;
+                    break;
+                }
+                // Método recusado: abre a lista geral, para a pessoa conseguir pagar na mesma.
+                console.warn('[Reduniq][Pilgrimage] Method page rejected; opening the general list.', {
+                    solution,
+                    resultCode: initResult?.resultCode,
+                });
             }
 
-            initResult = await attemptInit(100);
+            initResult = await attemptInit();
             if (initResult?.success && initResult?.url) {
                 selectedOrigin = candidateOrigin;
                 break;

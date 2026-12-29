@@ -67,7 +67,7 @@ function SplitPill() {
 
 /**
  * What the cross-check with the site's invoices found, in plain words;
- * otherwise the usual state ("Sem FR ligada", "Completo"…).
+ * otherwise the usual state ("Sem fatura", "Completo"…).
  */
 function RowBadge({ movement }: { movement: LedgerMovement }) {
   const open = movement.status === 'unreviewed' || movement.status === 'suggested';
@@ -78,19 +78,19 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
     const { payments } = movement.close;
     if (closeReady(movement.close)) {
       const refs = payments.map(payment => payment.invoiceRef).join(', ');
-      if (!open) return <span className={info} title={`Já confirmado. Falta ligar: ${refs}`}>Ligar {payments.length === 1 ? 'a FR' : `${payments.length} FRs`}</span>;
-      return <span className={good} title={`Pagamentos do site que somam este valor: ${refs}`}>{payments.length === 1 ? payments[0].invoiceRef : `${payments.length} FRs`}</span>;
+      if (!open) return <span className={info} title={`Já confirmado. Falta ligar: ${refs}`}>Confirmar {payments.length === 1 ? 'a fatura' : `${payments.length} faturas`}</span>;
+      return <span className={good} title={`Pagamentos do site que somam este valor: ${refs}`}>{payments.length === 1 ? payments[0].invoiceRef : `${payments.length} faturas`}</span>;
     }
-    if (open) return <span className={cx(BADGE, 'bg-orange-500/10 text-orange-700')}>{movement.close.state === 'matched' ? 'Falta uma FR' : 'Escolher pagamentos'}</span>;
+    if (open) return <span className={cx(BADGE, 'bg-orange-500/10 text-orange-700')}>{movement.close.state === 'matched' ? 'Falta uma fatura' : 'Escolher pagamentos'}</span>;
   }
   if (open && movement.appInvoiceRef) {
-    return <span className={good} title="Ligada ao pagamento registado no site; a FR já foi emitida pela app.">{movement.appInvoiceRef} · app</span>;
+    return <span className={good} title="Ligada ao pagamento registado no site; a fatura já foi emitida pela app.">{movement.appInvoiceRef}</span>;
   }
   if (open && movement.appInvoiceState === 'failed') {
-    return <span className={cx(BADGE, 'bg-rose-500/10 text-rose-700')} title="A FR não foi emitida. Reveja-a em Faturação.">FR falhou</span>;
+    return <span className={cx(BADGE, 'bg-rose-500/10 text-rose-700')} title="Vê o motivo em Faturação.">A fatura não saiu</span>;
   }
   if (open && movement.appInvoiceState === 'processing') {
-    return <span className={info} title="A app já tem a FR na fila. Não a emita noutro sítio.">FR na fila</span>;
+    return <span className={info} title="Já está a sair. Não a emitas noutro sítio.">Fatura na fila</span>;
   }
   if (open && movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) {
     return <span className={good} title={movement.suggestion.reason}>{movement.suggestion.invoiceRef}</span>;
@@ -102,7 +102,7 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
     return <span className={info} title={movement.suggestion.reason}>Provável {movement.suggestion.invoiceRef}</span>;
   }
   if (open && movement.suggestion?.confidence === 'ambiguous') {
-    return <span className={cx(BADGE, 'bg-orange-500/10 text-orange-700')} title={movement.suggestion.reason}>{movement.suggestion.invoiceRefs.length} FRs possíveis</span>;
+    return <span className={cx(BADGE, 'bg-orange-500/10 text-orange-700')} title={movement.suggestion.reason}>{movement.suggestion.invoiceRefs.length} faturas possíveis</span>;
   }
   return <StatePill movement={movement} />;
 }

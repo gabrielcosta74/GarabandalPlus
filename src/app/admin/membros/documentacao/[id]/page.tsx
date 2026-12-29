@@ -11,6 +11,8 @@ import {
 import ImageUpload from '../../../../../components/admin/ImageUpload';
 import PdfCategoryPicker from '../../../../../components/admin/PdfCategoryPicker';
 import EnglishVersionCard from '../../../../../components/admin/EnglishVersionCard';
+import { MEMBER_FILES_BUCKET } from '../../../../../lib/member-files';
+import { storageObjectPath } from '../../../../../lib/storage-path';
 
 type MemberContentCategory = {
     id: string;
@@ -182,7 +184,9 @@ export default function MemberContentDetailPage({ params }: { params: Promise<{ 
     const handleCoverImageChange = async (url: string) => {
         if (!content) return;
 
-        setFormData((current) => ({ ...current, cover_image_url: url }));
+        // An uploaded cover only opens by the signed link the server answers with.
+        const uploaded = storageObjectPath(url, MEMBER_FILES_BUCKET) !== null;
+        if (!uploaded) setFormData((current) => ({ ...current, cover_image_url: url }));
 
         try {
             const token = await getBrowserAccessToken();
@@ -203,7 +207,9 @@ export default function MemberContentDetailPage({ params }: { params: Promise<{ 
             });
             const data = await res.json().catch(() => null);
             if (!res.ok) throw new Error(data?.error || 'Falha ao guardar imagem de capa');
-            setContent((current) => current ? { ...current, cover_image_url: url || null } : current);
+            const saved: string | null = data.content.cover_image_url;
+            setContent((current) => current ? { ...current, cover_image_url: saved } : current);
+            if (uploaded) setFormData((current) => ({ ...current, cover_image_url: saved || '' }));
             toast.success(url ? 'Imagem de capa atualizada.' : 'Imagem de capa removida.');
         } catch (error: any) {
             toast.error(error.message || 'Falha ao guardar imagem de capa');

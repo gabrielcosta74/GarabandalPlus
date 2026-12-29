@@ -12,6 +12,7 @@ import {
     handlePaymentFailedOrCanceled,
     PaymentHandlerContext
 } from '../../../../lib/payment-handlers';
+import { syncBookingAutopay } from '../../../../lib/reduniq/booking-autopay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -239,6 +240,7 @@ export async function POST(request: Request) {
 
             if (isSuccess) {
                 await handlePilgrimageSuccess(context);
+                await syncBookingAutopay(supabaseServer, pilgrimagePayment.booking_id);
             } else if (isFailed) {
                 await handlePaymentFailedOrCanceled(context, 'failed');
             }

@@ -59,6 +59,48 @@ export async function toSignedReceiptUrl(value?: string | null, expiresIn = 3600
     return getSignedUrl(path, 'receipts', expiresIn);
 }
 
+const STORED_ADDRESS = /\/storage\/v1\/object\/(?:public|sign)\/(receipts|payment-proofs)\/([^?#]+)/;
+
+/** Where a saved receipt is: a bare path, or an old permanent address from before links were signed. */
+export function locateReceipt(value: string, bucket = 'receipts'): { bucket: string; path: string } | null {
+    const raw = value.trim();
+    if (!raw) return null;
+    if (!/^https?:\/\//i.test(raw)) return { bucket, path: raw.replace(/^\/+/, '') };
+    try {
+        const match = raw.match(STORED_ADDRESS);
+        return match && { bucket: match[1], path: decodeURIComponent(match[2]) };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Signed links for a whole list, with one request per bucket. The answer goes from
+ * each saved value to its link; a value we cannot open is left out.
+ */
+export async function signReceipts(values: (string | null | undefined)[], bucket = 'receipts', expiresIn = 3600): Promise<Map<string, string>> {
+    const links = new Map<string, string>();
+    if (!supabaseServer) return links;
+
+    const wanted = new Map<string, Map<string, string>>();
+    for (const value of values) {
+        const place = value ? locateReceipt(value, bucket) : null;
+        if (!value || !place) continue;
+        wanted.set(place.bucket, (wanted.get(place.bucket) ?? new Map()).set(value, place.path));
+    }
+
+    for (const [from, files] of wanted) {
+        const { data, error } = await supabaseServer.storage.from(from).createSignedUrls([...new Set(files.values())], expiresIn);
+        if (error) console.error('Error creating signed URLs:', error);
+        const signed = new Map((data ?? []).filter(file => !file.error && file.signedUrl).map(file => [file.path, file.signedUrl]));
+        for (const [value, path] of files) {
+            const link = signed.get(path);
+            if (link) links.set(value, link);
+        }
+    }
+    return links;
+}
+
 /**
  * Upload a receipt to Supabase Storage
  */

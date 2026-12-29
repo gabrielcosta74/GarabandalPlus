@@ -35,6 +35,7 @@ type DonationRow = {
   donor_country: string | null;
   description: string | null;
   proof_url: string | null;
+  has_proof?: boolean;
   receipt_required: boolean;
   receipt_status: ReceiptStatus | null;
   invoice_sent_at: string | null;
@@ -382,7 +383,7 @@ export default function AdminDonationsPage() {
               <Eye className="w-3 h-3" /> Ver comprovativo
             </a>
           ) : (
-            <span className="text-gray-400">Sem comprovativo</span>
+            <span className="text-gray-400">{item.has_proof ? 'O comprovativo não abriu. Atualize a página.' : 'Sem comprovativo'}</span>
           )}
         </div>
       ),

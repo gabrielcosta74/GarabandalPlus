@@ -3,7 +3,7 @@ import { Button, Header, HeadingSmall, InfoRow, Layout, LINK_STYLE, List, Note, 
 import { emailPhoto, type EmailPhotoName } from './photos';
 import { EMAIL_FONT_STACK, EMAIL_THEME } from './theme';
 import { renderShowroomBookingConfirmation } from './booking-confirmation';
-import type { EmailLocale, PilgrimagePaymentReminderInput, AbandonmentRecoveryInput, RegistrationRecoveryStep, BookingPaymentPlanUpdatedInput, MarketingTemplateKey, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import type { EmailLocale, BookingAutopayEmailInput, PilgrimagePaymentReminderInput, AbandonmentRecoveryInput, RegistrationRecoveryStep, BookingPaymentPlanUpdatedInput, MarketingTemplateKey, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
 import { COLORS, formatCurrency, supportSentence, marketingUrl } from './helpers';
 
 const DirectBookingFallback = ({
@@ -517,6 +517,102 @@ export const renderPilgrimagePaymentReminderEmail = (
             directUrl: payload.bookingUrl,
             locale,
           })}
+        `,
+      }),
+    }),
+  };
+};
+
+/** Prestações automáticas no cartão: ligadas, a caminho, pagas, recusadas ou desligadas. */
+export const renderBookingAutopayEmail = (payload: BookingAutopayEmailInput) => {
+  const { locale, kind, upcoming } = payload;
+  const isEn = locale === 'en';
+  const t = (pt: string, en: string) => (isEn ? en : pt);
+  const money = (value: number) => formatCurrency(value, 'EUR', locale);
+  const day = longDate(payload.chargeOn, locale);
+  const next = upcoming[0];
+  const last = upcoming.length === 1;
+  const off = t('Você não precisa fazer nada. Para trocar o cartão ou desligar, use o botão acima.', 'You do not need to do anything. To change your card or turn this off, use the button above.');
+  const copy: Record<BookingAutopayEmailInput['kind'], { title: string; text: string; button: string; note?: string }> = {
+    started: {
+      title: t('Suas parcelas agora são automáticas', 'Your instalments are now automatic'),
+      text: t('Seu cartão ficou guardado na Reduniq. Vamos cobrar cada parcela no dia certo, e avisamos 3 dias antes.', 'Your card is stored by Reduniq. We will charge each instalment on its due date, and let you know 3 days before.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+      note: t('Depois da última parcela, tudo para sozinho e seu cartão é apagado. Para desligar antes, use o botão acima.', 'After the last instalment it all stops by itself and your card is deleted. To turn it off sooner, use the button above.'),
+    },
+    not_saved: {
+      title: t('Seu cartão não ficou guardado', 'Your card was not saved'),
+      text: t('Seu pagamento foi recebido, mas o banco não deixou guardar o cartão. As próximas parcelas não serão cobradas automaticamente: você paga cada uma na página da inscrição.', 'Your payment was received, but your bank did not allow the card to be saved. The next instalments will not be charged automatically: you pay each one on your registration page.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+    },
+    notice: {
+      title: t(`Sua parcela será cobrada em ${day}`, `Your instalment will be charged on ${day}`),
+      text: t('A cobrança sai do cartão que você guardou.', 'It will be charged to the card you saved.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+      note: t(`${off} Se já pagou esta parcela de outra forma, o cartão não será cobrado.`, `${off} If you have already paid this instalment another way, your card will not be charged.`),
+    },
+    paid: {
+      title: t('Recebemos sua parcela', 'We received your instalment'),
+      text: next
+        ? t(`Obrigado. A próxima é de ${money(next.amount)}, em ${longDate(next.date, locale)}.`, `Thank you. The next one is ${money(next.amount)}, on ${longDate(next.date, locale)}.`)
+        : t('Obrigado.', 'Thank you.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+      note: t('A fatura chega em outro email.', 'Your invoice comes in a separate email.'),
+    },
+    failed: {
+      title: t('Seu cartão não foi cobrado', 'Your card was not charged'),
+      text: t(`O banco não aceitou a parcela de ${day}. Não vamos tentar de novo sozinhos. Você pode usar outro cartão ou pagar de outra forma.`, `Your bank did not accept the instalment due on ${day}. We will not try again on our own. You can use another card or pay another way.`),
+      button: t('Pagar esta parcela', 'Pay this instalment'),
+    },
+    stopped: {
+      title: t('O pagamento automático está desligado', 'Automatic payment is off'),
+      text: next
+        ? t('Não vamos cobrar mais o seu cartão, e ele foi retirado da sua inscrição. As datas e os valores das parcelas continuam iguais: você paga na página da inscrição.', 'We will not charge your card again, and it has been removed from your registration. Your instalment dates and amounts stay the same: you pay on your registration page.')
+        : t('Não vamos cobrar mais o seu cartão, e ele foi retirado da sua inscrição.', 'We will not charge your card again, and it has been removed from your registration.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+    },
+    finished: {
+      title: t('Está tudo pago', 'Everything is paid'),
+      text: t('Sua peregrinação está paga por inteiro. O pagamento automático parou e seu cartão foi retirado da sua inscrição.', 'Your pilgrimage is fully paid. Automatic payment has stopped and your card has been removed from your registration.'),
+      button: t('Ver minha inscrição', 'View my registration'),
+    },
+  };
+  const { title, text, button, note } = copy[kind];
+  const about = ['notice', 'paid', 'failed'].includes(kind) && payload.amount;
+  const list = kind === 'started' ? upcoming : [];
+  const firstName = firstNameOf(payload.recipientName);
+
+  return {
+    subject: `${title}: ${payload.pilgrimageName}`,
+    html: Layout({
+      title,
+      preview: text,
+      locale,
+      children: CompactOpening({ image: emailPhoto('nossa-senhora', locale), title }) + Section({
+        children: `
+          ${Text(firstName ? `${t('Olá', 'Hello')} ${firstName},` : t('Olá,', 'Hello,'))}
+          ${Text(text)}
+          ${about || kind === 'started' ? Ticket({
+            title: escapeHtml(payload.pilgrimageName),
+            facts: facts([
+              [t('Cartão', 'Card'), payload.cardSuffix ? t(`final ${escapeHtml(payload.cardSuffix)}`, `ending in ${escapeHtml(payload.cardSuffix)}`) : ''],
+              [kind === 'paid' ? t('Data', 'Date') : t('Dia da cobrança', 'Charge date'), kind === 'failed' ? '' : day],
+            ]),
+            footer: TicketAmount(
+              kind === 'started' ? (last ? t('Última parcela', 'Last instalment') : t('Próxima parcela', 'Next instalment'))
+                : kind === 'paid' ? t('Pago', 'Paid') : kind === 'failed' ? t('Não cobrado', 'Not charged') : t('Vamos cobrar', 'We will charge'),
+              money(payload.amount || 0),
+              t('Já inclui a taxa de pagamento.', 'Includes the payment fee.'),
+            ),
+          }) : ''}
+          ${payload.cardExpires && ['started', 'notice', 'paid'].includes(kind) ? Text(t(
+            `<strong>Seu cartão vence em ${escapeHtml(payload.cardExpires)}, antes da última parcela.</strong> Quando receber o novo, troque na página da inscrição.`,
+            `<strong>Your card expires in ${escapeHtml(payload.cardExpires)}, before the last instalment.</strong> When you get the new one, change it on your registration page.`,
+          )) : ''}
+          ${payload.bookingUrl ? Button({ label: button, url: payload.bookingUrl }) : ''}
+          ${note && payload.bookingUrl ? Note(note) : ''}
+          ${list.length > 1 ? `${HeadingSmall(t('Quando vamos cobrar', 'When we will charge'))}
+          ${list.map((item, index) => InfoRow({ label: longDate(item.date, locale), value: money(item.amount), isLast: index === list.length - 1 })).join('')}` : ''}
         `,
       }),
     }),
