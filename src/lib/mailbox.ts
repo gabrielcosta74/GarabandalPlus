@@ -4,7 +4,8 @@ import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import DOMPurify from 'isomorphic-dompurify';
-import { folderPath, folderUse, searchAttributes, searchWords, uidRanges } from './mailbox-imap';
+import { AUTOMATIC_HEADERS, folderPath, folderUse, isAutomatic, searchAttributes, searchWords, uidRanges } from './mailbox-imap';
+import type { MailNews, NewMail } from './admin-dashboard/mail-alerts';
 
 /**
  * Caixa de correio geral (geral@…) vista do admin.
@@ -382,6 +383,60 @@ export async function listMessages(folder: string, options: { page?: number; que
     });
 }
 
+/* ------------------------------ Emails novos ------------------------------ */
+
+const NEWS_DAYS = 2;
+const NEWS_LIMIT = 30;
+const NEWS_KEEP_MS = 45_000;
+// Login recusado: insistir a cada minuto arriscava um bloqueio da caixa.
+const NEWS_REFUSED_MS = 10 * 60_000;
+let news: { until: number; result: Promise<MailNews> } | null = null;
+const forgetNews = (folder: string) => { if (folder === 'INBOX') news = null; };
+
+/** Por ler na entrada. Partilhado por todos os separadores do admin abertos. */
+export function inboxNews(): Promise<MailNews> {
+    if (news && Date.now() < news.until) return news.result;
+    const entry = { until: Date.now() + NEWS_KEEP_MS, result: readNews() };
+    entry.result.catch((error) => {
+        if ((error as { authenticationFailed?: boolean })?.authenticationFailed) entry.until = Date.now() + NEWS_REFUSED_MS;
+    });
+    news = entry;
+    return entry.result;
+}
+
+async function readNews(): Promise<MailNews> {
+    return withImap(async (client) => {
+        const lock = await client.getMailboxLock('INBOX');
+        try {
+            const at = new Date().toISOString();
+            const unseen = (await client.search({ seen: false }, { uid: true })) || [];
+            const recent = unseen.length
+                ? (await client.search({ seen: false, since: new Date(Date.now() - NEWS_DAYS * 86_400_000) }, { uid: true })) || []
+                : [];
+            const messages: NewMail[] = [];
+            const wanted = recent.sort((a, b) => b - a).slice(0, NEWS_LIMIT);
+            if (wanted.length) {
+                // Só o cabeçalho: não marca nada como lido.
+                for await (const msg of client.fetch(uidRanges(wanted), { uid: true, envelope: true, internalDate: true, headers: AUTOMATIC_HEADERS }, { uid: true })) {
+                    const [from] = toAddresses(msg.envelope?.from);
+                    if (!from || from.address.toLowerCase() === mailboxAddress()?.toLowerCase()) continue;
+                    if (isAutomatic(from.address, msg.headers?.toString() || '')) continue;
+                    messages.push({
+                        uid: msg.uid,
+                        ...from,
+                        subject: msg.envelope?.subject || '(sem assunto)',
+                        date: new Date(msg.internalDate || msg.envelope?.date || at).toISOString(),
+                    });
+                }
+            }
+            messages.sort((a, b) => b.date.localeCompare(a.date));
+            return { at, unseen: unseen.length, messages };
+        } finally {
+            lock.release();
+        }
+    });
+}
+
 export type MailAttachment = { index: number; filename: string; contentType: string; size: number };
 
 export type MailMessage = MailSummary & {
@@ -432,6 +487,7 @@ const loadSource = async (folder: string, uid: number, markSeen: boolean) =>
 /** Abre uma mensagem e marca-a como lida. */
 export async function getMessage(folder: string, uid: number): Promise<MailMessage> {
     const { source, flags, size } = await loadSource(folder, uid, true);
+    forgetNews(folder);
     // Fora do lock: enquanto se interpreta esta, a ligação já serve outros pedidos.
     const parsed = await simpleParser(source);
 
@@ -559,6 +615,7 @@ export async function updateMessages(folder: string, uids: number[], action: Mai
                 }
             }
             forgetCounts(folder, destination);
+            forgetNews(folder);
         } finally {
             lock.release();
         }

@@ -4,17 +4,19 @@ import { useEffect, useState } from "react";
 const keys = {
   popups: "garabandal.dashboard.muted",
   sound: "garabandal.admin.soundMuted",
+  emails: "garabandal.admin.emailsMuted",
 };
 /** Asks AdminAlerts to show an example notice. */
 export const TEST_ALERT = "garabandal:alert-test";
 const changed = "garabandal:alert-preference";
-type Preferences = { sound: boolean; popups: boolean };
-const defaults = { sound: true, popups: true };
+type Preferences = { sound: boolean; popups: boolean; emails: boolean };
+const defaults = { sound: true, popups: true, emails: true };
 function read(): Preferences {
   try {
     return {
       sound: localStorage.getItem(keys.sound) !== "1",
       popups: localStorage.getItem(keys.popups) !== "1",
+      emails: localStorage.getItem(keys.emails) !== "1",
     };
   } catch {
     return defaults;
@@ -46,5 +48,6 @@ export function useAlertPreferences() {
     ...preferences,
     toggleSound: () => toggle("sound"),
     togglePopups: () => toggle("popups"),
+    toggleEmails: () => toggle("emails"),
   };
 }

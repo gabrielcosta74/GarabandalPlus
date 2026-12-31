@@ -8,12 +8,14 @@ export type Activity = {
   detail: string;
   date: string;
   href: string;
-  type: AdminNotification["type"];
+  type: AdminNotification["type"] | "email";
   amount?: string;
   method?: PaymentMethodInfo;
   /** Money that came in. False for cancellations, failures and other notices. */
   paid: boolean;
   unread: boolean;
+  /** Quem escreveu, nos emails. */
+  person?: { name: string; address: string; photo?: string };
 };
 // The titles payment-handlers.ts and monthly-donations.ts write for real income.
 const income: Record<string, string> = {

@@ -3,6 +3,7 @@ import {
   Gavel,
   Heart,
   House,
+  Mail,
   MapPin,
   ShoppingBag,
   Users,
@@ -18,6 +19,7 @@ const icons: Record<string, LucideIcon> = {
   donation: Heart,
   auction: Gavel,
   house_booking: House,
+  email: Mail,
 };
 
 /** The payment logo when we know it, otherwise what the notice is about. */

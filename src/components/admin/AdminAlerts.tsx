@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { useAdminNotifications } from "../../context/AdminNotificationContext";
@@ -9,6 +10,12 @@ import {
   notificationItem,
   type Activity,
 } from "../../lib/admin-dashboard/activity";
+import {
+  mailArrivals,
+  mailNotice,
+  type MailWatch,
+} from "../../lib/admin-dashboard/mail-alerts";
+import Avatar from "../../app/admin/email/_components/Avatar";
 import { ActivityIcon } from "./dashboard/ActivityIcon";
 import { tripName } from "./dashboard/format";
 import { TEST_ALERT, useAlertPreferences } from "./useAlertPreferences";
@@ -97,6 +104,7 @@ const labels: Record<Activity["type"], string> = {
   auction: "Leilão",
   house_booking: "Casa do Apostolado",
   system: "Aviso",
+  email: "Email",
 };
 const EXAMPLE = "example:";
 const example = (): Activity => ({
@@ -188,7 +196,8 @@ function Notice({
             return;
           }
           close(item.id);
-          if (!item.id.startsWith(EXAMPLE)) void markAsRead(item.id);
+          if (item.type !== "email" && !item.id.startsWith(EXAMPLE))
+            void markAsRead(item.id);
         }}
       >
         <motion.span
@@ -196,7 +205,13 @@ function Notice({
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 420, damping: 18, delay: reduced ? 0 : 0.12 }}
         >
-          <ActivityIcon kind={item.type} method={item.method?.key} />
+          {item.person ? (
+            <span className="grid w-[46px] place-items-center">
+              <Avatar person={item.person} photo={item.person.photo} />
+            </span>
+          ) : (
+            <ActivityIcon kind={item.type} method={item.method?.key} />
+          )}
         </motion.span>
         <span className={s.content}>
           <strong>{item.title}</strong>
@@ -229,7 +244,7 @@ function Notice({
 
 // Every open tab shows the notice, but only the first one to get here rings.
 // Keep only event IDs across tabs, never personal or billing details.
-async function claimSound(items: Activity[], adminId: string) {
+async function claimSound(items: Pick<Activity, "id">[], adminId: string) {
   const key = "garabandal.admin.recent." + adminId;
   const claim = () => {
     try {
@@ -253,8 +268,11 @@ async function claimSound(items: Activity[], adminId: string) {
 type TabMessage = { test: Activity } | { closed: string };
 
 function AlertStack({ adminId }: { adminId: string }) {
-  const { notifications, failed, isLoading } = useAdminNotifications();
-  const { sound, popups } = useAlertPreferences();
+  const { notifications, mail, failed, isLoading } = useAdminNotifications();
+  // The email page shows new messages in its own list.
+  const inMailbox = usePathname() === "/admin/email";
+  const mailWatch = useRef<MailWatch>();
+  const { sound, popups, emails } = useAlertPreferences();
   const play = useChime(sound);
   const previous = useRef<Activity[]>();
   const [queue, setQueue] = useState<Activity[]>([]);
@@ -292,6 +310,19 @@ function AlertStack({ adminId }: { adminId: string }) {
     play(() => claimSound(added, adminId));
     if (popups) setQueue((q) => [...q, ...added]);
   }, [notifications, failed, isLoading, adminId, play, popups]);
+  useEffect(() => {
+    if (!mail) return;
+    const { watch, arrived } = mailArrivals(mailWatch.current, mail);
+    mailWatch.current = watch;
+    if (!arrived.length || !emails || inMailbox) return;
+    play(() =>
+      claimSound(
+        arrived.map((m) => ({ id: `mail:${m.uid}` })),
+        adminId,
+      ),
+    );
+    if (popups) setQueue((q) => [...q, mailNotice(arrived)]);
+  }, [mail, emails, inMailbox, adminId, play, popups]);
   useEffect(() => {
     if (!popups) setQueue([]);
   }, [popups]);

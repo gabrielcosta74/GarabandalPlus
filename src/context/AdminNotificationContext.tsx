@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import type { PaymentMethodInfo } from "../lib/payment-method";
 import { supabaseBrowser } from "../lib/supabase-browser";
+import type { MailNews } from "../lib/admin-dashboard/mail-alerts";
 
 export type AdminNotification = {
     id: string;
@@ -25,7 +26,10 @@ type NotificationCounts = {
 };
 
 type AdminNotificationContextType = {
-    counts: NotificationCounts;
+    counts: NotificationCounts & { emails: number };
+    /** The mailbox, read apart: if it fails, everything else keeps working. */
+    mail: MailNews | null;
+    setUnreadEmails: (unseen: number) => void;
     notifications: AdminNotification[];
     isLoading: boolean;
     failed: boolean;
@@ -51,6 +55,8 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
 
     const [adminId, setAdminId] = useState<string | null>(null);
     const generation = useRef(0);
+    const [mail, setMail] = useState<MailNews | null>(null);
+    const setUnreadEmails = useCallback((unseen: number) => setMail(prev => prev && { ...prev, unseen }), []);
 
     const reset = useCallback(() => {
         generation.current++;
@@ -58,6 +64,7 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
         setIsLoading(false);
         setCounts({orders:0,members:0,bookings:0,factpt:0,unreadNotifications:0});
         setNotifications([]);
+        setMail(null);
     }, []);
 
     const fetchCounts = useCallback(async () => {
@@ -168,6 +175,43 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
         };
     }, [adminId, fetchCounts]);
 
+    // New emails come from the mailbox itself, never from the notices table.
+    useEffect(() => {
+        if (!adminId) return;
+        let stopped = false;
+        let busy = false;
+        const check = async () => {
+            if (stopped || busy || document.hidden) return;
+            busy = true;
+            try {
+                const { data } = await supabaseBrowser.auth.getSession();
+                const token = data.session?.access_token;
+                if (!token) return;
+                const res = await fetch('/api/admin/mailbox?view=news', {
+                    headers: { Authorization: `Bearer ${token}` },
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(50_000),
+                });
+                const news = await res.json();
+                // Wrong password or no mailbox: asking again would not help.
+                if (news?.notConfigured) stopped = true;
+                else if (!stopped && res.ok && Array.isArray(news?.messages)) setMail(news);
+            } catch {
+                // The mailbox can be slow or away. The next minute tries again.
+            } finally {
+                busy = false;
+            }
+        };
+        void check();
+        const interval = setInterval(check, 60_000);
+        document.addEventListener('visibilitychange', check);
+        return () => {
+            stopped = true;
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', check);
+        };
+    }, [adminId]);
+
     // The layout survives login and logout, as well as admin-to-admin navigation.
     useEffect(() => {
         void fetchCounts();
@@ -195,7 +239,7 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
     }, [fetchCounts, reset]);
 
     return (
-        <AdminNotificationContext.Provider value={{ counts, adminId, notifications, isLoading, failed, refreshCounts: fetchCounts, markAsRead, markAllAsRead }}>
+        <AdminNotificationContext.Provider value={{ counts: { ...counts, emails: mail?.unseen ?? 0 }, mail, setUnreadEmails, adminId, notifications, isLoading, failed, refreshCounts: fetchCounts, markAsRead, markAllAsRead }}>
             {children}
         </AdminNotificationContext.Provider>
     );

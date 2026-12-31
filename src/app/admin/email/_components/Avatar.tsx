@@ -33,11 +33,11 @@ export function usePhotos(people: Address[]) {
     return photos;
 }
 
-export default function Avatar({ person, large }: { person?: Address; large?: boolean }) {
+export default function Avatar({ person, large, photo: given }: { person?: Address; large?: boolean; photo?: string }) {
     const photos = useContext(Photos);
     const [broken, setBroken] = useState('');
     const address = clean(person?.address || '');
-    const found = address.endsWith(OURS) ? '/apple-touch-icon.png' : photos[address];
+    const found = address.endsWith(OURS) ? '/apple-touch-icon.png' : given || photos[address];
     // A Google manda uma imagem minúscula se não se pedir um tamanho.
     const photo = found?.replace(/=s\d+-c$/, '=s128-c');
     return (

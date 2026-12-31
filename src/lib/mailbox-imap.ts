@@ -67,3 +67,18 @@ export function uidRanges(uids: number[]): string {
     }
     return out.join(',');
 }
+
+/** Cabeçalhos que denunciam um envio automático. */
+export const AUTOMATIC_HEADERS = ['list-unsubscribe', 'list-id', 'precedence', 'auto-submitted'];
+
+/**
+ * Newsletters, avisos de serviços e os emails do próprio site (que já têm o seu
+ * aviso no admin). Contam como por ler, mas não interrompem ninguém.
+ */
+export function isAutomatic(address: string, headers: string): boolean {
+    const user = address.toLowerCase().split('@')[0];
+    if (/^(no-?reply|do-?not-?reply|nao-?responder|mailer-daemon|postmaster|notifications?)\b/.test(user)) return true;
+    return /^(list-unsubscribe|list-id):/im.test(headers)
+        || /^precedence:\s*(bulk|list|junk)/im.test(headers)
+        || /^auto-submitted:\s*(?!no\b)\S/im.test(headers);
+}

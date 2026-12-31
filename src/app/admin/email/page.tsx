@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Toaster, toast } from 'sonner';
 import { Keyboard, Loader2, Menu, RefreshCw, X } from 'lucide-react';
 import AdminSidebar from '../../../components/admin/AdminSidebar';
+import { useAdminNotifications } from '../../../context/AdminNotificationContext';
 import { Photos, usePhotos } from './_components/Avatar';
 import Composer from './_components/Composer';
 import FolderSidebar from './_components/FolderSidebar';
@@ -110,11 +111,19 @@ export default function AdminEmailPage() {
         document.title = `${inboxUnseen ? `(${inboxUnseen}) ` : ''}Email geral · Admin`;
     }, [inboxUnseen]);
 
+    // O número no menu acompanha logo o que se lê aqui.
+    const { setUnreadEmails } = useAdminNotifications();
+    const counted = useRef(false);
+    useEffect(() => {
+        if (counted.current && !isDemo()) setUnreadEmails(inboxUnseen);
+    }, [inboxUnseen, setUnreadEmails]);
+
     const loadFolders = useCallback(async () => {
         try {
             const data = await api({ view: 'folders' });
             setAddress(data.address);
             setFolders(data.folders);
+            counted.current = true;
             if (!isDemo()) localStorage.setItem(FOLDERS_KEY, JSON.stringify({ address: data.address, folders: data.folders }));
         } catch (error) {
             handleError(error);
@@ -223,6 +232,22 @@ export default function AdminEmailPage() {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [items, folder, handleError]);
+
+    // /admin/email?uid=… (aviso de email novo): abre essa mensagem assim que a lista chega.
+    const linked = useRef<number | null>(null);
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const uid = Number(url.searchParams.get('uid'));
+        if (!uid) return;
+        linked.current = uid;
+        url.searchParams.delete('uid');
+        window.history.replaceState(window.history.state, '', url);
+    }, []);
+    useEffect(() => {
+        if (listLoading || !linked.current) return;
+        openMessage(linked.current);
+        linked.current = null;
+    }, [listLoading, openMessage]);
 
     const changeFolder = (path: string) => {
         setFolder(path);

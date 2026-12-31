@@ -24,12 +24,14 @@ export type MenuCounts = {
   members: number;
   bookings: number;
   factpt: number;
+  emails: number;
 };
 export type MenuPage = {
   label: string;
   href: string;
   /** Opens in its own browser tab. */
   newTab?: boolean;
+  count?: keyof MenuCounts;
   /** Other words people search for. */
   also?: string;
 };
@@ -99,8 +101,9 @@ export const MENU: MenuSection[] = [
       {
         label: "Emails",
         icon: Mail,
+        count: "emails",
         pages: [
-          { label: "Email geral", href: "/admin/email", also: "caixa de entrada" },
+          { label: "Email geral", href: "/admin/email", count: "emails", also: "caixa de entrada" },
           { label: "Emails do sistema", href: "/admin/emails" },
           { label: "Emails enviados", href: "/admin/notificacoes-email", also: "atividade" },
         ],

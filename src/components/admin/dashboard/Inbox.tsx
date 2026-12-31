@@ -50,7 +50,7 @@ function Row({ item, onOpen }: { item: Activity; onOpen: () => void }) {
 export function Inbox() {
   const { notifications, failed, isLoading, markAsRead, markAllAsRead } =
     useAdminNotifications();
-  const { popups, sound, togglePopups, toggleSound } = useAlertPreferences();
+  const { popups, sound, emails, togglePopups, toggleSound, toggleEmails } = useAlertPreferences();
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   const bell = useRef<HTMLButtonElement>(null);
@@ -230,7 +230,11 @@ export function Inbox() {
             <div className={s.inboxFoot}>
               <label>
                 <input type="checkbox" role="switch" checked={popups} onChange={togglePopups} />
-                Avisos no ecrã
+                Avisos
+              </label>
+              <label>
+                <input type="checkbox" role="switch" checked={emails} onChange={toggleEmails} />
+                Emails
               </label>
               <label>
                 <input type="checkbox" role="switch" checked={sound} onChange={toggleSound} />

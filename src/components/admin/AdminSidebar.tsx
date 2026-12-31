@@ -194,7 +194,9 @@ function Menu({
     const isOpen = !rail && open === label;
     const inside = pages?.some((page) => page.href === active);
     const marked = active === href || (!!inside && !isOpen);
-    const badge = entry.count ? counts[entry.count] : 0;
+    // Once open, the page that owns the number shows it.
+    const handed = isOpen && pages?.some((page) => page.count === entry.count);
+    const badge = entry.count && !handed ? counts[entry.count] : 0;
     const content = (
       <>
         <Icon size={20} strokeWidth={1.75} />
@@ -281,6 +283,7 @@ function Menu({
                   >
                     {page.label}
                     {page.newTab && <ArrowUpRight size={14} />}
+                    {page.count && <Count value={counts[page.count]} />}
                   </Link>
                 </li>
               ))}

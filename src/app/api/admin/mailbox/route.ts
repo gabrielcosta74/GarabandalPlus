@@ -5,6 +5,7 @@ import {
     MailboxNotConfiguredError,
     getAttachment,
     getMessage,
+    inboxNews,
     listFolders,
     listMessages,
     mailboxAddress,
@@ -81,7 +82,7 @@ const parseAttachments = (value: unknown): OutgoingAttachment[] => {
     return files;
 };
 
-// GET ?view=folders | messages&folder&page&q&unseen | message&folder&uid
+// GET ?view=folders | news | messages&folder&page&q&unseen | message&folder&uid
 //     | attachment&folder&uid&index | groups | group&id | contacts&q
 export async function GET(req: Request) {
     const { authorized, error: authError } = await verifyAdminCached(req);
@@ -96,6 +97,17 @@ export async function GET(req: Request) {
         switch (view) {
             case 'folders':
                 return NextResponse.json({ address: mailboxAddress(), folders: await listFolders() });
+            // O admin inteiro pergunta isto uma vez por minuto.
+            case 'news': {
+                const news = await inboxNews();
+                const photos = news.messages.length
+                    ? await mailboxPhotos(news.messages.map((m) => m.address)).catch(() => ({} as Record<string, string>))
+                    : {};
+                return NextResponse.json({
+                    ...news,
+                    messages: news.messages.map((m) => ({ ...m, photo: photos[m.address.trim().toLowerCase()] })),
+                }, { headers: { 'Cache-Control': 'private, no-store' } });
+            }
             case 'messages':
                 return NextResponse.json(await listMessages(folder, {
                     page: Number(url.searchParams.get('page')) || 1,
