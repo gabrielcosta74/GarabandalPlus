@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { api, avatarColor, initials, isValidEmail, type Address, type Contact } from './mail-api';
+import { api, isValidEmail, type Address, type Contact } from './mail-api';
 
 type Suggestion = { name: string; address: string; tag: string };
 
@@ -113,7 +113,6 @@ export default function RecipientInput({ id, label, value, onChange, recent, aut
                     const valid = isValidEmail(a.address);
                     return (
                         <span key={a.address} className={`mbx-rcpt-chip${valid ? '' : ' is-invalid'}`} title={valid ? a.address : 'Endereço inválido'}>
-                            <i style={{ background: valid ? avatarColor(a) : '#dc2626' }}>{initials(a)}</i>
                             {a.name || a.address}
                             <button type="button" aria-label={`Tirar ${a.address}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((v) => v !== a)); }}>
                                 <X size={12} />
@@ -156,7 +155,6 @@ export default function RecipientInput({ id, label, value, onChange, recent, aut
                     {suggestions.map((s, i) => (
                         <li key={s.address} role="option" aria-selected={i === active} className={i === active ? 'is-active' : ''}
                             onMouseDown={(e) => { e.preventDefault(); add([s]); }} onMouseEnter={() => setActive(i)}>
-                            <i style={{ background: avatarColor(s) }}>{initials(s)}</i>
                             <span className="mbx-rcpt-menu-text">
                                 <strong>{s.name || s.address}</strong>
                                 {s.name && <small>{s.address}</small>}

@@ -14,6 +14,7 @@ import {
     type MailAddress,
     type OutgoingAttachment,
 } from '../../../../lib/mailbox';
+import { mailboxPhotos } from '../../../../lib/mailbox-photos';
 import addressparser from 'nodemailer/lib/addressparser';
 import { BACKGROUND_GROUP_THRESHOLD, listGroups, resolveGroup, searchContacts, sendToGroup } from '../../../../lib/mailbox-groups';
 
@@ -128,7 +129,7 @@ export async function GET(req: Request) {
     }
 }
 
-// POST { action: 'send' | 'group' | 'update', ... }
+// POST { action: 'send' | 'group' | 'update' | 'photos', ... }
 export async function POST(req: Request) {
     const { authorized, user, error: authError } = await verifyAdminCached(req);
     if (!authorized) return NextResponse.json({ error: authError || 'Unauthorized' }, { status: 401 });
@@ -143,6 +144,12 @@ export async function POST(req: Request) {
             if (!ACTIONS.includes(action)) return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });
             await updateMessages(String(body.folder || 'INBOX'), uids, action, body.destination ? String(body.destination) : undefined);
             return NextResponse.json({ ok: true });
+        }
+
+        // Só leitura; vai por POST para os endereços não ficarem em URLs.
+        if (body.action === 'photos') {
+            const emails = (Array.isArray(body.emails) ? body.emails : []).slice(0, 500).map(String);
+            return NextResponse.json({ photos: await mailboxPhotos(emails) }, { headers: { 'Cache-Control': 'private, no-store' } });
         }
 
         const subject = String(body.subject || '').trim();

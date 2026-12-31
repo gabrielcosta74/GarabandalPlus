@@ -87,7 +87,7 @@ const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ ini
             FontSize,
             Highlight.configure({ multicolor: true }),
             TextAlign.configure({ types: ['paragraph'] }),
-            Placeholder.configure({ placeholder: placeholder || 'Escreva a mensagem…' }),
+            Placeholder.configure({ placeholder: placeholder || 'Escreve a mensagem' }),
         ],
         content: initialHtml,
         autofocus: autoFocus ? 'start' : false,

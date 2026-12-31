@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Eye, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, PenLine, Send, Trash2, Users, X } from 'lucide-react';
+import { Eye, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, PenLine, Trash2, X } from 'lucide-react';
 import MailEditor, { type MailEditorHandle } from './MailEditor';
 import RecipientInput from './RecipientInput';
 import { api, formatSize, isValidEmail, type Address, type Draft, type FileDraft, type Group } from './mail-api';
@@ -104,9 +104,9 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
     const send = () => {
         // O editor é a fonte de verdade: o estado pode ainda não ter a última tecla.
         const html = editorRef.current?.editor?.getHTML() ?? draft.html;
-        if (isGroup && !group) return toast.error('Escolha um grupo.');
+        if (isGroup && !group) return toast.error('Escolhe um grupo.');
         if (!isGroup) {
-            if (!draft.to.length) return toast.error('Indique pelo menos um destinatário.');
+            if (!draft.to.length) return toast.error('Falta o destinatário.');
             const invalid = [...draft.to, ...draft.cc, ...draft.bcc].find((a) => !isValidEmail(a.address));
             if (invalid) return toast.error(`"${invalid.address}" não é um email válido.`);
         }
@@ -169,12 +169,12 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                     {from && <div className="mbx-c-field"><label>De</label><span className="mbx-c-from">Apostolado de Garabandal &lt;{from}&gt;</span></div>}
                     {isGroup ? (
                         <div className="mbx-c-field">
-                            <label htmlFor="mbx-group"><Users size={14} /></label>
+                            <label htmlFor="mbx-group">Para</label>
                             <select id="mbx-group" value={draft.groupId || ''} disabled={!groups} autoFocus
                                 onChange={(e) => { set({ groupId: e.target.value }); setPreview(null); }}>
-                                <option value="">{groups ? 'Escolha um grupo…' : 'A carregar grupos…'}</option>
+                                <option value="">{groups ? 'Escolhe um grupo' : 'A carregar os grupos'}</option>
                                 {groups?.map((g) => (
-                                    <option key={g.id} value={g.id} disabled={!g.count}>{g.label} — {g.description} ({g.count})</option>
+                                    <option key={g.id} value={g.id} disabled={!g.count}>{g.label}, {g.description.toLowerCase()} ({g.count})</option>
                                 ))}
                             </select>
                             {draft.groupId && (
@@ -198,7 +198,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                     {preview && (
                         <div className="mbx-c-preview">
                             <div><strong>{preview.length} pessoas</strong><button type="button" className="mbx-c-link" onClick={() => setPreview(null)}>Fechar</button></div>
-                            <ul>{preview.map((r) => <li key={r.email}>{r.name ? `${r.name} · ` : ''}{r.email}</li>)}</ul>
+                            <ul>{preview.map((r) => <li key={r.email}>{r.name ? `${r.name}, ` : ''}{r.email}</li>)}</ul>
                         </div>
                     )}
                     <div className="mbx-c-field">
@@ -214,7 +214,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                                 <button type="button" className="mbx-c-sigpreview" title="Editar assinatura" onClick={() => setSignatureOpen(true)}
                                     dangerouslySetInnerHTML={{ __html: signatureHtml(signature, from, { logo: !branded }) }} />
                             ) : (
-                                <button type="button" className="mbx-c-link" onClick={() => setSignatureOpen(true)}>+ Adicionar assinatura</button>
+                                <button type="button" className="mbx-c-link" onClick={() => setSignatureOpen(true)}>Juntar assinatura</button>
                             )}
                             {draft.quote && (
                                 showQuote ? (
@@ -240,14 +240,14 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                         </div>
                     )}
                     {isGroup && (
-                        <p className="mbx-c-note">Cada pessoa recebe o seu próprio email e as respostas chegam a esta caixa. Para newsletters e campanhas use a plataforma de marketing.</p>
+                        <p className="mbx-c-note">Cada pessoa recebe o seu próprio email e as respostas chegam a esta caixa. Para newsletters e campanhas, usa o Marketing.</p>
                     )}
-                    {dragging && <div className="mbx-c-drop"><Paperclip size={22} />Largue para anexar</div>}
+                    {dragging && <div className="mbx-c-drop"><Paperclip size={22} />Larga para anexar</div>}
                 </div>
 
                 <div className="mbx-c-foot">
                     <button type="button" className="mbx-c-send" onClick={send}>
-                        <Send size={15} /> {isGroup && group ? `Enviar a ${group.count}` : 'Enviar'}
+                        {isGroup && group ? `Enviar a ${group.count} pessoas` : 'Enviar'}
                     </button>
                     <input ref={fileInput} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
                     <button type="button" className="mbx-c-icon" title="Anexar ficheiros" onClick={() => fileInput.current?.click()}><Paperclip size={17} /></button>
@@ -256,7 +256,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                     <label className={`mbx-c-switch${branded ? ' is-on' : ''}`} title="Enviar dentro do cartão do Apostolado (logótipo e rodapé)">
                         <input type="checkbox" checked={branded} onChange={(e) => { set({ branded: e.target.checked }); saveBranded(e.target.checked); }} />
                         <i aria-hidden />
-                        <span>Modelo Apostolado</span>
+                        <span>Com o nosso cabeçalho</span>
                     </label>
                     <span className="mbx-c-status">
                         {savedAt ? (restored && savedAt && !dirty ? 'Rascunho recuperado' : 'Rascunho guardado') : '⌘ + Enter para enviar'}
@@ -304,7 +304,7 @@ function SignatureDialog({ from, initial, onClose, onSave }: {
                 </div>
                 <div className="mbx-c-sig-preview">
                     <span>Pré-visualização</span>
-                    <div dangerouslySetInnerHTML={{ __html: signatureHtml(sig, from) || '<em style="color:#94a3b8">Sem assinatura</em>' }} />
+                    <div dangerouslySetInnerHTML={{ __html: signatureHtml(sig, from) || '<em style="color:#5b6475">Sem assinatura</em>' }} />
                 </div>
                 <div className="mbx-c-foot">
                     <button type="button" className="mbx-c-send" onClick={() => onSave(sig)}>Guardar</button>

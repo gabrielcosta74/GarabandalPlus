@@ -1,60 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Toaster, toast } from 'sonner';
+import { Keyboard, Loader2, Menu, RefreshCw, X } from 'lucide-react';
+import AdminSidebar from '../../../components/admin/AdminSidebar';
+import { Photos, usePhotos } from './_components/Avatar';
 import Composer from './_components/Composer';
+import FolderSidebar from './_components/FolderSidebar';
+import FolderTabs from './_components/FolderTabs';
+import MailList, { ListSkeleton, who } from './_components/MailList';
+import MailReader, { MoveMenu } from './_components/MailReader';
 import {
-    NotConfigured, SessionExpired, accessToken, api, avatarColor, errorMessage, formatSize, fullAddress, headerAddress, initials, post,
-    type Address, type Draft,
+    NotConfigured, SessionExpired, accessToken, api, errorMessage, fullAddress, headerAddress, isDemo, post,
+    type Address, type Draft, type Folder, type Message, type Op, type Summary,
 } from './_components/mail-api';
 import { clearAutosave, htmlToText, loadAutosave, loadBranded, loadSignatureSettings, saveAutosave } from './_components/email-html';
 import { buildEmail, signatureText } from './_components/email-template';
-import { Toaster, toast } from 'sonner';
-import {
-    Archive, ArrowLeft, Check, CheckCheck, File, FolderInput, Forward, Inbox, Keyboard, Loader2, Mail, MailOpen, Menu,
-    Paperclip, PenSquare, RefreshCw, Reply, ReplyAll, Search, Send, ShieldAlert, Star, Trash2, Users, X, type LucideIcon,
-} from 'lucide-react';
-
-type Folder = { path: string; name: string; specialUse: string | null; total: number; unseen: number };
-type Summary = {
-    uid: number; subject: string; from: Address[]; to: Address[]; date: string | null;
-    seen: boolean; flagged: boolean; answered: boolean; hasAttachments: boolean; size: number;
-};
-type Message = Summary & {
-    cc: Address[]; replyTo: Address[]; messageId: string | null; references: string[];
-    html: string; text: string; attachments: { index: number; filename: string; contentType: string; size: number }[];
-};
-type Op = 'seen' | 'unseen' | 'flag' | 'unflag' | 'trash' | 'move';
-
-const FOLDER_ICONS: Record<string, LucideIcon> = {
-    '\\Inbox': Inbox, '\\Sent': Send, '\\Drafts': File, '\\Trash': Trash2, '\\Junk': ShieldAlert, '\\Archive': Archive,
-};
-
-const who = (list: Address[]) => list.map((a) => a.name || a.address).join(', ') || '—';
-
-const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-
-const formatListDate = (value: string | null) => {
-    if (!value) return '';
-    const date = new Date(value);
-    const now = new Date();
-    if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-    return date.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
-};
-const formatFullDate = (value: string | null) =>
-    value ? new Date(value).toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-
-/** Separadores da lista: Hoje, Ontem, Esta semana e depois por mês. */
-const dayGroup = (value: string | null) => {
-    if (!value) return 'Sem data';
-    const date = new Date(value);
-    const days = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
-    if (days <= 0) return 'Hoje';
-    if (days === 1) return 'Ontem';
-    if (days < 7) return 'Esta semana';
-    const month = date.toLocaleDateString('pt-PT', { month: 'long' });
-    return date.getFullYear() === new Date().getFullYear() ? month[0].toUpperCase() + month.slice(1) : `${month[0].toUpperCase() + month.slice(1)} de ${date.getFullYear()}`;
-};
+import { formatFullDate } from './_components/dates';
+import { BUTTON, FIELD, FONT, ICON, LINK, PRIMARY, cx } from './_components/mail-style';
 
 const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -93,6 +57,8 @@ const SHORTCUTS: [string, string][] = [
     ['c', 'Escrever'], ['/', 'Procurar'], ['Esc', 'Fechar'], ['⌘/Ctrl + Enter', 'Enviar (ao escrever)'],
 ];
 
+const FOLDERS_KEY = 'mbx:folders';
+
 /**
  * Caixa geral (geral@…) em ecrã inteiro: ler, responder, escrever e enviar a
  * grupos (inscritos de peregrinações, membros). O email continua alojado no
@@ -114,15 +80,15 @@ export default function AdminEmailPage() {
     const [selected, setSelected] = useState<Set<number>>(new Set());
     const [openUid, setOpenUid] = useState<number | null>(null);
     const [message, setMessage] = useState<Message | null>(null);
-    const [messageLoading, setMessageLoading] = useState(false);
     const [draft, setDraft] = useState<Draft | null>(null);
     const [composerKey, setComposerKey] = useState(0);
     const [draftRestored, setDraftRestored] = useState(false);
     const pendingSends = useRef(0);
     const folderRef = useRef(folder);
     folderRef.current = folder;
-    const [foldersOpen, setFoldersOpen] = useState(false);
     const [helpOpen, setHelpOpen] = useState(false);
+    const people = useMemo(() => [...items.flatMap((m) => [...m.from.slice(0, 1), ...m.to.slice(0, 1)]), ...(message?.from || [])], [items, message]);
+    const photos = usePhotos(people);
 
     const searchInput = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -149,6 +115,7 @@ export default function AdminEmailPage() {
             const data = await api({ view: 'folders' });
             setAddress(data.address);
             setFolders(data.folders);
+            if (!isDemo()) localStorage.setItem(FOLDERS_KEY, JSON.stringify({ address: data.address, folders: data.folders }));
         } catch (error) {
             handleError(error);
         }
@@ -182,13 +149,25 @@ export default function AdminEmailPage() {
         }
     }, [folder, search, unseenOnly, handleError]);
 
-    useEffect(() => { loadFolders(); }, [loadFolders]);
     useEffect(() => {
         if (notConfigured || sessionExpired) return;
         setSelected(new Set());
         listRef.current?.scrollTo({ top: 0 });
         loadPage(1, 'reset');
     }, [loadPage, notConfigured, sessionExpired]);
+
+    // Depois das mensagens, que são o que se quer ver primeiro.
+    // Contar as pastas demora uns segundos: entretanto mostram-se as da última visita.
+    useEffect(() => {
+        try {
+            const last = isDemo() ? null : JSON.parse(localStorage.getItem(FOLDERS_KEY) || 'null');
+            if (Array.isArray(last?.folders)) {
+                setAddress((prev) => prev ?? last.address);
+                setFolders((prev) => (prev.length ? prev : last.folders));
+            }
+        } catch { /* cópia estragada: fica à espera do servidor */ }
+        loadFolders();
+    }, [loadFolders]);
 
     // Novas mensagens e contadores sem recarregar a página.
     useEffect(() => {
@@ -222,14 +201,12 @@ export default function AdminEmailPage() {
         messageRequest.current += 1;
         setOpenUid(null);
         setMessage(null);
-        setMessageLoading(false);
     };
 
     const openMessage = useCallback(async (uid: number) => {
         const request = ++messageRequest.current;
         setOpenUid(uid);
         setMessage(null);
-        setMessageLoading(true);
         const summary = items.find((m) => m.uid === uid);
         if (summary && !summary.seen) {
             patchItems([uid], { seen: true });
@@ -243,15 +220,12 @@ export default function AdminEmailPage() {
                 handleError(error);
                 setOpenUid(null);
             }
-        } finally {
-            if (request === messageRequest.current) setMessageLoading(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [items, folder, handleError]);
 
     const changeFolder = (path: string) => {
         setFolder(path);
-        setFoldersOpen(false);
         setQuery('');
         setSearch('');
         closeMessage();
@@ -416,6 +390,7 @@ export default function AdminEmailPage() {
 
     const downloadAttachment = async (index: number, filename: string) => {
         if (!message) return;
+        if (isDemo()) return;
         const loading = toast.loading(`A descarregar ${filename}…`);
         try {
             const token = await accessToken();
@@ -463,11 +438,13 @@ export default function AdminEmailPage() {
             const handler = handlers[event.key];
             if (handler) {
                 event.preventDefault();
+                // O «/» também abre a pesquisa do menu lateral: aqui ganha a do email.
+                if (event.key === '/') event.stopImmediatePropagation();
                 handler();
             }
         };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
     });
 
     const toggleSelected = (uid: number) =>
@@ -497,497 +474,163 @@ export default function AdminEmailPage() {
         return [...seen.values()].slice(0, 300);
     }, [items, address]);
 
-    const grouped = useMemo(() => {
-        const out: { label: string; items: Summary[] }[] = [];
-        for (const m of items) {
-            const label = dayGroup(m.date);
-            if (out[out.length - 1]?.label !== label) out.push({ label, items: [] });
-            out[out.length - 1].items.push(m);
-        }
-        return out;
-    }, [items]);
+    // Fecha-se o painel ao procurar ou mudar de pasta; aqui só muda a largura da lista.
+    const reading = openUid !== null;
+    const filtered = !!search || unseenOnly;
 
-    if (sessionExpired) {
+    if (sessionExpired || notConfigured) {
         return (
-            <div className="mbx-page">
-                <TopBar address={address} />
-                <div className="mbx-empty mbx-empty--big">
-                    <Mail size={30} />
-                    <span>A sessão de admin terminou.</span>
-                    <Link href="/admin" className="mbx-primary" style={{ textDecoration: 'none' }}>Entrar no admin</Link>
+            <Frame>
+                <div className="grid flex-1 place-items-center p-6 text-center">
+                    {sessionExpired ? (
+                        <div>
+                            <p className="text-lg font-semibold">A sessão acabou</p>
+                            <p className="mt-1 text-muted">Entra outra vez para ver o email.</p>
+                            <Link href="/admin" className={cx(PRIMARY, 'mt-5')}>Entrar</Link>
+                        </div>
+                    ) : <NotConfiguredCard message={notConfigured!} />}
                 </div>
-                <style>{STYLES}</style>
-            </div>
-        );
-    }
-
-    if (notConfigured) {
-        return (
-            <div className="mbx-page">
-                <TopBar address={address} />
-                <div style={{ padding: 24 }}><NotConfiguredCard message={notConfigured} /></div>
-                <style>{STYLES}</style>
-            </div>
+            </Frame>
         );
     }
 
     return (
-        <div className={`mbx-page${openUid ? ' mbx--reading' : ''}`}>
-            <Toaster position="top-center" richColors />
+        <Frame>
+            <FolderSidebar address={address && (isDemo() ? `${address} (exemplo)` : address)} folders={folders} current={folder} onChange={changeFolder}
+                onCompose={() => compose('single')} onComposeGroup={() => compose('group')} />
 
-            <TopBar address={address}>
-                <button type="button" className="mbx-icon mbx-menu" aria-label="Pastas" onClick={() => setFoldersOpen((v) => !v)}><Menu size={18} /></button>
-                <form onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }} className="mbx-search">
-                    <Search size={16} />
-                    <input ref={searchInput} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Procurar em ${currentFolder?.name || 'Caixa de entrada'}`} />
+            <div className="flex min-w-0 flex-1 flex-col">
+            <header className={cx('flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 md:px-8 md:pt-7', reading && 'max-xl:hidden')}>
+                <div className="flex min-w-0 items-center gap-2 max-md:w-full">
+                    <MenuButton />
+                    <h2 className="min-w-0 truncate text-[22px] font-bold leading-tight tracking-[-0.02em] max-md:flex-1 max-md:text-[28px]">
+                        <span className="md:hidden">Email</span>
+                        <span className="max-md:hidden">{currentFolder?.name || 'Caixa de entrada'}</span>
+                        {total > 0 && <span className="ml-2.5 text-[15px] font-medium tracking-normal text-muted max-md:hidden">{total.toLocaleString('pt-PT')}</span>}
+                    </h2>
+                    <button type="button" className={cx(PRIMARY, 'md:hidden')} onClick={() => compose('single')}>Escrever</button>
+                </div>
+                <form role="search" onSubmit={(e) => { e.preventDefault(); closeMessage(); setSearch(query.trim()); }} className="relative min-w-0 max-md:w-full md:w-[320px]">
+                    <input ref={searchInput} type="text" aria-label="Procurar no email" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, email ou assunto"
+                        className={cx(FIELD, 'w-full pr-10 placeholder:text-muted')} />
                     {(query || search) && (
-                        <button type="button" aria-label="Limpar pesquisa" onClick={() => { setQuery(''); setSearch(''); }}><X size={14} /></button>
+                        <button type="button" aria-label="Limpar pesquisa" onClick={() => { setQuery(''); setSearch(''); }} className="absolute right-1.5 top-1.5 flex h-8 w-8 cursor-pointer items-center justify-center text-muted hover:text-ink"><X className="h-4 w-4" /></button>
                     )}
                 </form>
-                <button type="button" className="mbx-icon" title="Atalhos de teclado (?)" onClick={() => setHelpOpen(true)}><Keyboard size={17} /></button>
-            </TopBar>
+            </header>
 
-            <div className="mbx">
-                {/* Pastas */}
-                <aside className={`mbx-folders${foldersOpen ? ' is-open' : ''}`}>
-                    <button type="button" className="mbx-primary" onClick={() => compose('single')}>
-                        <PenSquare size={16} /> Escrever
-                    </button>
-                    <button type="button" className="mbx-secondary" onClick={() => compose('group')}>
-                        <Users size={16} /> Escrever a um grupo
-                    </button>
-                    <nav>
-                        {folders.length === 0 && Array.from({ length: 5 }).map((_, i) => <div key={i} className="mbx-skeleton" style={{ height: 30 }} />)}
-                        {folders.map((f) => {
-                            const Icon = (f.specialUse && FOLDER_ICONS[f.specialUse]) || Mail;
-                            return (
-                                <button key={f.path} type="button" onClick={() => changeFolder(f.path)} className={`mbx-folder${f.path === folder ? ' is-active' : ''}`}>
-                                    <Icon size={16} />
-                                    <span className="mbx-folder-name">{f.name}</span>
-                                    {f.unseen > 0 && <span className="mbx-count">{f.unseen}</span>}
-                                </button>
-                            );
-                        })}
-                    </nav>
-                </aside>
-                {foldersOpen && <div className="mbx-scrim" onClick={() => setFoldersOpen(false)} />}
-
-                {/* Lista */}
-                <section className="mbx-list">
-                    <div className="mbx-list-head">
-                        {selected.size > 0 ? (
-                            <div className="mbx-bulk">
-                                <button type="button" className="mbx-icon" title="Limpar seleção" onClick={() => setSelected(new Set())}><X size={16} /></button>
-                                <strong>{selected.size}</strong>
-                                <span className="mbx-toolbar-gap" />
-                                <button type="button" className="mbx-icon" title="Marcar como lidas" onClick={() => act('seen', selectedUids)}><MailOpen size={16} /></button>
-                                <button type="button" className="mbx-icon" title="Marcar como não lidas" onClick={() => act('unseen', selectedUids)}><Mail size={16} /></button>
-                                <button type="button" className="mbx-icon" title="Estrela" onClick={() => act(selectedItems.every((m) => m.flagged) ? 'unflag' : 'flag', selectedUids)}><Star size={16} /></button>
-                                {moveTargets.length > 0 && (
-                                    <MoveMenu folders={moveTargets} onMove={(path) => act('move', selectedUids, path)} />
-                                )}
-                                <button type="button" className="mbx-icon mbx-danger" title="Apagar" onClick={() => confirmTrash(selected.size) && act('trash', selectedUids)}><Trash2 size={16} /></button>
-                            </div>
-                        ) : (
-                            <div className="mbx-list-tools">
-                                <div className="mbx-list-title">
-                                    <strong>{search ? `“${search}”` : currentFolder?.name || 'Caixa de entrada'}</strong>
-                                    <span>{total.toLocaleString('pt-PT')}</span>
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                    <button type="button" className={`mbx-pill${unseenOnly ? ' is-on' : ''}`} onClick={() => setUnseenOnly((v) => !v)}>Não lidas</button>
-                                    {items.some((m) => !m.seen) && (
-                                        <button type="button" className="mbx-icon" title="Marcar as visíveis como lidas" onClick={() => act('seen', items.filter((m) => !m.seen).map((m) => m.uid))}><CheckCheck size={16} /></button>
-                                    )}
-                                    <button type="button" className="mbx-icon" title="Atualizar" onClick={() => { loadPage(1, 'refresh'); loadFolders(); }}>
-                                        <RefreshCw size={15} className={listLoading ? 'mbx-spin' : ''} />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="mbx-items" ref={listRef}>
-                        {listLoading && items.length === 0 && Array.from({ length: 8 }).map((_, i) => <div key={i} className="mbx-skeleton mbx-skeleton--row" />)}
-                        {!listLoading && items.length === 0 && (
-                            <div className="mbx-empty mbx-empty--big"><Inbox size={26} />{search ? 'Nada encontrado.' : unseenOnly ? 'Não há mensagens por ler.' : 'Pasta vazia.'}</div>
-                        )}
-                        {grouped.map((group) => (
-                            <div key={group.label}>
-                                <div className="mbx-day">{group.label}</div>
-                                {group.items.map((m) => {
-                                    const person = isSentFolder ? m.to[0] : m.from[0];
-                                    const isSelected = selected.has(m.uid);
-                                    return (
-                                        <div key={m.uid} data-uid={m.uid}
-                                            className={`mbx-item${m.seen ? '' : ' is-unseen'}${m.uid === openUid ? ' is-open' : ''}${isSelected ? ' is-selected' : ''}`}
-                                            onClick={() => openMessage(m.uid)}>
-                                            <button type="button" className="mbx-avatar" style={{ background: isSelected ? '#0f4c81' : avatarColor(person) }}
-                                                aria-label={isSelected ? 'Tirar da seleção' : 'Selecionar'}
-                                                onClick={(e) => { e.stopPropagation(); toggleSelected(m.uid); }}>
-                                                {isSelected ? <Check size={16} /> : <span>{initials(person)}</span>}
-                                            </button>
-                                            <div className="mbx-item-main">
-                                                <div className="mbx-item-row">
-                                                    <span className="mbx-item-from">{isSentFolder ? `Para: ${who(m.to)}` : who(m.from)}</span>
-                                                    <span className="mbx-item-date">{formatListDate(m.date)}</span>
-                                                </div>
-                                                <div className="mbx-item-row">
-                                                    <span className="mbx-item-subject">{m.subject}</span>
-                                                    <span className="mbx-item-icons">
-                                                        {m.answered && <Reply size={13} />}
-                                                        {m.hasAttachments && <Paperclip size={13} />}
-                                                        <button type="button" className={`mbx-star${m.flagged ? ' is-on' : ''}`} aria-label="Estrela"
-                                                            onClick={(e) => { e.stopPropagation(); act(m.flagged ? 'unflag' : 'flag', [m.uid]); }}>
-                                                            <Star size={14} />
-                                                        </button>
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        ))}
-                        {hasMore && (
-                            <div ref={sentinel} className="mbx-empty">
-                                {listLoading ? <Loader2 size={16} className="mbx-spin" /> : (
-                                    <button type="button" className="mbx-link" onClick={() => loadPage(pagesLoaded + 1, 'append')}>Carregar mais</button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </section>
-
-                {/* Leitura */}
-                <section className="mbx-reader">
-                    {!openUid && (
-                        <div className="mbx-empty mbx-empty--big">
-                            <MailOpen size={30} />
-                            <span>Escolha uma mensagem para ler.</span>
-                            <small>Atalhos: <kbd>j</kbd> <kbd>k</kbd> para navegar, <kbd>r</kbd> para responder, <kbd>?</kbd> para ver todos.</small>
-                        </div>
-                    )}
-                    {openUid && (
+            <div className={cx('mt-3 shrink-0 border-b border-line px-5 md:px-8', reading && 'max-xl:hidden')}>
+                <div className="border-b border-line md:hidden"><FolderTabs folders={folders} current={folder} onChange={changeFolder} /></div>
+                <div className="flex h-12 items-center gap-0.5 -ml-3">
+                    {selected.size > 0 ? (
                         <>
-                            <div className="mbx-toolbar">
-                                <button type="button" className="mbx-icon mbx-back" title="Voltar" onClick={closeMessage}><ArrowLeft size={18} /></button>
-                                <ToolButton icon={Reply} label="Responder" onClick={() => reply('reply')} disabled={!message} />
-                                <ToolButton icon={ReplyAll} label="Responder a todos" onClick={() => reply('all')} disabled={!message} />
-                                <ToolButton icon={Forward} label="Reencaminhar" onClick={() => reply('forward')} disabled={!message} />
-                                <span className="mbx-toolbar-gap" />
-                                {message && (
-                                    <>
-                                        <button type="button" className="mbx-icon" title={message.flagged ? 'Tirar estrela (s)' : 'Estrela (s)'} onClick={() => act(message.flagged ? 'unflag' : 'flag', [message.uid])}>
-                                            <Star size={17} {...(message.flagged ? { fill: '#f59e0b', color: '#f59e0b' } : {})} />
-                                        </button>
-                                        <button type="button" className="mbx-icon" title="Marcar como não lida (u)" onClick={() => act('unseen', [message.uid])}><Mail size={17} /></button>
-                                        {moveTargets.length > 0 && <MoveMenu folders={moveTargets} onMove={(path) => act('move', [message.uid], path)} />}
-                                        <button type="button" className="mbx-icon mbx-danger" title={inTrash ? 'Apagar de vez' : 'Apagar (#)'}
-                                            onClick={() => confirmTrash(1) && act('trash', [message.uid])}>
-                                            <Trash2 size={17} />
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="mbx-reader-scroll">
-                                {!message && messageLoading && (
-                                    <div className="mbx-header">
-                                        <div className="mbx-skeleton" style={{ height: 24, width: '60%' }} />
-                                        <div className="mbx-skeleton" style={{ height: 14, width: '40%' }} />
-                                        <div className="mbx-skeleton" style={{ height: 160 }} />
-                                    </div>
-                                )}
-                                {message && (
-                                    <>
-                                        <header className="mbx-header">
-                                            <h2>{message.subject}</h2>
-                                            <div className="mbx-sender">
-                                                <span className="mbx-avatar mbx-avatar--lg" style={{ background: avatarColor(message.from[0]) }}><span>{initials(message.from[0])}</span></span>
-                                                <div className="mbx-sender-text">
-                                                    <div className="mbx-sender-line">
-                                                        <strong>{message.from[0]?.name || message.from[0]?.address}</strong>
-                                                        {message.from[0]?.name && <span>&lt;{message.from[0].address}&gt;</span>}
-                                                        <time>{formatFullDate(message.date)}</time>
-                                                    </div>
-                                                    <div className="mbx-sender-to">
-                                                        Para: {message.to.map(fullAddress).join(', ') || '—'}
-                                                        {message.cc.length > 0 && <> · Cc: {message.cc.map(fullAddress).join(', ')}</>}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            {message.attachments.length > 0 && (
-                                                <div className="mbx-attachments">
-                                                    {message.attachments.map((att) => (
-                                                        <button key={att.index} type="button" onClick={() => downloadAttachment(att.index, att.filename)}>
-                                                            <Paperclip size={13} /> <span>{att.filename}</span> <small>{formatSize(att.size)}</small>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </header>
-                                        <MessageBody html={message.html} />
-                                        <div className="mbx-quick-reply">
-                                            <button type="button" className="mbx-tool" onClick={() => reply('reply')}><Reply size={15} /> Responder</button>
-                                            <button type="button" className="mbx-tool" onClick={() => reply('forward')}><Forward size={15} /> Reencaminhar</button>
-                                        </div>
-                                    </>
-                                )}
-                            </div>
+                            <span className="ml-3 mr-2 font-semibold">{selected.size} {selected.size === 1 ? 'selecionada' : 'selecionadas'}</span>
+                            <button type="button" className={TEXT_ACTION} onClick={() => act('seen', selectedUids)}>Lida</button>
+                            <button type="button" className={TEXT_ACTION} onClick={() => act('unseen', selectedUids)}>Por ler</button>
+                            <button type="button" className={cx(TEXT_ACTION, 'max-sm:hidden')} onClick={() => act(selectedItems.every((m) => m.flagged) ? 'unflag' : 'flag', selectedUids)}>Estrela</button>
+                            {moveTargets.length > 0 && <MoveMenu folders={moveTargets} onMove={(path) => act('move', selectedUids, path)} />}
+                            <button type="button" className={cx(TEXT_ACTION, 'hover:text-red-700')} onClick={() => confirmTrash(selected.size) && act('trash', selectedUids)}>Apagar</button>
+                            <button type="button" className={ICON} title="Limpar seleção" aria-label="Limpar seleção" onClick={() => setSelected(new Set())}><X className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" aria-pressed={unseenOnly} onClick={() => setUnseenOnly((v) => !v)} className={cx(TEXT_ACTION, unseenOnly && 'bg-paper text-ink')}>Só por ler</button>
+                            {items.some((m) => !m.seen) && <button type="button" className={cx(TEXT_ACTION, 'max-sm:hidden')} onClick={() => act('seen', items.filter((m) => !m.seen).map((m) => m.uid))}>Marcar tudo como lido</button>}
+                            <button type="button" className={ICON} title="Atualizar" aria-label="Atualizar" onClick={() => { loadPage(1, 'refresh'); loadFolders(); }}><RefreshCw className={cx('h-[18px] w-[18px]', listLoading && 'animate-spin motion-reduce:animate-none')} strokeWidth={1.75} /></button>
+                            <button type="button" className={cx(ICON, 'max-md:hidden')} title="Atalhos de teclado (?)" aria-label="Atalhos de teclado" onClick={() => setHelpOpen(true)}><Keyboard className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>
                         </>
                     )}
-                </section>
+                </div>
+            </div>
+
+            <Photos.Provider value={photos}>
+            <div className="flex min-h-0 flex-1">
+                <div ref={listRef} className={cx('min-h-0 min-w-0 overflow-y-auto overscroll-contain', reading ? 'w-[380px] shrink-0 border-r border-line max-xl:hidden 2xl:w-[420px]' : 'flex-1')}>
+                    {listLoading && items.length === 0 ? <ListSkeleton /> : items.length === 0 ? (
+                        <div className="px-6 py-24 text-center">
+                            <p className="text-lg font-semibold">{search ? 'Nada corresponde ao que procuras' : unseenOnly ? 'Está tudo lido' : 'Esta pasta está vazia'}</p>
+                            {filtered && <button type="button" onClick={() => { setQuery(''); setSearch(''); setUnseenOnly(false); }} className={cx(BUTTON, 'mt-5')}>Ver todas</button>}
+                        </div>
+                    ) : (
+                        <>
+                            {search && <p className={cx('pt-5 text-muted', reading ? 'px-5' : 'px-5 md:px-8')}>{total.toLocaleString('pt-PT')} {total === 1 ? 'resultado' : 'resultados'} para «{search}»</p>}
+                            <MailList items={items} outgoing={isSentFolder} narrow={reading} openUid={openUid} selected={selected}
+                                onOpen={openMessage} onSelect={toggleSelected} onStar={(m) => act(m.flagged ? 'unflag' : 'flag', [m.uid])} />
+                            {hasMore ? (
+                                <div ref={sentinel} className="flex h-20 items-center justify-center text-muted">
+                                    {listLoading ? <Loader2 className="h-5 w-5 animate-spin" aria-label="A carregar mais" /> : <button type="button" className={LINK} onClick={() => loadPage(pagesLoaded + 1, 'append')}>Ver mais</button>}
+                                </div>
+                            ) : <div className="h-12" />}
+                        </>
+                    )}
+                </div>
+                {reading && (
+                    <MailReader message={message} moveTargets={moveTargets} inTrash={inTrash} onClose={closeMessage} onReply={reply} onDownload={downloadAttachment}
+                        onAct={(op, destination) => { if (message && (op !== 'trash' || confirmTrash(1))) act(op, [message.uid], destination); }} />
+                )}
+            </div>
+
+            </Photos.Provider>
             </div>
 
             {draft && (
-                <Composer
-                    key={composerKey}
-                    draft={draft}
-                    from={address}
-                    recent={recentAddresses}
-                    restored={draftRestored}
-                    onClose={() => setDraft(null)}
-                    onSend={queueSend}
-                    onError={handleError}
-                />
+                <Composer key={composerKey} draft={draft} from={address} recent={recentAddresses} restored={draftRestored}
+                    onClose={() => setDraft(null)} onSend={queueSend} onError={handleError} />
             )}
+            {helpOpen && <Shortcuts onClose={() => setHelpOpen(false)} />}
+        </Frame>
+    );
+}
 
-            {helpOpen && (
-                <div className="mbx-overlay mbx-overlay--center" onClick={() => setHelpOpen(false)}>
-                    <div className="mbx-help" onClick={(e) => e.stopPropagation()}>
-                        <div className="mbx-help-head"><strong>Atalhos de teclado</strong><button type="button" className="mbx-icon" onClick={() => setHelpOpen(false)} aria-label="Fechar"><X size={16} /></button></div>
-                        <dl>{SHORTCUTS.map(([key, label]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{label}</dd></div>)}</dl>
-                    </div>
-                </div>
-            )}
+const TEXT_ACTION = 'inline-flex h-10 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-[10px] px-3 text-[15px]! font-semibold! text-muted outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-brand';
 
-            <style>{STYLES}</style>
+const MenuContext = createContext<() => void>(() => {});
+
+function MenuButton() {
+    const open = useContext(MenuContext);
+    return <button type="button" onClick={open} aria-label="Abrir menu" className={cx(ICON, '-ml-2.5 md:hidden')}><Menu className="h-5 w-5" /></button>;
+}
+
+/** O menu do admin e a página em branco ao lado, a toda a altura. */
+function Frame({ children }: { children: ReactNode }) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const openMenu = useCallback(() => setMenuOpen(true), []);
+    const closeMenu = useCallback(() => setMenuOpen(false), []);
+    return (
+        <div className="flex h-dvh bg-white">
+            <AdminSidebar open={menuOpen} onClose={closeMenu} />
+            <main className={`${FONT} flex min-w-0 flex-1 text-[15px] leading-[1.45] text-ink tabular-nums`}>
+                <MenuContext.Provider value={openMenu}>{children}</MenuContext.Provider>
+            </main>
+            <Toaster position="bottom-center" toastOptions={{ style: { background: '#0f1b33', border: 0, borderRadius: 10, color: '#fff', fontFamily: 'var(--font-admin-sans)', fontSize: 15 } }} />
         </div>
     );
 }
 
-function TopBar({ address, children }: { address: string | null; children?: React.ReactNode }) {
+function Shortcuts({ onClose }: { onClose: () => void }) {
     return (
-        <header className="mbx-top">
-            <Link href="/admin/dashboard" className="mbx-top-back" title="Voltar ao admin"><ArrowLeft size={17} /><span>Admin</span></Link>
-            <div className="mbx-top-title">
-                <strong>Email geral</strong>
-                {address && <span>{address}</span>}
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-ink/30 p-5" onClick={onClose}>
+            <div role="dialog" aria-label="Atalhos de teclado" className="w-full max-w-[440px] rounded-2xl bg-white p-7 shadow-[0_18px_50px_rgba(15,27,51,0.14)]" onClick={(e) => e.stopPropagation()}>
+                <h2 className="text-xl font-bold tracking-[-0.02em]">Atalhos de teclado</h2>
+                <dl className="mt-3">
+                    {SHORTCUTS.map(([key, label]) => <div key={key} className="flex justify-between gap-5 py-1.5"><dt className="text-muted">{label}</dt><dd className="font-semibold">{key}</dd></div>)}
+                </dl>
+                <button type="button" onClick={onClose} className={cx(BUTTON, 'mt-5 w-full')}>Fechar</button>
             </div>
-            {children}
-        </header>
-    );
-}
-
-function ToolButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean }) {
-    return (
-        <button type="button" className="mbx-tool" onClick={onClick} disabled={disabled}>
-            <Icon size={15} /> <span>{label}</span>
-        </button>
-    );
-}
-
-function MoveMenu({ folders, onMove }: { folders: Folder[]; onMove: (path: string) => void }) {
-    return (
-        <label className="mbx-icon mbx-move" title="Mover para…">
-            <FolderInput size={17} />
-            <select value="" onChange={(e) => e.target.value && onMove(e.target.value)} aria-label="Mover para">
-                <option value="">Mover para…</option>
-                {folders.map((f) => <option key={f.path} value={f.path}>{f.name}</option>)}
-            </select>
-        </label>
-    );
-}
-
-/**
- * O HTML do email num iframe sem scripts (já vem limpo do servidor). Com
- * allow-same-origin dá para medir a altura e deixar a página toda fazer
- * scroll, em vez de uma caixa com scroll dentro de outra.
- */
-function MessageBody({ html }: { html: string }) {
-    const frame = useRef<HTMLIFrameElement>(null);
-    const [height, setHeight] = useState(240);
-
-    const srcDoc = useMemo(() => `<base target="_blank"><style>
-        html,body{margin:0}
-        body{padding:20px 24px 28px;font:14.5px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;overflow-wrap:anywhere;overflow-x:auto}
-        img{max-width:100%;height:auto}
-        a{color:#0f4c81}
-        blockquote{margin:8px 0 8px 4px;padding-left:12px;border-left:3px solid #e2e8f0;color:#475569}
-        pre{white-space:pre-wrap}
-    </style>${html}`, [html]);
-
-    useEffect(() => {
-        const iframe = frame.current;
-        if (!iframe) return;
-        let observer: ResizeObserver | null = null;
-        const measure = () => {
-            const doc = iframe.contentDocument;
-            if (doc?.documentElement) setHeight(Math.max(120, doc.documentElement.scrollHeight));
-        };
-        const onLoad = () => {
-            measure();
-            const doc = iframe.contentDocument;
-            if (doc?.body) {
-                observer = new ResizeObserver(measure);
-                observer.observe(doc.body);
-                // Imagens que chegam depois mudam a altura.
-                doc.querySelectorAll('img').forEach((img) => img.addEventListener('load', measure));
-            }
-        };
-        iframe.addEventListener('load', onLoad);
-        return () => {
-            iframe.removeEventListener('load', onLoad);
-            observer?.disconnect();
-        };
-    }, [srcDoc]);
-
-    return (
-        <iframe
-            ref={frame}
-            className="mbx-body"
-            title="Conteúdo da mensagem"
-            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            srcDoc={srcDoc}
-            style={{ height }}
-        />
+        </div>
     );
 }
 
 function NotConfiguredCard({ message }: { message: string }) {
     return (
-        <div style={{ maxWidth: 640, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 24, display: 'grid', gap: 12 }}>
-            <strong style={{ fontSize: 16 }}>Não foi possível ligar à caixa de email</strong>
-            <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>{message}</p>
-            <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>No Railway (ou no .env.local), confirme estas variáveis:</p>
-            <pre style={{ margin: 0, background: '#f8fafc', borderRadius: 10, padding: 14, fontSize: 13, overflowX: 'auto' }}>{`MAILBOX_USER=geral@apostoladodegarabandal.com
-MAILBOX_PASSWORD=…palavra-passe de aplicação do Zoho…
-# opcionais (por omissão, Zoho Mail)
+        <div className="max-w-[560px] text-left">
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em]">O email não está ligado</h1>
+            <p className="mt-2 text-muted">{message}</p>
+            <p className="mt-6">No Railway, confirma estas definições:</p>
+            <pre className="mt-3 overflow-x-auto rounded-[10px] bg-paper p-4 text-sm leading-relaxed">{`MAILBOX_USER=geral@apostoladodegarabandal.com
+MAILBOX_PASSWORD=palavra-passe de aplicação do Zoho
 MAILBOX_IMAP_HOST=imappro.zoho.eu
 MAILBOX_SMTP_HOST=smtppro.zoho.eu`}</pre>
         </div>
     );
 }
-
-const STYLES = `
-.mbx-page{position:fixed;inset:0;display:flex;flex-direction:column;background:#f4f6fa;font-family:var(--font-admin-sans),-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;z-index:40}
-.mbx-top{display:flex;align-items:center;gap:14px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid #e6eaf0;flex-shrink:0}
-.mbx-top-back{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:10px;color:#475569;font-size:13px;font-weight:600;text-decoration:none}
-.mbx-top-back:hover{background:#f1f5f9;color:#0f172a}
-.mbx-top-title{display:flex;flex-direction:column;line-height:1.2;min-width:0;width:200px;flex-shrink:0}
-.mbx-top-title strong{font-size:15px}
-.mbx-top-title span{font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbx-search{flex:1;max-width:680px;display:flex;align-items:center;gap:10px;background:#eef2f7;border:1px solid transparent;border-radius:12px;padding:0 14px;color:#64748b;transition:background .15s,border-color .15s}
-.mbx-search:focus-within{background:#fff;border-color:#cbd5e1;box-shadow:0 1px 6px rgba(15,23,42,.08)}
-.mbx-search input{flex:1;border:0;outline:0;padding:11px 0;font-size:14px;color:#0f172a;background:transparent;min-width:0}
-.mbx-search button{border:0;background:transparent;color:#94a3b8;cursor:pointer;display:flex}
-.mbx-icon.mbx-menu{display:none}
-.mbx{flex:1;min-height:0;display:grid;grid-template-columns:232px minmax(320px,420px) 1fr}
-.mbx-folders{padding:14px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0}
-.mbx-folders nav{display:grid;gap:2px;margin-top:10px}
-.mbx-primary,.mbx-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:14px;font-size:13.5px;font-weight:700;cursor:pointer;transition:filter .15s,background .15s}
-.mbx-primary{background:#0f4c81;color:#fff;border:0;box-shadow:0 2px 8px rgba(15,76,129,.25)}
-.mbx-primary:hover{filter:brightness(1.1)}
-.mbx-primary:disabled{opacity:.6;cursor:default}
-.mbx-secondary{background:#fff;color:#0f4c81;border:1px solid #d7dee8}
-.mbx-secondary:hover{background:#f8fafc}
-.mbx-folder{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:999px;border:0;background:transparent;font-size:13.5px;color:#334155;cursor:pointer;text-align:left}
-.mbx-folder:hover{background:#e8edf4}
-.mbx-folder.is-active{background:#dbe7f4;color:#0f4c81;font-weight:700}
-.mbx-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbx-count{font-size:11.5px;font-weight:700;color:#0f4c81}
-.mbx-folder.is-active .mbx-count{color:#0f4c81}
-.mbx-scrim{display:none}
-.mbx-list{display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff;border-left:1px solid #e6eaf0;border-right:1px solid #e6eaf0}
-.mbx-list-head{padding:8px 10px 8px 16px;border-bottom:1px solid #eef2f7;min-height:52px;display:flex;align-items:center}
-.mbx-list-tools,.mbx-bulk{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}
-.mbx-list-title{display:flex;align-items:baseline;gap:8px;min-width:0}
-.mbx-list-title strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbx-list-title span{font-size:12px;color:#94a3b8}
-.mbx-pill{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer}
-.mbx-pill.is-on{background:#0f4c81;border-color:#0f4c81;color:#fff}
-.mbx-items{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0}
-.mbx-day{position:sticky;top:0;z-index:1;background:rgba(255,255,255,.95);backdrop-filter:blur(4px);padding:8px 16px 6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a3b8;border-bottom:1px solid #f1f5f9}
-.mbx-item{display:flex;gap:12px;align-items:flex-start;padding:11px 14px 11px 13px;border-bottom:1px solid #f1f5f9;cursor:pointer;border-left:3px solid transparent}
-.mbx-item:hover{background:#f8fafc}
-.mbx-item.is-open{background:#eaf2fb;border-left-color:#0f4c81}
-.mbx-item.is-selected{background:#eef4fb}
-.mbx-avatar{flex-shrink:0;width:36px;height:36px;border-radius:50%;border:0;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;cursor:pointer;letter-spacing:.02em}
-.mbx-avatar--lg{width:42px;height:42px;font-size:14px;cursor:default}
-.mbx-item-main{flex:1;min-width:0;display:grid;gap:3px}
-.mbx-item-row{display:flex;align-items:center;gap:8px;min-width:0}
-.mbx-item-from{flex:1;font-size:13.5px;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbx-item-date{font-size:12px;color:#94a3b8;flex-shrink:0}
-.mbx-item-subject{flex:1;font-size:13px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbx-item-icons{display:inline-flex;align-items:center;gap:5px;color:#94a3b8;flex-shrink:0}
-.mbx-star{border:0;background:transparent;padding:0;display:flex;color:#cbd5e1;cursor:pointer;opacity:0;transition:opacity .1s}
-.mbx-item:hover .mbx-star,.mbx-star.is-on{opacity:1}
-.mbx-star.is-on{color:#f59e0b}
-.mbx-star.is-on svg{fill:#f59e0b}
-.mbx-item.is-unseen .mbx-item-from{font-weight:800;color:#0f172a}
-.mbx-item.is-unseen .mbx-item-subject{color:#0f172a;font-weight:600}
-.mbx-item.is-unseen .mbx-item-date{color:#0f4c81;font-weight:700}
-.mbx-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:#475569;cursor:pointer;flex-shrink:0}
-.mbx-icon:hover{background:#f1f5f9;color:#0f172a}
-.mbx-icon:disabled{opacity:.35;cursor:default}
-.mbx-danger:hover{color:#b91c1c;background:#fee2e2}
-.mbx-move select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.mbx-reader{display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff}
-.mbx-toolbar{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid #eef2f7;min-height:52px;flex-shrink:0}
-.mbx-toolbar-gap{flex:1}
-.mbx-icon.mbx-back{display:none}
-.mbx-tool{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;font-size:13px;font-weight:600;color:#334155;cursor:pointer}
-.mbx-tool:hover{border-color:#0f4c81;color:#0f4c81}
-.mbx-tool:disabled{opacity:.5;cursor:default}
-.mbx-reader-scroll{flex:1;overflow-y:auto;min-height:0;overscroll-behavior:contain}
-.mbx-header{padding:22px 24px 14px;display:grid;gap:14px;border-bottom:1px solid #f1f5f9}
-.mbx-header h2{margin:0;font-size:21px;color:#0f172a;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
-.mbx-sender{display:flex;gap:12px;align-items:center;min-width:0}
-.mbx-sender-text{min-width:0;flex:1;display:grid;gap:2px}
-.mbx-sender-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:14px}
-.mbx-sender-line span{color:#64748b;font-size:13px}
-.mbx-sender-line time{margin-left:auto;color:#94a3b8;font-size:12.5px}
-.mbx-sender-to{font-size:12.5px;color:#64748b;overflow-wrap:anywhere}
-.mbx-attachments{display:flex;flex-wrap:wrap;gap:8px}
-.mbx-attachments button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;font-size:12.5px;color:#334155;cursor:pointer;max-width:100%}
-.mbx-attachments small{color:#94a3b8;flex-shrink:0}
-.mbx-attachments button:hover{border-color:#0f4c81;color:#0f4c81}
-.mbx-attachments span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
-.mbx-body{display:block;width:100%;border:0;background:#fff}
-.mbx-quick-reply{display:flex;gap:8px;padding:8px 24px 32px}
-.mbx-empty{display:flex;align-items:center;justify-content:center;gap:10px;padding:20px 16px;color:#94a3b8;font-size:13.5px}
-.mbx-empty--big{flex-direction:column;flex:1;text-align:center;padding:60px 24px}
-.mbx-empty--big small{color:#94a3b8;font-size:12.5px}
-kbd{display:inline-block;min-width:18px;padding:1px 6px;border:1px solid #e2e8f0;border-bottom-width:2px;border-radius:6px;background:#fff;font:600 11.5px/1.5 var(--font-geist-mono),ui-monospace,monospace;color:#334155;text-align:center}
-.mbx-skeleton{border-radius:10px;background:linear-gradient(90deg,#eef2f7 25%,#f6f8fb 50%,#eef2f7 75%);background-size:200% 100%;animation:mbx-shimmer 1.2s infinite}
-.mbx-skeleton--row{height:52px;margin:10px 14px}
-@keyframes mbx-shimmer{to{background-position:-200% 0}}
-.mbx-overlay{position:fixed;inset:0;background:rgba(15,23,42,.35);display:flex;padding:20px;z-index:60}
-.mbx-overlay--center{align-items:center;justify-content:center}
-.mbx-link{border:0;background:transparent;color:#0f4c81;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
-.mbx-help{width:min(440px,100%);background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 24px 64px rgba(15,23,42,.28)}
-.mbx-help-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eef2f7;background:#f8fafc}
-.mbx-help dl{margin:0;padding:12px 18px 18px;display:grid;gap:8px}
-.mbx-help dl div{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13.5px}
-.mbx-help dd{margin:0;color:#475569}
-.mbx-spin{animation:mbx-spin .8s linear infinite}
-@keyframes mbx-spin{to{transform:rotate(360deg)}}
-@media (max-width:1180px){.mbx{grid-template-columns:200px minmax(280px,360px) 1fr}.mbx-tool span{display:none}.mbx-top-title{width:auto}}
-@media (max-width:900px){
-  .mbx{grid-template-columns:1fr}
-  .mbx-icon.mbx-menu{display:inline-flex}
-  .mbx-top{gap:8px;padding:0 10px}
-  .mbx-top-back span,.mbx-top-title{display:none}
-  .mbx-folders{position:fixed;top:60px;bottom:0;left:0;width:260px;background:#f4f6fa;z-index:30;transform:translateX(-100%);transition:transform .2s}
-  .mbx-folders.is-open{transform:none;box-shadow:4px 0 24px rgba(15,23,42,.15)}
-  .mbx-scrim{display:block;position:fixed;inset:60px 0 0 0;background:rgba(15,23,42,.3);z-index:20}
-  .mbx-list{border:0}
-  .mbx-reader{display:none}
-  .mbx--reading .mbx-list{display:none}
-  .mbx--reading .mbx-reader{display:flex}
-  .mbx-icon.mbx-back{display:inline-flex}
-  .mbx-header{padding:16px}
-  .mbx-quick-reply{padding:8px 16px 24px}
-}
-`;

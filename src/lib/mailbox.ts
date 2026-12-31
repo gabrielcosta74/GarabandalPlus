@@ -199,11 +199,36 @@ const toFolder = (entry: ListResponse, _index: number, all: ListResponse[]): Mai
     };
 };
 
-export async function listFolders(): Promise<MailFolder[]> {
+// O Zoho demora ~160 ms por pasta a contar. A entrada e o spam contam-se
+// sempre; as outras guardam-se uns minutos (e são esquecidas quando o site mexe
+// nelas). Pasta a pasta, para as mensagens não ficarem à espera de todas.
+const COUNT_KEEP_MS = 10 * 60_000;
+const folderCounts = new Map<string, { at: number; messages: number; unseen: number }>();
+const forgetCounts = (...paths: (string | null | undefined)[]) => paths.forEach((path) => path && folderCounts.delete(path));
+
+// Pedidos ao mesmo tempo (dois separadores, atualização automática) partilham a contagem.
+let countingFolders: Promise<MailFolder[]> | null = null;
+export const listFolders = (): Promise<MailFolder[]> =>
+    (countingFolders ??= readFolders().finally(() => { countingFolders = null; }));
+
+async function readFolders(): Promise<MailFolder[]> {
     return withImap(async (client) => {
-        const entries = await client.list({ statusQuery: { messages: true, unseen: true } });
-        return entries
-            .filter((entry) => !entry.flags.has('\\Noselect'))
+        const all = await client.list();
+        const entries = all.filter((entry) => !entry.flags.has('\\Noselect'));
+        const counted: ListResponse[] = [];
+        for (const entry of entries) {
+            const path = folderPath(entry);
+            const use = folderUse(entry, all);
+            const known = folderCounts.get(path);
+            let count = known;
+            if (!known || use === '\\Inbox' || use === '\\Junk' || Date.now() - known.at > COUNT_KEEP_MS) {
+                const status = await client.status(path, { messages: true, unseen: true });
+                count = { at: Date.now(), messages: status?.messages ?? 0, unseen: status?.unseen ?? 0 };
+                folderCounts.set(path, count);
+            }
+            counted.push({ ...entry, status: { path, messages: count!.messages, unseen: count!.unseen } });
+        }
+        return counted
             .map(toFolder)
             .sort((a, b) => folderRank(a) - folderRank(b) || a.name.localeCompare(b.name, 'pt'));
     });
@@ -529,9 +554,11 @@ export async function updateMessages(folder: string, uids: number[], action: Mai
                     const trash = await findSpecialFolder(client, '\\Trash');
                     if (!trash || trash === folder) await client.messageDelete(uids, { uid: true });
                     else await client.messageMove(uids, trash, { uid: true });
+                    forgetCounts(trash);
                     break;
                 }
             }
+            forgetCounts(folder, destination);
         } finally {
             lock.release();
         }
@@ -670,6 +697,7 @@ export async function saveCopy(raw: Buffer, answered?: { folder: string; uid: nu
     return withImap(async (client) => {
         const sent = await findSpecialFolder(client, '\\Sent');
         if (sent && !(unlessMessageId && await hasMessage(client, sent, unlessMessageId))) await client.append(sent, raw, ['\\Seen']);
+        forgetCounts(sent);
         if (answered) {
             const lock = await client.getMailboxLock(answered.folder);
             try {

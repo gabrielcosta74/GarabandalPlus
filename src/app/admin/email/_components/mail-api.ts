@@ -3,6 +3,16 @@ import { getBrowserAccessToken } from '../../../../lib/supabase-browser';
 export type Address = { name: string; address: string };
 export type Group = { id: string; label: string; description: string; count: number };
 export type Contact = { name: string | null; email: string; tag: string };
+export type Folder = { path: string; name: string; specialUse: string | null; total: number; unseen: number };
+export type Summary = {
+    uid: number; subject: string; from: Address[]; to: Address[]; date: string | null;
+    seen: boolean; flagged: boolean; answered: boolean; hasAttachments: boolean; size: number;
+};
+export type Message = Summary & {
+    cc: Address[]; replyTo: Address[]; messageId: string | null; references: string[];
+    html: string; text: string; attachments: { index: number; filename: string; contentType: string; size: number }[];
+};
+export type Op = 'seen' | 'unseen' | 'flag' | 'unflag' | 'trash' | 'move';
 export type FileDraft = { filename: string; contentType: string; content: string; size: number };
 
 export type Draft = {
@@ -28,7 +38,11 @@ export class SessionExpired extends Error {}
 
 export const accessToken = () => getBrowserAccessToken().catch(() => { throw new SessionExpired(); });
 
+/** /admin/email?demo=1 mostra a página com dados inventados, sem tocar na caixa. */
+export const isDemo = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1';
+
 export async function api(params: Record<string, string | number>, init?: { body: unknown }) {
+    if (isDemo()) return (await import('./demo')).demoApi(params, init?.body as { action?: string }) as Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const token = await accessToken();
     const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
     let res: Response;
@@ -43,9 +57,9 @@ export async function api(params: Record<string, string | number>, init?: { body
         });
     } catch (error) {
         if (error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-            throw new Error('O servidor demorou demasiado a responder. Verifique os Enviados antes de tentar de novo.');
+            throw new Error('O servidor demorou demasiado a responder. Vê os Enviados antes de tentar de novo.');
         }
-        throw new Error('Sem ligação ao servidor. Verifique a internet e tente de novo.');
+        throw new Error('Sem ligação ao servidor. Verifica a internet e tenta de novo.');
     }
     const data = await res.json().catch(() => null);
     if (data?.notConfigured) throw new NotConfigured(data.error);
@@ -64,16 +78,3 @@ export const isValidEmail = (value: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<
 
 export const formatSize = (bytes: number) =>
     (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-
-const AVATAR_COLORS = ['#0f4c81', '#7c3aed', '#0e7490', '#b45309', '#be185d', '#15803d', '#4338ca', '#9f1239'];
-export const initials = (a?: Partial<Address>) => {
-    const base = (a?.name || a?.address || '?').replace(/["']/g, '').trim();
-    const parts = base.split(/[\s.@_-]+/).filter(Boolean);
-    return ((parts[0]?.[0] || '?') + (parts.length > 1 && a?.name ? parts[parts.length - 1][0] : '')).toUpperCase();
-};
-export const avatarColor = (a?: Partial<Address>) => {
-    const key = a?.address || '';
-    let hash = 0;
-    for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) | 0;
-    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-};
