@@ -1,3 +1,4 @@
+import type { Design, SenderId } from './email-template';
 import { getBrowserAccessToken } from '../../../../lib/supabase-browser';
 
 export type Address = { name: string; address: string };
@@ -24,8 +25,10 @@ export type Draft = {
     html: string;
     /** Mensagem original (respostas/reencaminhar): vai por baixo da assinatura, fora do editor. */
     quote?: string;
-    /** Dentro do cartão do Apostolado. */
+    /** Com o desenho dos emails do site. */
     branded?: boolean;
+    design?: Design;
+    sender?: SenderId;
     groupId?: string;
     files?: FileDraft[];
     inReplyTo?: string | null;

@@ -1,7 +1,10 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { EditorContent, Extension, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import type { Node as DocNode } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
@@ -11,7 +14,9 @@ import {
     Baseline, Bold, ChevronDown, Highlighter, Italic, Link2, List, ListOrdered, Redo2, RemoveFormatting, Strikethrough,
     TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, TextQuote, Underline, Undo2, Unlink, type LucideIcon,
 } from 'lucide-react';
+import { EMAIL_FONT_STACK, EMAIL_THEME } from '../../../../lib/email/theme';
 import { EMAIL_FONT, EMAIL_FONT_SIZE, EMAIL_TEXT_COLOR } from './email-html';
+import { findBlanks } from './email-templates';
 
 // Só letras que existem em todos os computadores e telemóveis: o destinatário
 // tem de ver o mesmo que quem escreveu.
@@ -55,7 +60,37 @@ const IDLE_STATE: ToolbarState = {
     link: false, href: '', font: null, size: null, color: null, highlight: null, align: 'left', canUndo: false, canRedo: false,
 };
 
-export type MailEditorHandle = { focus: (position?: 'start' | 'end') => void; editor: Editor | null };
+/** Espaços por preencher dos modelos, com a posição no documento. */
+const blanksIn = (doc: DocNode) => {
+    const found: { from: number; to: number }[] = [];
+    doc.descendants((node, pos) => {
+        if (node.isText) for (const m of findBlanks(node.text || '')) found.push({ from: pos + m.index, to: pos + m.index + m.text.length });
+    });
+    return found;
+};
+
+/** Marca-os no texto; um clique seleciona o espaço inteiro, pronto a escrever por cima. */
+const Blanks = Extension.create({
+    name: 'blanks',
+    addProseMirrorPlugins: () => [new Plugin({
+        props: {
+            decorations: (state) => DecorationSet.create(state.doc, blanksIn(state.doc).map((b) => Decoration.inline(b.from, b.to, { class: 'mbx-ed-blank' }))),
+            handleClick: (view, pos) => {
+                const blank = blanksIn(view.state.doc).find((b) => pos >= b.from && pos <= b.to);
+                if (!blank) return false;
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, blank.from, blank.to)));
+                return true;
+            },
+        },
+    })],
+});
+
+export type MailEditorHandle = {
+    focus: (position?: 'start' | 'end') => void;
+    /** Seleciona o primeiro espaço por preencher; false se não houver nenhum. */
+    selectBlank: () => boolean;
+    editor: Editor | null;
+};
 
 type Props = {
     initialHtml: string;
@@ -64,11 +99,15 @@ type Props = {
     autoFocus?: boolean;
     /** Barra compacta (ex.: editar a assinatura). */
     compact?: boolean;
+    /** Letra e espaços dos emails do site, em vez dos de um email simples. */
+    branded?: boolean;
+    /** Por cima do texto, no mesmo scroll (título). */
+    header?: ReactNode;
     /** Por baixo do texto, no mesmo scroll (assinatura, mensagem original). */
     footer?: ReactNode;
 };
 
-const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ initialHtml, onChange, placeholder, autoFocus, compact, footer }, ref) {
+const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ initialHtml, onChange, placeholder, autoFocus, compact, branded, header, footer }, ref) {
     const [linkOpen, setLinkOpen] = useState(false);
 
     const editor = useEditor({
@@ -87,6 +126,7 @@ const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ ini
             FontSize,
             Highlight.configure({ multicolor: true }),
             TextAlign.configure({ types: ['paragraph'] }),
+            Blanks,
             Placeholder.configure({ placeholder: placeholder || 'Escreve a mensagem' }),
         ],
         content: initialHtml,
@@ -108,6 +148,11 @@ const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ ini
     useImperativeHandle(ref, () => ({
         editor,
         focus: (position = 'start') => editor?.commands.focus(position),
+        selectBlank: () => {
+            const blank = editor && blanksIn(editor.state.doc)[0];
+            if (!blank) return false;
+            return editor.chain().focus().setTextSelection(blank).scrollIntoView().run();
+        },
     }), [editor]);
 
     const liveState = useEditorState({
@@ -144,7 +189,7 @@ const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ ini
     const AlignIcon = { left: TextAlignStart, center: TextAlignCenter, right: TextAlignEnd, justify: TextAlignJustify }[state.align] || TextAlignStart;
 
     return (
-        <div className={`mbx-ed${compact ? ' mbx-ed--compact' : ''}`}>
+        <div className={`mbx-ed${compact ? ' mbx-ed--compact' : ''}${branded ? ' mbx-ed--branded' : ''}`}>
             <div className="mbx-ed-toolbar" role="toolbar" aria-label="Formatação">
                 <Btn icon={Undo2} label="Anular (⌘Z)" onClick={() => chain().undo().run()} disabled={!state.canUndo} />
                 <Btn icon={Redo2} label="Refazer (⌘⇧Z)" onClick={() => chain().redo().run()} disabled={!state.canRedo} />
@@ -224,7 +269,10 @@ const MailEditor = forwardRef<MailEditorHandle, Props>(function MailEditor({ ini
                 // Clicar no espaço vazio leva o cursor para o fim do texto.
                 if (e.target === e.currentTarget) { e.preventDefault(); editor.commands.focus('end'); }
             }}>
-                <EditorContent editor={editor} className="mbx-ed-doc" style={{ fontFamily: EMAIL_FONT, fontSize: EMAIL_FONT_SIZE, color: EMAIL_TEXT_COLOR }} />
+                {header}
+                <EditorContent editor={editor} className="mbx-ed-doc" style={branded
+                    ? { fontFamily: EMAIL_FONT_STACK, fontSize: 16, color: EMAIL_THEME.inkSoft }
+                    : { fontFamily: EMAIL_FONT, fontSize: EMAIL_FONT_SIZE, color: EMAIL_TEXT_COLOR }} />
                 {footer}
             </div>
         </div>

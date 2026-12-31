@@ -1,5 +1,6 @@
 import type { Draft } from './mail-api';
-import { DEFAULT_SIGNATURE, type SignatureSettings } from './email-template';
+import { EMAIL_FONT_STACK, EMAIL_THEME } from '../../../../lib/email/theme';
+import { SENDERS, type SenderId, type SignatureSettings } from './email-template';
 
 /** Letra por omissão dos emails — a mesma do editor, para o que se vê ser o que sai. */
 export const EMAIL_FONT = 'Arial, Helvetica, sans-serif';
@@ -15,20 +16,30 @@ const applyStyles = (el: HTMLElement, styles: Record<string, string>) => {
 /**
  * HTML do editor → HTML que se vê igual no Gmail, Outlook e telemóvel: tudo
  * em estilos inline (os clientes de email ignoram <style>), parágrafos sem
- * margem como no editor e linhas vazias que não desaparecem.
+ * espaço como no editor e linhas vazias que não desaparecem. Em `branded` ficam
+ * iguais aos dos emails do site (Text, em lib/email/ui.ts); em `quote`, a
+ * mensagem original, cada linha é um parágrafo e não leva espaço.
  */
-export function inlineEmailStyles(html: string) {
+export function inlineEmailStyles(html: string, kind: 'plain' | 'branded' | 'quote') {
+    const branded = kind === 'branded';
     const doc = new DOMParser().parseFromString(`<div id="root">${html}</div>`, 'text/html');
     const root = doc.getElementById('root')!;
 
+    const text: Record<string, string> = branded
+        ? { 'font-family': EMAIL_FONT_STACK, 'font-size': '16px', 'line-height': '26px', color: EMAIL_THEME.inkSoft }
+        : {};
+    const gap = { branded: '0 0 16px', plain: '0 0 14px', quote: '0' }[kind];
+
     root.querySelectorAll('p').forEach((p) => {
-        applyStyles(p, { margin: '0' });
-        if (!p.textContent && !p.querySelector('br,img')) p.appendChild(doc.createElement('br'));
+        const empty = !p.textContent && !p.querySelector('br,img');
+        if (empty) p.appendChild(doc.createElement('br'));
+        applyStyles(p, { margin: empty || p.closest('li') ? '0' : gap, ...text });
     });
     root.querySelectorAll('blockquote').forEach((el) =>
-        applyStyles(el as HTMLElement, { margin: '6px 0 6px 4px', 'padding-left': '12px', 'border-left': '3px solid #d0d7de', color: '#555555' }));
-    root.querySelectorAll('ul,ol').forEach((el) => applyStyles(el as HTMLElement, { margin: '0', 'padding-left': '26px' }));
-    root.querySelectorAll('a').forEach((el) => applyStyles(el as HTMLElement, { color: '#0f4c81' }));
+        applyStyles(el as HTMLElement, { margin: kind === 'quote' ? '6px 0 6px 4px' : gap, 'padding-left': '14px', 'border-left': `2px solid ${EMAIL_THEME.line}`, color: EMAIL_THEME.muted }));
+    root.querySelectorAll('ul,ol').forEach((el) => applyStyles(el as HTMLElement, { margin: gap, 'padding-left': branded ? '22px' : '26px' }));
+    if (branded) root.querySelectorAll('li').forEach((el) => applyStyles(el, { margin: '0 0 6px', ...text }));
+    root.querySelectorAll('a').forEach((el) => applyStyles(el as HTMLElement, { color: EMAIL_THEME.brand700, 'text-decoration': 'underline' }));
     root.querySelectorAll('mark').forEach((el) => applyStyles(el as HTMLElement, { color: 'inherit', padding: '0 1px' }));
 
     return root.innerHTML;
@@ -47,6 +58,7 @@ export const isHtmlEmpty = (html: string) => !html.replace(/<[^>]*>/g, '').repla
 /* -------------------- Preferências e rascunho (neste browser) -------------------- */
 
 const SIGNATURE_KEY = 'mbx:signature:v2';
+const SENDER_KEY = 'mbx:sender';
 const BRANDED_KEY = 'mbx:branded';
 const AUTOSAVE_KEY = 'mbx:autosave';
 
@@ -62,14 +74,20 @@ const write = (key: string, value: string | null) => {
     }
 };
 
-export const loadSignatureSettings = (): SignatureSettings => {
+const signatureKey = (sender: SenderId) => (sender === 'rui' ? SIGNATURE_KEY : `${SIGNATURE_KEY}:${sender}`);
+
+export const loadSignatureSettings = (sender: SenderId): SignatureSettings => {
     try {
-        return { ...DEFAULT_SIGNATURE, ...JSON.parse(read(SIGNATURE_KEY) || '{}') };
+        return { ...SENDERS[sender].signature, ...JSON.parse(read(signatureKey(sender)) || '{}') };
     } catch {
-        return DEFAULT_SIGNATURE;
+        return SENDERS[sender].signature;
     }
 };
-export const saveSignatureSettings = (settings: SignatureSettings) => write(SIGNATURE_KEY, JSON.stringify(settings));
+export const saveSignatureSettings = (sender: SenderId, settings: SignatureSettings) => write(signatureKey(sender), JSON.stringify(settings));
+
+/** Quem escreve por omissão: a última escolha. */
+export const loadSender = (): SenderId => (read(SENDER_KEY) === 'equipe' ? 'equipe' : 'rui');
+export const saveSender = (sender: SenderId) => write(SENDER_KEY, sender);
 
 /** Modelo do Apostolado ligado por omissão; a escolha fica lembrada. */
 export const loadBranded = () => read(BRANDED_KEY) !== '0';

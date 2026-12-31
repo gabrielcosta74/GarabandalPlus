@@ -15,8 +15,8 @@ import {
     NotConfigured, SessionExpired, accessToken, api, errorMessage, fullAddress, headerAddress, isDemo, post,
     type Address, type Draft, type Folder, type Message, type Op, type Summary,
 } from './_components/mail-api';
-import { clearAutosave, htmlToText, loadAutosave, loadBranded, loadSignatureSettings, saveAutosave } from './_components/email-html';
-import { buildEmail, signatureText } from './_components/email-template';
+import { clearAutosave, loadAutosave, loadBranded, loadSender, loadSignatureSettings, saveAutosave } from './_components/email-html';
+import { buildEmail, buildEmailText } from './_components/email-template';
 import { formatFullDate } from './_components/dates';
 import { BUTTON, FIELD, FONT, ICON, LINK, PRIMARY, cx } from './_components/mail-style';
 
@@ -321,19 +321,19 @@ export default function AdminEmailPage() {
         setTimeout(async () => {
             if (cancelled) return;
             toast.loading(`A enviar ${label}…`, { id, action: undefined, duration: Infinity });
-            const signature = loadSignatureSettings();
-            const html = buildEmail({
+            const parts = {
+                subject: sending.subject,
                 body: sending.html,
                 quote: sending.quote,
-                signature,
+                signature: loadSignatureSettings(sending.sender ?? loadSender()),
                 from: address,
                 branded: sending.branded ?? loadBranded(),
-            });
+                design: sending.design,
+            };
             const common = {
                 subject: sending.subject.trim(),
-                html,
-                text: [htmlToText(sending.html), signatureText(signature, address), sending.quote ? htmlToText(sending.quote) : '']
-                    .filter(Boolean).join('\n\n'),
+                html: buildEmail(parts),
+                text: buildEmailText(parts),
                 attachments: (sending.files || []).map(({ filename, contentType, content }) => ({ filename, contentType, content })),
             };
             try {

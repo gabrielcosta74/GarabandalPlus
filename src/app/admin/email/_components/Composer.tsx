@@ -5,9 +5,12 @@ import { toast } from 'sonner';
 import { Eye, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, PenLine, Trash2, X } from 'lucide-react';
 import MailEditor, { type MailEditorHandle } from './MailEditor';
 import RecipientInput from './RecipientInput';
+import { DesignBlocks, DesignTitle } from './DesignFields';
+import TemplateDialog, { SenderChoice } from './TemplateDialog';
 import { api, formatSize, isValidEmail, type Address, type Draft, type FileDraft, type Group } from './mail-api';
-import { clearAutosave, isHtmlEmpty, loadBranded, loadSignatureSettings, saveAutosave, saveBranded, saveSignatureSettings } from './email-html';
-import { DEFAULT_SIGNATURE, buildEmail, signatureHtml, type SignatureSettings } from './email-template';
+import { clearAutosave, isHtmlEmpty, loadBranded, loadSender, loadSignatureSettings, saveAutosave, saveBranded, saveSender, saveSignatureSettings } from './email-html';
+import { EMPTY_DESIGN, SENDERS, buildEmail, signOffHtml, signatureHtml, type Design, type SenderId, type SignatureSettings } from './email-template';
+import { findBlanks, greetingFor, type MailTemplate } from './email-templates';
 import './composer.css';
 
 const MAX_ATTACHMENTS = 15 * 1024 * 1024;
@@ -45,7 +48,12 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
     const [dragging, setDragging] = useState(false);
     const [savedAt, setSavedAt] = useState<number | null>(restored ? Date.now() : null);
     const [signatureOpen, setSignatureOpen] = useState(false);
-    const [signature, setSignature] = useState<SignatureSettings>(() => loadSignatureSettings());
+    const sender = draft.sender ?? loadSender();
+    const [signature, setSignature] = useState<SignatureSettings>(() => loadSignatureSettings(sender));
+    const [templatesOpen, setTemplatesOpen] = useState(false);
+    // O modelo em uso e o texto tal como entrou: se ninguém lhe mexeu, pode trocar-se.
+    const applied = useRef<{ template: MailTemplate; html: string; greeting: string } | null>(null);
+    const design = draft.design ?? EMPTY_DESIGN;
     const [showQuote, setShowQuote] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const branded = draft.branded ?? loadBranded();
@@ -54,8 +62,73 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
     const fileInput = useRef<HTMLInputElement>(null);
     const isGroup = draft.mode === 'group';
     const isReply = Boolean(initial.inReplyTo);
+    const greeting = greetingFor(isGroup || initial.subject.startsWith('Fwd:') ? null : draft.to[0]);
 
     const set = (patch: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...patch }));
+
+    const setDesign = (patch: Partial<Design>) => setDraft((prev) => ({ ...prev, design: { ...(prev.design ?? EMPTY_DESIGN), ...patch } }));
+
+    /** Põe o texto do modelo no editor (dá para anular com ⌘Z). */
+    const writeBody = (template: MailTemplate, as: SenderId) => {
+        const editor = editorRef.current?.editor;
+        if (!editor) return;
+        editor.commands.setContent(`<p>${greeting}</p>${template.build(as).body.join('')}`);
+        applied.current = { template, html: editor.getHTML(), greeting };
+    };
+
+    const applyTemplate = (template: MailTemplate) => {
+        const editor = editorRef.current?.editor;
+        if (!editor) return;
+        const current = editor.getHTML();
+        if (!isHtmlEmpty(current) && current !== applied.current?.html && !window.confirm('Trocar o texto que já escreveste por este modelo?')) return;
+        const before = applied.current?.template.build(sender).subject;
+        const content = template.build(sender);
+        writeBody(template, sender);
+        setDraft((prev) => ({
+            ...prev,
+            // Numa resposta o assunto é o da conversa.
+            subject: !prev.quote && (!prev.subject.trim() || prev.subject === before) ? content.subject : prev.subject,
+            branded: true,
+            sender,
+            design: { title: content.title, rows: content.rows || [], button: content.button || null, closing: content.closing },
+        }));
+        setTemplatesOpen(false);
+        setTimeout(() => { if (!editorRef.current?.selectBlank()) editorRef.current?.focus('end'); }, 60);
+    };
+
+    /** Muda a assinatura e, enquanto o modelo não foi alterado, também a voz do texto. */
+    const changeSender = (next: SenderId) => {
+        if (next === sender) return;
+        saveSender(next);
+        setSignature(loadSignatureSettings(next));
+        const used = applied.current;
+        const editor = editorRef.current?.editor;
+        if (!used || !editor) return set({ sender: next });
+        const [was, now] = [used.template.build(sender), used.template.build(next)];
+        if (editor.getHTML() === used.html) writeBody(used.template, next);
+        else if (was.body.join() !== now.body.join()) toast('A assinatura mudou. O texto que alteraste ficou como estava.');
+        setDraft((prev) => ({
+            ...prev,
+            sender: next,
+            subject: prev.subject === was.subject ? now.subject : prev.subject,
+            design: prev.design && {
+                ...prev.design,
+                title: prev.design.title === was.title ? now.title : prev.design.title,
+                closing: prev.design.closing === was.closing ? now.closing : prev.design.closing,
+            },
+        }));
+    };
+
+    // O nome na saudação acompanha o destinatário, se ainda for a do modelo.
+    useEffect(() => {
+        const used = applied.current;
+        const editor = editorRef.current?.editor;
+        if (!used || !editor || used.greeting === greeting) return;
+        if (editor.state.doc.firstChild?.textContent !== used.greeting) return;
+        const untouched = editor.getHTML() === used.html;
+        editor.commands.command(({ tr }) => { tr.insertText(greeting, 1, 1 + used.greeting.length); return true; });
+        applied.current = { ...used, greeting, html: untouched ? editor.getHTML() : used.html };
+    }, [greeting]);
 
     useEffect(() => {
         if (!isGroup) return;
@@ -81,7 +154,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
 
     const group = useMemo(() => groups?.find((g) => g.id === draft.groupId) || null, [groups, draft.groupId]);
     const totalSize = files.reduce((sum, f) => sum + f.size, 0);
-    const dirty = draft.html !== initial.html || draft.subject !== initial.subject || draft.to.length !== initial.to.length || files.length > (initial.files?.length || 0);
+    const dirty = draft.html !== initial.html || draft.subject !== initial.subject || draft.design !== initial.design || draft.to.length !== initial.to.length || files.length > (initial.files?.length || 0);
 
     const addFiles = async (list: FileList | File[] | null) => {
         if (!list || !list.length) return;
@@ -117,8 +190,15 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
             return;
         }
         if (isHtmlEmpty(html)) return toast.error('A mensagem está vazia.');
+        const blank = findBlanks(html.replace(/<[^>]*>/g, ''))[0];
+        if (blank) {
+            setMode((m) => (m === 'min' ? 'normal' : m));
+            setTimeout(() => editorRef.current?.selectBlank(), 0);
+            return toast.error(`Falta preencher ${blank.text}.`);
+        }
+        if (branded && design.button && !/^(https?:\/\/|mailto:)./i.test(design.button.url.trim())) return toast.error('Falta a ligação do botão.');
         if (isGroup && !window.confirm(`Enviar "${draft.subject}" para ${group!.count} pessoas (${group!.label})?\n\nCada pessoa recebe o seu próprio email.`)) return;
-        onSend({ ...draft, html, files, branded });
+        onSend({ ...draft, html, files, branded, sender });
     };
 
     // ⌘/Ctrl+Enter envia; Esc minimiza (não apaga nada).
@@ -127,7 +207,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
             if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault();
                 send();
-            } else if (event.key === 'Escape' && !signatureOpen && !previewOpen && mode !== 'min') {
+            } else if (event.key === 'Escape' && !signatureOpen && !previewOpen && !templatesOpen && mode !== 'min') {
                 setMode('min');
             }
         };
@@ -166,7 +246,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                 </div>
 
                 <div className="mbx-c-fields">
-                    {from && <div className="mbx-c-field"><label>De</label><span className="mbx-c-from">Apostolado de Garabandal &lt;{from}&gt;</span></div>}
+                    <div className="mbx-c-field"><label>De</label><SenderChoice value={sender} onChange={changeSender} /><span className="mbx-c-from">{from}</span></div>
                     {isGroup ? (
                         <div className="mbx-c-field">
                             <label htmlFor="mbx-group">Para</label>
@@ -204,15 +284,18 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                     <div className="mbx-c-field">
                         <input ref={subjectRef} className="mbx-c-subject" value={draft.subject} placeholder="Assunto" onChange={(e) => set({ subject: e.target.value })}
                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editorRef.current?.focus('start'); } }} />
+                        <button type="button" className="mbx-c-link" onClick={() => setTemplatesOpen(true)}>Modelos</button>
                     </div>
                 </div>
 
                 <div className="mbx-c-body">
-                    <MailEditor ref={editorRef} initialHtml={initial.html} onChange={(html) => set({ html })} footer={
+                    <MailEditor ref={editorRef} initialHtml={initial.html} onChange={(html) => set({ html })} branded={branded}
+                        header={branded && <DesignTitle design={design} onChange={setDesign} />} footer={
                         <div className="mbx-c-extras">
+                            {branded && <DesignBlocks design={design} onChange={setDesign} />}
                             {signature.enabled && signature.name.trim() ? (
                                 <button type="button" className="mbx-c-sigpreview" title="Editar assinatura" onClick={() => setSignatureOpen(true)}
-                                    dangerouslySetInnerHTML={{ __html: signatureHtml(signature, from, { logo: !branded }) }} />
+                                    dangerouslySetInnerHTML={{ __html: branded ? signOffHtml(signature) : signatureHtml(signature, from) }} />
                             ) : (
                                 <button type="button" className="mbx-c-link" onClick={() => setSignatureOpen(true)}>Juntar assinatura</button>
                             )}
@@ -253,10 +336,10 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                     <button type="button" className="mbx-c-icon" title="Anexar ficheiros" onClick={() => fileInput.current?.click()}><Paperclip size={17} /></button>
                     <button type="button" className="mbx-c-icon" title="Assinatura" onClick={() => setSignatureOpen(true)}><PenLine size={17} /></button>
                     <button type="button" className="mbx-c-icon" title="Pré-visualizar como vai chegar" onClick={() => setPreviewOpen(true)}><Eye size={17} /></button>
-                    <label className={`mbx-c-switch${branded ? ' is-on' : ''}`} title="Enviar dentro do cartão do Apostolado (logótipo e rodapé)">
+                    <label className={`mbx-c-switch${branded ? ' is-on' : ''}`} title="Com o desenho dos emails do site: logótipo, título, botão e rodapé">
                         <input type="checkbox" checked={branded} onChange={(e) => { set({ branded: e.target.checked }); saveBranded(e.target.checked); }} />
                         <i aria-hidden />
-                        <span>Com o nosso cabeçalho</span>
+                        <span>Com o nosso desenho</span>
                     </label>
                     <span className="mbx-c-status">
                         {savedAt ? (restored && savedAt && !dirty ? 'Rascunho recuperado' : 'Rascunho guardado') : '⌘ + Enter para enviar'}
@@ -266,18 +349,23 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
             </div>
 
             {signatureOpen && (
-                <SignatureDialog from={from} initial={signature} onClose={() => setSignatureOpen(false)}
-                    onSave={(next) => { setSignature(next); saveSignatureSettings(next); setSignatureOpen(false); toast.success('Assinatura guardada.'); }} />
+                <SignatureDialog key={sender} sender={sender} from={from} initial={signature} onClose={() => setSignatureOpen(false)}
+                    onSave={(next) => { setSignature(next); saveSignatureSettings(sender, next); setSignatureOpen(false); toast.success('Assinatura guardada.'); }} />
             )}
             {previewOpen && (
                 <PreviewDialog onClose={() => setPreviewOpen(false)} subject={draft.subject}
-                    html={buildEmail({ body: editorRef.current?.editor?.getHTML() ?? draft.html, quote: draft.quote, signature, from, branded })} />
+                    html={buildEmail({ body: editorRef.current?.editor?.getHTML() ?? draft.html, quote: draft.quote, subject: draft.subject, design, signature, from, branded })} />
+            )}
+            {templatesOpen && (
+                <TemplateDialog reply={!!draft.quote && isReply} from={from} sender={sender} greeting={greeting} onSender={changeSender}
+                    onUse={applyTemplate} onClose={() => setTemplatesOpen(false)} />
             )}
         </>
     );
 }
 
-function SignatureDialog({ from, initial, onClose, onSave }: {
+function SignatureDialog({ sender, from, initial, onClose, onSave }: {
+    sender: SenderId;
     from: string | null;
     initial: SignatureSettings;
     onClose: () => void;
@@ -288,13 +376,13 @@ function SignatureDialog({ from, initial, onClose, onSave }: {
     return (
         <div className="mbx-c-backdrop mbx-c-backdrop--top" onClick={onClose}>
             <div className="mbx-c-sig" onClick={(e) => e.stopPropagation()}>
-                <div className="mbx-c-head"><strong>Assinatura</strong><div className="mbx-c-head-actions"><button type="button" onClick={onClose} aria-label="Fechar"><X size={16} /></button></div></div>
+                <div className="mbx-c-head"><strong>Assinatura: {SENDERS[sender].label}</strong><div className="mbx-c-head-actions"><button type="button" onClick={onClose} aria-label="Fechar"><X size={16} /></button></div></div>
                 <div className="mbx-c-sig-form">
                     <label className="mbx-c-toggle">
                         <input type="checkbox" checked={sig.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
                         Juntar a assinatura a todas as mensagens
                     </label>
-                    <label>Nome<input value={sig.name} onChange={(e) => set({ name: e.target.value })} placeholder="Rui Costa" /></label>
+                    <label>Nome<input value={sig.name} onChange={(e) => set({ name: e.target.value })} placeholder={SENDERS[sender].signature.name} /></label>
                     <label>Por baixo do nome<input value={sig.role} onChange={(e) => set({ role: e.target.value })} placeholder="Apostolado de Garabandal" /></label>
                     <label><span>Telefone <small>(opcional)</small></span><input value={sig.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+351 …" inputMode="tel" /></label>
                     <label className="mbx-c-toggle">
@@ -308,7 +396,7 @@ function SignatureDialog({ from, initial, onClose, onSave }: {
                 </div>
                 <div className="mbx-c-foot">
                     <button type="button" className="mbx-c-send" onClick={() => onSave(sig)}>Guardar</button>
-                    <button type="button" className="mbx-c-link" onClick={() => setSig(DEFAULT_SIGNATURE)}>Repor a original</button>
+                    <button type="button" className="mbx-c-link" onClick={() => setSig(SENDERS[sender].signature)}>Repor a original</button>
                     <span className="mbx-c-status">Fica guardada neste computador</span>
                 </div>
             </div>
