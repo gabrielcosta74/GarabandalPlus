@@ -14,6 +14,7 @@ import {
   mailArrivals,
   mailNotice,
   type MailWatch,
+  type NewMail,
 } from "../../lib/admin-dashboard/mail-alerts";
 import Avatar from "../../app/admin/email/_components/Avatar";
 import { ActivityIcon } from "./dashboard/ActivityIcon";
@@ -139,7 +140,11 @@ function Notice({
   const away = useTabHidden();
   const paused = hover || focus || away;
   const remaining = useRef(7000);
+  const timed = useRef(item.id);
   useEffect(() => {
+    // The email notice changes in place when more arrive: its time starts over.
+    if (timed.current !== item.id) remaining.current = 7000;
+    timed.current = item.id;
     if (paused) return;
     const start = performance.now();
     const timer = setTimeout(() => expire(item.id), remaining.current);
@@ -151,7 +156,7 @@ function Notice({
   return (
     <motion.div
       layout={!reduced}
-      className={s.card}
+      className={item.type === "email" ? `${s.card} ${s.quiet}` : s.card}
       initial={reduced ? { opacity: 0 } : { opacity: 0, y: -28, scale: 0.92 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={
@@ -244,7 +249,7 @@ function Notice({
 
 // Every open tab shows the notice, but only the first one to get here rings.
 // Keep only event IDs across tabs, never personal or billing details.
-async function claimSound(items: Pick<Activity, "id">[], adminId: string) {
+async function claimSound(items: Activity[], adminId: string) {
   const key = "garabandal.admin.recent." + adminId;
   const claim = () => {
     try {
@@ -272,13 +277,17 @@ function AlertStack({ adminId }: { adminId: string }) {
   // The email page shows new messages in its own list.
   const inMailbox = usePathname() === "/admin/email";
   const mailWatch = useRef<MailWatch>();
+  const [mails, setMails] = useState<NewMail[]>([]);
   const { sound, popups, emails } = useAlertPreferences();
   const play = useChime(sound);
   const previous = useRef<Activity[]>();
   const [queue, setQueue] = useState<Activity[]>([]);
   const tabs = useRef<BroadcastChannel>();
   const dismiss = useCallback(
-    (id: string) => setQueue((q) => q.filter((n) => n.id !== id)),
+    (id: string) =>
+      id.startsWith("mail:")
+        ? setMails([])
+        : setQueue((q) => q.filter((n) => n.id !== id)),
     [],
   );
   const close = useCallback(
@@ -314,18 +323,14 @@ function AlertStack({ adminId }: { adminId: string }) {
     if (!mail) return;
     const { watch, arrived } = mailArrivals(mailWatch.current, mail);
     mailWatch.current = watch;
-    if (!arrived.length || !emails || inMailbox) return;
-    play(() =>
-      claimSound(
-        arrived.map((m) => ({ id: `mail:${m.uid}` })),
-        adminId,
-      ),
-    );
-    if (popups) setQueue((q) => [...q, mailNotice(arrived)]);
-  }, [mail, emails, inMailbox, adminId, play, popups]);
+    // Silent on purpose: the sound means money came in.
+    if (arrived.length && popups && emails && !inMailbox)
+      setMails((m) => [...arrived, ...m]);
+  }, [mail, emails, inMailbox, popups]);
   useEffect(() => {
     if (!popups) setQueue([]);
-  }, [popups]);
+    if (!popups || !emails || inMailbox) setMails([]);
+  }, [popups, emails, inMailbox]);
   useEffect(() => {
     const test = () => {
       const item = example();
@@ -347,6 +352,15 @@ function AlertStack({ adminId }: { adminId: string }) {
         {queue.slice(0, 3).map((item) => (
           <Notice key={item.id} item={item} expire={dismiss} close={close} />
         ))}
+        {/* Always one, always last: emails never push a payment away. */}
+        {mails.length > 0 && (
+          <Notice
+            key="mail"
+            item={mailNotice(mails)}
+            expire={dismiss}
+            close={close}
+          />
+        )}
       </AnimatePresence>
     </div>
   );

@@ -233,7 +233,7 @@ export function Inbox() {
                 Avisos
               </label>
               <label>
-                <input type="checkbox" role="switch" checked={emails} onChange={toggleEmails} />
+                <input type="checkbox" role="switch" checked={popups && emails} disabled={!popups} onChange={toggleEmails} />
                 Emails
               </label>
               <label>

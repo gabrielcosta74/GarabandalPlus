@@ -648,7 +648,7 @@
   color: var(--color-brand-700);
   font-weight: 600 !important;
 }
-.inboxFoot button:disabled {
+.inboxFoot :is(button, input):disabled {
   opacity: 0.4;
 }
 .veil {

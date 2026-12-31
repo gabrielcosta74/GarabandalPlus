@@ -103,6 +103,33 @@
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
+/* Emails stay smaller than the money. */
+.quiet {
+  justify-self: end;
+  width: min(340px, 100%);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px #0f1b3312,
+    0 8px 24px -6px #0f1b332e;
+}
+.quiet a {
+  gap: 10px;
+  padding: 9px 14px 9px 10px;
+}
+.quiet .content strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.quiet .content :is(strong, span) {
+  display: block;
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quiet .value {
+  display: none;
+}
 @media (hover: none) {
   .card > button {
     opacity: 1;
