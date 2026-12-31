@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from 'react';
+/* eslint-disable @next/next/no-img-element -- as mesmas imagens que seguem no email */
+import { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
+import { emailPhoto, type EmailPhotoName } from '../../../../lib/email/photos';
+import { CONTACT_EMAIL_ADDRESS } from '../../../../lib/email/ui';
 import type { Design } from './email-template';
 
 /** Campo que cresce com o texto, para se ler como no email. */
@@ -23,7 +26,55 @@ function Grow({ value, onChange, label, ...rest }: { value: string; onChange: (v
 
 type Props = { design: Design; onChange: (patch: Partial<Design>) => void };
 
-export function DesignTitle({ design, onChange }: Props) {
+/** As que fazem sentido em qualquer email (as da obra precisam de legenda própria). */
+const PHOTO_CHOICES: EmailPhotoName[] = [
+    'aldeia-verao', 'aldeia-por-do-sol', 'aldeia-nevoeiro', 'grupo-pinheiros', 'grupo-pinheiros-brasil', 'grupo-burgos', 'grupo-capela', 'irmas-pinheiros',
+    'nossa-senhora', 'rosario-murillo', 'novenas-restout', 'biblia-van-gogh', 'meninas', 'fatima-velas', 'lourdes-gruta', 'casa-hoje',
+];
+
+/** O topo do email: logótipo, fotografia e título. */
+export function DesignTop({ design, onChange }: Props) {
+    const [choosing, setChoosing] = useState(false);
+    const photo = design.photo && emailPhoto(design.photo);
+    return (
+        <div className="mbx-d-top">
+            <div className="mbx-d-brand">
+                <img src="/images/app-icon-512.png" width={32} height={32} alt="" />
+                <span>Apostolado de Garabandal</span>
+                <button type="button" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)}>{choosing ? 'Fechar' : photo ? 'Trocar fotografia' : 'Juntar fotografia'}</button>
+            </div>
+            {choosing && (
+                <div className="mbx-d-photos">
+                    {PHOTO_CHOICES.map((name) => {
+                        const { src, alt } = emailPhoto(name);
+                        return <button key={name} type="button" title={alt} aria-label={alt} aria-pressed={design.photo === name} onClick={() => { onChange({ photo: name }); setChoosing(false); }}><img src={src} alt="" loading="lazy" /></button>;
+                    })}
+                </div>
+            )}
+            {photo && !choosing && (
+                <div className="mbx-d-photo"><img src={photo.src} alt={photo.alt} /><button type="button" aria-label="Tirar a fotografia" onClick={() => onChange({ photo: null })}><X size={16} /></button></div>
+            )}
+            <DesignTitle design={design} onChange={onChange} />
+        </div>
+    );
+}
+
+/** A despedida, por cima da assinatura. */
+export function Farewell({ design, onChange }: Props) {
+    return <Grow className="mbx-d-closing mbx-d-farewell" label="Despedida" placeholder="Despedida (opcional)" value={design.farewell} onChange={(farewell) => onChange({ farewell })} />;
+}
+
+/** O rodapé, tal como sai (Layout, em src/lib/email/ui.ts). */
+export function DesignFooter() {
+    return (
+        <div className="mbx-d-footer">
+            <p><strong>Precisa de ajuda?</strong> Fale conosco pelo <u>WhatsApp</u> ou por <u>{CONTACT_EMAIL_ADDRESS}</u>.</p>
+            <p>Apostolado de Garabandal</p>
+        </div>
+    );
+}
+
+function DesignTitle({ design, onChange }: Props) {
     return <Grow className="mbx-d-title" label="Título" placeholder="Título (opcional)" value={design.title} onChange={(title) => onChange({ title })} />;
 }
 

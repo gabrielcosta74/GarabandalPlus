@@ -370,9 +370,34 @@
 
 /* A coluna do email tem 600 px: o texto parte aqui onde vai partir lá. */
 .mbx-d { justify-self: stretch; width: 100%; min-width: 0; }
-.mbx-ed--branded .mbx-ed-area > * { max-width: 584px; }
+.mbx-ed--branded .mbx-ed-area > * { max-width: 584px; margin-inline: auto; }
 .mbx-ed--branded .mbx-ed-area > .mbx-d-title { box-sizing: border-box; }
 .mbx-ed--branded .mbx-c-sigpreview { margin: 0; padding: 0; }
-.mbx-ed--branded .mbx-c-sigpreview table { margin: 0 0 12px !important; }
-.mbx-ed--branded .mbx-c-sigpreview p:first-child:empty { display: none; }
 .mbx-c-sigpreview img { max-width: none; }
+
+/* O topo e o rodapé do email, para se escrever a ver o conjunto. */
+.mbx-d-top { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+.mbx-d-brand { display: flex; align-items: center; gap: 10px; padding: 22px 24px 0; color: #0f1b33; font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+.mbx-d-brand img { width: 32px; height: 32px; border-radius: 8px; }
+.mbx-d-brand button { margin-left: auto; height: 40px; border: 0; background: transparent; padding: 0; color: #5b6475; font-family: var(--font-admin-sans), system-ui, sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0; white-space: nowrap; cursor: pointer; }
+.mbx-d-brand button:hover { color: #0f1b33; }
+.mbx-d-photo { position: relative; margin: 18px 24px 0; }
+.mbx-d-photo img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 16px; background: #f4f6fa; }
+.mbx-d-photo button { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #fff; color: #0f1b33; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 27, 51, 0.2); }
+.mbx-d-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 24px 0; }
+.mbx-d-photos button { padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #f4f6fa; cursor: pointer; }
+.mbx-d-photos button[aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #0f1b33; }
+.mbx-d-photos img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; transition: transform 0.2s; }
+.mbx-d-photos button:hover img { transform: scale(1.04); }
+.mbx-c .mbx-d-farewell { margin: 18px 0 8px; }
+.mbx-ed:not(.mbx-ed--branded) .mbx-d-farewell { font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 22px; color: #202124; }
+.mbx-d-footer { width: 100%; margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e7f0; color: #5b6475; font: 13px/21px Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; cursor: default; }
+.mbx-d-footer p { margin: 0 0 10px; }
+.mbx-d-footer strong { color: #0f1b33; font-weight: 600; }
+@media (max-width: 900px) {
+  .mbx-d-brand { padding: 16px 16px 0; }
+  .mbx-d-photo { margin: 16px 16px 0; }
+  .mbx-d-photos { grid-template-columns: repeat(2, 1fr); padding: 14px 16px 0; }
+}
+.mbx-ed-content ul { list-style: disc; }
+.mbx-ed-content ol { list-style: decimal; }

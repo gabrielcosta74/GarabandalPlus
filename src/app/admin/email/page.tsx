@@ -16,7 +16,7 @@ import {
     type Address, type Draft, type Folder, type Message, type Op, type Summary,
 } from './_components/mail-api';
 import { clearAutosave, loadAutosave, loadBranded, loadSender, loadSignatureSettings, saveAutosave } from './_components/email-html';
-import { buildEmail, buildEmailText } from './_components/email-template';
+import { EMPTY_DESIGN, buildEmail, buildEmailText } from './_components/email-template';
 import { formatFullDate } from './_components/dates';
 import { BUTTON, FIELD, FONT, ICON, LINK, PRIMARY, cx } from './_components/mail-style';
 
@@ -328,7 +328,7 @@ export default function AdminEmailPage() {
                 signature: loadSignatureSettings(sending.sender ?? loadSender()),
                 from: address,
                 branded: sending.branded ?? loadBranded(),
-                design: sending.design,
+                design: { ...EMPTY_DESIGN, ...sending.design },
             };
             const common = {
                 subject: sending.subject.trim(),

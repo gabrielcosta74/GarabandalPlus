@@ -5,12 +5,12 @@ import { toast } from 'sonner';
 import { Eye, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, PenLine, Trash2, X } from 'lucide-react';
 import MailEditor, { type MailEditorHandle } from './MailEditor';
 import RecipientInput from './RecipientInput';
-import { DesignBlocks, DesignTitle } from './DesignFields';
+import { DesignBlocks, DesignFooter, DesignTop, Farewell } from './DesignFields';
 import TemplateDialog, { SenderChoice } from './TemplateDialog';
 import { api, formatSize, isValidEmail, type Address, type Draft, type FileDraft, type Group } from './mail-api';
 import { clearAutosave, isHtmlEmpty, loadBranded, loadSender, loadSignatureSettings, saveAutosave, saveBranded, saveSender, saveSignatureSettings } from './email-html';
-import { EMPTY_DESIGN, SENDERS, buildEmail, signOffHtml, signatureHtml, type Design, type SenderId, type SignatureSettings } from './email-template';
-import { findBlanks, greetingFor, type MailTemplate } from './email-templates';
+import { EMPTY_DESIGN, SENDERS, buildEmail, signatureHtml, type Design, type SenderId, type SignatureSettings } from './email-template';
+import { designOf, findBlanks, greetingFor, type MailTemplate } from './email-templates';
 import './composer.css';
 
 const MAX_ATTACHMENTS = 15 * 1024 * 1024;
@@ -53,7 +53,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
     const [templatesOpen, setTemplatesOpen] = useState(false);
     // O modelo em uso e o texto tal como entrou: se ninguém lhe mexeu, pode trocar-se.
     const applied = useRef<{ template: MailTemplate; html: string; greeting: string } | null>(null);
-    const design = draft.design ?? EMPTY_DESIGN;
+    const design = { ...EMPTY_DESIGN, ...draft.design };
     const [showQuote, setShowQuote] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const branded = draft.branded ?? loadBranded();
@@ -66,7 +66,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
 
     const set = (patch: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...patch }));
 
-    const setDesign = (patch: Partial<Design>) => setDraft((prev) => ({ ...prev, design: { ...(prev.design ?? EMPTY_DESIGN), ...patch } }));
+    const setDesign = (patch: Partial<Design>) => setDraft((prev) => ({ ...prev, design: { ...EMPTY_DESIGN, ...prev.design, ...patch } }));
 
     /** Põe o texto do modelo no editor (dá para anular com ⌘Z). */
     const writeBody = (template: MailTemplate, as: SenderId) => {
@@ -90,10 +90,11 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
             subject: !prev.quote && (!prev.subject.trim() || prev.subject === before) ? content.subject : prev.subject,
             branded: true,
             sender,
-            design: { title: content.title, rows: content.rows || [], button: content.button || null, closing: content.closing },
+            design: designOf(content),
         }));
         setTemplatesOpen(false);
-        setTimeout(() => { if (!editorRef.current?.selectBlank()) editorRef.current?.focus('end'); }, 60);
+        // Começa pelo topo, para se ver o email inteiro; o que falta preencher está marcado.
+        setTimeout(() => editor.view.dom.closest('.mbx-ed-area')?.scrollTo({ top: 0 }), 60);
     };
 
     /** Muda a assinatura e, enquanto o modelo não foi alterado, também a voz do texto. */
@@ -290,12 +291,13 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
 
                 <div className="mbx-c-body">
                     <MailEditor ref={editorRef} initialHtml={initial.html} onChange={(html) => set({ html })} branded={branded}
-                        header={branded && <DesignTitle design={design} onChange={setDesign} />} footer={
+                        header={branded && <DesignTop design={design} onChange={setDesign} />} footer={
                         <div className="mbx-c-extras">
                             {branded && <DesignBlocks design={design} onChange={setDesign} />}
+                            <Farewell design={design} onChange={setDesign} />
                             {signature.enabled && signature.name.trim() ? (
                                 <button type="button" className="mbx-c-sigpreview" title="Editar assinatura" onClick={() => setSignatureOpen(true)}
-                                    dangerouslySetInnerHTML={{ __html: branded ? signOffHtml(signature) : signatureHtml(signature, from) }} />
+                                    dangerouslySetInnerHTML={{ __html: signatureHtml(signature, from, branded) }} />
                             ) : (
                                 <button type="button" className="mbx-c-link" onClick={() => setSignatureOpen(true)}>Juntar assinatura</button>
                             )}
@@ -309,6 +311,7 @@ export default function Composer({ draft: initial, from, recent, restored, onClo
                                     <button type="button" className="mbx-c-dots" title="Mostrar a mensagem original" onClick={() => setShowQuote(true)}><MoreHorizontal size={16} /></button>
                                 )
                             )}
+                            {branded && <DesignFooter />}
                         </div>
                     } />
                     {files.length > 0 && (

@@ -1,6 +1,7 @@
 import { APP_URL, CANONICAL_APP_URL } from '../../../../lib/config';
 import { EMAIL_FONT_STACK, EMAIL_THEME } from '../../../../lib/email/theme';
-import { Button, Card, Header, InfoRow, Layout, Section, SignedNote, Text } from '../../../../lib/email/ui';
+import { emailPhoto, type EmailPhotoName } from '../../../../lib/email/photos';
+import { Button, Card, Header, InfoRow, Layout, Photo, Section, Text } from '../../../../lib/email/ui';
 import { EMAIL_FONT, htmlToText, inlineEmailStyles } from './email-html';
 
 /**
@@ -34,47 +35,47 @@ export const SENDERS: Record<SenderId, { label: string; signature: SignatureSett
     equipe: { label: 'Equipe', signature: signature('Equipe do Apostolado de Garabandal', '') },
 };
 
-/** O que o desenho do site junta ao texto: título, quadro de dados, botão e fecho. */
+/** O que o desenho do site junta ao texto, e a despedida (que vai em todos). */
 export type Design = {
     title: string;
+    photo: EmailPhotoName | null;
     rows: { label: string; value: string; hint?: string }[];
     button: { label: string; url: string } | null;
     closing: string;
+    farewell: string;
 };
-export const EMPTY_DESIGN: Design = { title: '', rows: [], button: null, closing: '' };
+export const EMPTY_DESIGN: Design = { title: '', photo: null, rows: [], button: null, closing: '', farewell: 'Abraço fraterno,' };
 
 const esc = (value: string) =>
     value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Assinatura de um email simples, com o ícone; no desenho do site usa-se signOffHtml. */
-export function signatureHtml(sig: SignatureSettings, from: string | null) {
+/**
+ * Assinatura com o ícone do Apostolado, igual nos emails simples e nos que levam
+ * o desenho do site; só muda a letra e o espaço por cima.
+ */
+export function signatureHtml(sig: SignatureSettings, from: string | null, branded = false) {
     if (!sig.enabled || !sig.name.trim()) return '';
+    const font = branded ? EMAIL_FONT_STACK : EMAIL_FONT;
     const email = from || 'geral@apostoladodegarabandal.com';
     const phone = sig.phone.trim();
+    const link = `color:${MUTED};text-decoration:none;`;
     const contacts = [
-        `<a href="mailto:${esc(email)}" style="color:${MUTED};text-decoration:none;">${esc(email)}</a>`,
-        `<a href="${SITE}" style="color:${MUTED};text-decoration:none;">apostoladodegarabandal.com</a>`,
-        ...(phone ? [`<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}" style="color:${MUTED};text-decoration:none;">${esc(phone)}</a>`] : []),
-    // Espaços normais à volta do "·": a linha tem de poder partir no telemóvel.
-    ].join(`<span style="color:#cbd5e1;"> &nbsp;·&nbsp; </span>`);
+        `<a href="mailto:${esc(email)}" style="${link}">${esc(email)}</a>`,
+        `<a href="${SITE}" style="${link}">apostoladodegarabandal.com</a>`,
+        ...(phone ? [`<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}" style="${link}">${esc(phone)}</a>`] : []),
+    ].join('<br />');
 
     return `
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;border-collapse:collapse;">
-  ${sig.handwritten ? `<tr><td style="padding:0 0 2px;"><img src="${HANDWRITTEN}" width="132" alt="" style="display:block;width:132px;height:auto;border:0;margin-left:-14px;" /></td></tr>` : ''}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;border-collapse:collapse;">
+  ${sig.handwritten ? `<tr><td colspan="2" style="padding:0 0 2px;"><img src="${HANDWRITTEN}" width="132" alt="" style="display:block;width:132px;height:auto;border:0;margin-left:-14px;" /></td></tr>` : ''}
   <tr>
-    <td style="padding:0;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
-        <tr>
-          <td valign="middle" style="padding:0 14px 0 0;">
-            <img src="${LOGO}" width="46" height="46" alt="Apostolado de Garabandal" style="display:block;width:46px;height:46px;border:0;border-radius:10px;" />
-          </td>
-          <td valign="middle" style="padding:0;">
-            <div style="font-family:${EMAIL_FONT_STACK};font-size:16px;line-height:1.35;color:${INK};font-weight:600;">${esc(sig.name.trim())}</div>
-            ${sig.role.trim() ? `<div style="font-family:${EMAIL_FONT};font-size:13px;line-height:1.5;color:${MUTED};">${esc(sig.role.trim())}</div>` : ''}
-            <div style="font-family:${EMAIL_FONT};font-size:12.5px;line-height:1.6;color:${MUTED};">${contacts}</div>
-          </td>
-        </tr>
-      </table>
+    <td valign="top" width="68" style="width:68px;padding:2px 16px 0 0;">
+      <img src="${LOGO}" width="52" height="52" alt="Apostolado de Garabandal" style="display:block;width:52px;height:52px;border:0;border-radius:12px;" />
+    </td>
+    <td valign="top" style="padding:0;">
+      <div class="ink" style="font-family:${font};font-size:16px;line-height:23px;color:${INK};font-weight:600;">${esc(sig.name.trim())}</div>
+      ${sig.role.trim() ? `<div style="font-family:${font};font-size:14px;line-height:21px;color:${TEXT};">${esc(sig.role.trim())}</div>` : ''}
+      <div style="font-family:${font};font-size:13px;line-height:20px;color:${MUTED};">${contacts}</div>
     </td>
   </tr>
 </table>`.trim();
@@ -91,16 +92,12 @@ export function signatureText(sig: SignatureSettings, from: string | null) {
 const quoteBlock = (quote: string) =>
     quote ? `<div style="margin-top:28px;padding-top:14px;border-top:1px solid ${EMAIL_THEME.line};font-family:${EMAIL_FONT};font-size:13px;line-height:1.5;color:${MUTED};">${inlineEmailStyles(quote, 'quote')}</div>` : '';
 
-/** Fecho e assinatura dentro do desenho do site (o rodapé já tem os contactos). */
-export function signOffHtml(sig: SignatureSettings, closing = '') {
-    if (!sig.enabled || !sig.name.trim()) return closing.trim() ? Text(esc(closing.trim())) : '';
-    const hand = sig.handwritten ? `<img src="${HANDWRITTEN}" width="132" alt="" style="display:block;width:132px;height:auto;border:0;margin:0 0 4px -14px;" />` : '';
-    return SignedNote({
-        text: esc(closing.trim()),
-        name: hand + esc(sig.name.trim()),
-        role: [sig.role, sig.phone].map((part) => esc(part.trim())).filter(Boolean).join(' &middot; '),
-    });
-}
+/** «Abraço fraterno,» e a assinatura. */
+const signOff = (farewell: string, sig: SignatureSettings, from: string | null, branded: boolean) => {
+    const words = esc(farewell.trim());
+    const line = branded ? Text(words, 'margin-top:26px;') : `<p style="margin:24px 0 14px;">${words}</p>`;
+    return `${words ? line : ''}${signatureHtml(sig, from, branded)}`;
+};
 
 /** Linhas sem valor não seguem: preenche-se só o que se sabe. */
 const filledRows = (design: Design) => design.rows.filter((row) => row.label.trim() && row.value.trim());
@@ -126,20 +123,25 @@ type EmailParts = {
  */
 export function buildEmail({ subject, body, quote, signature, from, branded, design = EMPTY_DESIGN }: EmailParts) {
     if (!branded) {
-        return `<div style="font-family:${EMAIL_FONT};font-size:14px;line-height:1.6;color:${TEXT};">${inlineEmailStyles(body, 'plain')}${signatureHtml(signature, from)}${quoteBlock(quote || '')}</div>`;
+        return `<div style="font-family:${EMAIL_FONT};font-size:14px;line-height:1.6;color:${TEXT};">${inlineEmailStyles(body, 'plain')}${signOff(design.farewell, signature, from, false)}${quoteBlock(quote || '')}</div>`;
     }
     const rows = filledRows(design);
     const button = validButton(design);
     const title = design.title.trim();
+    const photo = design.photo && emailPhoto(design.photo);
+    const top = title
+        ? Header({ title: esc(title), ...(photo ? { image: photo.src, imageAlt: esc(photo.alt) } : {}) })
+        : photo ? Section({ children: Photo(photo.src, esc(photo.alt)) }) : '';
     const html = Layout({
         title: esc(title || subject?.trim() || 'Apostolado de Garabandal'),
         preview: esc(htmlToText(body).replace(/\s+/g, ' ').slice(0, 140)),
-        children: `${title ? Header({ title: esc(title) }) : ''}${Section({
+        children: `${top}${Section({
             children: [
                 inlineEmailStyles(body, 'branded'),
                 rows.length ? Card({ children: rows.map((row, i) => InfoRow({ label: esc(row.label.trim()), value: esc(row.value.trim()), isLast: i === rows.length - 1 })).join('') }) : '',
                 button ? Button({ label: esc(button.label), url: esc(button.url) }) : '',
-                signOffHtml(signature, design.closing),
+                design.closing.trim() ? Text(esc(design.closing.trim())) : '',
+                signOff(design.farewell, signature, from, true),
                 quoteBlock(quote || ''),
             ].join(''),
         })}`,
@@ -157,6 +159,7 @@ export function buildEmailText({ body, quote, signature, from, branded, design =
         branded && filledRows(design).map((row) => `${row.label.trim()}: ${row.value.trim()}`).join('\n'),
         button && `${button.label}: ${button.url}`,
         branded && design.closing.trim(),
+        design.farewell.trim(),
         signatureText(signature, from),
         quote && htmlToText(quote),
     ].filter(Boolean).join('\n\n');

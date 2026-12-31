@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLANKS, TEMPLATES, findBlanks, greetingFor } from '../app/admin/email/_components/email-templates';
+import { BLANKS, TEMPLATES, designOf, findBlanks, greetingFor } from '../app/admin/email/_components/email-templates';
 
 const all = TEMPLATES.flatMap((t) => (['rui', 'equipe'] as const).map((sender) => ({ id: `${t.id}/${sender}`, sender, content: t.build(sender) })));
 const textOf = (c: (typeof all)[number]['content']) => [c.subject, c.title, ...c.body, c.closing].join(' ');
@@ -19,6 +19,11 @@ describe('modelos de email', () => {
     it('a Equipe nunca fala na primeira pessoa do singular', () => {
         for (const { id, sender, content } of all) {
             if (sender === 'equipe') expect(textOf(content), id).not.toMatch(/\b(eu|meu|minha|comigo|recebi|vou|estou|escrevo|volto|fico|gostaria|preciso|aguardo|agradeço)\b/i);
+        }
+    });
+    it('despedem-se com «Abraço fraterno,», menos com fornecedores', () => {
+        for (const t of TEMPLATES) {
+            expect(designOf(t.build('rui')).farewell, t.id).toBe(t.topic === 'Fornecedores' ? 'Com os melhores cumprimentos,' : 'Abraço fraterno,');
         }
     });
     it('usam «membro», nunca «sócio», e só ligações do nosso site', () => {

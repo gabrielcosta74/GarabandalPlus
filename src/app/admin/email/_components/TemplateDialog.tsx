@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
-import { EMPTY_DESIGN, SENDERS, buildEmail, type SenderId } from './email-template';
+import { SENDERS, buildEmail, type SenderId } from './email-template';
 import { loadSignatureSettings } from './email-html';
-import { TEMPLATES, type MailTemplate } from './email-templates';
+import { TEMPLATES, designOf, type MailTemplate } from './email-templates';
 
 export function SenderChoice({ value, onChange }: { value: SenderId; onChange: (sender: SenderId) => void }) {
     return (
@@ -41,10 +41,7 @@ export default function TemplateDialog({ reply, from, sender, greeting, onSender
             signature: loadSignatureSettings(sender),
             from,
             branded: true,
-            design: {
-                ...EMPTY_DESIGN, title: content.title, closing: content.closing, button: content.button || null,
-                rows: (content.rows || []).map((row) => ({ ...row, value: row.value || `[${row.hint}]` })),
-            },
+            design: { ...designOf(content), rows: (content.rows || []).map((row) => ({ ...row, value: row.value || `[${row.hint}]` })) },
         });
     }, [shown, sender, from, greeting]);
 
