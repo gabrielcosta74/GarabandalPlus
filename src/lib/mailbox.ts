@@ -4,11 +4,12 @@ import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import DOMPurify from 'isomorphic-dompurify';
+import { folderPath, folderUse, searchAttributes, searchWords, uidRanges } from './mailbox-imap';
 
 /**
  * Caixa de correio geral (geral@…) vista do admin.
  *
- * O email continua alojado onde está (hoje na Webnode); o admin é só um
+ * O email continua alojado onde está (hoje no Zoho Mail); o admin é só um
  * cliente IMAP/SMTP. Trocar de fornecedor = trocar os envs.
  *
  * A ligação IMAP fica aberta entre pedidos (o login custa ~600 ms, o resto
@@ -24,9 +25,9 @@ const config = () => {
         user,
         password,
         fromName: process.env.MAILBOX_FROM_NAME?.trim() || 'Apostolado de Garabandal',
-        imapHost: process.env.MAILBOX_IMAP_HOST?.trim() || 'imap.mail.webnode.com',
+        imapHost: process.env.MAILBOX_IMAP_HOST?.trim() || 'imappro.zoho.eu',
         imapPort: Number(process.env.MAILBOX_IMAP_PORT || 993),
-        smtpHost: process.env.MAILBOX_SMTP_HOST?.trim() || 'smtp.mail.webnode.com',
+        smtpHost: process.env.MAILBOX_SMTP_HOST?.trim() || 'smtppro.zoho.eu',
         smtpPort: Number(process.env.MAILBOX_SMTP_PORT || 465),
     };
 };
@@ -187,13 +188,16 @@ const folderRank = (folder: MailFolder) => {
     return index === -1 ? FOLDER_ORDER.length : index;
 };
 
-const toFolder = (entry: ListResponse): MailFolder => ({
-    path: entry.path,
-    name: (entry.specialUse && FOLDER_LABELS[entry.specialUse]) || entry.name,
-    specialUse: entry.specialUse || null,
-    total: entry.status?.messages ?? 0,
-    unseen: entry.status?.unseen ?? 0,
-});
+const toFolder = (entry: ListResponse, _index: number, all: ListResponse[]): MailFolder => {
+    const specialUse = folderUse(entry, all);
+    return {
+        path: folderPath(entry),
+        name: (specialUse && FOLDER_LABELS[specialUse]) || entry.name,
+        specialUse,
+        total: entry.status?.messages ?? 0,
+        unseen: entry.status?.unseen ?? 0,
+    };
+};
 
 export async function listFolders(): Promise<MailFolder[]> {
     return withImap(async (client) => {
@@ -207,7 +211,7 @@ export async function listFolders(): Promise<MailFolder[]> {
 
 const findSpecialFolder = async (client: ImapFlow, specialUse: string) => {
     const entries = await client.list();
-    return entries.find((entry) => entry.specialUse === specialUse)?.path ?? null;
+    return entries.find((entry) => folderUse(entry, entries) === specialUse)?.path ?? null;
 };
 
 /* -------------------------------- Mensagens -------------------------------- */
@@ -244,6 +248,59 @@ const hasAttachment = (node?: BodyNode): boolean =>
 
 export const PAGE_SIZE = 40;
 
+// Data de chegada de cada mensagem, por pasta. A posição na caixa não serve de
+// ordem: os emails trazidos da caixa antiga entraram misturados com os novos.
+const globalDates = globalThis as typeof globalThis & { __mailboxDates?: Map<string, Map<number, number>> };
+const folderDates: Map<string, Map<number, number>> = (globalDates.__mailboxDates ??= new Map());
+const MAX_DATED_FOLDERS = 8;
+
+/** Ordena do mais recente para o mais antigo; só pede as datas que ainda não tem. */
+const newestFirst = async (client: ImapFlow, folder: string, uids: number[]) => {
+    const key = `${pool.key}:${folder}:${client.mailbox ? client.mailbox.uidValidity : ''}`;
+    const dates = folderDates.get(key) ?? new Map<number, number>();
+    folderDates.delete(key);
+    folderDates.set(key, dates);
+    for (const old of folderDates.keys()) {
+        if (folderDates.size <= MAX_DATED_FOLDERS) break;
+        folderDates.delete(old);
+    }
+
+    const missing = uids.filter((uid) => !dates.has(uid));
+    if (missing.length) {
+        const ranges = uidRanges(missing);
+        // Uma lista demasiado comprida é recusada: aí vêm as datas da pasta toda.
+        for await (const msg of client.fetch(ranges.length > 6000 ? '1:*' : ranges, { uid: true, internalDate: true }, { uid: true })) {
+            dates.set(msg.uid, msg.internalDate ? new Date(msg.internalDate).getTime() : 0);
+        }
+    }
+    return [...uids].sort((a, b) => (dates.get(b) ?? 0) - (dates.get(a) ?? 0) || b - a);
+};
+
+type SearchReply = { attributes?: { value?: unknown }[] };
+type RawClient = {
+    exec(command: string, attributes: unknown[], options: { untagged: Record<string, (reply: SearchReply) => Promise<void>> }): Promise<{ next: () => void }>;
+};
+
+/** Pesquisa por texto, com acentos e partes de palavras (ver mailbox-imap.ts). */
+const searchText = async (client: ImapFlow, query: string, unseenOnly: boolean) => {
+    const uids = new Set<number>();
+    const response = await (client as unknown as RawClient).exec('UID SEARCH', searchAttributes(query, unseenOnly), {
+        untagged: {
+            SEARCH: async (reply) => {
+                for (const item of reply.attributes || []) {
+                    const uid = Number(item.value);
+                    if (uid) uids.add(uid);
+                }
+            },
+        },
+    });
+    response.next();
+    return [...uids];
+};
+
+/** A primeira página sai dos últimos dias, para não ler as datas da pasta toda. */
+const RECENT_DAYS = 45;
+
 export async function listMessages(folder: string, options: { page?: number; query?: string; unseenOnly?: boolean } = {}) {
     const page = Math.max(1, options.page || 1);
     const query = options.query?.trim();
@@ -251,34 +308,32 @@ export async function listMessages(folder: string, options: { page?: number; que
     return withImap(async (client) => {
         const lock = await client.getMailboxLock(folder);
         try {
-            const exists = client.mailbox ? client.mailbox.exists : 0;
-            let range: string | number[] = [];
-            let total = 0;
-            let byUid = true;
-
-            if (!query && !options.unseenOnly) {
-                // Sem filtros a página sai das posições (as mais recentes no
-                // fim): evita um SEARCH a milhares de mensagens a cada página.
-                const end = exists - (page - 1) * PAGE_SIZE;
-                total = exists;
-                byUid = false;
-                if (end >= 1) range = `${Math.max(1, end - PAGE_SIZE + 1)}:${end}`;
+            const search = async (criteria: MailSearch) => (await client.search(criteria, { uid: true })) || [];
+            let uids: number[] = [];
+            let total: number | null = null;
+            if (query && searchWords(query).length) {
+                uids = await searchText(client, query, !!options.unseenOnly);
+            } else if (options.unseenOnly) {
+                uids = await search({ seen: false });
             } else {
-                const criteria = {
-                    ...(query ? { or: [{ from: query }, { to: query }, { subject: query }] } : { all: true }),
-                    ...(options.unseenOnly ? { seen: false } : {}),
-                };
-                const found = await client.search(criteria, { uid: true });
-                const uids = (found || []).sort((a, b) => b - a);
-                total = uids.length;
-                range = uids.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+                if (page === 1) {
+                    uids = await search({ since: new Date(Date.now() - RECENT_DAYS * 86_400_000) });
+                    total = client.mailbox ? client.mailbox.exists : 0;
+                }
+                if (total === null || (uids.length < PAGE_SIZE && uids.length < total)) {
+                    uids = await search({ all: true });
+                    total = uids.length;
+                }
             }
+            total ??= uids.length;
+            const wanted = (await newestFirst(client, folder, uids)).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
             const messages: MailSummary[] = [];
-            if (range.length) {
-                for await (const msg of client.fetch(range, { uid: true, envelope: true, flags: true, bodyStructure: true, size: true, internalDate: true }, { uid: byUid })) {
+            if (wanted.length) {
+                for await (const msg of client.fetch(uidRanges(wanted), { uid: true, envelope: true, flags: true, bodyStructure: true, size: true, internalDate: true }, { uid: true })) {
                     const flags = msg.flags || new Set<string>();
-                    const date = msg.envelope?.date || msg.internalDate;
+                    // A mesma data por que a lista está ordenada.
+                    const date = msg.internalDate || msg.envelope?.date;
                     messages.push({
                         uid: msg.uid,
                         subject: msg.envelope?.subject || '(sem assunto)',
@@ -293,7 +348,8 @@ export async function listMessages(folder: string, options: { page?: number; que
                     });
                 }
             }
-            messages.sort((a, b) => b.uid - a.uid);
+            const position = new Map(wanted.map((uid, index) => [uid, index]));
+            messages.sort((a, b) => (position.get(a.uid) ?? 0) - (position.get(b.uid) ?? 0));
             return { messages, total, page, pageSize: PAGE_SIZE };
         } finally {
             lock.release();
@@ -407,17 +463,19 @@ const hasPdf = (node?: PdfNode): boolean => {
     return (node.childNodes as PdfNode[] | undefined || []).some(hasPdf);
 };
 
+export type FoundMessage = MailSummary & { hasPdf: boolean; messageId: string | null };
+
 /**
  * Cabeçalhos das mensagens que respondem ao critério, das mais recentes para
  * as mais antigas. Não as marca como lidas. Para tarefas automáticas.
  */
-export async function searchMessages(folder: string, criteria: MailSearch, limit = 200): Promise<(MailSummary & { hasPdf: boolean })[]> {
+export async function searchMessages(folder: string, criteria: MailSearch, limit = 200): Promise<FoundMessage[]> {
     return withImap(async (client) => {
         const lock = await client.getMailboxLock(folder);
         try {
             const found = await client.search(criteria, { uid: true });
             const uids = (found || []).sort((a, b) => b - a).slice(0, limit);
-            const messages: (MailSummary & { hasPdf: boolean })[] = [];
+            const messages: FoundMessage[] = [];
             if (!uids.length) return messages;
             for await (const msg of client.fetch(uids, { uid: true, envelope: true, flags: true, bodyStructure: true, size: true, internalDate: true }, { uid: true })) {
                 const flags = msg.flags || new Set<string>();
@@ -432,6 +490,7 @@ export async function searchMessages(folder: string, criteria: MailSearch, limit
                     flagged: flags.has('\\Flagged'),
                     answered: flags.has('\\Answered'),
                     hasAttachments: hasAttachment(msg.bodyStructure as BodyNode | undefined),
+                    messageId: msg.envelope?.messageId || null,
                     hasPdf: hasPdf(msg.bodyStructure as PdfNode | undefined),
                     size: msg.size || 0,
                 });
@@ -531,16 +590,18 @@ const newMessageId = () => {
 const asHeader = (r: Recipient) =>
     (typeof r === 'string' ? r : r.name ? `"${r.name.replace(/["\\]/g, '')}" <${r.address}>` : r.address);
 
+const sendsViaSmtp = () => process.env.MAILBOX_SEND_VIA === 'smtp' || !process.env.RESEND_API_KEY;
+
 /**
  * Envia pelo Resend (HTTPS) por omissão: o Railway bloqueia as portas SMTP de
- * saída (25/465/587) fora do plano Pro, e o SMTP da Webnode ficava em timeout
+ * saída (25/465/587) fora do plano Pro, e o SMTP da caixa ficava em timeout
  * em produção. MAILBOX_SEND_VIA=smtp volta ao SMTP da caixa.
  */
 async function deliver(mail: OutgoingMail, messageId: string) {
     const cfg = requireConfig();
     const resendKey = process.env.RESEND_API_KEY;
 
-    if (process.env.MAILBOX_SEND_VIA !== 'smtp' && resendKey) {
+    if (!sendsViaSmtp()) {
         const references = mail.references?.length ? mail.references.join(' ') : undefined;
         const { data, error } = await new Resend(resendKey).emails.send({
             from: `${cfg.fromName} <${cfg.user}>`,
@@ -578,25 +639,37 @@ async function deliver(mail: OutgoingMail, messageId: string) {
 }
 
 /**
- * Envia e guarda uma cópia em Enviados — nem o Resend nem o SMTP da Webnode o
- * fazem sozinhos, e sem isto as respostas não apareciam lá.
+ * Envia e guarda uma cópia em Enviados — o Resend não o faz, e sem isto as
+ * respostas não apareciam lá. Por SMTP o Zoho pode guardar a sua: aí só se
+ * junta a nossa se faltar.
  */
 export async function sendMail(mail: OutgoingMail) {
     const messageId = newMessageId();
     const sentId = await deliver(mail, messageId);
 
     const copy = await buildRaw(mail, { keepBcc: true, messageId });
-    await saveCopy(copy, mail.answered).catch((error) => {
+    await saveCopy(copy, mail.answered, sendsViaSmtp() ? messageId : null).catch((error) => {
         console.warn('[mailbox] enviado, mas não foi possível guardar em Enviados', error);
     });
     return { messageId: sentId };
 }
 
+const hasMessage = async (client: ImapFlow, folder: string, messageId: string) => {
+    const lock = await client.getMailboxLock(folder);
+    try {
+        return !!((await client.search({ header: { 'message-id': messageId } }, { uid: true })) || []).length;
+    } finally {
+        lock.release();
+    }
+};
+
 /** Guarda uma mensagem já enviada (por SMTP ou pelo Resend) em Enviados. */
-export async function saveCopy(raw: Buffer, answered?: { folder: string; uid: number } | null) {
+export async function saveCopy(raw: Buffer, answered?: { folder: string; uid: number } | null, unlessMessageId?: string | null) {
+    // Dar tempo ao servidor para guardar a cópia dele antes de a procurar.
+    if (unlessMessageId) await new Promise((resolve) => setTimeout(resolve, 3000));
     return withImap(async (client) => {
         const sent = await findSpecialFolder(client, '\\Sent');
-        if (sent) await client.append(sent, raw, ['\\Seen']);
+        if (sent && !(unlessMessageId && await hasMessage(client, sent, unlessMessageId))) await client.append(sent, raw, ['\\Seen']);
         if (answered) {
             const lock = await client.getMailboxLock(answered.folder);
             try {

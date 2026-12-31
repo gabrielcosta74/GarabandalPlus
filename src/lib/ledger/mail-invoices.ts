@@ -130,13 +130,15 @@ export async function importMailInvoices(options: { since?: Date; force?: boolea
     if (!candidates.length) continue;
 
     const { data: known, error: knownError } = await db().from('ledger_mail_invoices')
-      .select('mail_uid, paid_on').eq('mail_folder', folder).in('mail_uid', candidates.map(message => message.uid));
+      .select('message_id, paid_on').in('message_id', candidates.map(message => message.messageId).filter(Boolean));
     if (knownError) throw knownError;
     // Sem data de pagamento volta a ler-se: um parser melhor pode encontrá-la.
-    const knownUids = new Set((known || []).filter(row => row.paid_on).map(row => Number(row.mail_uid)));
+    // Pelo Message-ID e não pelo UID: ao mudar de fornecedor de email os UIDs
+    // recomeçam, e uma fatura nova podia ter o número de uma antiga.
+    const knownIds = new Set((known || []).filter(row => row.paid_on).map(row => row.message_id));
 
     for (const message of candidates) {
-      if (knownUids.has(message.uid)) continue;
+      if (message.messageId && knownIds.has(message.messageId)) continue;
       result.scanned += 1;
       try {
         const raw = await getRawMessage(folder, message.uid);

@@ -10,7 +10,7 @@ import { buildSentCopy, mailboxFrom, saveCopy, type OutgoingAttachment } from '.
  * newsletter e as campanhas continuam na plataforma de marketing.
  *
  * Cada pessoa recebe o seu próprio email (ninguém vê os outros endereços) e
- * sai pelo Resend: o SMTP da Webnode não aguenta envios em massa.
+ * sai pelo Resend: o SMTP da caixa não serve para envios em massa.
  */
 
 export type MailGroup = { id: string; label: string; description: string; count: number };

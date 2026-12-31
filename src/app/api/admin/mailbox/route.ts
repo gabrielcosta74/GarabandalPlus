@@ -48,7 +48,7 @@ const fail = (error: unknown) => {
     // insistir e arriscar um bloqueio da caixa pelo fornecedor.
     if ((error as { authenticationFailed?: boolean })?.authenticationFailed) {
         return NextResponse.json({
-            error: 'O servidor de email recusou o login. Confirme a palavra-passe em MAILBOX_PASSWORD (é a da caixa geral@, não a da conta Webnode).',
+            error: 'O servidor de email recusou o login. Confirme a palavra-passe em MAILBOX_PASSWORD (é a palavra-passe de aplicação do Zoho Mail para geral@, não a de entrar no Zoho).',
             notConfigured: true,
         }, { status: 503 });
     }

@@ -170,8 +170,10 @@ export default function AdminEmailPage() {
                 setItems((prev) => [...prev, ...incoming.filter((m) => !prev.some((p) => p.uid === m.uid))]);
                 setPagesLoaded(page);
             } else {
-                const oldest = incoming.length ? Math.min(...incoming.map((m) => m.uid)) : Infinity;
-                setItems((prev) => [...incoming, ...prev.filter((m) => m.uid < oldest)]);
+                // Pela data e não pelo uid: os emails migrados têm uids fora de ordem.
+                const oldest = incoming[incoming.length - 1]?.date ?? '';
+                const fresh = new Set(incoming.map((m) => m.uid));
+                setItems((prev) => [...incoming, ...prev.filter((m) => !fresh.has(m.uid) && (m.date ?? '') <= oldest)]);
             }
         } catch (error) {
             if (request === listRequest.current) handleError(error);
@@ -860,10 +862,10 @@ function NotConfiguredCard({ message }: { message: string }) {
             <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>{message}</p>
             <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>No Railway (ou no .env.local), confirme estas variáveis:</p>
             <pre style={{ margin: 0, background: '#f8fafc', borderRadius: 10, padding: 14, fontSize: 13, overflowX: 'auto' }}>{`MAILBOX_USER=geral@apostoladodegarabandal.com
-MAILBOX_PASSWORD=…palavra-passe da caixa…
-# opcionais (por omissão, Webnode)
-MAILBOX_IMAP_HOST=imap.mail.webnode.com
-MAILBOX_SMTP_HOST=smtp.mail.webnode.com`}</pre>
+MAILBOX_PASSWORD=…palavra-passe de aplicação do Zoho…
+# opcionais (por omissão, Zoho Mail)
+MAILBOX_IMAP_HOST=imappro.zoho.eu
+MAILBOX_SMTP_HOST=smtppro.zoho.eu`}</pre>
         </div>
     );
 }
