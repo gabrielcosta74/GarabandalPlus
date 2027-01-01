@@ -22,6 +22,9 @@ import { GoogleButton } from "../auth/AuthLayout";
 import { UNIFIED_ONLINE_PAYMENT_OPTIONS } from "../../lib/payment-options";
 import { calculateMembershipReduniqCharge, getMembershipAmountClient } from "../../lib/membership-pricing";
 import { normalizeQuotaStatus } from "../../lib/membership-status";
+import { nextChargeAfterPaying } from "../../lib/quota-autopay-dates";
+import { askQuotaAutopay, useQuotaAutopay } from "../../lib/quota-autopay-client";
+import { QuotaAutopayTerms } from "./quota/QuotaAutopay";
 import { fiscalBillingErrorMessage, isValidFiscalEmail, normalizeFiscalTaxId } from "../../lib/fiscal-billing";
 import {
     isValidMembershipCity,
@@ -41,6 +44,9 @@ interface MembershipModalProps {
 }
 
 const countryOptions = listCountryOptions();
+
+const PAYMENT_OPTIONS = ['reduniq_card', 'reduniq_pix', 'reduniq_mbway', 'reduniq_multibanco']
+    .flatMap((id) => UNIFIED_ONLINE_PAYMENT_OPTIONS.filter((option) => option.id === id));
 
 type MembershipProfile = Partial<Record<"nome" | "email" | "telefone" | "address" | "city" | "postal_code" | "country" | "nif", unknown>>;
 
@@ -193,7 +199,8 @@ const Notice = ({ tone, children }: { tone: "error" | "success"; children: React
 export default function MembershipModal({ isOpen, onClose, impact, referralCode }: MembershipModalProps) {
     const { formatPrice } = useCurrency();
     const { locale, t } = useLocale();
-    const m = useSiteLocale().t.membership.modal;
+    const { locale: siteLocale, t: siteTexts } = useSiteLocale();
+    const m = siteTexts.membership.modal;
     const slides = m.slides;
     const termsUrl = t.urls.terms;
     const privacyUrl = t.urls.privacy;
@@ -242,7 +249,10 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
 
     const countryMeta = useMemo(() => resolveCountryMeta(formData.pais), [formData.pais]);
 
-    const selectedPayment = UNIFIED_ONLINE_PAYMENT_OPTIONS.find((o) => o.id === selectedPaymentId) || UNIFIED_ONLINE_PAYMENT_OPTIONS[0];
+    // O cartão vem primeiro e já escolhido: é o único que pode renovar a quota sozinho.
+    const canRenewItself = useQuotaAutopay(isOpen && step === 3 && Boolean(sessionUserId))?.status === 'available';
+    const selectedPayment = PAYMENT_OPTIONS.find((o) => o.id === selectedPaymentId) || PAYMENT_OPTIONS[0];
+    const renewsItself = canRenewItself && selectedPayment.id === 'reduniq_card';
     const { user: authUser, memberData: authMemberData, refreshMemberData } = useAuth();
     const hasReferralCode = Boolean(manualReferralCode.trim() || referralCode);
     const getModalReturnPath = (refCode = manualReferralCode.trim()) => {
@@ -646,7 +656,7 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
             const nif = normalizeFiscalTaxId(formData.nif);
             await saveProfile(session.user.id, nif);
 
-            const res = await fetch("/api/checkout", {
+            const res = renewsItself ? null : await fetch("/api/checkout", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -671,15 +681,16 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                 })
             });
 
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || m.step3.errorPayment);
+            const data = res ? await res.json() : await askQuotaAutopay('start', siteLocale === 'en' || siteLocale === 'es' ? siteLocale : 'pt');
+            if (res && !res.ok) throw new Error(data.message || m.step3.errorPayment);
 
             // Stripe Redirect
             setPaymentUrl(data.url);
             trackMembershipEvent('membership_checkout_created', {
                 payment_provider: selectedPayment.provider,
-                payment_option_id: selectedPaymentId,
+                payment_option_id: selectedPayment.id,
                 membership_amount: membershipAmount,
+                automatic_renewal: renewsItself,
             });
             setStep(4);
         } catch (err) {
@@ -1119,11 +1130,11 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                                             <p className="mb-6 text-[15px] leading-relaxed text-muted">{m.step3.subheading.replace('{amount}', formatPrice(membershipCharge.baseAmount)).replace('{fee}', formatPrice(membershipCharge.feeAmount))}</p>
 
                                             <div className="space-y-3" role="radiogroup">
-                                                {UNIFIED_ONLINE_PAYMENT_OPTIONS.map(opt => {
-                                                    const selected = selectedPaymentId === opt.id;
+                                                {PAYMENT_OPTIONS.map(opt => {
+                                                    const selected = selectedPayment.id === opt.id;
                                                     return (
+                                                        <div key={opt.id}>
                                                         <button
-                                                            key={opt.id}
                                                             type="button"
                                                             role="radio"
                                                             aria-checked={selected}
@@ -1155,6 +1166,16 @@ export default function MembershipModal({ isOpen, onClose, impact, referralCode 
                                                                 />
                                                             </span>
                                                         </button>
+                                                        {selected && opt.id === 'reduniq_card' && canRenewItself && (
+                                                            <div className="mt-2">
+                                                                <QuotaAutopayTerms
+                                                                    locale={siteLocale === 'en' || siteLocale === 'es' ? siteLocale : 'pt'}
+                                                                    amount={membershipCharge.chargedAmount}
+                                                                    nextOn={nextChargeAfterPaying(renewalSource as Parameters<typeof nextChargeAfterPaying>[0])}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                        </div>
                                                     );
                                                 })}
                                             </div>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mobileQuotaAutopay, QUOTA_CONSENT_VERSION, QuotaAutopayError, startQuotaAutopay, stopQuotaAutopay } from '../../../../lib/reduniq/quota-autopay';
 import { resolveCountryMeta } from '../../../../lib/country-utils';
 import { calculateMembershipReduniqCharge, getMembershipAmountServer } from '../../../../lib/membership-pricing';
 import { isPaidStatus, isRevokedStatus } from '../../../../lib/membership-status';
@@ -8,6 +9,7 @@ import { checkRateLimit } from '../../../../lib/rate-limit';
 import { supabaseServer } from '../../../../lib/supabase';
 import {
   authenticateMobileUser,
+  authenticateOptionalMobileUser,
   getMobileLocale,
   mobileError,
   mobileSuccess,
@@ -32,14 +34,25 @@ const SOLUTIONS = {
 const selectionSchema = z.object({
   method: z.enum(['reduniq_card', 'reduniq_mbway', 'reduniq_multibanco', 'reduniq_pix']),
   amountCents: z.number().int().positive(),
+  /** Renovar sozinha todos os anos: o texto e a data que a pessoa aceitou. Só com cartão. */
+  annual: z.object({ version: z.literal(QUOTA_CONSENT_VERSION), dueOn: z.string() }).strict().optional(),
 }).strict();
 
 /** Whether the app may show the button on this store, and the amount to write on it: the total, processing fee included. */
 export async function GET(request: Request) {
   const available = Boolean(supabaseServer) && isQuotaCheckoutEnabled(platformOf(request));
   const charge = calculateMembershipReduniqCharge(getMembershipAmountServer());
+  // Com sessão, e só se esta conta puder ter a renovação automática, diz também o estado dela.
+  const identity = supabaseServer ? (await authenticateOptionalMobileUser(request)).identity : null;
+  const annual = identity ? await mobileQuotaAutopay(supabaseServer!, identity.userId).catch((cause) => {
+    console.error('[mobile/quota-checkout] annual', cause);
+    return null;
+  }) : null;
   return mobileSuccess(
-    { available, amount: charge.chargedAmount, baseAmount: charge.baseAmount, feeAmount: charge.feeAmount, currency: 'EUR' },
+    {
+      available, amount: charge.chargedAmount, baseAmount: charge.baseAmount, feeAmount: charge.feeAmount, currency: 'EUR',
+      ...(annual ? { annual } : {}),
+    },
     { headers: privateCacheHeaders },
   );
 }
@@ -80,6 +93,21 @@ export async function POST(request: Request) {
   const isUpToDate = member.is_membro && isPaidStatus(member.estado_quota) && !isWithinRenewWindow(member.proxima_quota);
   if (isFounder || isUpToDate) return mobileError(409, 'conflict', 'A sua quota está em dia.');
 
+  if (selection.annual) {
+    const annual = await mobileQuotaAutopay(supabaseServer, userId).catch(() => null);
+    if (selection.method !== 'reduniq_card' || annual?.state !== 'off' || annual.dueOn !== selection.annual.dueOn) {
+      return mobileError(400, 'invalid_request', 'Confirme o método e a data da próxima quota.');
+    }
+    try {
+      const url = await startQuotaAutopay(supabaseServer, userId, getMobileLocale(request), true);
+      return mobileSuccess({ url }, { headers: privateCacheHeaders });
+    } catch (cause) {
+      if (cause instanceof QuotaAutopayError && cause.code !== 'unavailable') return mobileError(409, 'conflict', 'Há um pagamento em curso. Tente daqui a pouco.');
+      console.error('[mobile/quota-checkout] Could not start the annual renewal:', cause);
+      return mobileError(502, 'upstream_error', 'Não foi possível abrir o pagamento. Tente novamente.');
+    }
+  }
+
   try {
     const url = await createCheckoutSession({
       amount,
@@ -100,5 +128,20 @@ export async function POST(request: Request) {
   } catch (cause) {
     console.error('[mobile/quota-checkout] Could not start the payment:', cause);
     return mobileError(502, 'upstream_error', 'Não foi possível abrir o pagamento. Tente novamente.');
+  }
+}
+
+/** Desligar a renovação automática. Funciona mesmo com os pagamentos desligados na app. */
+export async function DELETE(request: Request) {
+  const auth = await authenticateMobileUser(request);
+  if (auth.error) return auth.error;
+  if (!supabaseServer) return mobileError(503, 'not_configured', 'Serviço temporariamente indisponível.');
+  try {
+    const done = await stopQuotaAutopay(supabaseServer, auth.identity.userId, 'member');
+    if (!done) return mobileError(409, 'conflict', 'O pedido ficou registado. Falta a confirmação da Reduniq.');
+    return mobileSuccess({ cancelled: true }, { headers: privateCacheHeaders });
+  } catch (cause) {
+    console.error('[mobile/quota-checkout] Could not stop the annual renewal:', cause);
+    return mobileError(502, 'upstream_error', 'Não foi possível desligar. Tente novamente.');
   }
 }

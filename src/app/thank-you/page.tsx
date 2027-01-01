@@ -10,6 +10,7 @@ import { useLocale } from '../../contexts/LocaleContext';
 import { captureStoreEvent } from '../../lib/analytics';
 import MemberWelcome from '../../components/membership/MemberWelcome';
 import QuotaReturn from '../../components/membership/QuotaReturn';
+import { useQuotaAutopay } from '../../lib/quota-autopay-client';
 
 export default function ThankYouPage() {
   const { refreshMemberData } = useAuth();
@@ -247,6 +248,9 @@ export default function ThankYouPage() {
   const isReduniqFailed = isReduniq && (reduniqConfirmStatus === 'failed' || (reduniqConfirmStatus === 'done' && reduniqTxStatus === '3') || (reduniqConfirmStatus === 'idle' && hasFailedReturnStatus));
   const isReduniqSuccess = isReduniq && reduniqConfirmStatus === 'done' && reduniqTxStatus === '4';
   const headerFailed = isStoreFailed || isReduniqFailed || isGenericFailed;
+  // Só depois de confirmado o pagamento é que o cartão ficou, ou não, guardado para a próxima quota.
+  const autopay = useQuotaAutopay(type === 'membership' && isReduniqSuccess);
+  const renewsOn = autopay?.status === 'active' ? autopay.chargeOn : null;
 
   const inReview = isReduniq && reduniqConfirm?.review === true;
 
@@ -288,11 +292,11 @@ export default function ThankYouPage() {
     const state = isReduniqSuccess ? 'paid'
       : !settled ? 'confirming'
         : reduniqTxStatus === '3' || hasFailedReturnStatus ? 'failed' : 'pending';
-    return <QuotaReturn fromApp={fromApp} locale={locale} quotaPath={isEn ? '/en/member/quota' : '/member/quota'} state={state} />;
+    return <QuotaReturn fromApp={fromApp} locale={locale} quotaPath={isEn ? '/en/member/quota' : '/member/quota'} state={state} renewsOn={renewsOn} />;
   }
 
   if (type === 'membership' && !headerFailed && (!isReduniq || isReduniqSuccess)) {
-    return <MemberWelcome locale={locale} memberPath={memberPath} rightsPath={rightsPath} memberNumber={memberNumber} />;
+    return <MemberWelcome locale={locale} memberPath={memberPath} rightsPath={rightsPath} memberNumber={memberNumber} renewsOn={renewsOn} />;
   }
 
   return (

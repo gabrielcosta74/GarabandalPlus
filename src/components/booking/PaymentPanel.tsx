@@ -12,25 +12,27 @@ import s from './booking.module.css';
 export const TRANSFER = 'bank_transfer';
 export const SAVED_CARD = 'saved_card';
 
-type Copy = { mark: PaymentMethodKey; label: [string, string]; next: [string, string] };
+type Copy = { mark: PaymentMethodKey; label: [string, string, string]; next: [string, string, string] };
 
 const METHODS: Record<string, Copy> = {
-    reduniq_mbway: { mark: 'mbway', label: ['MB WAY', 'MB WAY'], next: ['A seguir confirmas no telemóvel', 'Next, you confirm on your phone'] },
-    reduniq_card: { mark: 'card', label: ['Cartão', 'Card'], next: ['A seguir escreves os dados do cartão', 'Next, you enter your card details'] },
-    reduniq_apple_pay: { mark: 'apple_pay', label: ['Apple Pay', 'Apple Pay'], next: ['A seguir confirmas com o Apple Pay', 'Next, you confirm with Apple Pay'] },
-    reduniq_pix: { mark: 'pix', label: ['PIX', 'PIX'], next: ['A seguir recebes o código PIX', 'Next, you get your PIX code'] },
-    reduniq_multibanco: { mark: 'multibanco', label: ['Multibanco', 'Multibanco'], next: ['A seguir recebes a referência', 'Next, you get your reference'] },
-    [TRANSFER]: { mark: 'transfer', label: ['Transferência', 'Transfer'], next: ['Validamos em 1 a 2 dias úteis', 'Checked within 1–2 business days'] },
+    reduniq_mbway: { mark: 'mbway', label: ['MB WAY', 'MB WAY', 'MB WAY'], next: ['A seguir confirmas no telemóvel', 'Next, you confirm on your phone', 'Después lo confirmas en el móvil'] },
+    reduniq_card: { mark: 'card', label: ['Cartão', 'Card', 'Tarjeta'], next: ['A seguir escreves os dados do cartão', 'Next, you enter your card details', 'Después escribes los datos de la tarjeta'] },
+    reduniq_apple_pay: { mark: 'apple_pay', label: ['Apple Pay', 'Apple Pay', 'Apple Pay'], next: ['A seguir confirmas com o Apple Pay', 'Next, you confirm with Apple Pay', 'Después lo confirmas con Apple Pay'] },
+    reduniq_pix: { mark: 'pix', label: ['PIX', 'PIX', 'PIX'], next: ['A seguir recebes o código PIX', 'Next, you get your PIX code', 'Después recibes el código PIX'] },
+    reduniq_multibanco: { mark: 'multibanco', label: ['Multibanco', 'Multibanco', 'Multibanco'], next: ['A seguir recebes a referência', 'Next, you get your reference', 'Después recibes la referencia'] },
+    [TRANSFER]: { mark: 'transfer', label: ['Transferência', 'Transfer', 'Transferencia'], next: ['Validamos em 1 a 2 dias úteis', 'Checked within 1–2 business days', 'Lo validamos en 1 o 2 días hábiles'] },
 };
 
 export type PanelNotice = { kind: 'success' | 'info' | 'error' | 'loading'; title: string; message: string } | null;
 
 export default function PaymentPanel({
-    isEn, title, due, late, amount, methods, method, onMethod, transferDisabled, savedCard, automatic,
+    isEn, isEs = false, title, due, late, amount, methods, method, onMethod, transferDisabled, savedCard, automatic, cardNote,
     fee, total, formatPrice, reviewing, processing, uploading, uploaded, notice,
     invoiceName, invoiceNote, onEditInvoice, onPay, onTransfer, onReload,
 }: {
     isEn: boolean;
+    /** Só a quota o passa: as inscrições ainda não têm textos em espanhol. */
+    isEs?: boolean;
     title: string;
     due: string | null;
     late: boolean;
@@ -43,6 +45,8 @@ export default function PaymentPanel({
     savedCard: SavedCard | null;
     /** A escolha das prestações automáticas, quando a inscrição a permite. */
     automatic: ReactNode;
+    /** Uma linha em «Cartão» enquanto não está escolhido, quando guardá-lo é opcional (quota). */
+    cardNote?: string;
     /** Taxa do pagamento online; `null` na transferência. */
     fee: number | null;
     total: number;
@@ -60,10 +64,10 @@ export default function PaymentPanel({
     onReload: () => void;
 }) {
     const still = useReducedMotion();
-    const t = (pt: string, en: string) => (isEn ? en : pt);
-    const lang = isEn ? 1 : 0;
+    const t = (pt: string, en: string, es = pt) => (isEs ? es : isEn ? en : pt);
+    const lang = isEs ? 2 : isEn ? 1 : 0;
     const byTransfer = method === TRANSFER;
-    const chosen = METHODS[method] ?? (method === SAVED_CARD ? { next: ['Sem escrever os dados do cartão outra vez', 'No need to enter your card details again'] } : null);
+    const chosen = METHODS[method] ?? (method === SAVED_CARD ? { next: ['Sem escrever os dados do cartão outra vez', 'No need to enter your card details again', 'Sin volver a escribir los datos de la tarjeta'] } : null);
     const busy = processing || uploading;
     const blocked = busy || (byTransfer && transferDisabled);
     const act = byTransfer ? onTransfer : onPay;
@@ -102,13 +106,13 @@ export default function PaymentPanel({
             {amount}
 
             <fieldset className={s.methods}>
-                <legend>{t('Como queres pagar?', 'How would you like to pay?')}</legend>
+                <legend>{t('Como queres pagar?', 'How would you like to pay?', '¿Cómo quieres pagar?')}</legend>
                 {methods.map((id) => {
                     const isSaved = id === SAVED_CARD;
                     const copy = isSaved ? null : METHODS[id];
                     if (isSaved ? !savedCard : !copy) return null;
                     const on = method === id;
-                    const adding = id === 'reduniq_card' && (Boolean(automatic) || Boolean(savedCard));
+                    const adding = id === 'reduniq_card' && !cardNote && (Boolean(automatic) || Boolean(savedCard));
                     const label = isSaved
                         ? cardName(savedCard!, isEn)
                         : adding
@@ -116,7 +120,7 @@ export default function PaymentPanel({
                             : copy?.label[lang];
                     const note = isSaved
                         ? (savedCard?.expires ? `${t('Validade', 'Expires')} ${savedCard.expires}` : t('Cartão guardado', 'Saved card'))
-                        : id === TRANSFER ? t('Sem taxa', 'No fee') : null;
+                        : id === TRANSFER ? t('Sem taxa', 'No fee') : id === 'reduniq_card' && !on ? cardNote : null;
                     return (
                         <div key={id} className={s.option} data-on={on}>
                             <label>
@@ -156,21 +160,21 @@ export default function PaymentPanel({
             <div className={s.checkout}>
                 <p className={s.barTotal}>
                     <b><Count value={total} format={formatPrice} /></b>
-                    <span>{fee != null ? t(`Inclui ${formatPrice(fee)} de taxa`, `Includes ${formatPrice(fee)} fee`) : t('Sem taxa', 'No fee')}</span>
+                    <span>{fee != null ? t(`Inclui ${formatPrice(fee)} de taxa`, `Includes ${formatPrice(fee)} fee`, `Incluye ${formatPrice(fee)} de comisión`) : t('Sem taxa', 'No fee', 'Sin comisión')}</span>
                 </p>
                 <button type="button" className={s.solid} onClick={act} disabled={blocked}>
                     {busy
-                        ? <><Loader2 size={20} className={s.spin} />{uploading ? t('A enviar…', 'Sending…') : t('A abrir…', 'Opening…')}</>
+                        ? <><Loader2 size={20} className={s.spin} />{uploading ? t('A enviar…', 'Sending…') : t('A abrir…', 'Opening…', 'Abriendo…')}</>
                         : byTransfer
                             ? t('Ver o IBAN', 'See the IBAN')
                             : t('Pagar', 'Pay')}
                 </button>
-                <p className={s.safe}>{!byTransfer && <Lock size={14} />}{next}{!byTransfer && <span className={s.wideOnly}>{t('na página segura da Reduniq', 'on the secure Reduniq page')}</span>}</p>
+                <p className={s.safe}>{!byTransfer && <Lock size={14} />}{next}{!byTransfer && <span className={s.wideOnly}>{t('na página segura da Reduniq', 'on the secure Reduniq page', 'en la página segura de Reduniq')}</span>}</p>
             </div>
 
             <div className={s.invoice}>
-                <p>{t('Fatura em nome de', 'Invoice to')}<b>{invoiceName || t('Por preencher', 'Not filled in')}</b></p>
-                <button type="button" className={s.link} onClick={onEditInvoice}>{t('Alterar', 'Change')}</button>
+                <p>{t('Fatura em nome de', 'Invoice to', 'Factura a nombre de')}<b>{invoiceName || t('Por preencher', 'Not filled in', 'Sin rellenar')}</b></p>
+                <button type="button" className={s.link} onClick={onEditInvoice}>{t('Alterar', 'Change', 'Cambiar')}</button>
             </div>
             {invoiceNote && <p className={s.hint} role="status">{invoiceNote}</p>}
         </section>

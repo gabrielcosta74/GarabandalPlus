@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   revoked: vi.fn(),
   updates: [] as any[],
   sentRecords: new Set<string>(),
+  onAutopay: new Set<string>(),
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -30,6 +31,8 @@ vi.mock('../lib/email-notifications', () => ({
   }),
 }));
 
+vi.mock('../lib/reduniq/quota-autopay', () => ({ membersOnAutopay: async () => mocks.onAutopay }));
+
 import { GET } from '../app/api/cron/membership-rules/route';
 
 const isoDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -50,6 +53,7 @@ beforeEach(() => {
   mocks.revoked.mockReset().mockResolvedValue(true);
   mocks.updates = [];
   mocks.sentRecords = new Set();
+  mocks.onAutopay = new Set();
 });
 
 describe('membership-rules cron', () => {
@@ -92,5 +96,13 @@ describe('membership-rules cron', () => {
     await run();
     await run();
     expect(mocks.reminder).toHaveBeenCalledTimes(2);
+  });
+
+  it('never asks to pay someone whose card renews by itself, but still ends an unpaid fee', async () => {
+    mocks.members = [member('a', 20, 'pago'), member('b', 20, 'pago'), member('c', -1, 'pago')];
+    mocks.onAutopay = new Set(['a', 'c']);
+    await run();
+    expect(mocks.reminder.mock.calls.map(([payload]) => payload.toEmail)).toEqual(['b@gmail.com']);
+    expect(mocks.updates).toEqual([{ estado_quota: 'expirado', is_membro: false }]);
   });
 });

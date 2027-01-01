@@ -4,6 +4,7 @@ import { useSiteLocale } from '../../contexts/LocaleContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRight, User } from 'lucide-react';
+import { useRenewalInvite } from '../../lib/quota-autopay-client';
 import type { QuotaMember } from '../../lib/quota-view';
 import { cn } from '../../lib/utils';
 import { quotaInvite } from '../membership/quota/QuotaHero';
@@ -32,6 +33,8 @@ export default function MobileAccountCard({ isEn, pathname, user, member, onPick
 }) {
     const isEs = useSiteLocale().locale === 'es';
   const t = (pt: string, en: string, es: string) => isEs ? es : isEn ? en : pt;
+  // Quem nunca foi membro já tem o cartão «Ser membro» mais abaixo. Sem os dados do membro, não se afirma nada.
+  const invite = useRenewalInvite(user && member ? quotaInvite(member, isEn, undefined, isEs) : null);
 
   if (!user) {
     return (
@@ -46,8 +49,6 @@ export default function MobileAccountCard({ isEn, pathname, user, member, onPick
   }
 
   const profile = t('/account/profile', '/en/account/profile', '/es/account/profile');
-  // Quem nunca foi membro já tem o cartão «Ser membro» mais abaixo. Sem os dados do membro, não se afirma nada.
-  const invite = member ? quotaInvite(member, isEn, undefined, isEs) : null;
   return (
     <div className="mb-5">
       <Link href={profile} onClick={() => onPick('profile')} aria-current={pathname === profile ? 'page' : undefined} className="flex items-center gap-4 active:opacity-60">

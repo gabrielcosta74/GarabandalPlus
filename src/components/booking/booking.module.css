@@ -278,6 +278,9 @@ label.amount {
 .option:last-of-type {
   border-radius: 0 0 18px 18px;
 }
+.option:only-of-type {
+  border-radius: 18px;
+}
 .option > label {
   display: flex;
   align-items: center;

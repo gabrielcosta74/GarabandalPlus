@@ -64,7 +64,7 @@ const COPY = {
         impactLead: "Cada quota sustenta encontros, livros e o acolhimento aos peregrinos.",
         impactNote: "Cobre as despesas fixas da associação, sem fins lucrativos.",
         finalTitle: "Faça parte do Apostolado.",
-        payments: "Cartão, MB WAY, PIX ou Multibanco, com taxa de processamento de 2,4%. Renovação manual.",
+        payments: "Cartão, PIX, MB WAY ou Multibanco, com taxa de processamento de 2,4%. Com cartão, renova-se sozinha e cancelas quando quiseres.",
     },
     es: {
         heroLead: "Un compromiso espiritual con la misión de Garabandal.",
@@ -99,7 +99,7 @@ const COPY = {
         impactLead: "Cada cuota contribuye a financiar encuentros, libros y la acogida de los peregrinos.",
         impactNote: "Cubre los gastos fijos de la asociación, que no tiene ánimo de lucro.",
         finalTitle: "Únete al Apostolado.",
-        payments: "Tarjeta, MB WAY, PIX o Multibanco. Renovación manual.",
+        payments: "Tarjeta, PIX, MB WAY o Multibanco. Con tarjeta, se renueva sola y cancelas cuando quieras.",
     },
     en: {
         heroLead: "More than a subscription, a spiritual commitment.",
@@ -134,7 +134,7 @@ const COPY = {
         impactLead: "Every membership sustains gatherings, books and care for pilgrims.",
         impactNote: "It covers the association's fixed costs, on a non-profit basis.",
         finalTitle: "Become part of the Apostolate.",
-        payments: "Card, MB WAY, PIX or Multibanco, plus a 2.4% processing fee. Manual renewal.",
+        payments: "Card, PIX, MB WAY or Multibanco, plus a 2.4% processing fee. By card, it renews itself and you can cancel at any time.",
     },
 } as const;
 

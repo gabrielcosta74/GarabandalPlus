@@ -4,7 +4,7 @@ import { renderShowroomMemberReceipt } from './member-receipt';
 import { APP_URL } from '../config';
 import { EMAIL_FONT_STACK, EMAIL_THEME as T } from './theme';
 import { emailPhoto, type EmailPhotoName } from './photos';
-import type { EmailLocale, MemberReceiptInput, MemberDiplomaInput, QuotaReminderInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
+import type { EmailLocale, MemberReceiptInput, MemberDiplomaInput, QuotaAutopayEmailInput, QuotaReminderInput, MarketingTemplateKey, MarketingTemplatePayload, MarketingTemplateDefinition, MarketingTemplateLocalizedContent } from './types';
 import { COLORS, formatDate, marketingUrl } from './helpers';
 
 /* ------------------------------ Dados da pessoa ------------------------------ */
@@ -827,3 +827,109 @@ export const memberTemplatesEn = {
     ],
   },
 } satisfies Partial<Record<MarketingTemplateKey, MarketingTemplateLocalizedContent>>;
+
+/* ------------------------ Renovação automática da quota ------------------------ */
+
+/** Ligada, a caminho, recusada ou desligada. O recibo de cada quota paga é o de sempre. */
+export const renderQuotaAutopayEmail = ({ kind, recipientName, locale, cardSuffix, amount, chargeOn, endsOn }: QuotaAutopayEmailInput) => {
+  const t = (pt: string, en: string, es: string) => (locale === 'en' ? en : locale === 'es' ? es : pt);
+  const tag = t('pt-BR', 'en-GB', 'es-ES');
+  const day = (value?: string | null) => value
+    ? new Date(value).toLocaleDateString(tag, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const money = new Intl.NumberFormat(tag, { style: 'currency', currency: 'EUR' }).format(amount);
+  const on = day(chargeOn);
+  const until = day(endsOn);
+  const url = `${APP_URL}${t('', '/en', '/es')}/member/quota`;
+  const view = t('Ver minha quota', 'View my annual fee', 'Ver mi cuota');
+  const payNow = t('Pagar minha quota', 'Pay my annual fee', 'Pagar mi cuota');
+
+  const copy: Record<QuotaAutopayEmailInput['kind'], { title: string; text: string; button: string; note?: string }> = {
+    started: {
+      title: t('Sua quota agora se renova sozinha', 'Your annual fee now renews itself', 'Tu cuota se renueva sola a partir de ahora'),
+      text: t(
+        'Seu cartão ficou guardado na Reduniq. Uma vez por ano cobramos a quota nele, e avisamos por email 15 dias antes.',
+        'Your card is stored by Reduniq. Once a year we charge your annual fee to it, and we email you 15 days before.',
+        'Tu tarjeta ha quedado guardada en Reduniq. Una vez al año cobramos la cuota en ella, y te avisamos por correo 15 días antes.',
+      ),
+      button: view,
+      note: t('Você pode cancelar quando quiser, na página da sua quota.', 'You can cancel at any time, on your annual fee page.', 'Puedes cancelarla cuando quieras, en la página de tu cuota.'),
+    },
+    not_saved: {
+      title: t('Seu cartão não ficou guardado', 'Your card was not saved', 'Tu tarjeta no ha quedado guardada'),
+      text: t(
+        'Sua quota está paga, mas o banco não deixou guardar o cartão. No próximo ano ela não será cobrada sozinha: avisamos quando for hora de renovar.',
+        'Your annual fee is paid, but your bank did not allow the card to be saved. Next year it will not be charged automatically: we will let you know when it is time to renew.',
+        'Tu cuota está pagada, pero el banco no ha permitido guardar la tarjeta. El próximo año no se cobrará sola: te avisaremos cuando sea el momento de renovar.',
+      ),
+      button: view,
+    },
+    notice: {
+      title: t(`Sua quota será cobrada em ${on}`, `Your annual fee will be charged on ${on}`, `Tu cuota se cobrará el ${on}`),
+      text: t(
+        'A cobrança sai do cartão que você guardou. Você não precisa fazer nada.',
+        'It will be charged to the card you saved. You do not need to do anything.',
+        'El cobro se hará en la tarjeta que guardaste. No tienes que hacer nada.',
+      ),
+      button: view,
+      note: t(
+        'Para trocar o cartão ou cancelar, use o botão acima antes desse dia. Se você pagar de outra forma, o cartão não será cobrado.',
+        'To change your card or cancel, use the button above before that day. If you pay another way, your card will not be charged.',
+        'Para cambiar la tarjeta o cancelar, usa el botón de arriba antes de ese día. Si pagas de otra forma, la tarjeta no se cobrará.',
+      ),
+    },
+    failed: {
+      title: t('Seu cartão não foi cobrado', 'Your card was not charged', 'No se ha podido cobrar tu tarjeta'),
+      text: t(
+        `O banco não aceitou a cobrança da sua quota. Não vamos tentar de novo, e o cartão foi retirado. Você continua membro até ${until}: para renovar, pague com outro cartão ou de outra forma.`,
+        `Your bank did not accept the charge for your annual fee. We will not try again, and the card has been removed. You are still a member until ${until}: to renew, pay with another card or another way.`,
+        `El banco no ha aceptado el cobro de tu cuota. No volveremos a intentarlo y hemos retirado la tarjeta. Sigues siendo miembro hasta el ${until}: para renovar, paga con otra tarjeta o de otra forma.`,
+      ),
+      button: payNow,
+    },
+    expired: {
+      title: t('Seu cartão está vencido', 'Your card has expired', 'Tu tarjeta está caducada'),
+      text: t(
+        `O cartão guardado vence antes do dia da cobrança, por isso não vamos cobrar a sua quota nele. Você continua membro até ${until}: para renovar, pague com o cartão novo ou de outra forma.`,
+        `Your saved card expires before the charge date, so we will not charge your annual fee to it. You are still a member until ${until}: to renew, pay with your new card or another way.`,
+        `La tarjeta guardada caduca antes del día del cobro, así que no cobraremos tu cuota en ella. Sigues siendo miembro hasta el ${until}: para renovar, paga con la tarjeta nueva o de otra forma.`,
+      ),
+      button: payNow,
+    },
+    stopped: {
+      title: t('A renovação automática está desligada', 'Automatic renewal is off', 'La renovación automática está desactivada'),
+      text: t(
+        `Não vamos cobrar mais o seu cartão, e ele foi retirado da sua conta.${until ? ` Sua quota está paga até ${until}: avisamos quando for hora de renovar.` : ''}`,
+        `We will not charge your card again, and it has been removed from your account.${until ? ` Your annual fee is paid until ${until}: we will let you know when it is time to renew.` : ''}`,
+        `No volveremos a cobrar tu tarjeta y la hemos retirado de tu cuenta.${until ? ` Tu cuota está pagada hasta el ${until}: te avisaremos cuando sea el momento de renovar.` : ''}`,
+      ),
+      button: view,
+    },
+  };
+  const { title, text, button, note } = copy[kind];
+  const first = firstNameOf(recipientName);
+  const card = cardSuffix ? t(`final ${escapeHtml(cardSuffix)}`, `ending in ${escapeHtml(cardSuffix)}`, `terminada en ${escapeHtml(cardSuffix)}`) : '';
+  const rows: [string, string][] = [
+    [t('Próxima cobrança', 'Next charge', 'Próximo cobro'), on],
+    [t('Valor, com a taxa de pagamento', 'Amount, payment fee included', 'Importe, con la comisión de pago'), money],
+    [t('Cartão', 'Card', 'Tarjeta'), card],
+  ];
+  const shown = ['started', 'notice'].includes(kind) ? rows.filter(([, value]) => value) : [];
+
+  return {
+    subject: title,
+    html: Layout({
+      title,
+      preview: text,
+      locale,
+      children: Header({ title }) + Section({
+        children: `
+          ${Text(`${t('Olá', 'Hello', 'Hola')}${first ? ` ${first}` : ''},`)}
+          ${Text(text)}
+          ${shown.length ? Card({ children: shown.map(([label, value], i) => InfoRow({ label, value, isLast: i === shown.length - 1 })).join('') }) : ''}
+          ${Button({ label: button, url })}
+          ${note ? Text(note) : ''}
+        `,
+      }),
+    }),
+  };
+};

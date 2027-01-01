@@ -1,7 +1,10 @@
+"use client";
+
 import { useSiteLocale } from '../../../contexts/LocaleContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getMembershipAmountClient } from '../../../lib/membership-pricing';
+import { useRenewalInvite } from '../../../lib/quota-autopay-client';
 import { readQuota, type QuotaMember } from '../../../lib/quota-view';
 import base from '../../booking/booking.module.css';
 import s from './hero.module.css';
@@ -41,7 +44,7 @@ export function quotaInvite(member: QuotaMember | null, isEn: boolean, now?: Dat
 /** O convite a renovar, em grande, no topo do perfil. */
 export default function QuotaHero({ isEn, member, now }: { isEn: boolean; member: QuotaMember | null; now?: Date }) {
     const isEs = useSiteLocale().locale === 'es';
-    const invite = quotaInvite(member, isEn, now, isEs);
+    const invite = useRenewalInvite(quotaInvite(member, isEn, now, isEs));
     if (!invite) return null;
     return (
         <section className={s.hero} data-kind={invite.kind} aria-labelledby="quota-hero">

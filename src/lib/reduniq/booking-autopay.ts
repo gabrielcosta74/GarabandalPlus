@@ -15,6 +15,7 @@ import { canAutoIssueReconciledFactPt, type ReconcileRow } from '../reduniq-reco
 import { reduniqClient } from './client';
 import { findPaid, wasRefused } from './find-transaction';
 import { billingQuote, verifiedCharge } from './rezar-plus';
+import { accepted, cardExpiresBefore, cardLabel, cardUsedElsewhere, missingTable, stopAtGateway, wrongSchedule, type Card } from './saved-card';
 
 /**
  * Prestações automáticas das peregrinações, no cartão guardado na Reduniq.
@@ -50,7 +51,6 @@ const LATE_MONEY_DAYS = 3;
 /** Antecedência do aviso, e prazo mínimo quando a data da prestação já passou. */
 const NOTICE_DAYS = 3;
 
-type Card = { brand: string | null; suffix: string; expires: string | null };
 type StopReason = 'pilgrim' | 'admin' | 'paid' | 'booking_cancelled' | 'plan_ended' | 'no_card' | 'checkout_failed';
 
 type Plan = {
@@ -75,7 +75,6 @@ type Booking = Omit<AutopayBooking, 'pilgrimage' | 'pilgrims'> & {
 };
 
 type Proof = Awaited<ReturnType<typeof reduniqClient.getOrderStatus>>;
-type Gateway = Awaited<ReturnType<typeof reduniqClient.getRecurringPayment>>;
 
 /** Erro com um código que as rotas sabem explicar à pessoa. */
 export class AutopayError extends Error {
@@ -88,11 +87,8 @@ const today = () => billingQuote().today;
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 const daysUntil = (date: string) => Math.round((Date.parse(date) - Date.parse(today())) / DAY);
 const age = (timestamp: string) => Date.now() - Date.parse(timestamp);
-const accepted = (result: Gateway) => Boolean(result.ok && result.data?.result?.code === '00000000');
 const gross = (charge: Charge) => charge.base_cents + charge.fee_cents;
 const message = (problem: unknown) => problem instanceof Error ? problem.message : String((problem as { message?: string })?.message ?? '');
-/** Antes de a migração ser aplicada, tudo isto se comporta como se não existisse. */
-const missingTable = (error: { code?: string } | null) => ['42P01', 'PGRST205'].includes(String(error?.code));
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 const withFee = (baseCents: number) => {
   const { feeAmount } = calculatePilgrimageReduniqCharge(baseCents / 100);
@@ -167,12 +163,6 @@ async function claimCharge(db: SupabaseClient, plan: Plan, kind: 'scheduled' | '
 
 /* ----------------------------------- avisos --------------------------------- */
 
-/** O cartão deixa de servir antes desta data? `expires` vem como MM/AA. */
-export const cardExpiresBefore = (card: Card | null, date: string | undefined) => {
-  const [, month, year] = card?.expires?.match(/^(\d{2})\/(\d{2})$/) ?? [];
-  return Boolean(month && date && `20${year}-${month}` < date.slice(0, 7));
-};
-
 async function notifyPilgrim(db: SupabaseClient, plan: Plan, kind: BookingAutopayEmailKind, ref: string, charge?: Charge | null) {
   try {
     const record = await ensureNotificationRecord(db, {
@@ -203,18 +193,6 @@ const notifyAdmin = (title: string, plan: Plan, key: string, cents?: number) => 
 );
 
 /* --------------------------------- pagamentos ------------------------------- */
-
-const cardLabel = (card?: Record<string, unknown>): Card | null => {
-  const suffix = String(card?.suffix ?? '');
-  if (!card || !/^\d{4}$/.test(suffix)) return null;
-  const month = String(card.expMonth ?? '').padStart(2, '0');
-  const year = String(card.expYear ?? '').slice(-2);
-  return {
-    brand: String(card.brand ?? '').slice(0, 20) || null,
-    suffix,
-    expires: /^(0[1-9]|1[0-2])$/.test(month) && /^\d{2}$/.test(year) ? `${month}/${year}` : null,
-  };
-};
 
 async function settle(db: SupabaseClient, charge: Charge, proof: Proof, token: string) {
   const payment = verifiedCharge(proof, charge.order_ref, gross(charge));
@@ -417,27 +395,12 @@ async function scheduleNext(db: SupabaseClient, plan: Plan, baseCents: number, i
 
   // Confirmar que a Reduniq marcou uma só cobrança, no dia e no valor certos.
   const details = await reduniqClient.getRecurringPayment(id);
-  const recurring = details.data?.recurring;
-  const amount = details.data?.payment?.amount;
-  if (accepted(details) && String(recurring?.id) === id && (
-    (recurring.startDate && recurring.startDate !== charge.due_on) || (recurring.endDate && recurring.endDate !== charge.due_on)
-    || (recurring.intervalCount != null && Number(recurring.intervalCount) !== 1) || (amount != null && Number(amount) !== gross(charge))
-  )) {
+  if (wrongSchedule(details, { id, dueOn: charge.due_on, amountCents: gross(charge) })) {
     if (!await unschedule(db, scheduled)) await moveCharge(db, scheduled, { state: 'review' });
     await updatePlan(db, plan.id, { last_error: 'schedule:unexpected' });
     await notifyAdmin('Prestação automática por rever: a Reduniq marcou outra data ou valor', plan, `unexpected-${plan.id}-${charge.installment_on}`, gross(charge));
     throw new Error('unexpected_schedule');
   }
-}
-
-/** Pede à Reduniq para não cobrar. Só devolve `true` com a certeza de que não cobra. */
-async function stopAtGateway(charge: Charge) {
-  if (!charge.gateway_id) return false;
-  const result = await reduniqClient.disableRecurringPayment(charge.gateway_id);
-  const status = String(result.data?.recurring?.status ?? '');
-  if (accepted(result) && (status === '2' || status === '')) return true;
-  // Já não existe na Reduniq e ainda não chegou o dia: não pode ter sido cobrada.
-  return result.ok && result.data?.result?.code === '00300048' && daysUntil(charge.due_on) > 0;
 }
 
 const unschedule = async (db: SupabaseClient, charge: Charge) =>
@@ -516,16 +479,6 @@ async function finishStop(db: SupabaseClient, plan: Plan) {
   if (plan.stop_reason !== 'paid') await notifyAdmin('Pagamento automático desligado', plan, `stopped-${plan.id}`);
 }
 
-/** A mesma pessoa pode ter o mesmo cartão noutra inscrição ou num donativo mensal: esse não se apaga. */
-async function cardUsedElsewhere(db: SupabaseClient, planId: string, token: string) {
-  const [plans, donations] = await Promise.all([
-    db.from(AUTOPAY).select('id').eq('payment_token_id', token).neq('id', planId).in('status', LIVE).limit(1),
-    db.from('donation_subscriptions').select('id').eq('payment_token_id', token).in('status', LIVE).limit(1),
-  ]);
-  if (plans.error || donations.error) throw plans.error ?? donations.error;
-  return Boolean(plans.data?.length || donations.data?.length);
-}
-
 /** Apaga na Reduniq os cartões que já não servem, quando nenhuma cobrança os usa. */
 async function deleteRetiredCards(db: SupabaseClient, planId: string) {
   const plan = await readPlan(db, planId);
@@ -535,7 +488,7 @@ async function deleteRetiredCards(db: SupabaseClient, planId: string) {
   for (const token of plan.retired_tokens) {
     if (token === plan.payment_token_id) continue;
     if (open?.card_token_id === token) { left.push(token); continue; }
-    if (await cardUsedElsewhere(db, planId, token)) continue;
+    if (await cardUsedElsewhere(db, token, planId)) continue;
     const result = await reduniqClient.disablePaymentToken(token);
     if (accepted(result)) continue;
     // Uma recusa clara não muda por insistir; sem resposta, tenta-se outra vez.

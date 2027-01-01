@@ -4,6 +4,7 @@ import { runReconcile } from '../../../../lib/reduniq-reconcile';
 import { notifyPaymentReview } from '../../../../lib/admin-notifications';
 import { reconcileMonthlyBatch } from '../../../../lib/reduniq/monthly-donations';
 import { reconcileAutopayBatch } from '../../../../lib/reduniq/booking-autopay';
+import { reconcileQuotaAutopayBatch } from '../../../../lib/reduniq/quota-autopay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,6 +51,11 @@ export async function GET(req: Request) {
             return { checked: 0, failed: 1 };
         });
 
+        const quotaAutopay = await reconcileQuotaAutopayBatch(supabaseServer).catch(() => {
+            console.error('[cron/reduniq-reconcile] quota autopay could not run');
+            return { checked: 0, failed: 1 };
+        });
+
         const reconciled = results
             .filter((r) => r.applied || r.markedFailed)
             .map((r) => ({
@@ -86,6 +92,7 @@ export async function GET(req: Request) {
             reviewRequired,
             monthlyDonations,
             autopay,
+            quotaAutopay,
         }));
         if (blockingFailures.length > 0) {
             return NextResponse.json(
@@ -106,6 +113,7 @@ export async function GET(req: Request) {
             reviewRequired,
             monthlyDonations,
             autopay,
+            quotaAutopay,
         });
     } catch (e: any) {
         console.error('[cron/reduniq-reconcile] error', e);

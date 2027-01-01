@@ -15,7 +15,7 @@ const MEMBERSHIP_FAQS_EN = [
   },
   {
     question: 'Is the membership renewal automatic?',
-    answer: 'No. Renewal is manual. When your membership is close to expiring you can renew it directly from the member area in a few steps.',
+    answer: 'By card, yes: your annual fee renews every year on that card, we email you 15 days before, and you can cancel at any time in your member area. With PIX, MB WAY or Multibanco you pay once and renew yourself, in a few steps.',
   },
   {
     question: 'Will I receive a confirmation after paying?',

@@ -12,6 +12,7 @@ import { canAutoIssueReconciledFactPt, type ReconcileRow } from '../reduniq-reco
 import { reduniqClient } from './client';
 import { findPaid, wasRefused } from './find-transaction';
 import { billingQuote, verifiedCharge } from './rezar-plus';
+import { accepted, cardLabel, cardUsedElsewhere, stopAtGateway, wrongSchedule, type Card } from './saved-card';
 
 /**
  * Donativos mensais por cartão.
@@ -41,7 +42,6 @@ const LATE_CHECKOUT_DAYS = 2;
 const GIVE_UP_AFTER_DAYS = 30;
 
 export type MonthlyStatus = 'pending' | 'active' | 'past_due' | 'cancelled' | 'failed';
-type Card = { brand: string | null; suffix: string | null; expires: string | null };
 
 export type Subscription = {
   id: string; user_id: string | null; status: MonthlyStatus; amount_cents: number; locale: 'pt' | 'en';
@@ -73,7 +73,6 @@ const reference = (chargeId: string) => `dm-${chargeId}`;
 const today = () => billingQuote().today;
 const daysSince = (date: string) => Math.round((Date.parse(today()) - Date.parse(date)) / DAY);
 const age = (timestamp: string) => Date.now() - Date.parse(timestamp);
-const accepted = (result: { ok: boolean; data?: { result?: { code?: string } } }) => Boolean(result.ok && result.data?.result?.code === '00000000');
 
 /** Começar donativos mensais: ligado no site por variável; em desenvolvimento, sempre. */
 export const monthlyStartEnabled = () =>
@@ -144,18 +143,6 @@ const notifyAdmin = (title: string, sub: Subscription, key: string) =>
   createAdminNotification('donation', title, `${sub.donor_name} - EUR ${(sub.amount_cents / 100).toFixed(2)}`, '/admin/doacoes?ver=mensais', key);
 
 /* --------------------------------- pagamentos ------------------------------- */
-
-const cardLabel = (card?: Record<string, unknown>): Card | null => {
-  const suffix = String(card?.suffix ?? '');
-  if (!card || !/^\d{4}$/.test(suffix)) return null;
-  const month = String(card.expMonth ?? '').padStart(2, '0');
-  const year = String(card.expYear ?? '').slice(-2);
-  return {
-    brand: String(card.brand ?? '').slice(0, 20) || null,
-    suffix,
-    expires: /^(0[1-9]|1[0-2])$/.test(month) && /^\d{2}$/.test(year) ? `${month}/${year}` : null,
-  };
-};
 
 async function settle(db: SupabaseClient, charge: Charge, proof: Proof, token: string) {
   const payment = verifiedCharge(proof, reference(charge.id), charge.amount_cents);
@@ -333,26 +320,11 @@ async function scheduleNext(db: SupabaseClient, sub: Subscription) {
 
   // Confirmar que a Reduniq marcou só um mês, no dia e no valor certos.
   const details = await reduniqClient.getRecurringPayment(id);
-  const recurring = details.data?.recurring;
-  const amount = details.data?.payment?.amount;
-  if (accepted(details) && String(recurring?.id) === id && (
-    (recurring.startDate && recurring.startDate !== charge.due_on) || (recurring.endDate && recurring.endDate !== charge.due_on)
-    || (recurring.intervalCount != null && Number(recurring.intervalCount) !== 1) || (amount != null && Number(amount) !== charge.amount_cents)
-  )) {
+  if (wrongSchedule(details, { id, dueOn: charge.due_on, amountCents: charge.amount_cents })) {
     if (!await unschedule(db, scheduled)) await moveCharge(db, scheduled, { state: 'review' });
     await updateSubscription(db, sub.id, { last_error: 'schedule:unexpected' });
     throw new Error('unexpected_schedule');
   }
-}
-
-/** Pede à Reduniq para não cobrar. Só devolve `true` com a certeza de que não cobra. */
-async function stopAtGateway(charge: Charge) {
-  if (!charge.gateway_id) return false;
-  const result = await reduniqClient.disableRecurringPayment(charge.gateway_id);
-  const status = String(result.data?.recurring?.status ?? '');
-  if (accepted(result) && (status === '2' || status === '')) return true;
-  // Já não existe na Reduniq e ainda não chegou o dia: não pode ter sido cobrada.
-  return result.ok && result.data?.result?.code === '00300048' && charge.due_on > today();
 }
 
 const unschedule = async (db: SupabaseClient, charge: Charge) =>
@@ -403,7 +375,7 @@ async function finishCancel(db: SupabaseClient, sub: Subscription) {
     .eq('id', sub.id).neq('status', 'cancelled').select('id');
   if (error) throw error;
   if (!data?.length) return;
-  if (sub.payment_token_id) await reduniqClient.disablePaymentToken(sub.payment_token_id);
+  if (sub.payment_token_id && !await cardUsedElsewhere(db, sub.payment_token_id, sub.id)) await reduniqClient.disablePaymentToken(sub.payment_token_id);
   await notifyDonor(db, sub, 'cancelled', sub.id);
   await notifyAdmin('Donativo mensal cancelado', sub, `dm-cancelled-${sub.id}`);
 }

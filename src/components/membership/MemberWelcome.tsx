@@ -10,6 +10,7 @@ import { GLASS, Glow, Showroom, SPRING, useShowroomMotion, type ShowroomStep } f
 import { APP_INSTALL_ICON } from '../../lib/app-install-copy';
 import { appShortLink } from '../../lib/app-links';
 import { MEMBER_WHATSAPP_ICON } from '../../lib/member-whatsapp-copy';
+import { renewalNote } from './QuotaReturn';
 import { useMemberWhatsAppInvite } from './useMemberWhatsAppInvite';
 import { trackSiteEvent } from '../../lib/site-tracker';
 import { saveMemberWhatsAppChoice } from '../../lib/member-whatsapp-state';
@@ -27,6 +28,8 @@ type WelcomeProps = {
   memberPath: string;
   rightsPath?: string;
   memberNumber?: number | null;
+  /** O dia em que a próxima quota sai sozinha do cartão, se a renovação automática ficou ligada. */
+  renewsOn?: string | null;
 };
 
 
@@ -141,7 +144,7 @@ export default function MemberWelcome(props: WelcomeProps) {
 }
 
 export function MemberWelcomeSteps({
-  locale, memberPath, rightsPath, memberNumber, inviteUrl, source, contained = false,
+  locale, memberPath, rightsPath, memberNumber, renewsOn, inviteUrl, source, contained = false,
 }: WelcomeProps & { inviteUrl: string | null; source: string; contained?: boolean }) {
   const c = COPY[locale];
   const reduceMotion = useShowroomMotion();
@@ -155,6 +158,7 @@ export function MemberWelcomeSteps({
   const steps: ShowroomStep[] = [
     {
       id: 'welcome', ...c.welcome,
+      ...(renewsOn ? { text: `${c.welcome.text} ${renewalNote(locale, renewsOn)}` } : {}),
       hero: <MemberCard copy={c} memberNumber={memberNumber} reduceMotion={reduceMotion} />,
       primary: { label: c.welcome.cta },
     },

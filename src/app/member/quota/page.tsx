@@ -14,6 +14,8 @@ import { useLocale, useSiteLocale } from '../../../contexts/LocaleContext';
 import { resolveCountryMeta } from '../../../lib/country-utils';
 import { calculateMembershipReduniqCharge, getMembershipAmountClient } from '../../../lib/membership-pricing';
 import { REDUNIQ_SOLUTIONS } from '../../../lib/payment-options';
+import { askQuotaAutopay, loadQuotaAutopay } from '../../../lib/quota-autopay-client';
+import type { QuotaAutopayView } from '../../../lib/quota-autopay-view';
 import { missingQuotaBilling, type QuotaBilling } from '../../../lib/quota-billing';
 import type { QuotaPayment } from '../../../lib/quota-view';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
@@ -28,16 +30,17 @@ export default function MemberQuotaPage() {
   const router = useRouter();
   const { user } = useAuth();
   const userId = user?.id;
-  const [data, setData] = useState<{ member: QuotaProfile & QuotaBilling; payments: QuotaPayment[] | null } | 'failed' | null>(null);
+  const [data, setData] = useState<{ member: QuotaProfile & QuotaBilling; payments: QuotaPayment[] | null; autopay: QuotaAutopayView | null } | 'failed' | null>(null);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Método escolhido, à espera dos dados que faltam para a fatura.
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ method: string; renews: boolean } | null>(null);
+  const site = isEs ? 'es' : isEn ? 'en' : 'pt';
 
   const load = useCallback(async () => {
     if (!supabaseBrowser || !userId) return;
     setData(null);
-    const [member, payments] = await Promise.all([
+    const [member, payments, autopay] = await Promise.all([
       supabaseBrowser
         .from('membros')
         .select('nome, email, address, postal_code, city, country, nif, numero_socio, estado_quota, proxima_quota, is_membro, tipo_subscricao, data_adesao')
@@ -48,9 +51,10 @@ export default function MemberQuotaPage() {
         .select('id, valor, metodo_pagamento, estado, data_pagamento, notes, quota_year')
         .eq('user_id', userId)
         .order('data_pagamento', { ascending: false }),
+      loadQuotaAutopay(),
     ]);
     // Sem saber o estado da quota, não se pode convidar a pagar.
-    setData(member.error ? 'failed' : { member: member.data ?? {}, payments: payments.error ? null : payments.data });
+    setData(member.error ? 'failed' : { member: member.data ?? {}, payments: payments.error ? null : payments.data, autopay });
   }, [userId]);
 
   useEffect(() => { load(); }, [load]);
@@ -62,10 +66,10 @@ export default function MemberQuotaPage() {
     return () => window.removeEventListener('pageshow', restored);
   }, []);
 
-  const pay = (method: string) => {
+  const pay = (method: string, renews: boolean) => {
     if (!data || data === 'failed') return;
-    if (missingQuotaBilling(data.member).length) setAsking(method);
-    else void openPayment(method, data.member);
+    if (missingQuotaBilling(data.member).length) setAsking({ method, renews });
+    else void openPayment(method, renews, data.member);
   };
 
   const saveAndPay = async (values: QuotaBilling) => {
@@ -77,15 +81,19 @@ export default function MemberQuotaPage() {
     const member = { ...data.member, ...values };
     setData({ ...data, member });
     setAsking(null);
-    void openPayment(asking, member);
+    void openPayment(asking.method, asking.renews, member);
     return null;
   };
 
-  const openPayment = async (method: string, member: QuotaProfile) => {
+  const openPayment = async (method: string, renews: boolean, member: QuotaProfile) => {
     if (!userId) return;
     setProcessing(true);
     setError(null);
     try {
+      if (renews) {
+        window.location.href = (await askQuotaAutopay('start', site)).url!;
+        return;
+      }
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -114,6 +122,12 @@ export default function MemberQuotaPage() {
     }
   };
 
+  const changeAutopay = async (action: 'change_card' | 'stop') => {
+    const { url } = await askQuotaAutopay(action, site);
+    if (url) window.location.href = url;
+    else await load();
+  };
+
   return (
     <VIPLayout className={`${base.page} ${area.page}`} showQuotaWarning={false}>
       {data === 'failed' ? (
@@ -131,6 +145,8 @@ export default function MemberQuotaPage() {
           processing={processing}
           error={error}
           onPay={pay}
+          autopay={data.autopay}
+          onAutopay={changeAutopay}
           onEditInvoice={() => router.push(isEs ? '/es/account/profile' : isEn ? '/en/account/profile' : '/account/profile')}
         />
         {asking && (

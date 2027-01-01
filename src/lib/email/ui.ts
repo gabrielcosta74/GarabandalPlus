@@ -45,15 +45,17 @@ export const Layout = ({
   title: string;
   preview?: string;
   children: string;
-  locale?: EmailLocale;
+  /** Em espanhol só existem os emails da renovação automática da quota. */
+  locale?: EmailLocale | 'es';
   unsubscribeUrl?: string | null;
 }) => {
   const isEn = locale === 'en';
-  const site = isEn ? `${APP_URL}/en` : APP_URL;
+  const isEs = locale === 'es';
+  const site = isEn ? `${APP_URL}/en` : isEs ? `${APP_URL}/es` : APP_URL;
   const address = process.env.MARKETING_FOOTER_ADDRESS;
   const footerLink = `color:${T.muted};text-decoration:underline;text-underline-offset:2px;`;
   return `<!DOCTYPE html>
-<html lang="${isEn ? 'en' : 'pt'}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="${locale}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -109,7 +111,7 @@ export const Layout = ({
           <tr>
             <td class="px" style="padding:24px 32px 48px;">
               <table ${table}><tr><td style="border-top:1px solid ${T.line};padding:24px 0 0;${FONT}font-size:13px;line-height:21px;color:${T.muted};">
-                <p style="margin:0;"><span class="ink" style="color:${T.ink};font-weight:600;">${isEn ? 'Need help?' : 'Precisa de ajuda?'}</span> ${isEn ? `Message us on <a href="${WHATSAPP_CONTACT_URL}" style="${footerLink}">WhatsApp</a> or email` : `Fale conosco pelo <a href="${WHATSAPP_CONTACT_URL}" style="${footerLink}">WhatsApp</a> ou por`} <a href="mailto:${CONTACT_EMAIL_ADDRESS}" style="${footerLink}">${CONTACT_EMAIL_ADDRESS}</a>.</p>
+                <p style="margin:0;"><span class="ink" style="color:${T.ink};font-weight:600;">${isEn ? 'Need help?' : isEs ? '¿Necesitas ayuda?' : 'Precisa de ajuda?'}</span> ${isEn ? `Message us on <a href="${WHATSAPP_CONTACT_URL}" style="${footerLink}">WhatsApp</a> or email` : isEs ? `Escríbenos por <a href="${WHATSAPP_CONTACT_URL}" style="${footerLink}">WhatsApp</a> o a` : `Fale conosco pelo <a href="${WHATSAPP_CONTACT_URL}" style="${footerLink}">WhatsApp</a> ou por`} <a href="mailto:${CONTACT_EMAIL_ADDRESS}" style="${footerLink}">${CONTACT_EMAIL_ADDRESS}</a>.</p>
                 <p style="margin:12px 0 0;">Apostolado de Garabandal${address ? `<br>${address}` : ''}</p>
                 ${unsubscribeUrl ? `<p style="margin:12px 0 0;">${isEn ? `No longer want these emails? You can <a href="${unsubscribeUrl}" style="${footerLink}">unsubscribe</a>.` : `Não quer mais receber estes emails? Pode <a href="${unsubscribeUrl}" style="${footerLink}">cancelar a inscrição</a>.`}</p>` : ''}
               </td></tr></table>

@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   member: null as Record<string, unknown> | null,
   user: { id: 'user-1', email: 'member@example.com' } as { id: string; email: string } | null,
   checkout: vi.fn(),
+  annual: vi.fn(), start: vi.fn(), stop: vi.fn(),
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -13,9 +14,12 @@ vi.mock('../lib/supabase', () => ({
   },
 }));
 vi.mock('../lib/payments', async (load) => ({ ...(await load<typeof import('../lib/payments')>()), createCheckoutSession: state.checkout }));
+vi.mock('../lib/reduniq/quota-autopay', async (load) => ({
+  ...(await load<typeof import('../lib/reduniq/quota-autopay')>()), mobileQuotaAutopay: state.annual, startQuotaAutopay: state.start, stopQuotaAutopay: state.stop,
+}));
 vi.mock('../lib/rate-limit', () => ({ checkRateLimit: () => ({ allowed: true }) }));
 
-import { GET, POST } from '../app/api/mobile/quota-checkout/route';
+import { DELETE, GET, POST } from '../app/api/mobile/quota-checkout/route';
 
 const url = (platform = 'ios') => `https://x.test/api/mobile/quota-checkout?platform=${platform}&locale=en`;
 const card = { method: 'reduniq_card', amountCents: 2560 };
@@ -33,6 +37,9 @@ describe('mobile quota checkout', () => {
     state.user = { id: 'user-1', email: 'member@example.com' };
     state.member = { nome: 'Maria', email: 'm@example.com', is_membro: true, estado_quota: 'pago', proxima_quota: '2027-01-31', tipo_subscricao: 'regulares' };
     state.checkout.mockReset().mockResolvedValue('https://pay.example/1');
+    state.annual.mockReset().mockResolvedValue(null);
+    state.start.mockReset().mockResolvedValue('https://pay.example/annual');
+    state.stop.mockReset().mockResolvedValue(true);
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
@@ -87,5 +94,46 @@ describe('mobile quota checkout', () => {
     const response = await pay();
     expect(response.status).toBe(502);
     expect(JSON.stringify(await response.json())).not.toContain('secret');
+  });
+
+  describe('automatic renewal', () => {
+    const off = { state: 'off', version: 'quota-annual-v1', dueOn: '2029-01-15', amountCents: 2560, canCancel: false };
+    const annual = { version: 'quota-annual-v1', dueOn: '2029-01-15' };
+    const signedIn = (method = 'GET') => new Request(url(), { method, headers: { Authorization: 'Bearer token' } });
+
+    it('is only mentioned to a signed-in member who can have it', async () => {
+      expect((await (await GET(signedIn())).json()).data).not.toHaveProperty('annual');
+      state.annual.mockResolvedValue(off);
+      expect((await (await GET(signedIn())).json()).data.annual).toEqual(off);
+      expect((await (await GET(new Request(url()))).json()).data).not.toHaveProperty('annual');
+      state.annual.mockRejectedValue(new Error('database'));
+      expect((await (await GET(signedIn())).json()).data).toMatchObject({ available: true, amount: 25.6 });
+    });
+
+    it('starts with a card, for the date the member saw', async () => {
+      state.annual.mockResolvedValue(off);
+      expect((await (await pay('ios', 'token', { ...card, annual })).json()).data.url).toBe('https://pay.example/annual');
+      expect(state.start).toHaveBeenCalledWith(expect.anything(), 'user-1', 'en', true);
+      expect(state.checkout).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ method: 'reduniq_pix', amountCents: 2560, annual }, off], [{ ...card, annual: { ...annual, dueOn: '2028-01-15' } }, off],
+      [{ ...card, annual: { ...annual, version: 'old' } }, off], [{ ...card, annual }, null], [{ ...card, annual }, { ...off, state: 'scheduled' }],
+    ])('refuses anything else, without charging %#', async (body, current) => {
+      state.annual.mockResolvedValue(current);
+      expect((await pay('ios', 'token', body)).status).toBe(400);
+      expect(state.start).not.toHaveBeenCalled();
+      expect(state.checkout).not.toHaveBeenCalled();
+    });
+
+    it('can always be turned off, and says when Reduniq has not confirmed', async () => {
+      vi.stubEnv('MOBILE_QUOTA_CHECKOUT_PLATFORMS', '');
+      expect((await DELETE(signedIn('DELETE'))).status).toBe(200);
+      expect(state.stop).toHaveBeenCalledWith(expect.anything(), 'user-1', 'member');
+      state.stop.mockResolvedValue(false);
+      expect((await DELETE(signedIn('DELETE'))).status).toBe(409);
+      expect((await DELETE(new Request(url(), { method: 'DELETE' }))).status).toBe(401);
+    });
   });
 });

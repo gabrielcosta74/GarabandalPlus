@@ -21,6 +21,8 @@ export type {
   DonationMonthlyEmailInput,
   BookingAutopayEmailInput,
   BookingAutopayEmailKind,
+  QuotaAutopayEmailInput,
+  QuotaAutopayEmailKind,
   MarketingTemplateKey,
   MarketingTemplateProduct,
   MarketingTemplateArticle,
@@ -50,6 +52,7 @@ export {
   renderMemberReceiptEmail,
   renderWelcomeEmail,
   renderQuotaReminderEmail,
+  renderQuotaAutopayEmail,
   renderMembershipRevokedEmail,
   renderMemberDiplomaEmail,
 } from './email/members';

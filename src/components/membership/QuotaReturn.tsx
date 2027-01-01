@@ -27,14 +27,24 @@ const COPY = {
   },
 };
 
+/** «A próxima quota sai do seu cartão a 15 de janeiro de 2028.» */
+export const renewalNote = (locale: 'pt' | 'en', renewsOn: string) => {
+  const day = new Date(renewsOn).toLocaleDateString(locale === 'en' ? 'en-GB' : 'pt-PT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return locale === 'en'
+    ? `Your next annual fee will be charged to your card on ${day}. You can cancel at any time on your annual fee page.`
+    : `A próxima quota sai do seu cartão a ${day}. Pode cancelar quando quiser, na página da sua quota.`;
+};
+
 const ICONS = { confirming: Loader2, paid: Check, pending: Clock, failed: X };
 
 /** Where the payment page returns after a renewal, or after paying from the app. */
-export default function QuotaReturn({ fromApp, locale, quotaPath, state }: {
+export default function QuotaReturn({ fromApp, locale, quotaPath, state, renewsOn = null }: {
   fromApp: boolean;
   locale: 'pt' | 'en';
   quotaPath: string;
   state: QuotaReturnState;
+  /** O dia em que a próxima sai sozinha do cartão, se a renovação automática ficou ligada. */
+  renewsOn?: string | null;
 }) {
   const copy = COPY[locale];
   const { title, text } = copy[state];
@@ -53,6 +63,7 @@ export default function QuotaReturn({ fromApp, locale, quotaPath, state }: {
         </div>
         <h1 className="mt-6 text-[28px] font-bold leading-tight tracking-[-0.035em]">{title}</h1>
         {text ? <p className={`mt-2 text-base ${look.text}`}>{text}</p> : null}
+        {state === 'paid' && renewsOn ? <p className={`mt-2 text-base ${look.text}`}>{renewalNote(locale, renewsOn)}</p> : null}
         {state === 'confirming' ? null : fromApp
           ? <a className={button} href={APP_QUOTA_URL}>{copy.app}</a>
           : <Link className={button} href={quotaPath}>{copy.site}</Link>}

@@ -1,0 +1,36 @@
+/* O aviso de que o cartão renova a quota, e o selo de quem já a tem ligada. */
+.terms {
+  display: flex;
+  gap: 10px;
+  padding: 13px 14px;
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  background: #eef3ff;
+  border-radius: 14px;
+}
+.terms svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--color-brand);
+}
+.terms b {
+  display: block;
+  color: var(--color-ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 18px;
+  padding: 6px 13px;
+  color: #17795a;
+  font-size: 14.5px;
+  font-weight: 600;
+  background: #1f9d6e17;
+  border-radius: 99px;
+}

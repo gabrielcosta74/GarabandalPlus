@@ -180,7 +180,7 @@ export const es = {
       items: [
         { q: '¿Para qué sirve la cuota anual?', a: 'Financia las actividades del Apostolado y los servicios a la comunidad. El importe figura junto al botón de adhesión.' },
         { q: '¿Cómo puedo pagar?', a: 'Con tarjeta, MB WAY, PIX o Multibanco.' },
-        { q: '¿La cuota se renueva automáticamente?', a: 'No. Cuando se acerque el vencimiento podrás renovarla en tu área de miembro.' },
+        { q: '¿La cuota se renueva automáticamente?', a: 'Con tarjeta, sí: la cuota se renueva cada año en esa tarjeta, te avisamos por correo 15 días antes y cancelas cuando quieras, en tu área de miembro. Con PIX, MB WAY o Multibanco pagas una sola vez y la renuevas tú, en pocos pasos.' },
         { q: '¿Recibiré una confirmación?', a: 'Sí. Te enviaremos un correo cuando se confirme el pago. Podrás consultar el historial de cuotas en tu cuenta.' },
         { q: '¿Puedo tener cuotas atrasadas si nunca he sido miembro?', a: 'No. Solo se aplica a quienes han tenido una cuota activa y no la han renovado a tiempo. Las altas nuevas quedan pendientes hasta el primer pago.' },
       ],

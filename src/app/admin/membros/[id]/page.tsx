@@ -88,12 +88,33 @@ const getPaymentType = (row: PaymentRow): 'quota' | 'donation' => {
   return 'quota';
 };
 
+type MemberAutopay = {
+  status: 'active' | 'stopping' | 'stopped';
+  card: { brand: string | null; suffix: string } | null;
+  chargeOn: string | null;
+  amountCents: number;
+  stoppedAt: string | null;
+  stopReason: string | null;
+};
+
+const STOP_REASON: Record<string, string> = {
+  member: 'Pelo membro,',
+  admin: 'Pelo admin,',
+  card_declined: 'Cartão recusado,',
+  card_expired: 'Cartão caducado,',
+  membership_ended: 'Deixou de ser membro,',
+  lapsed: 'A quota acabou sem ser cobrada,',
+  no_card: 'O banco não deixou guardar o cartão,',
+  checkout_failed: 'Não chegou a pagar,',
+};
+
 export default function AdminMemberDetailPage() {
   const params = useParams();
   const router = useRouter();
   const memberId = typeof params?.id === 'string' ? params.id : '';
   const [member, setMember] = useState<MemberDetail | null>(null);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [autopay, setAutopay] = useState<MemberAutopay | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'resumo' | 'quota' | 'pagamentos' | 'contactos' | 'settings'>('resumo');
@@ -153,6 +174,7 @@ export default function AdminMemberDetailPage() {
         const payload = await res.json();
         setMember(payload.member);
         setPayments(payload.payments || []);
+        setAutopay(payload.autopay || null);
         setFormState({
           estado_quota: payload.member?.estado_quota || '',
           proxima_quota: payload.member?.proxima_quota || '',
@@ -221,6 +243,25 @@ export default function AdminMemberDetailPage() {
       setActionMessage('Acao executada com sucesso.');
     } catch (err: any) {
       setActionMessage(err?.message || 'Falha ao executar acao.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const stopAutopay = async () => {
+    if (!window.confirm('Desligar a renovação automática? O cartão é apagado e o membro recebe um email.')) return;
+    setActionLoading(true);
+    setActionMessage(null);
+    try {
+      const token = (await supabaseBrowser?.auth.getSession())?.data.session?.access_token;
+      if (!token) throw new Error('Sessao invalida.');
+      const res = await fetch(`/api/admin/members/${memberId}/autopay`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Não foi possível desligar.');
+      setAutopay((current) => current && { ...current, status: body.stopping ? 'stopping' : 'stopped', stoppedAt: new Date().toISOString(), stopReason: 'admin' });
+      setActionMessage(body.stopping ? 'Pedido registado. Falta a Reduniq confirmar.' : 'Renovação automática desligada.');
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : 'Não foi possível desligar.');
     } finally {
       setActionLoading(false);
     }
@@ -509,6 +550,30 @@ export default function AdminMemberDetailPage() {
                       <strong>{formatDate(member.proxima_quota)}</strong>
                     </div>
                   </div>
+
+                  {autopay && (
+                    <div className="p-4 bg-gray-50 rounded-xl">
+                      <span className="text-xs text-gray-500 block">Renovação automática</span>
+                      <strong>{{ active: 'Ligada', stopping: 'A desligar, falta a Reduniq confirmar', stopped: 'Desligada' }[autopay.status]}</strong>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {autopay.status === 'stopped'
+                          ? `${autopay.stopReason ? STOP_REASON[autopay.stopReason] ?? '' : ''} ${formatDate(autopay.stoppedAt)}`.trim()
+                          : [
+                            autopay.card && `${autopay.card.brand || 'Cartão'} •••• ${autopay.card.suffix}`,
+                            autopay.status === 'active' && autopay.chargeOn && `próxima cobrança ${formatDate(autopay.chargeOn)}, ${formatCurrency(autopay.amountCents / 100)}`,
+                          ].filter(Boolean).join(' · ')}
+                      </p>
+                      {autopay.status === 'active' && (
+                        <button
+                          onClick={stopAutopay}
+                          disabled={actionLoading}
+                          className="mt-3 text-sm font-medium text-red-600 hover:underline disabled:opacity-50"
+                        >
+                          Desligar a pedido do membro
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   <div className="pt-6 border-t border-gray-100">
                     <h3 className="font-bold text-gray-900 flex items-center gap-2 mb-4">

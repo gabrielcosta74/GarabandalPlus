@@ -13,6 +13,7 @@ import {
     PaymentHandlerContext
 } from '../../../../lib/payment-handlers';
 import { syncBookingAutopay } from '../../../../lib/reduniq/booking-autopay';
+import { syncQuotaAutopay } from '../../../../lib/reduniq/quota-autopay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -200,6 +201,7 @@ export async function POST(request: Request) {
                     }
                 };
                 await handleMembershipSuccess(context);
+                await syncQuotaAutopay(supabaseServer, quota.user_id);
             } else if (isFailed) {
                 const context: PaymentHandlerContext = {
                     supabaseServer,

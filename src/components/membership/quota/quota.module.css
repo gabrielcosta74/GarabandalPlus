@@ -220,3 +220,8 @@
     transform: translateX(110%);
   }
 }
+
+/* A renovação automática abre dentro do cartão, na lista dos métodos. */
+.renewal {
+  padding: 0 12px 12px;
+}

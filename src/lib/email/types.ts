@@ -87,6 +87,21 @@ export type QuotaReminderInput = {
   locale?: EmailLocale;
 };
 
+/** `expired`: o cartão caduca antes da cobrança, por isso nem se tenta. */
+export type QuotaAutopayEmailKind = 'started' | 'not_saved' | 'notice' | 'failed' | 'expired' | 'stopped';
+
+export type QuotaAutopayEmailInput = {
+  kind: QuotaAutopayEmailKind;
+  recipientName?: string | null;
+  locale: EmailLocale | 'es';
+  cardSuffix?: string | null;
+  /** Valor e dia da cobrança de que o email fala, já com a taxa. */
+  amount: number;
+  chargeOn?: string | null;
+  /** Até quando a quota está paga. */
+  endsOn?: string | null;
+};
+
 export type BookingAutopayEmailKind = 'started' | 'not_saved' | 'notice' | 'paid' | 'failed' | 'stopped' | 'finished';
 
 export type BookingAutopayEmailInput = {

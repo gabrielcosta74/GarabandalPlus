@@ -54,6 +54,8 @@ export type CheckoutPayload = {
   appAttribution?: AppDonationAttribution | null;
   /** Opened from the mobile app: the return page leads back to it. */
   fromApp?: boolean;
+  /** Guarda o cartão na Reduniq para as próximas cobranças (ver reduniq/quota-autopay.ts). */
+  saveCard?: boolean;
 };
 
 type MemberSnapshot = {
@@ -133,6 +135,7 @@ export async function createCheckoutSession({
   receiptRequired = false,
   appAttribution = null,
   fromApp = false,
+  saveCard = false,
 }: CheckoutPayload) {
   if (provider === 'stripe' && !stripe) throw new Error('Stripe não configurado.');
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Valor inválido.');
@@ -229,11 +232,13 @@ export async function createCheckoutSession({
       solution,
       languageCode,
       action: reduniqAction,
+      tokenizeCard: saveCard || undefined,
     });
 
     // Initiate Reduniq Payment
     let initResult = await attemptInit(reduniqSolution);
-    if (!initResult.success && reduniqSolution) {
+    // Com cartão guardado nunca se abre a lista geral: ali podia pagar-se com um método que não fica guardado.
+    if (!initResult.success && reduniqSolution && !saveCard) {
       const msg = (initResult.error || '').toLowerCase();
       const code = (initResult.resultCode || '').toLowerCase();
       const looksLikeInvalidSolution =

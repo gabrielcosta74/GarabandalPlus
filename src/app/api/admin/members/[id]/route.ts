@@ -7,6 +7,7 @@ import { generateMemberDiplomaPdf } from '../../../../../lib/member-diploma';
 
 import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../lib/admin-logger';
+import { quotaAutopayForAdmin, syncQuotaAutopay } from '../../../../../lib/reduniq/quota-autopay';
 
 const INTERNAL_EMAIL_SUFFIX = '@sem-email.local';
 
@@ -67,7 +68,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
             return { ...payment, payment_type };
         });
 
-        return NextResponse.json({ member, payments });
+        const autopay = await quotaAutopayForAdmin(supabaseServer, id).catch((problem) => {
+            console.error('[admin/members] autopay', id, problem);
+            return null;
+        });
+        return NextResponse.json({ member, payments, autopay });
 
     } catch (e: any) {
         return NextResponse.json({ error: e.message }, { status: 500 });
@@ -170,6 +175,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
                 .select()
                 .single();
             if (error) throw error;
+            await syncQuotaAutopay(supabaseServer, id);
             return NextResponse.json({ success: true, member });
         }
 
@@ -251,6 +257,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
                     })
                     .eq('id', id);
                 if (updateMemberError) throw updateMemberError;
+                // Já pagou: o cartão guardado não pode ser cobrado pela mesma quota.
+                await syncQuotaAutopay(supabaseServer, id);
             }
 
             await logAdminAction(

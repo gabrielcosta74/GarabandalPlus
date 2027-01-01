@@ -251,7 +251,7 @@ export const en = {
       items: [
         { q: 'How much is the membership fee?', a: 'The annual fee is €25. It is a fixed amount used to support the Apostolate\'s activities and community services. Online payments add a 2.4% processing fee.' },
         { q: 'Which payment methods are available?', a: 'You can pay online with Card, MB WAY, PIX or Multibanco. After payment confirmation, your membership status is updated in your member area.' },
-        { q: 'Is membership renewal automatic?', a: 'No. Renewal is manual. When your fee is close to expiring, you can renew directly in your member area in just a few steps.' },
+        { q: 'Is membership renewal automatic?', a: 'By card, yes: your annual fee renews every year on that card, we email you 15 days before, and you can cancel at any time in your member area. With PIX, MB WAY or Multibanco you pay once and renew yourself, in a few steps.' },
         { q: 'Do I receive confirmation after paying?', a: 'Yes. After payment confirmation, you receive a confirmation email and can check the fee history in your account.' },
         { q: 'If I have never been a member, can I be "overdue"?', a: 'No. "Overdue fee" only applies to those who had an active membership and missed a payment. New registrations appear as pending until the first payment.' },
       ] as readonly { q: string; a: string }[],

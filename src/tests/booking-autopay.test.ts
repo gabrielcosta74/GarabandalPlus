@@ -32,7 +32,7 @@ const BOOKING = '11111111-1111-4111-8111-111111111111';
 function memoryDb() {
   const tables: Record<string, Row[]> = {
     bookings: [], pilgrimages: [], pilgrims: [], membros: [], pilgrimage_payments: [], booking_autopay: [], booking_autopay_charges: [],
-    donation_subscriptions: [], email_notifications: [], factpt_settings: [{ environment: 'production', auto_issue_reconciled_reduniq: true }],
+    donation_subscriptions: [], quota_autopay: [], email_notifications: [], factpt_settings: [{ environment: 'production', auto_issue_reconciled_reduniq: true }],
   };
   let sequence = 0;
   const uuid = () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`;

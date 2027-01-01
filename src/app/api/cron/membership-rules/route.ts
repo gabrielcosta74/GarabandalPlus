@@ -6,6 +6,7 @@ import { ensureNotificationRecord, markNotificationSent } from '../../../../lib/
 import { getAppUrl } from '../../../../lib/config';
 
 import { daysBetweenUtc } from '../../../../lib/membership-logic';
+import { membersOnAutopay } from '../../../../lib/reduniq/quota-autopay';
 import { isRevokedStatus } from '../../../../lib/membership-status';
 
 export const runtime = 'nodejs';
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
     }
 
     const today = toUtcDate(new Date());
+    const onAutopay = await membersOnAutopay(supabaseServer);
     const results: Array<{ userId: string; action: string; success: boolean }> = [];
 
     for (const member of membros || []) {
@@ -86,7 +88,8 @@ export async function GET(request: Request) {
           // Quota vencida há pouco: aviso de que a adesão terminou, com 2 semanas de margem
           // para repetir caso o primeiro envio tenha falhado.
           notificationType = 'membership_revoked';
-        } else if (!isRevoked && diffDays >= 0) {
+        } else if (!isRevoked && diffDays >= 0 && !onAutopay.has(member.id)) {
+          // Quem renova sozinho recebe o aviso da cobrança, não um pedido para pagar.
           if (diffDays <= 1) {
             notificationType = 'quota_reminder_1d';
             reminderPayload = { daysUntilDue: diffDays };

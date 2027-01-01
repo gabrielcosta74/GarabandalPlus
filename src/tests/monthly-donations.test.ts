@@ -29,7 +29,7 @@ const OPEN = ['creating', 'pending', 'scheduled', 'review'];
 
 /** Base de dados em memória, com as mesmas regras da migração. */
 function memoryDb() {
-  const tables: Record<string, Row[]> = { donation_subscriptions: [], donation_subscription_charges: [], donations: [], email_notifications: [] };
+  const tables: Record<string, Row[]> = { donation_subscriptions: [], donation_subscription_charges: [], donations: [], booking_autopay: [], quota_autopay: [], email_notifications: [] };
   let sequence = 0;
   const uuid = () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`;
   const insert = (table: string, row: Row) => {

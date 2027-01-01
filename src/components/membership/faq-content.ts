@@ -17,7 +17,7 @@ export const MEMBERSHIP_FAQS: MembershipFaqItem[] = [
   {
     question: 'A renovação da quota é automática?',
     answer:
-      'Não. A renovação é manual. Quando a tua quota estiver perto do vencimento, podes renovar diretamente na área de membro, em poucos passos.',
+      'Com cartão, sim: a quota renova-se todos os anos nesse cartão, avisamos por email 15 dias antes e cancelas quando quiseres, na área de membro. Com PIX, MB WAY ou Multibanco pagas só uma vez e renovas tu, em poucos passos.',
   },
   {
     question: 'Recebo confirmação depois de pagar?',

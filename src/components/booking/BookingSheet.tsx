@@ -5,13 +5,14 @@ import { X } from 'lucide-react';
 import s from './sheet.module.css';
 
 /** Folha por cima da página. Fecha com Escape, no véu ou na cruz. */
-export default function BookingSheet({ open, onClose, title, intro, foot, isEn, children }: {
+export default function BookingSheet({ open, onClose, title, intro, foot, isEn, isEs, children }: {
     open: boolean;
     onClose: () => void;
     title: string;
     intro?: ReactNode;
     foot?: ReactNode;
     isEn: boolean;
+    isEs?: boolean;
     children: ReactNode;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
@@ -41,7 +42,7 @@ export default function BookingSheet({ open, onClose, title, intro, foot, isEn, 
                         <h2>{title}</h2>
                         {intro && <p>{intro}</p>}
                     </div>
-                    <button type="button" className={s.close} onClick={onClose} aria-label={isEn ? 'Close' : 'Fechar'}>
+                    <button type="button" className={s.close} onClick={onClose} aria-label={isEs ? 'Cerrar' : isEn ? 'Close' : 'Fechar'}>
                         <X size={20} />
                     </button>
                 </div>
