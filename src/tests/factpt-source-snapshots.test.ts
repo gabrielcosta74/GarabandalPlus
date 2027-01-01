@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadFactPtSourceSnapshot } from '../lib/factpt/source-snapshots';
+
+// The series follow the current year: these cases are all from 2026.
+beforeAll(() => { vi.useFakeTimers({ now: new Date('2026-12-19T12:00:00Z'), toFake: ['Date'] }); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe('FACT.pt pilgrimage ownership', () => {
   it('maps an explicitly confirmed manual PIX note to FACT.pt Outros', async () => {

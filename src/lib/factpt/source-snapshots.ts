@@ -91,6 +91,41 @@ const toPaymentDate = (...values: unknown[]): string => {
   return new Date().toISOString().slice(0, 10);
 };
 
+/**
+ * The day a bank transfer was received, which decides the year of its FR.
+ * Approving it only says when an admin looked at it. Without a bank movement,
+ * a transfer registered in an earlier year and approved now counts as money of
+ * that year: the FR is held for the admin instead of going out in the new series.
+ */
+const transferPaymentDate = async (
+  supabase: SupabaseServiceClient,
+  targetType: 'donation' | 'pilgrimage_payment',
+  targetId: string,
+  method: unknown,
+  createdAt: unknown,
+  approvedOn: string,
+): Promise<string> => {
+  if (!['bank_transfer', 'transfer'].includes(String(method || '').trim().toLowerCase())) return approvedOn;
+  const { data: links, error } = await supabase
+    .from('bank_transaction_links')
+    .select('bank_transaction_id')
+    .eq('target_type', targetType)
+    .eq('target_id', targetId);
+  if (error) throw error;
+  const ids = (links || []).map((link: { bank_transaction_id: string }) => link.bank_transaction_id);
+  if (ids.length) {
+    const { data: movements, error: movementError } = await supabase
+      .from('bank_transactions')
+      .select('booking_date')
+      .in('id', ids);
+    if (movementError) throw movementError;
+    const received = (movements || []).map((movement: { booking_date: string }) => movement.booking_date).filter(Boolean).sort().at(-1);
+    if (received) return toPaymentDate(received);
+  }
+  const registeredOn = createdAt ? toPaymentDate(createdAt) : approvedOn;
+  return registeredOn.slice(0, 4) < approvedOn.slice(0, 4) ? registeredOn : approvedOn;
+};
+
 const FACTPT_DONATION_ITEM_REFERENCE = 'AAG-003';
 const FACTPT_DONATION_ITEM_DESCRIPTION =
   'Doação - Associação do Apostolado de Garabandal';
@@ -218,7 +253,10 @@ const loadDonationSnapshot = async (
       || clean(metadata.paymentMethod)
       || clean(donation.method)
       || 'reduniq',
-    paymentDate: toPaymentDate(donation.confirmed_at, donation.updated_at, donation.created_at),
+    paymentDate: await transferPaymentDate(
+      supabase, 'donation', sourceId, donation.method, donation.created_at,
+      toPaymentDate(donation.confirmed_at, donation.updated_at, donation.created_at),
+    ),
     customer: {
       userId: clean(donation.user_id),
       name: genericConsumer ? 'Consumidor final' : clean(donation.donor_name) || 'Doador',
@@ -660,7 +698,10 @@ const loadPilgrimageSnapshot = async (
       payment.method,
       payment.notes,
     ),
-    paymentDate: toPaymentDate(payment.verified_at, payment.updated_at, payment.created_at),
+    paymentDate: await transferPaymentDate(
+      supabase, 'pilgrimage_payment', sourceId, payment.method, payment.created_at,
+      toPaymentDate(payment.verified_at, payment.updated_at, payment.created_at),
+    ),
     customer,
     items: [{
       reference: FACTPT_DONATION_ITEM_REFERENCE,

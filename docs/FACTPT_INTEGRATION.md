@@ -43,6 +43,12 @@ o nome de 2026.
   (`previous_year_payment`), mesmo aprovado, e Faturação mostra-o para fazer à
   mão na FACT.pt e registar o número. Conta a data do pagamento, não a da
   confirmação.
+- Numa transferência, a data do pagamento é a do movimento do banco ligado a
+  ela. Sem movimento ligado, se foi registada num ano anterior, fica retida.
+  Depois de ligar o movimento, «Preparar para rever» volta a ver a data.
+- Os pagamentos Reduniq confirmados mais tarde pela verificação automática
+  emitem sozinhos conforme `auto_issue_reconciled_reduniq` (donativos e
+  peregrinações), `auto_issue_reconciled_quotas` e `auto_issue_reconciled_store`.
 - «Pausar» usa `factpt_settings.emission_paused_at`. **Nunca pausar com
   `auto_enabled=false`**: os pagamentos deixam de entrar na fila e as FRs
   perdem-se.

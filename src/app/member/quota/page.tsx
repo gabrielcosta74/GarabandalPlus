@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import VIPLayout from '../../../components/member/VIPLayout';
 import area from '../../../components/account/area.module.css';
 import base from '../../../components/booking/booking.module.css';
+import QuotaBillingSheet from '../../../components/membership/quota/QuotaBillingSheet';
 import { QuotaView, type QuotaProfile } from '../../../components/membership/quota/QuotaView';
 import s from '../../../components/membership/quota/quota.module.css';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -13,6 +14,7 @@ import { useLocale, useSiteLocale } from '../../../contexts/LocaleContext';
 import { resolveCountryMeta } from '../../../lib/country-utils';
 import { calculateMembershipReduniqCharge, getMembershipAmountClient } from '../../../lib/membership-pricing';
 import { REDUNIQ_SOLUTIONS } from '../../../lib/payment-options';
+import { missingQuotaBilling, type QuotaBilling } from '../../../lib/quota-billing';
 import type { QuotaPayment } from '../../../lib/quota-view';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 
@@ -26,9 +28,11 @@ export default function MemberQuotaPage() {
   const router = useRouter();
   const { user } = useAuth();
   const userId = user?.id;
-  const [data, setData] = useState<{ member: QuotaProfile; payments: QuotaPayment[] | null } | 'failed' | null>(null);
+  const [data, setData] = useState<{ member: QuotaProfile & QuotaBilling; payments: QuotaPayment[] | null } | 'failed' | null>(null);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Método escolhido, à espera dos dados que faltam para a fatura.
+  const [asking, setAsking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!supabaseBrowser || !userId) return;
@@ -36,7 +40,7 @@ export default function MemberQuotaPage() {
     const [member, payments] = await Promise.all([
       supabaseBrowser
         .from('membros')
-        .select('nome, email, country, nif, numero_socio, estado_quota, proxima_quota, is_membro, tipo_subscricao, data_adesao')
+        .select('nome, email, address, postal_code, city, country, nif, numero_socio, estado_quota, proxima_quota, is_membro, tipo_subscricao, data_adesao')
         .eq('id', userId)
         .maybeSingle(),
       supabaseBrowser
@@ -58,9 +62,27 @@ export default function MemberQuotaPage() {
     return () => window.removeEventListener('pageshow', restored);
   }, []);
 
-  const pay = async (method: string) => {
-    if (!data || data === 'failed' || !userId) return;
-    const { member } = data;
+  const pay = (method: string) => {
+    if (!data || data === 'failed') return;
+    if (missingQuotaBilling(data.member).length) setAsking(method);
+    else void openPayment(method, data.member);
+  };
+
+  const saveAndPay = async (values: QuotaBilling) => {
+    const failed = isEs ? 'No se ha podido guardar. Vuelve a intentarlo.' : isEn ? 'We could not save it. Please try again.' : 'Não foi possível guardar. Tenta outra vez.';
+    if (!supabaseBrowser || !userId || !asking || !data || data === 'failed') return failed;
+    const { data: saved, error: saveError } = await supabaseBrowser
+      .from('membros').update({ ...values, updated_at: new Date().toISOString() }).eq('id', userId).select('id');
+    if (saveError || !saved?.length) return failed;
+    const member = { ...data.member, ...values };
+    setData({ ...data, member });
+    setAsking(null);
+    void openPayment(asking, member);
+    return null;
+  };
+
+  const openPayment = async (method: string, member: QuotaProfile) => {
+    if (!userId) return;
     setProcessing(true);
     setError(null);
     try {
@@ -100,6 +122,7 @@ export default function MemberQuotaPage() {
           <button type="button" className={base.solid} onClick={load}>{isEs ? 'Volver a intentarlo' : isEn ? 'Try again' : 'Tentar outra vez'}</button>
         </div>
       ) : data ? (
+        <>
         <QuotaView
           isEn={isEn}
           member={data.member}
@@ -110,6 +133,16 @@ export default function MemberQuotaPage() {
           onPay={pay}
           onEditInvoice={() => router.push(isEs ? '/es/account/profile' : isEn ? '/en/account/profile' : '/account/profile')}
         />
+        {asking && (
+          <QuotaBillingSheet
+            isEn={isEn}
+            member={data.member}
+            fields={missingQuotaBilling(data.member)}
+            onClose={() => setAsking(null)}
+            onSave={saveAndPay}
+          />
+        )}
+        </>
       ) : (
         <div className={s.wait} role="status" aria-label={isEs ? 'Cargando' : isEn ? 'Loading' : 'A carregar'}><Loader2 size={30} className={base.spin} /></div>
       )}

@@ -328,11 +328,15 @@ export async function canAutoIssueReconciledFactPt(
     supabase: SupabaseClient,
     row: ReconcileRow,
 ): Promise<boolean> {
-    if (!['donation', 'pilgrimage'].includes(row.kind)) return false;
+    // Quotas and the store have their own switch: they go out in other series.
+    const setting = row.kind === 'quota' ? 'auto_issue_reconciled_quotas'
+        : row.kind === 'store' ? 'auto_issue_reconciled_store'
+            : ['donation', 'pilgrimage'].includes(row.kind) ? 'auto_issue_reconciled_reduniq' : null;
+    if (!setting) return false;
 
     const { data, error } = await supabase
         .from('factpt_settings')
-        .select('auto_issue_reconciled_reduniq')
+        .select(setting)
         .eq('environment', 'production')
         .maybeSingle();
     if (error) {
@@ -340,7 +344,7 @@ export async function canAutoIssueReconciledFactPt(
             `Falha ao carregar a configuração fiscal da reconciliação: ${error.message}`,
         );
     }
-    return data?.auto_issue_reconciled_reduniq === true;
+    return (data as Record<string, unknown> | null)?.[setting] === true;
 }
 
 export async function applyConfirmed(supabase: SupabaseClient, res: ReconcileResult): Promise<void> {

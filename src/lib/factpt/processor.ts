@@ -1394,7 +1394,15 @@ export async function prepareFactPtDocumentForReview(
 
   const client = new FactPtClient(config);
   let fiscal = await resolveFiscalSnapshot(db, job, client);
-  if (job.environment === 'production' && isFromPreviousYear(fiscal.paidAt)) throw new Error(PREVIOUS_YEAR_MESSAGE);
+  if (job.environment === 'production' && isFromPreviousYear(fiscal.paidAt)) {
+    // Held before its bank movement was linked: the movement may show this year.
+    const source = await loadFactPtSourceSnapshot(db as never, job.source_type, job.source_id, job.source_table);
+    if (isFromPreviousYear(source.paymentDate)) throw new Error(PREVIOUS_YEAR_MESSAGE);
+    fiscal = { ...fiscal, paidAt: source.paymentDate };
+    const { error: dateError } = await db
+      .from('factpt_documents').update({ fiscal_snapshot: fiscal }).eq('id', job.id);
+    if (dateError) throw dateError;
+  }
   const decision = decideFactPtDocument(fiscal);
   if (decision.type === 'needs_data') {
     const { error: updateError } = await db

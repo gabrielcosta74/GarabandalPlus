@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { splitInvoiceTexts } from '../lib/ledger/split';
 import { buildFactPtDocument } from '../lib/factpt/builders';
@@ -102,6 +102,10 @@ function storeOrder(overrides: Record<string, unknown> = {}) {
 const book = { product_id: '200000048', sku: '200000048', is_physical: true };
 const diary = { product_id: '978-989-33-8094--9', sku: '978-989-33-8094--9', is_physical: false };
 const childrenPdf = { product_id: '200000056', sku: '200000056', is_physical: false };
+
+// The series follow the current year: these cases are all from 2026.
+beforeAll(() => { vi.useFakeTimers({ now: new Date('2026-12-19T12:00:00Z'), toFake: ['Date'] }); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe('FACT.pt quota and store snapshots', () => {
   it('invoices the total charged when a quota carries the processing fee', async () => {

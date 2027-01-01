@@ -251,7 +251,7 @@ describe('Reduniq pending reconciliation', () => {
     },
   );
 
-  it('allows automatic fiscal queueing only for enabled donation and pilgrimage reconciliation', async () => {
+  it('reads the automatic invoicing switch of each payment kind', async () => {
     const calls: Array<[string, ...unknown[]]> = [];
     const builder = {
       select(...args: unknown[]) {
@@ -264,7 +264,7 @@ describe('Reduniq pending reconciliation', () => {
       },
       async maybeSingle() {
         return {
-          data: { auto_issue_reconciled_reduniq: true },
+          data: { auto_issue_reconciled_reduniq: true, auto_issue_reconciled_quotas: true, auto_issue_reconciled_store: false },
           error: null,
         };
       },
@@ -291,7 +291,17 @@ describe('Reduniq pending reconciliation', () => {
       token: 'token',
       amount: 10,
       raw: {},
+    })).resolves.toBe(true);
+    await expect(canAutoIssueReconciledFactPt(client as never, {
+      kind: 'store',
+      id: 'store-1',
+      order_ref: 'store-test',
+      token: 'token',
+      amount: 10,
+      raw: {},
     })).resolves.toBe(false);
+    expect(calls).toContainEqual(['select', 'auto_issue_reconciled_quotas']);
+    expect(calls).toContainEqual(['select', 'auto_issue_reconciled_store']);
 
     expect(calls).toContainEqual(['from', 'factpt_settings']);
     expect(calls).toContainEqual(['eq', 'environment', 'production']);
