@@ -14,7 +14,7 @@ export const THANKS_COPY = {
         },
         paid: {
             title: (name: string) => (name ? `Deus lhe pague, ${name}` : 'Deus lhe pague'),
-            text: 'O seu donativo chegou. Com ele, esta casa está mais perto de voltar a abrir as portas.',
+            text: 'Esta casa tem agora um pouco de si. Obrigado por ajudar a acolher os peregrinos.',
         },
         pending: { title: 'Ainda falta a confirmação', text: 'Se já pagou, não pague outra vez. Enviamos um email assim que o pagamento for confirmado.' },
         failed: { title: 'O pagamento não foi concluído', text: 'O donativo não ficou registado. Pode tentar outra vez, com o mesmo método ou com outro.' },
@@ -40,7 +40,7 @@ export const THANKS_COPY = {
         },
         paid: {
             title: (name: string) => (name ? `Que Dios te lo pague, ${name}` : "Dios le pague"),
-            text: "Su donativo llegó. Con él, esta casa está más cerca de volver a abrir las puertas.",
+            text: "Esta casa ya tiene algo de usted. Gracias por ayudarnos a acoger a los peregrinos.",
         },
         pending: { title: "Todavía falta confirmación", text: "Si ya pagó, no pagamos otra vez. Enviamos un correo electrónico tan pronto como se confirma el pago." },
         failed: { title: "El pago no se completó", text: "El donativo no se ha registrado. Puede intentar otra vez, con el mismo método o con otro." },
@@ -66,7 +66,7 @@ export const THANKS_COPY = {
         },
         paid: {
             title: (name: string) => (name ? `May God reward you, ${name}` : 'May God reward you'),
-            text: 'Your donation has arrived. It brings this house closer to opening its doors again.',
+            text: 'You are now part of this house’s story. Thank you for helping us welcome pilgrims.',
         },
         pending: { title: 'Still waiting for confirmation', text: 'If you have already paid, do not pay again. We will email you as soon as the payment is confirmed.' },
         failed: { title: 'The payment was not completed', text: 'Your donation was not registered. You can try again, with the same method or another one.' },

@@ -349,7 +349,7 @@ export default function DonationFlow({
             button: copy.done.close,
             body: (
                 <div className={thanks.night}>
-                    <ThanksScene state="paid" />
+                    <ThanksScene state="pending" />
                 </div>
             ),
         },
@@ -385,7 +385,7 @@ export default function DonationFlow({
                     {step !== 'amount' && step !== 'done' && !(monthly && step === 'payment') && (
                         <div className="mb-7 flex shrink-0 items-center gap-4">
                             <div className="relative h-14 w-[4.75rem] shrink-0 overflow-hidden rounded-xl bg-paper">
-                                <Image src="/images/casaantes2.webp" alt="" fill sizes="76px" className="object-cover" />
+                                <Image src="/images/donations/casa-atual-3465.webp" alt="" fill sizes="76px" className="object-cover" />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-[15px] text-muted">{copy.house}</p>

@@ -168,7 +168,7 @@ export default function MonthlyPage({ isEn }: { isEn: boolean }) {
         <main className="home-page min-h-screen bg-white text-ink">
             <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 pt-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:items-start lg:gap-20 lg:pt-36">
                 <div className={`relative aspect-[16/10] overflow-hidden rounded-3xl bg-paper lg:sticky lg:top-32 lg:aspect-[4/3] ${data ? 'max-lg:hidden' : ''}`}>
-                    <Image src="/images/casaantes2.webp" alt="" fill priority sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
+                    <Image src="/images/donations/casa-atual-3465.webp" alt="" fill priority sizes="(min-width: 1024px) 600px, 100vw" className="object-cover" />
                 </div>
                 <div className="min-w-0">{body}</div>
             </div>

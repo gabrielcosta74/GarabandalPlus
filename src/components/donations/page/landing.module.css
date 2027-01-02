@@ -1,34 +1,54 @@
-/* A casa é o fundo. Na fotografia (4:3) ocupa 8–90% da largura e 21–70% da
-   altura, com céu por cima: o fundo prolonga esse céu e o texto fica nele. */
+/* IMG_3465. Enquadrar a varanda da casa da esquerda e deixar a vizinha fora da imagem. */
 .hero {
   position: relative;
   overflow: hidden;
-  min-height: calc(100svh - 4.5rem);
-  background: linear-gradient(180deg, #17477a, #2a69a8 60%);
   color: #fff;
+  background: #102844;
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(100svh - 4.5rem);
 }
 
 .photo {
   position: absolute;
-  bottom: 0;
-  left: -8vw;
-  width: 116vw;
-  aspect-ratio: 4 / 3;
-  mask-image: linear-gradient(180deg, transparent, #000 20%);
+  inset: 0 auto auto 0;
+  width: 118%;
+  height: max(103vw, 61%);
 }
 
-/* Escurece o céu atrás do texto, sem tocar na casa. */
+.photo img { object-position: 84% center; }
+
 .photo::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(23 71 122 / 0.75), rgb(23 71 122 / 0) 34%);
+  background: linear-gradient(180deg, transparent 47%, rgb(16 40 68 / 0.34) 68%, #102844 100%);
 }
 
 .intro {
   position: relative;
-  /* Em baixo, o espaço da casa, para o texto nunca lhe chegar. */
-  padding: calc(3.5rem + env(safe-area-inset-top, 0px)) 1.25rem 72vw;
+  padding: 75vw 1.25rem calc(7.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px), (min-width: 540px) and (orientation: landscape) {
+  .hero {
+    align-items: center;
+    min-height: clamp(36rem, 52vw, 56rem);
+  }
+  .photo { height: 100%; }
+  .photo img { object-position: 86% 44%; }
+  .photo::after {
+    background: linear-gradient(90deg, rgb(5 23 43 / 0.92), rgb(8 28 51 / 0.68) 37%, transparent 76%);
+  }
+  .intro {
+    padding: 5rem 0 7rem max(5vw, (100% - 77rem) / 2);
+    width: 54%;
+  }
+  .intro h1 { max-width: 12ch; }
+}
+
+@media (min-width: 1024px) {
+  .intro { padding-block: 6rem; }
 }
 
 .float {
@@ -39,6 +59,23 @@
   right: 6rem;
   border-radius: 999px;
   box-shadow: 0 12px 30px -8px rgb(15 27 51 / 0.5);
+}
+
+/* Reservar espaço para os botões fixos mesmo com pouca altura. */
+@media (max-width: 539px) and (max-height: 710px) {
+  .hero { min-height: calc(100svh - 4rem); }
+  .photo { height: 61%; }
+  .intro { padding: 37svh 1.25rem calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+  .intro h1 { font-size: clamp(2.125rem, 6.4svh, 2.75rem); }
+  .intro p { font-size: 1rem; line-height: 1.45; margin-top: 0.875rem; }
+}
+
+@media (min-width: 540px) and (max-width: 1023px) and (orientation: landscape) {
+  .hero { min-height: max(100svh, 20rem); }
+  .intro { padding-block: 1.25rem 5.5rem; padding-left: max(4vw, env(safe-area-inset-left)); }
+  .intro h1 { font-size: clamp(2.125rem, 5.4vw, 4rem); }
+  .intro p { font-size: clamp(1rem, 2vw, 1.125rem); line-height: 1.4; margin-top: 0.75rem; }
+  .float { left: auto; width: min(23vw, 11rem); }
 }
 
 /* Telemóvel: branco cheio, porque é o único botão do topo. Computador: ao lado de «Doar», só contorno. */
@@ -71,33 +108,30 @@
   outline-offset: 4px;
 }
 
+@media (max-width: 767px) and (orientation: portrait) {
+  .hero:has(.monthlyLink) .intro { padding-top: 37svh; padding-bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); }
+  .hero:has(.monthlyLink) .photo { height: 54%; }
+}
+@media (max-width: 767px) and (max-height: 740px) and (orientation: portrait) {
+  .hero:has(.monthlyLink) .intro { padding-top: 26svh; }
+  .hero:has(.monthlyLink) .photo { height: 43%; }
+  .monthlyLink { min-height: 3rem; }
+}
+
+@media (max-width: 539px) and (max-height: 620px) {
+  .hero:has(.monthlyLink) .intro { padding-top: 16svh; }
+  .hero:has(.monthlyLink) .photo { height: 36%; }
+}
+@media (min-width: 540px) and (max-width: 1023px) and (max-height: 480px) {
+  .hero:has(.monthlyLink) .intro { padding-block: 1rem 8rem; }
+  .monthlyLink { min-height: 3rem; padding-inline: 1rem; }
+}
+
 .closing {
   background: linear-gradient(180deg, #1f5a9b, #2f71b5);
 }
 
 @media (min-width: 1024px) {
-  .hero {
-    /* O beirado fica sempre abaixo do botão, e vê-se a casa até ao chão. */
-    --photo-top: max(4vw, calc(27.5rem - 24vw));
-    min-height: 0;
-    height: calc(var(--photo-top) + 57vw);
-  }
-
-  .photo {
-    top: var(--photo-top);
-    bottom: auto;
-    left: 0;
-    width: 100%;
-  }
-
-  .intro {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 7rem 2.5rem 0;
-    text-align: center;
-  }
-
   .monthlyLink {
     min-height: 4rem;
     padding: 0 2rem 0 1.5rem;

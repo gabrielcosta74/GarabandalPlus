@@ -56,16 +56,15 @@ export default function DonationLanding({
 
     return (
         <MotionConfig reducedMotion="user">
-            {/* O apelo escreve-se no céu da fotografia; a casa fica inteira por baixo. */}
             <section aria-labelledby="donation-title" className={styles.hero}>
                 <div className={styles.photo}>
-                    <Image src="/images/casaantes2.webp" alt={copy.hero.alt} fill preload sizes="(min-width: 1024px) 100vw, 116vw" className="object-cover" />
+                    <Image src="/images/donations/casa-atual-3465.webp" alt={copy.hero.alt} fill preload sizes="(min-width: 768px) 118vw, 165vw" className="object-cover" />
                 </div>
                 <div className={styles.intro}>
                     <h1 id="donation-title" className="text-[clamp(3rem,1.9rem+4.6vw,6rem)] font-semibold leading-[1] tracking-[-0.045em] text-balance">{copy.hero.title}</h1>
                     <p className="mt-5 max-w-[36rem] text-lg font-medium leading-relaxed text-pretty lg:text-xl lg:leading-relaxed">{copy.hero.text}</p>
                     {/* No telemóvel, «Doar» é o botão fixo no ecrã; aqui fica só o mensal. */}
-                    <div className="mt-7 flex flex-wrap items-center gap-4 lg:justify-center">
+                    <div className="mt-5 flex flex-wrap items-center gap-4 empty:hidden lg:mt-7">
                         <button
                             type="button"
                             onClick={onDonate}
@@ -167,7 +166,7 @@ export default function DonationLanding({
                         </div>
                     </Reveal>
                     <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-line">
-                        <Image src="/images/casaantes1.webp" alt={copy.people.alt} fill sizes="(min-width: 1024px) 440px, 100vw" className="object-cover object-[50%_20%]" />
+                        <Image src="/images/donations/casa-atual-3468.webp" alt={copy.people.alt} fill sizes="(min-width: 1024px) 440px, 100vw" className="object-cover object-[50%_20%]" />
                     </div>
                 </div>
             </Section>

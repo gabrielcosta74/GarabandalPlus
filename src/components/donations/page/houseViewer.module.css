@@ -1,0 +1,125 @@
+.dialog {
+  width: min(1120px, 94vw);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 1.5rem;
+  color: inherit;
+  background: linear-gradient(170deg, #f8fbff, #e1edf6 60%, #f3f6f9);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop { background: rgb(9 26 48 / 72%); }
+.panel {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: min(87dvh, 830px);
+}
+.stage { position: relative; overflow: hidden; display: grid; place-items: center; }
+.canvas, .poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.canvas {
+  touch-action: none;
+  cursor: grab;
+  filter: drop-shadow(0 14px 14px rgb(34 53 73 / 16%));
+  outline-offset: -3px;
+}
+.canvas:active { cursor: grabbing; }
+.poster { background: url('/images/donations/casa-v7-frente.webp') center / contain no-repeat; }
+.circle, .preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 999px;
+}
+.circle {
+  width: 44px;
+  flex: none;
+  background: white;
+  box-shadow: 0 1px 5px #142b4112;
+}
+.preset { padding: 0 clamp(9px, 2vw, 22px); font-size: 0.9rem; font-weight: 600; }
+.circle:hover, .preset:hover { background: #edf4fd; }
+.preset[aria-pressed='true'] { background: #1f5a9b; color: white; }
+.footer { display: grid; gap: 12px; padding: 10px 12px 22px; }
+.controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 640px) {
+  .dialog { width: 97vw; border-radius: 1.25rem; }
+  .panel { height: min(94dvh, 177vw); }
+  .preset { font-size: 0.8125rem; }
+}
+@media (max-height: 480px) {
+  .panel { height: 96dvh; }
+  .footer { padding: 3px; }
+  .footer p, .panel header p { display: none; }
+  .panel header { padding-top: 4px; }
+}
+
+.modes, .picker, .zoom {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  align-items: center;
+}
+.modes {
+  margin: 8px auto 12px;
+  border-radius: 999px;
+  background: #dce8f4;
+  padding: 3px;
+  gap: 0;
+}
+.modes .preset[aria-pressed='true'] {
+  color: #184579;
+  background: white;
+  box-shadow: 0 1px 5px #142b4112;
+}
+.select {
+  max-width: 57vw;
+  min-height: 44px;
+  border-radius: 999px;
+  background: white;
+  color: inherit;
+  padding: 0 14px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.still {
+  position: absolute;
+  inset: 0;
+  background: center / contain no-repeat;
+}
+@media (max-width: 490px) {
+  .picker + .zoom {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    flex-direction: column-reverse;
+    transform: translateY(-50%);
+  }
+  .picker + .zoom .circle { background: rgb(255 255 255 / 90%); }
+  .modes .preset { padding: 0 9px; font-size: clamp(11px, 3.35vw, 14px); }
+  .controls { gap: 5px; }
+}
+@media (max-width: 370px) {
+  .footer { padding-inline: 5px; }
+  .controls .preset { padding: 0 6px; font-size: 0.75rem; }
+  .zoom { gap: 2px; }
+}
+@media (max-height: 480px) {
+  .panel { grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto minmax(0,1fr) auto; }
+  .panel header { grid-column: 1 / -1; grid-row: 1; }
+  .panel header h3 { visibility: hidden; }
+  .modes { grid-column: 1; grid-row: 1; z-index: 1; margin: 3px auto; }
+  .stage, .footer { grid-column: 1 / -1; }
+  .footer p[role="status"]:not(:empty) { display: block; font-size: 11px; }
+  .footer { gap: 1px; }
+}

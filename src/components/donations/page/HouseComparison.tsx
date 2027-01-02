@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type PointerEvent } from 'react';
 import Image from 'next/image';
+import HouseViewer from './HouseViewer';
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 import type { DonationCopy } from './content';
 
@@ -56,18 +57,18 @@ export default function HouseComparison({ percent, copy }: { percent: number; co
     const stop = () => { dragging.current = false; };
 
     return (
-        <figure>
+        <figure id="casa" className="scroll-mt-24">
             <div
                 ref={frame}
                 onPointerDown={onPointerDown}
                 onPointerMove={(event) => { if (dragging.current) moveTo(event.clientX); }}
                 onPointerUp={stop}
                 onPointerCancel={stop}
-                className="relative aspect-[4/5] touch-pan-y cursor-ew-resize select-none overflow-hidden rounded-3xl bg-line has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-brand sm:aspect-[16/10]"
+                className="relative aspect-[6/5] touch-pan-y cursor-ew-resize select-none overflow-hidden rounded-3xl bg-line has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-brand sm:aspect-[16/10]"
             >
-                <Image src="/images/donations/casa-hoje.webp" alt={copy.progress.today} fill draggable={false} sizes="(min-width: 1200px) 1120px, (min-width: 640px) 100vw, 200vw" className="pointer-events-none object-cover" />
+                <Image src="/images/donations/casa-atual-3470.webp" alt={copy.progress.today} fill draggable={false} sizes="(min-width: 1200px) 1120px, (min-width: 640px) 100vw, 150vw" className="pointer-events-none object-cover object-[17%_center]" />
                 <motion.div style={{ clipPath }} className="pointer-events-none absolute inset-0">
-                    <Image src="/images/donations/casa-projeto.webp" alt={copy.progress.project} fill draggable={false} sizes="(min-width: 1200px) 1120px, (min-width: 640px) 100vw, 200vw" className="object-cover" />
+                    <Image src="/images/donations/casa-prevista-3470.webp" alt={copy.progress.project} fill draggable={false} sizes="(min-width: 1200px) 1120px, (min-width: 640px) 100vw, 150vw" className="object-cover object-[17%_center]" />
                 </motion.div>
 
                 <motion.span style={{ opacity: todayOpacity }} className="pointer-events-none absolute left-4 top-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink sm:left-6 sm:top-6">{copy.progress.today}</motion.span>
@@ -98,7 +99,10 @@ export default function HouseComparison({ percent, copy }: { percent: number; co
                     className="sr-only"
                 />
             </div>
-            <figcaption className="mt-4 text-sm leading-relaxed text-muted">{copy.progress.note}</figcaption>
+            <figcaption className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="max-w-2xl text-sm leading-relaxed text-muted">{copy.progress.note}</p>
+                <HouseViewer copy={copy.model} />
+            </figcaption>
         </figure>
     );
 }
