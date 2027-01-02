@@ -104,6 +104,7 @@ const labels: Record<Activity["type"], string> = {
   donation: "Donativo",
   auction: "Leilão",
   house_booking: "Casa do Apostolado",
+  salary: "Contabilidade",
   system: "Aviso",
   email: "Email",
 };

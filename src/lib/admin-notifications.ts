@@ -82,7 +82,7 @@ export async function getAdminCounts() {
 }
 
 export async function createAdminNotification(
-    type: 'order' | 'member' | 'booking' | 'donation' | 'auction',
+    type: 'order' | 'member' | 'booking' | 'donation' | 'auction' | 'salary',
     title: string,
     message: string,
     link?: string,

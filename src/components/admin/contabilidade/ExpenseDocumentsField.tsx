@@ -69,13 +69,16 @@ export default function ExpenseDocumentsField({
   movementId,
   disabled,
   onChanged,
+  initialKind = 'fatura',
 }: {
   movementId: string;
+  /** What the paper usually is for this kind of expense. */
+  initialKind?: DocumentKind;
   disabled: boolean;
   onChanged: () => void;
 }) {
   const [documents, setDocuments] = useState<StoredDocument[] | null>(null);
-  const [kind, setKind] = useState<DocumentKind>('fatura');
+  const [kind, setKind] = useState<DocumentKind>(initialKind);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);

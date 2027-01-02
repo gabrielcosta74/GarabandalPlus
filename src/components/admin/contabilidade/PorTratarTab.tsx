@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 
 import { formatDay } from '../../../lib/ledger/format';
+import { isSalary, monthNote } from '../../../lib/ledger/salary';
 import { needsWork, proposalFor, workGroup, type WorkGroup } from './proposal';
 import type { LedgerMovement } from './types';
 import { ActionButton, Amount, Button, EmptyState, MovementMark, movementTitle } from './ui';
@@ -76,7 +77,7 @@ export default function PorTratarTab({ movements, only = null, query, readOnlyRe
             <button type="button" onClick={() => onOpen(movement)} className="block max-w-full truncate rounded-sm text-left font-semibold! text-zinc-900 underline-offset-[3px] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand">
               {movementTitle(movement)}
             </button>
-            <p className="truncate text-sm text-zinc-500" title={movement.description}>{formatDay(movement.bookingDate)}, {movement.description}</p>
+            <p className="truncate text-sm text-zinc-500" title={movement.description}>{formatDay(movement.bookingDate)}, {monthNote(movement) || movement.description}</p>
           </div>
           <Amount value={movement.amount} className="text-right text-base md:order-1" />
           <div className="col-span-3 min-w-0 md:col-span-1">
@@ -91,7 +92,7 @@ export default function PorTratarTab({ movements, only = null, query, readOnlyRe
                 aria-label={`Confirmar ${movementTitle(movement)}`}
               />
             ) : (
-              <Button variant="outline" className="w-full" onClick={() => onOpen(movement)}>{proposal.action === 'attach' ? 'Juntar fatura' : 'Abrir'}</Button>
+              <Button variant="outline" className="w-full" onClick={() => onOpen(movement)}>{proposal.action === 'attach' ? (isSalary(movement) ? 'Juntar recibo' : 'Juntar fatura') : 'Abrir'}</Button>
             )}
           </div>
         </div>
@@ -145,7 +146,7 @@ export default function PorTratarTab({ movements, only = null, query, readOnlyRe
 export function matches(movement: LedgerMovement, query: string): boolean {
   const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const text = plain([
-    movementTitle(movement), movement.description, movement.appInvoiceRef, movement.suggestion?.invoiceRef, ...movement.invoiceRefs,
+    movementTitle(movement), movement.description, monthNote(movement), movement.appInvoiceRef, movement.suggestion?.invoiceRef, ...movement.invoiceRefs,
     ...(movement.close?.payments || []).flatMap(payment => [payment.name, payment.invoiceRef]), movement.linkedPaymentLabel,
     Math.abs(movement.amount).toFixed(2), Math.abs(movement.amount).toFixed(2).replace('.', ','),
   ].filter(Boolean).join(' '));

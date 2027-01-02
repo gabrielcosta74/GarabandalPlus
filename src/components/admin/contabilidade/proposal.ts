@@ -1,5 +1,6 @@
 import { categoryLabel, inboxGroup, isBankDebit, type InboxGroup } from '../../../lib/ledger/categories';
 import { closeReady } from '../../../lib/ledger/terminal-close';
+import { isSalary } from '../../../lib/ledger/salary';
 import type { LedgerMovement } from './types';
 import { bankDebitGuess, effectiveCategory, isOpen, missingDocument } from './ui';
 
@@ -71,7 +72,7 @@ export function proposalFor(movement: LedgerMovement): Proposal {
       : { action: 'choose', what: 'Falta uma fatura', why: 'Um dos pagamentos ainda não tem fatura' };
   }
   if (bankDebitGuess(movement)) return { action: 'choose', what: 'É do banco?', why: 'Parece uma comissão ou imposto' };
-  if (section === 'document') return { action: 'attach', what: label || 'Despesa', why: 'Falta a fatura ou o recibo' };
+  if (section === 'document') return { action: 'attach', what: label || 'Despesa', why: isSalary(movement) ? 'Falta o recibo de vencimento' : 'Falta a fatura ou o recibo' };
   if (movement.appInvoiceState === 'failed') return { action: 'choose', what: 'A fatura não saiu', why: 'Vê o motivo em Faturação' };
   if (movement.appInvoiceState === 'processing') return { action: 'choose', what: 'Fatura na fila', why: 'Já está a sair, não a emitas noutro sítio' };
   if (suggestion?.confidence === 'ambiguous') return { action: 'choose', what: 'Qual é a fatura?', why: `Há ${suggestion.invoiceRefs.length} possíveis` };

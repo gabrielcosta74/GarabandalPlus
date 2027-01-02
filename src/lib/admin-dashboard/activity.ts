@@ -37,16 +37,17 @@ export function notificationItem(n: AdminNotification): Activity {
         : n.title;
   // Older quota and donation notices keep the euro amount in the message.
   const euros =
-    n.type === "member" || n.type === "donation"
+    n.type === "member" || n.type === "donation" || n.type === "salary"
       ? n.message.match(
           /\s+[-·]\s+(?:EUR\s+([0-9]+(?:[.,]\d+)?)|([0-9]+(?:[.,]\d+)?)\s*€)$/i,
         )
       : null;
+  const cost = n.type === "salary";
   const amount = euros
-    ? money(Number((euros[1] || euros[2]).replace(",", ".")))
+    ? (cost ? "\u2212" : "") + money(Number((euros[1] || euros[2]).replace(",", ".")))
     : n.paymentAmount;
   const paid =
-    n.type === "donation" ? n.title in income : n.type !== "system" && !!amount;
+    n.type === "donation" ? n.title in income : n.type !== "system" && !cost && !!amount;
   // For money that came in, who paid is the headline and what for comes after.
   const name = paid && euros ? n.message.slice(0, euros.index).trim() : "";
   return {

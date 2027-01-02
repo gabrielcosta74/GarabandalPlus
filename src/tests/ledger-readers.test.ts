@@ -73,7 +73,7 @@ describe('routes open to a reader', () => {
   it('are only the ones chosen', () => {
     expect(open.map(file => file.replace('admin/contabilidade/', '')).sort()).toEqual([
       'acesso/route.ts', 'documentos/[docId]/route.ts', 'documentos/route.ts', 'documentos/zip/route.ts',
-      'fecho/excel/route.ts', 'fecho/route.ts', 'ficheiros/route.ts', 'movimentos/[id]/documentos/route.ts', 'movimentos/route.ts', 'pastas/route.ts',
+      'fecho/excel/route.ts', 'fecho/route.ts', 'ficheiros/route.ts', 'movimentos/[id]/documentos/route.ts', 'movimentos/route.ts', 'pastas/route.ts', 'salarios/route.ts',
     ]);
   });
 

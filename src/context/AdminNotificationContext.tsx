@@ -7,7 +7,7 @@ import type { MailNews } from "../lib/admin-dashboard/mail-alerts";
 
 export type AdminNotification = {
     id: string;
-    type: 'order' | 'member' | 'booking' | 'donation' | 'system' | 'auction' | 'house_booking';
+    type: 'order' | 'member' | 'booking' | 'donation' | 'system' | 'auction' | 'house_booking' | 'salary';
     title: string;
     message: string;
     paymentAmount?: string;

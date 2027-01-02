@@ -4,6 +4,7 @@ import { applyLearnedCategories } from './aliases';
 import { enrichIncomingMovements, reclassifyOpenMovements } from './enrich';
 import { syncFactptMirror } from './factpt-mirror';
 import { closeInvoicedMovements } from './finish-confirmed';
+import { announceSalaries } from './salary-server';
 
 /**
  * What runs after the bank is read, even when the read itself failed. Each step
@@ -26,5 +27,6 @@ export async function runLedgerFollowUps(options: { mirrorPages?: number } = {})
   const enriched = await attempt('o cruzamento com a faturação', () => enrichIncomingMovements());
   const learned = await attempt('a aprendizagem', () => applyLearnedCategories());
   const finished = await attempt('o fecho dos movimentos com FR', () => closeInvoicedMovements());
+  await attempt('o aviso dos salários', () => announceSalaries());
   return { mirror, enriched, learned, finished };
 }

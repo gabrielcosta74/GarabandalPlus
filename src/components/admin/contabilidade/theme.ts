@@ -9,6 +9,7 @@ import {
   CreditCard,
   Fuel,
   Globe,
+  HandCoins,
   Heart,
   Landmark,
   Package,
@@ -20,7 +21,6 @@ import {
   Smartphone,
   Stamp,
   Undo2,
-  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -63,7 +63,7 @@ export const CATEGORY_VISUALS: Record<string, CategoryVisual> = {
   contabilidade: { icon: Calculator, tone: T.violet, group: 'Contabilidade' },
   viagem: { icon: Fuel, tone: T.sky, group: 'Viagens' },
   alojamento: { icon: BedDouble, tone: T.fuchsia, group: 'Alojamento e refeições' },
-  remuneracao: { icon: UserRound, tone: T.emerald, group: 'Pessoas' },
+  remuneracao: { icon: HandCoins, tone: T.emerald, group: 'Pessoas' },
   impostos: { icon: Landmark, tone: T.zinc, group: 'Impostos e Seg. Social' },
   recibos_verdes: { icon: Receipt, tone: T.lime, group: 'Pessoas' },
   fornecedores: { icon: Package, tone: T.orange, group: 'Fornecedores' },

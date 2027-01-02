@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 
 import { formatDay } from '../../../lib/ledger/format';
+import { monthNote } from '../../../lib/ledger/salary';
 import { closeReady } from '../../../lib/ledger/terminal-close';
 import type { LedgerMovement } from './types';
 import { Amount, BADGE, CategoryPill, MovementMark, StatePill, cx, effectiveCategory, movementTitle } from './ui';
@@ -46,7 +47,7 @@ export default function MovementRow({
         <p className="truncate text-sm text-zinc-500">
           {showDate && <span className="text-zinc-500">{formatDay(movement.bookingDate)}</span>}
           {showDate && ', '}
-          {payers || movement.description}
+          {payers || monthNote(movement) || movement.description}
         </p>
       </div>
       <div className="hidden min-w-0 md:block">{movement.split ? <SplitPill /> : <CategoryPill code={code} tentative={tentative} />}</div>
@@ -95,7 +96,7 @@ function RowBadge({ movement }: { movement: LedgerMovement }) {
   if (open && movement.suggestion?.confidence === 'manual' && movement.suggestion.invoiceRef) {
     return <span className={good} title={movement.suggestion.reason}>{movement.suggestion.invoiceRef}</span>;
   }
-  if (open && movement.suggestion?.confidence === 'learned') {
+  if (open && movement.suggestion?.confidence === 'learned' && movement.amount > 0) {
     return <span className={info} title={movement.suggestion.reason}>Pagador conhecido</span>;
   }
   if (open && ['likely', 'manual_likely'].includes(movement.suggestion?.confidence || '') && movement.suggestion?.invoiceRef) {

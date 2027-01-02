@@ -2,6 +2,8 @@ import 'server-only';
 
 import { afterConfirmation, afterUndo, aliasKey, isLearned, type AliasCounts } from './alias-rules';
 import { categoriesFor, categoryLabel } from './categories';
+import { SALARY } from './salary';
+import { loadSalaryKeys } from './salary-server';
 import { db, isMissingTableError } from './server';
 
 async function loadAlias(key: string) {
@@ -53,17 +55,21 @@ export async function applyLearnedCategories(options: { dryRun?: boolean } = {})
   }
   const known = new Map((aliases || []).map(alias => [alias.alias_normalized as string, alias as AliasCounts]));
   const linked = new Set((links || []).map(link => link.bank_transaction_id as string));
+  // Nobody is paid a salary by chance: one confirmed is enough, and other payments to that person do not count.
+  const salaries = await loadSalaryKeys();
   let suggested = 0;
 
   for (const movement of movements || []) {
     const raw = (movement.raw || {}) as Record<string, unknown>;
     const current = raw.suggestion as { confidence?: string } | undefined;
     if (linked.has(movement.id) || (current && current.confidence !== 'learned')) continue;
-    const alias = known.get(aliasKey(movement.counterparty_name) || '');
-    if (!isLearned(alias) || !alias?.default_category_code) continue;
-    const code = alias.default_category_code;
+    const key = aliasKey(movement.counterparty_name) || '';
+    const alias = known.get(key);
+    const salary = Number(movement.amount) < 0 && salaries.has(key);
+    if (!salary && (!isLearned(alias) || !alias?.default_category_code)) continue;
+    const code = salary ? SALARY : alias!.default_category_code!;
     if (!categoriesFor(Number(movement.amount)).some(category => category.code === code)) continue;
-    const reason = `Confirmado ${alias.times_confirmed} vezes como ${categoryLabel(code)}`;
+    const reason = salary ? 'O último pagamento a esta pessoa foi um salário' : `Confirmado ${alias!.times_confirmed} vezes como ${categoryLabel(code)}`;
     if (raw.suggested_category === code && (raw.suggestion as { reason?: string } | undefined)?.reason === reason) continue;
     suggested += 1;
     if (options.dryRun) continue;

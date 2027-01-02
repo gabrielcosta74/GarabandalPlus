@@ -8,6 +8,8 @@ import { areaForCategory, documentPeriod, fileState, type AreaCode, type FileSta
 import { arrangeUnfiled, closedYears, quietly, yearOf, yearsReady, type FolderRow } from './folder-years';
 import { LEDGER_BUCKET, findRepeated, freePath } from './repeated';
 import { db, isMissingTableError, readAll } from './server';
+import { SALARY } from './salary';
+import { loadSalaryNames } from './salary-server';
 
 /**
  * One place for every accounting file: folders the admin creates, the files in
@@ -277,7 +279,9 @@ async function describe(rows: DocRow[]): Promise<LedgerFile[]> {
   for (let index = 0; index < txIds.length; index += 300) {
     const { data, error } = await db().from('bank_transactions').select(TX_COLUMNS).in('id', txIds.slice(index, index + 300));
     if (error) raise(error);
-    for (const tx of (data || []) as TxRow[]) movements.set(tx.id, toMovement(tx));
+    const found = (data || []) as TxRow[];
+    const names = found.some(tx => tx.category_code === SALARY) ? await loadSalaryNames() : null;
+    for (const tx of found) movements.set(tx.id, toMovement({ ...tx, counterparty_name: (Number(tx.amount) < 0 && names?.get(tx.counterparty_name || '')) || tx.counterparty_name }));
   }
   const folders = await folderIndex();
   const byDoc = new Map<string, FileLink[]>();

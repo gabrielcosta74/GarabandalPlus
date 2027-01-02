@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode 
 import { Info, LoaderCircle } from 'lucide-react';
 
 import { categoryLabel, isBankDebit, looksLikeBankDebit, requiresInvoice, KIND_LABELS } from '../../../lib/ledger/categories';
+import { isSalary } from '../../../lib/ledger/salary';
 import { RAIL_NAME } from '../../../lib/ledger/terminal-close';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import PaymentMark from '../PaymentMark';
@@ -212,7 +213,7 @@ export function rowState(movement: LedgerMovement): { state: RowState; label: st
   if (items.length === 0 && isBankDebit(movement.amount, movement.categoryCode)) return { state: 'bank', label: 'Débito do banco' };
   if (items.length === 0) return { state: 'complete', label: 'Completo' };
   if (items.includes('fatura')) return { state: 'missing', label: 'Sem fatura' };
-  if (items.includes('documento')) return { state: 'missing', label: 'Falta a fatura' };
+  if (items.includes('documento')) return { state: 'missing', label: isSalary(movement) ? 'Falta o recibo' : 'Falta a fatura' };
   if (items.includes('categoria')) return { state: 'missing', label: 'Sem categoria' };
   return { state: 'confirm', label: 'Por confirmar' };
 }

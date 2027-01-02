@@ -1,6 +1,7 @@
 import {
   Bell,
   Gavel,
+  HandCoins,
   Heart,
   House,
   Mail,
@@ -20,6 +21,7 @@ const icons: Record<string, LucideIcon> = {
   auction: Gavel,
   house_booking: House,
   email: Mail,
+  salary: HandCoins,
 };
 
 /** The payment logo when we know it, otherwise what the notice is about. */

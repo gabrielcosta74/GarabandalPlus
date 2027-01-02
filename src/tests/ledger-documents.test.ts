@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), remove: vi.fn(), audit: vi.fn(), twin: vi.fn(), link: vi.fn(), linked: [] as unknown[], rows: { existing: null as unknown, insertError: null as unknown, movement: null as unknown } }));
+vi.mock('server-only', () => ({}));
 vi.mock('../lib/ledger/server', () => ({
   db: () => ({ from: mocks.from, storage: { from: () => ({ upload: mocks.upload, remove: mocks.remove }) } }),
   requireAdmin: async () => ({ ok: true, email: 'admin@example.com', userId: 'u' }),

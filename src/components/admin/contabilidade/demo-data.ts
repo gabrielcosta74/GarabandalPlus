@@ -1,5 +1,6 @@
 import { requiresDocument } from '../../../lib/ledger/categories';
 import { classifyMovement } from '../../../lib/ledger/classify';
+import { buildSalaries, type SalaryOverview } from '../../../lib/ledger/salary';
 import type { TerminalClose } from '../../../lib/ledger/terminal-close';
 import type { SplitGateInfo } from './SplitField';
 import type { LedgerMovement } from './types';
@@ -73,6 +74,9 @@ const NOVEMBER: Seed[] = [
   { day: 12, description: 'SOLUÇÃO E.MPRESÁRIO', amount: -7.5 },
   { day: 12, description: 'I.S. COM. MAN. CTA PACOTE', amount: -0.3 },
   { day: 13, description: 'COMPRA SUPABASE', amount: -23.9 },
+  { day: 27, description: 'TRF.IPS P/ LUISA EXEMPLO', amount: -1250, done: { category: 'remuneracao' } },
+  { day: 16, description: 'PAGAMENTO TSU - TRANSFERENCIA 123456789202610', amount: -434.38, done: { category: 'impostos', document: true } },
+  { day: 16, description: 'PAG. NET24 DUC 123456789012345', amount: -90, done: { category: 'impostos', document: true } },
   { day: 14, description: 'COMISS. EXTRATO NET24', amount: -1, done: { category: 'outra_despesa' } },
   { day: 14, description: 'COMISSAO GARANTIA EXEMPLO', amount: -62.4 },
   { day: 13, description: 'TR-IPS-Teresa Lima', amount: 25, done: { ignored: 'Devolvido à pessoa — transferência em duplicado' } },
@@ -94,6 +98,7 @@ const OCTOBER: Seed[] = [
   { day: 9, description: 'TRF.IPS P/ FACTOR M   CONSULT', amount: -307.5, done: { category: 'contabilidade', paper: true } },
   { day: 14, description: 'TR-IPS-Manuel Sousa Ribeiro', amount: 150, done: { category: 'doacao', invoice: 'FR 2026D/1197' } },
   { day: 20, description: 'COMPRA E.S.VEC RIOS', amount: -65.3, done: { category: 'viagem' } },
+  { day: 30, description: 'TRF.IPS P/ LUISA EXEMPLO', amount: -1250, done: { category: 'remuneracao', document: true } },
   { day: 27, description: 'TR-IPS-Rita Azevedo', amount: 54.34, done: { category: 'doacao', invoice: 'FR 2026D/1214' } },
   { day: 10, description: 'TR-IPS-Pedro Amaral', amount: 650, done: { category: 'peregrinacao', invoice: 'FR 2026D/1190' } },
   { day: 16, description: 'TR-UNICRE S.A.', amount: 1180.25, done: { category: 'liquidacao_reduniq' } },
@@ -145,4 +150,22 @@ export function demoMovements(): LedgerMovement[] {
   const october = build('2026-10', OCTOBER, 312480.12);
   const lastOctober = october[october.length - 1].balanceAfter as number;
   return [...october, ...build('2026-11', NOVEMBER, lastOctober)];
+}
+
+/** The same two months, seen from the page of salaries. */
+export function demoSalaries(): SalaryOverview {
+  const movements = demoMovements();
+  const tax = movements.find(movement => movement.description.includes('DUC 123456789012345'));
+  const file = (id: string, fileName: string, savedAt: string, movementId: string | null, kind = 'recibo') => ({ id, fileName, savedAt, kind, movementId });
+  return buildSalaries(
+    movements.map(movement => ({
+      id: movement.id, booking_date: movement.bookingDate, amount: movement.amount, description_raw: movement.description,
+      counterparty_name: movement.counterpartyName, category_code: movement.categoryCode, status: movement.status, paper_document: movement.paperDocument,
+    })),
+    [
+      ...movements.filter(movement => movement.documentCount > 0 && movement.amount < 0 && movement !== tax).map(movement => file(`demo-file-${movement.id}`, 'Recibo.pdf', movement.bookingDate, movement.id)),
+      file('demo-tax', 'IRS_out26.pdf', '2026-11-16', tax?.id ?? null),
+      file('demo-loose', 'Recibo_vencimento_nov26.pdf', '2026-11-28', null),
+    ],
+  );
 }

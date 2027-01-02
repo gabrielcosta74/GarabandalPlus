@@ -1,8 +1,8 @@
 "use client";
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { FIELD } from '../transaction-style';
 import ImportDialog from './ImportDialog';
@@ -21,6 +21,7 @@ const HOME = '/admin/contabilidade';
 const PAGES = [
   { path: HOME, label: 'Movimentos' },
   { path: `${HOME}/documentos`, label: 'Documentos' },
+  { path: `${HOME}/salarios`, label: 'Salários' },
   { path: `${HOME}/definicoes`, label: 'Definições' },
 ];
 
@@ -68,6 +69,7 @@ function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || HOME;
   const documents = pathname.startsWith(`${HOME}/documentos`);
   const settings = pathname.startsWith(`${HOME}/definicoes`);
+  const salaries = pathname.startsWith(`${HOME}/salarios`);
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<MovementFilter>('open');
@@ -88,6 +90,8 @@ function Shell({ children }: { children: ReactNode }) {
     if (movementPeriod !== period) setPeriod(movementPeriod);
     setSelectedId(id);
   }, [period, setPeriod]);
+  // From a notice, which may be about a movement newer than the list on screen.
+  const openFromNotice = useCallback((id: string, movementPeriod: string) => { openMovement(id, movementPeriod); reload(); }, [openMovement, reload]);
   const added = useCallback(() => setAdding(false), []);
 
   const readBank = useCallback(async () => {
@@ -123,14 +127,15 @@ function Shell({ children }: { children: ReactNode }) {
 
   return (
     <LedgerContext.Provider value={shared}>
+      <Suspense fallback={null}><OpenFromNotice onOpen={openFromNotice} /></Suspense>
       <div className="mx-auto max-w-[1240px] pb-16">
         {mode === 'demo' && <p className="mb-2 text-zinc-500">Exemplo, nada é guardado.</p>}
         {mode === 'preview' && <p className="mb-2 text-zinc-500">Pré-visualização de {ledger.previewFileName}, ainda não guardada.</p>}
 
         <div className="z-20 flex flex-wrap items-center justify-between gap-x-8 border-b border-zinc-200 bg-white md:sticky md:top-0">
-          <nav aria-label="Contabilidade" className="flex gap-6 sm:gap-7">
+          <nav aria-label="Contabilidade" className="flex gap-5 max-w-full overflow-x-auto [scrollbar-width:none] sm:gap-7">
             {PAGES.map(page => {
-              const active = page.path === HOME ? !documents && !settings : pathname.startsWith(page.path);
+              const active = page.path === HOME ? !documents && !settings && !salaries : pathname.startsWith(page.path);
               return (
                 <Link
                   key={page.path} href={`${page.path}${suffix}`} aria-current={active ? 'page' : undefined}
@@ -142,7 +147,7 @@ function Shell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
-          {!settings && (
+          {!settings && !salaries && (
             <div className="flex w-full items-center gap-2 py-2 md:w-auto md:flex-1 md:justify-end">
               <input
                 type="search" aria-label="Pesquisar" placeholder={documents ? 'Procurar em todas as pastas' : 'Nome, valor ou fatura'} value={query}
@@ -175,4 +180,22 @@ function Shell({ children }: { children: ReactNode }) {
       />
     </LedgerContext.Provider>
   );
+}
+
+/** "?mes=2026-12&movimento=…", the address of a notice: opens that movement and leaves the address clean. */
+function OpenFromNotice({ onOpen }: { onOpen: (id: string, period: string) => void }) {
+  const params = useSearchParams();
+  const id = params?.get('movimento');
+  const period = params?.get('mes');
+  useEffect(() => {
+    if (!id || !period || !/^\d{4}-\d{2}$/.test(period)) return;
+    onOpen(id, period);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('movimento');
+    url.searchParams.delete('mes');
+    window.history.replaceState(null, '', url.toString());
+    // Once per address: the callback changes with the month on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, period]);
+  return null;
 }

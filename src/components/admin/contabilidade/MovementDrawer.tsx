@@ -10,6 +10,7 @@ import { classifyMovement } from '../../../lib/ledger/classify';
 import { formatDay, formatEur } from '../../../lib/ledger/format';
 import { categoryForInvoice } from '../../../lib/ledger/factpt-mirror-rules';
 import { validateInvoiceRef } from '../../../lib/ledger/invoice-safety';
+import { SALARY, monthWord, salaryMonth } from '../../../lib/ledger/salary';
 import { closeReady, selectionFits } from '../../../lib/ledger/terminal-close';
 import { visualFor } from './theme';
 import type { LedgerMovement } from './types';
@@ -21,6 +22,7 @@ import DonationInvoiceField, { useDonationGate } from './DonationInvoiceField';
 import AgreementField from './AgreementField';
 import CloseField from './CloseField';
 import ExpenseDocumentsField from './ExpenseDocumentsField';
+import SalaryField from './SalaryField';
 import PilgrimageTransferField from './PilgrimageTransferField';
 import SplitField, { SplitParts, type SplitGateInfo } from './SplitField';
 import { DEMO_SPLIT_GATE } from './demo-data';
@@ -67,6 +69,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   const [ignoring, setIgnoring] = useState(false);
   const [ignoreReason, setIgnoreReason] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Reads the documents again after one is joined from the salary. */
+  const [papersKey, setPapersKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
   // Keep the last movement while the panel animates out.
@@ -144,7 +148,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
       case 'close_split': return { title: 'Movimento fechado', description: who, undo: true };
       case 'ignore': return { title: 'Movimento ignorado', description: who, undo: true };
       case 'reopen': return { title: 'Movimento reaberto', description: who, undo: false };
-      case 'paper_document': return { title: body.value ? 'Marcado como fatura em papel' : 'Fatura em papel desmarcada', description: undefined, undo: false };
+      case 'paper_document': return { title: body.value ? 'Marcado como guardado em papel' : 'Já não está marcado como papel', description: undefined, undo: false };
       case 'attach': return { title: 'Documento anexado', description: who, undo: false };
       case 'note': return { title: 'Nota guardada', description: undefined, undo: false };
       default: return { title: 'Guardado', description: undefined, undo: false };
@@ -309,15 +313,22 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
   ) : null;
 
   // Hotels and restaurants are paid in instalments of a proforma.
-  const agreementField = view && view.amount < 0 && view.status !== 'ignored' && !onLocalChange ? (
+  const salary = !!view && view.amount < 0 && view.status !== 'ignored' && category === SALARY;
+  const agreementField = view && !salary && view.amount < 0 && view.status !== 'ignored' && !onLocalChange ? (
     <Field label="Proforma do fornecedor">
       <AgreementField movementId={view.id} amount={view.amount} linkedAgreementId={view.agreementId ?? null} disabled={locked} onChanged={onChanged} />
     </Field>
   ) : null;
 
+  const salaryField = salary && view ? (
+    <Field label={`Salário de ${monthWord(salaryMonth(view.bookingDate))}`}>
+      <SalaryField movement={view} preview={!!onLocalChange} disabled={locked || busy} onLinked={() => { setPapersKey(key => key + 1); onChanged(); }} onLeave={onClose} />
+    </Field>
+  ) : null;
+
   // An approved expense can still be waiting for its invoice.
   const documentField = needsDocument && view ? (
-    <Field label="Documento da despesa">
+    <Field label={salary ? 'Recibo de vencimento' : 'Documento da despesa'}>
       {onLocalChange ? (
         <button
           type="button"
@@ -326,14 +337,14 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
           className="flex w-full flex-col items-center gap-1.5 rounded-[12px] border border-dashed border-zinc-300 px-4 py-6 text-center transition-colors hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <UploadCloud className="h-6 w-6 text-zinc-400" aria-hidden />
-          <span className="text-sm font-medium text-zinc-800">{view.documentCount > 0 ? `${view.documentCount} documento(s) anexado(s)` : 'Anexar fatura'}</span>
+          <span className="text-sm font-medium text-zinc-800">{view.documentCount > 0 ? `${view.documentCount} documento(s) anexado(s)` : salary ? 'Anexar recibo' : 'Anexar fatura'}</span>
           <span className="text-xs text-zinc-500">PDF ou fotografia, até 9 MB</span>
         </button>
       ) : (
-        <ExpenseDocumentsField movementId={view.id} disabled={locked} onChanged={onChanged} />
+        <ExpenseDocumentsField key={`${salary}-${papersKey}`} initialKind={salary ? 'recibo' : 'fatura'} movementId={view.id} disabled={locked} onChanged={onChanged} />
       )}
       <label className="mt-3 flex cursor-pointer items-center justify-between rounded-[10px] bg-zinc-50 px-4 py-3 text-sm text-zinc-700">
-        Fatura em papel, guardada no dossier
+        {salary ? 'Recibo em papel, guardado no dossier' : 'Fatura em papel, guardada no dossier'}
         <Toggle checked={view.paperDocument} disabled={locked || busy} onChange={value => void send({ action: 'paper_document', value }, false)} />
       </label>
     </Field>
@@ -408,7 +419,7 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                         </div>
                       </>
                     ) : view.suggestion?.confidence === 'learned' ? (
-                      <p><span className="font-semibold">Pagador conhecido.</span> {view.suggestion.reason}.</p>
+                      <p><span className="font-semibold">{view.amount < 0 ? 'Pagamento conhecido.' : 'Pagador conhecido.'}</span> {view.suggestion.reason}.</p>
                     ) : view.suggestion?.confidence === 'manual' || view.suggestion?.confidence === 'manual_likely' ? (
                       <>
                         <p><span className="font-semibold">{view.suggestion.confidence === 'manual' ? 'Encontrada na FACT.pt:' : 'Possível na FACT.pt:'}</span> {view.suggestion.invoiceRef}, {view.suggestion.reason}. Não emitas outra.</p>
@@ -622,6 +633,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                       </button>
                     )}
 
+                    {salaryField}
+
                     {agreementField}
 
                     {documentField}
@@ -652,8 +665,8 @@ export default function MovementDrawer({ movement, readOnlyReason, onClose, onCh
                   </div>
                 )}
 
-                {!open && view.status === 'reconciled' && (bankField || agreementField || documentField) && (
-                  <div className="mt-6 space-y-6">{bankField}{!isBank && agreementField}{documentField}</div>
+                {!open && view.status === 'reconciled' && (bankField || salaryField || agreementField || documentField) && (
+                  <div className="mt-6 space-y-6">{bankField}{salaryField}{!isBank && agreementField}{documentField}</div>
                 )}
 
                 {error && <p className="mt-4 font-medium text-rose-700">{error}</p>}
@@ -737,7 +750,7 @@ function Toggle({ checked, disabled, onChange }: { checked: boolean; disabled?: 
       onClick={() => onChange(!checked)}
       className={cx('relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-zinc-900' : 'bg-zinc-300')}
     >
-      <span className={cx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
+      <span className={cx('absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-[22px]' : 'translate-x-0.5')} />
     </button>
   );
 }

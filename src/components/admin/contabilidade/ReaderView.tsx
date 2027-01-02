@@ -12,18 +12,20 @@ import MonthSummary from './MonthSummary';
 import MovementRow from './MovementRow';
 import MovimentosTab from './MovimentosTab';
 import ReaderDrawer from './ReaderDrawer';
+import SalariesView from './SalariesView';
 import Tabs from './Tabs';
 import { pendingOf, type Pending } from './pending';
 import type { LedgerMovement } from './types';
 import { useLedger } from './useLedger';
 import { Card, EmptyState, ErrorState, IconButton, LoadingRows, needsInvoiceFile } from './ui';
 
-type Tab = 'em-falta' | 'movimentos' | 'documentos' | 'fecho';
+type Tab = 'em-falta' | 'movimentos' | 'documentos' | 'salarios' | 'fecho';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'em-falta', label: 'Em falta' },
   { key: 'movimentos', label: 'Movimentos' },
   { key: 'documentos', label: 'Documentos' },
+  { key: 'salarios', label: 'Salários' },
   { key: 'fecho', label: 'Fecho' },
 ];
 
@@ -87,10 +89,14 @@ function Reader({ email, onLogout }: { email: string; onLogout?: () => void }) {
               />
             )}
           </div>
-          {ledger.loading && tab !== 'documentos' ? <LoadingRows /> : tab === 'em-falta' ? (
+          {ledger.loading && tab !== 'documentos' && tab !== 'salarios' ? <LoadingRows /> : tab === 'em-falta' ? (
             <PendingList movements={pending} empty={ledger.movements.length === 0} selectedId={selectedId} onOpen={openMovement} />
           ) : tab === 'movimentos' ? (
             <MovimentosTab movements={ledger.movements} query={query} selectedId={selectedId} onOpen={openMovement} />
+          ) : tab === 'salarios' ? (
+            live || ledger.mode === 'demo' ? (
+              <SalariesView viewOnly example={ledger.mode === 'demo'} onOpen={(id, period) => { if (period !== ledger.period) ledger.setPeriod(period); setSelectedId(id); }} />
+            ) : <EmptyState title="Os salários aparecem com os movimentos reais" />
           ) : tab === 'documentos' ? (
             live || ledger.mode === 'demo' ? (
               <DocumentosTab

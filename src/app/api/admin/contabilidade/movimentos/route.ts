@@ -9,6 +9,7 @@ import {
 import { bankLiveConfigured, loadBankLive } from '../../../../../lib/ledger/bank-live';
 import { partState, splitPartsOf, type SplitPart } from '../../../../../lib/ledger/split';
 import { loadTerminalCloses } from '../../../../../lib/ledger/terminal-close-server';
+import { loadSalaryNames } from '../../../../../lib/ledger/salary-server';
 import { documentedMovementIds, documentsByMovement } from '../../../../../lib/ledger/files';
 
 export const dynamic = 'force-dynamic';
@@ -119,7 +120,7 @@ export async function GET(req: Request) {
     const rows = (data || []) as unknown as Record<string, any>[];
     const ids = rows.map(row => row.id as string);
 
-    const [links, documents, closed, closedMonths, closes] = await Promise.all([
+    const [links, documents, closed, closedMonths, closes, salaryNames] = await Promise.all([
       ids.length
         ? db().from('bank_transaction_links').select('bank_transaction_id, target_type, target_id, amount, label, method').in('bank_transaction_id', ids)
         : Promise.resolve({ data: [], error: null }),
@@ -132,6 +133,10 @@ export async function GET(req: Request) {
           console.error('Contabilidade: falhou a leitura dos fechos MB WAY / Multibanco', closeError);
           return new Map() as Awaited<ReturnType<typeof loadTerminalCloses>>;
         }),
+      loadSalaryNames().catch(nameError => {
+        console.error('Contabilidade: falhou a leitura dos nomes dos salários', nameError);
+        return new Map<string, string>();
+      }),
     ]);
 
     // One transfer that paid two things has its own shape in the UI.
@@ -185,7 +190,7 @@ export async function GET(req: Request) {
       kind: row.parsed_kind,
       categoryCode: row.category_code,
       suggestedCategoryCode: row.category_code || (row.parsed_kind === 'tpa_close' ? 'fecho_tpa' : row.raw?.suggested_category) || null,
-      counterpartyName: row.counterparty_name,
+      counterpartyName: (Number(row.amount) < 0 && salaryNames.get(row.counterparty_name)) || row.counterparty_name,
       needsDocument: row.needs_document,
       paperDocument: row.paper_document,
       documentCount: documentCount.get(row.id) || 0,
