@@ -14,6 +14,7 @@ export type NotificationType =
   | 'quota_reminder_30d'
   | 'quota_reminder_7d'
   | 'quota_reminder_1d'
+  | 'quota_reminder_manual'
   | 'quota_overdue_7d'
   | 'quota_overdue_14d'
   | 'quota_overdue_30d'

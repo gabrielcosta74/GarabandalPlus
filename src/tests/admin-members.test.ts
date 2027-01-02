@@ -4,8 +4,11 @@ vi.mock('../lib/reduniq/quota-autopay', () => ({
   membersOnAutopay: async () => new Set(), quotaAutopayForAdmin: async () => null, syncQuotaAutopay: vi.fn(async () => undefined),
 }));
 
-import { buildOverview, countryName, likelySame, memberKind, payableYears, searchMembers, type MemberSource } from '../lib/admin-members/model';
-import { deleteProfile, registerQuota, restoreMembership, updateMember } from '../lib/admin-members/server';
+const reminder = vi.hoisted(() => vi.fn(async (_payload: any) => true));
+vi.mock('../lib/email', () => ({ sendQuotaReminderEmail: reminder }));
+
+import { buildOverview, countryName, likelySame, memberKind, payableYears, reminderTargets, searchMembers, type MemberSource } from '../lib/admin-members/model';
+import { deleteProfile, registerQuota, restoreMembership, sendReminders, updateMember } from '../lib/admin-members/server';
 import { whatsappLink } from '../components/admin/members/text';
 import { isFeeExempt } from '../lib/membership-status';
 import { isActiveMember } from '../lib/store-discounts';
@@ -196,5 +199,72 @@ describe('registar e corrigir', () => {
     await expect(updateMember(db, 'a', { email: 'nova@example.com' })).resolves.toEqual({ email: 'nova@example.com' });
     store.account = true;
     await expect(updateMember(db, 'a', { email: 'outra@example.com' })).rejects.toThrow('Só ela o pode mudar');
+  });
+});
+
+describe('lembretes enviados pelo admin', () => {
+  const now = Date.parse('2027-01-02T12:00:00Z');
+  it('separa quem recebe de quem fica de fora', () => {
+    const rows = overview([
+      member({ id: 'pronto' }), member({ id: 'recente' }), member({ id: 'sem', email: 'membro.1@sem-email.local' }),
+      member({ id: 'paga', proxima_quota: '2028-01-31' }), member({ id: 'sozinho' }),
+    ], { autopay: new Set(['sozinho']), reminders: [{ user_id: null, type: 'quota_reminder_manual', sent_at: '2027-01-01T09:00:00Z', reference: 'recente:quota_reminder_manual:2027-01-31:2027-01-01' }] }).rows;
+    const targets = reminderTargets(rows, now);
+    const ids = Object.fromEntries(Object.entries(targets).map(([key, list]) => [key, list.map((row) => row.id)]));
+    expect(ids).toEqual({ ready: ['pronto'], recent: ['recente'], noEmail: ['sem'], autopay: ['sozinho'], notDue: ['paga'] });
+    expect(reminderTargets(rows, now + 3 * 86_400_000).ready).toHaveLength(2);
+  });
+  it('mostra a última nota de cada pessoa', () => {
+    const notes = [{ member_id: 'a', body: 'Paga na sexta', created_at: '2027-01-02T10:00:00Z' }, { member_id: 'a', body: 'Antiga', created_at: '2026-12-20T10:00:00Z' }];
+    expect(overview([member()], { notes }).rows[0].lastNote?.text).toBe('Paga na sexta');
+  });
+
+  const records = new Map<string, any>();
+  const people: MemberSource[] = [];
+  const mailDb = { from: (table: string) => {
+    let change: any; let action = 'select';
+    const query: any = {
+      select: () => query, in: async () => ({ data: people, error: null }),
+      insert: (row: any) => (action = 'insert', change = row, query),
+      update: (row: any) => (action = 'update', change = row, query), delete: () => (action = 'delete', query),
+      single: async () => {
+        if (change.user_id === 'antigo') return { data: null, error: { code: '23503' } };
+        if (records.has(change.reference)) return { data: null, error: { code: '23505' } };
+        records.set(change.reference, { ...change });
+        return { data: { id: change.reference }, error: null };
+      },
+      eq: async (_key: string, id: string) => {
+        if (action === 'delete') records.delete(id); else records.set(id, { ...records.get(id), ...change });
+        return { error: null };
+      },
+    };
+    expect(['membros', 'email_notifications']).toContain(table);
+    return query;
+  } } as any;
+  beforeEach(() => {
+    vi.useFakeTimers({ now, toFake: ['Date'] });
+    records.clear(); people.length = 0; reminder.mockReset().mockResolvedValue(true);
+    return () => vi.useRealTimers();
+  });
+
+  it('envia uma vez por dia, na língua da pessoa, e nunca a quem já pagou', async () => {
+    people.push(member(), member({ id: 'antigo', country: 'US' }), member({ id: 'paga', proxima_quota: '2028-01-31' }), member({ id: 'sem', email: '' }));
+    const ids = people.map((person) => person.id);
+    expect((await sendReminders(mailDb, ids)).map((item) => item.result)).toEqual(['sent', 'sent', 'not_due', 'not_due']);
+    expect(reminder.mock.calls.map(([mail]) => [mail.locale, mail.daysUntilDue])).toEqual([['pt', 29], ['en', 29]]);
+    expect((await sendReminders(mailDb, ids)).map((item) => item.result)).toEqual(['already', 'already', 'not_due', 'not_due']);
+    expect(reminder).toHaveBeenCalledTimes(2);
+  });
+  it('se o email não sair, pode tentar-se outra vez', async () => {
+    people.push(member());
+    reminder.mockResolvedValueOnce(false);
+    expect(await sendReminders(mailDb, ['a'])).toEqual([{ id: 'a', result: 'failed' }]);
+    expect(await sendReminders(mailDb, ['a'])).toEqual([{ id: 'a', result: 'sent' }]);
+  });
+  it('quem já perdeu o acesso recebe o texto de atraso', async () => {
+    vi.setSystemTime(new Date('2027-02-03T12:00:00Z'));
+    people.push(member({ estado_quota: 'expirado', is_membro: false }));
+    await sendReminders(mailDb, ['a']);
+    expect(reminder.mock.calls[0][0]).toMatchObject({ daysOverdue: 3 });
   });
 });

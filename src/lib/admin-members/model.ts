@@ -51,6 +51,7 @@ export type MemberSource = {
   data_adesao: string | null;
 };
 export type PaymentSource = QuotaPayment & { user_id: string | null; created_at?: string | null };
+export type NoteSource = { member_id: string; body: string; created_at: string };
 export type ReminderSource = { user_id: string | null; type: string; sent_at: string | null; reference: string | null };
 
 export type MemberRow = {
@@ -70,6 +71,7 @@ export type MemberRow = {
   /** Tentou pagar a quota deste ano no site e não conseguiu. */
   failed: { on: string; method: string } | null;
   lastReminder: string | null;
+  lastNote: { on: string; text: string } | null;
   autopay: boolean;
   /** Já perdeu o acesso por não ter pago a quota deste ano. */
   lapsed: boolean;
@@ -84,6 +86,8 @@ export type MembersOverview = {
   steps: CampaignStep[];
   /** De dezembro a meados de fevereiro, enquanto os avisos saem. */
   inSeason: boolean;
+  /** Onde se paga a quota: vai nas mensagens de WhatsApp. */
+  payUrl: { pt: string; en: string };
   rows: MemberRow[];
 };
 
@@ -127,12 +131,14 @@ export function memberKind(member: MemberSource, year: number): MemberKind {
   return member.is_membro || member.numero_socio ? 'left' : 'account';
 }
 
-export function buildOverview({ members, payments, reminders, autopay, today }: {
+export function buildOverview({ members, payments, reminders, notes = [], autopay, today, payUrl = { pt: '', en: '' } }: {
   members: MemberSource[];
   payments: PaymentSource[];
   reminders: ReminderSource[];
+  notes?: NoteSource[];
   autopay: Set<string>;
   today: string;
+  payUrl?: MembersOverview['payUrl'];
 }): MembersOverview {
   const year = feeYearOn(today);
   const deadline = `${year}-01-31`;
@@ -145,9 +151,15 @@ export function buildOverview({ members, payments, reminders, autopay, today }: 
   const lastReminder = new Map<string, string>();
   const sentByType = new Map<string, number>();
   for (const item of reminders) {
-    if (!item.sent_at || !item.reference?.endsWith(`:${deadline}`)) continue;
+    // A referência começa sempre pelo membro: quem não tem conta no site não tem `user_id`.
+    const [id, , due] = item.reference?.split(':') ?? [];
+    if (!item.sent_at || due !== deadline) continue;
     sentByType.set(item.type, (sentByType.get(item.type) || 0) + 1);
-    if (item.user_id && item.sent_at > (lastReminder.get(item.user_id) || '')) lastReminder.set(item.user_id, item.sent_at);
+    if (item.sent_at > (lastReminder.get(id) || '')) lastReminder.set(id, item.sent_at);
+  }
+  const lastNote = new Map<string, MemberRow['lastNote']>();
+  for (const note of notes) {
+    if (note.created_at > (lastNote.get(note.member_id)?.on || '')) lastNote.set(note.member_id, { on: note.created_at, text: note.body });
   }
 
   const rows = members.map((member): MemberRow => {
@@ -178,6 +190,7 @@ export function buildOverview({ members, payments, reminders, autopay, today }: 
         : null,
       failed: attempt && !paidSince ? { on: day(attempt.data_pagamento)!, method: methodLabel(attempt.metodo_pagamento) } : null,
       lastReminder: lastReminder.get(member.id) ?? null,
+      lastNote: lastNote.get(member.id) ?? null,
       autopay: autopay.has(member.id),
       lapsed: kind === 'due' && !member.is_membro,
       needsBilling: !member.address?.trim() || !member.postal_code?.trim() || !member.city?.trim() || !countryName(member.country),
@@ -198,8 +211,23 @@ export function buildOverview({ members, payments, reminders, autopay, today }: 
       step('end', shift(deadline, 1), 'membership_revoked'),
     ],
     inSeason: today >= opens && today <= shift(deadline, 15),
+    payUrl,
     rows,
   };
+}
+
+/** Quantos dias têm de passar para se voltar a escrever a alguém sem avisar primeiro. */
+export const REMINDER_GAP_DAYS = 3;
+export const REMINDER_BATCH = 20;
+/** Quem pode receber um lembrete agora, e porque é que os outros não. */
+export function reminderTargets(rows: MemberRow[], now = Date.now()) {
+  const out = { ready: [] as MemberRow[], recent: [] as MemberRow[], noEmail: [] as MemberRow[], autopay: [] as MemberRow[], notDue: [] as MemberRow[] };
+  for (const row of rows) {
+    const list = row.kind !== 'due' ? out.notDue : row.autopay ? out.autopay : !row.email ? out.noEmail
+      : row.lastReminder && now - Date.parse(row.lastReminder) < REMINDER_GAP_DAYS * 86_400_000 ? out.recent : out.ready;
+    list.push(row);
+  }
+  return out;
 }
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -250,6 +278,8 @@ export type MemberDetail = {
   diplomaSentAt: string | null;
   payments: MemberPayment[];
   history: { on: string; text: string }[];
+  /** Nulo enquanto a tabela das notas não existir. */
+  notes: { id: string; on: string; text: string; author: string }[] | null;
   pilgrimages: string[];
   donations: { count: number; total: number };
   lastSeen: string | null;

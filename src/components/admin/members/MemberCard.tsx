@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { Check, ChevronDown, ChevronUp, LoaderCircle, Mail, MessageCircle, Phone, X } from 'lucide-react';
 import type { MemberDetail, MemberRow, MembersOverview } from '../../../lib/admin-members/model';
 import { dayLabel, price } from '../dashboard/format';
+import { Notes } from './Notes';
 import { CountrySelect } from './NewMemberForm';
-import { fullDay, initials, longDay, situation, whatsappLink } from './text';
+import { fullDay, initials, longDay, situation, whatsappLink, whatsappText } from './text';
 import s from './members.module.css';
 
 export type CardAction = 'receipt' | 'diploma' | 'end' | 'restore' | 'delete' | 'autopay';
@@ -115,7 +116,7 @@ function EditForm({ detail, onSave, onCancel }: {
   );
 }
 
-export function MemberCard({ row, overview, detail, failed, onRetry, onClose, onStep, onPay, onAction, onSave }: {
+export function MemberCard({ row, overview, detail, failed, onRetry, onClose, onStep, onPay, onRemind, onAction, onSave, onNote, onRemoveNote }: {
   row: MemberRow;
   overview: MembersOverview;
   detail?: MemberDetail;
@@ -125,12 +126,15 @@ export function MemberCard({ row, overview, detail, failed, onRetry, onClose, on
   /** Passa para a pessoa anterior ou seguinte da lista aberta. */
   onStep: { previous?: () => void; next?: () => void };
   onPay: () => void;
+  onRemind: () => void;
+  onNote: (text: string) => Promise<void>;
+  onRemoveNote: (id: string) => Promise<void>;
   onAction: (action: CardAction) => void;
   onSave: (changes: Record<string, string>) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [title, hint] = headline(row, overview);
-  const whatsapp = whatsappLink(row.phone, row.country);
+  const whatsapp = whatsappLink(row.phone, row.country, whatsappText(row, overview));
   const member = detail?.member;
   const quotas = detail?.payments.filter((payment) => !payment.donation) || [];
   const autopay = detail?.autopay;
@@ -161,6 +165,8 @@ export function MemberCard({ row, overview, detail, failed, onRetry, onClose, on
           {row.email && <a className={s.round} href={`mailto:${row.email}`} aria-label={`Escrever para ${row.email}`}><Mail size={18} /></a>}
         </div>
       </section>
+
+      {row.kind === 'due' && detail?.notes && <Notes detail={detail} due onAdd={onNote} onRemove={onRemoveNote} />}
 
       {(row.kind === 'due' || row.kind === 'ok' || row.kind === 'left') && (
         <section className={s.part}>
@@ -230,16 +236,10 @@ export function MemberCard({ row, overview, detail, failed, onRetry, onClose, on
             </ul>
           </section>
 
-          {detail.history.length > 0 && (
-            <section className={s.part}>
-              <h3>Histórico</h3>
-              <ul className={s.log}>
-                {detail.history.map((item, index) => <li key={index}><span>{dayLabel(item.on)}{item.on.slice(0, 4) !== String(new Date().getFullYear()) && ` ${item.on.slice(0, 4)}`}</span><span>{item.text}</span></li>)}
-              </ul>
-            </section>
-          )}
+          {!(row.kind === 'due' && detail.notes) && <Notes detail={detail} due={false} onAdd={onNote} onRemove={onRemoveNote} />}
 
           <div className={`${s.part} ${s.buttons}`}>
+            {row.kind === 'due' && row.email && !row.autopay && <button type="button" className={s.pill} onClick={onRemind}>Enviar lembrete</button>}
             {row.number && row.email && row.kind !== 'left' && <button type="button" className={s.pill} onClick={() => onAction('diploma')}>Enviar diploma</button>}
             {row.email && quotas.length > 0 && <button type="button" className={s.pill} onClick={() => onAction('receipt')}>Reenviar recibo</button>}
             {detail.canRestore && <button type="button" className={s.pill} onClick={() => onAction('restore')}>Repor adesão</button>}

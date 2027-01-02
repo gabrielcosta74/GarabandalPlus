@@ -74,6 +74,14 @@ describe('membership-rules cron', () => {
     expect(mocks.updates).toEqual([]);
   });
 
+  it('never writes to internal addresses, but still expires those members', async () => {
+    mocks.members = [member('a', 5, 'pago', { email: 'membro.1@sem-email.local' }), member('b', -2, 'pago', { email: 'membro.2@sem-email.local' })];
+    await run();
+    expect(mocks.reminder).not.toHaveBeenCalled();
+    expect(mocks.revoked).not.toHaveBeenCalled();
+    expect(mocks.updates).toEqual([{ estado_quota: 'expirado', is_membro: false }]);
+  });
+
   it('stays quiet while the due date is far away', async () => {
     mocks.members = [member('a', 60, 'pago')];
     await run();

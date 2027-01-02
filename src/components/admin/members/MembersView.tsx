@@ -11,43 +11,22 @@ import { MemberCard, type CardAction } from './MemberCard';
 import { MemberListRow } from './MemberListRow';
 import { NewMemberForm, type NewMember } from './NewMemberForm';
 import { QuotaForm, type QuotaValues } from './QuotaForm';
+import { FilterMenu, OrderMenu } from './FilterMenu';
+import { applyFilters, fromQuery, inTab, isFiltered, NO_FILTERS, ORDERS, TABS, toQuery, type Filters, type Tab } from './filters';
+import { RemindForm, type RemindResult } from './RemindDialog';
 import { Season } from './Season';
-import { firstRenewal, joinedInDecember, longDay, needsYou } from './text';
+import { longDay, needsYou } from './text';
 import s from './members.module.css';
-
-type Tab = 'due' | 'all' | 'left' | 'account';
-const isActive = (row: MemberRow) => row.kind === 'ok' || row.kind === 'exempt' || (row.kind === 'due' && !row.lapsed);
-const inTab: Record<Tab, (row: MemberRow) => boolean> = {
-  due: (row) => row.kind === 'due',
-  all: isActive,
-  left: (row) => row.kind === 'left',
-  account: (row) => row.kind === 'account',
-};
-const FILTERS: Partial<Record<Tab, [string, string, (row: MemberRow, year: number) => boolean][]>> = {
-  due: [
-    ['first', 'Primeira renovação', firstRenewal],
-    ['december', 'Entrou em dezembro', joinedInDecember],
-    ['billing', 'Dados da fatura em falta', (row) => row.needsBilling],
-  ],
-  all: [
-    ['ok', 'Quota paga', (row) => row.kind === 'ok'],
-    ['due', 'Falta pagar', (row) => row.kind === 'due'],
-    ['auto', 'Renova sozinho', (row) => row.autopay],
-    ['exempt', 'Não paga quota', (row) => row.kind === 'exempt'],
-  ],
-};
-const ORDERS = {
-  number: ['Por número', null],
-  name: ['Por nome', (a: MemberRow, b: MemberRow) => a.name.localeCompare(b.name, 'pt')],
-  recent: ['Mais recentes', (a: MemberRow, b: MemberRow) => (b.joinedOn || '').localeCompare(a.joinedOn || '')],
-} as const;
-type Order = keyof typeof ORDERS;
 
 export type MembersActions = {
   register: (id: string, values: QuotaValues) => Promise<string>;
   create: (values: NewMember) => Promise<{ id: string; temporaryPassword: string | null }>;
   act: (action: CardAction, id: string, reason: string) => Promise<string>;
   save: (id: string, changes: Record<string, string>) => Promise<void>;
+  addNote: (id: string, text: string) => Promise<void>;
+  removeNote: (id: string, noteId: string) => Promise<void>;
+  previewReminder: (id: string) => Promise<{ subject: string; html: string }>;
+  remind: (ids: string[], onProgress: (done: number) => void) => Promise<RemindResult[]>;
 };
 
 export function MembersView({ overview, failed, onRetry, openId, onOpen, detail, detailFailed, onRetryDetail, actions }: {
@@ -62,14 +41,12 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
   actions: MembersActions;
 }) {
   const openMenu = useAdminMenu();
-  const [picked, setPicked] = useState<Tab | null>(null);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('');
-  const [country, setCountry] = useState('');
-  const [order, setOrder] = useState<Order>('number');
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState<{ id: string; password?: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [reminding, setReminding] = useState<MemberRow[] | null>(null);
   const [asked, setAsked] = useState<{ action: CardAction; row: MemberRow } | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string } | null>(null);
@@ -77,25 +54,25 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
   const rows = useMemo(() => overview?.rows || [], [overview]);
   const year = overview?.year ?? 0;
   const today = civilDay(new Date());
-  const tab: Tab = picked ?? (overview && !overview.inSeason ? 'all' : 'due');
+  const tab: Tab = filters.tab ?? (overview && !overview.inSeason ? 'all' : 'due');
   const count = useMemo(() => Object.fromEntries((Object.keys(inTab) as Tab[]).map((key) => [key, rows.filter(inTab[key]).length])) as Record<Tab, number>, [rows]);
   const paid = useMemo(() => rows.filter((row) => row.kind === 'ok').length, [rows]);
   const searching = !!query.trim();
 
-  const scope = useMemo(() => rows.filter(inTab[tab]), [rows, tab]);
-  const countries = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const row of scope) if (row.country) totals.set(row.country, (totals.get(row.country) || 0) + 1);
-    return [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt'));
-  }, [scope]);
-  const shown = useMemo(() => {
-    // A pesquisa procura em toda a gente, seja qual for a lista aberta.
-    if (searching) return searchMembers(rows, query);
-    const test = FILTERS[tab]?.find(([key]) => key === filter)?.[2];
-    const list = scope.filter((row) => (!country || row.country === country) && (!test || test(row, year)));
-    const sort = ORDERS[order][1];
-    return sort ? [...list].sort(sort) : list;
-  }, [rows, scope, searching, query, tab, filter, country, order, year]);
+  // O endereço só se lê depois de a página abrir: no servidor ainda não existe.
+  useEffect(() => setFilters(fromQuery(window.location.search)), []);
+  const listTop = useRef<HTMLDivElement>(null);
+  const filter = (changes: Partial<Filters>) => {
+    // A meio da lista, mudar um filtro mostra a nova lista desde o princípio.
+    if (listTop.current && listTop.current.getBoundingClientRect().top < 0) listTop.current.scrollIntoView({ behavior: 'instant' });
+    const next = { ...filters, ...changes };
+    setFilters(next);
+    setChosen(new Set());
+    window.history.replaceState(null, '', `${window.location.pathname}${toQuery(next)}`);
+  };
+  const result = useMemo(() => applyFilters(rows, tab, filters, year), [rows, tab, filters, year]);
+  // A pesquisa procura em toda a gente, seja qual for a lista aberta.
+  const shown = useMemo(() => (searching ? searchMembers(rows, query) : result.list), [rows, searching, query, result]);
 
   const groups = useMemo((): { title: string; hint?: string; rows: MemberRow[] }[] => {
     if (searching) return [{ title: shown.length === 1 ? '1 pessoa' : `${numberLabel(shown.length)} pessoas`, rows: shown }];
@@ -112,12 +89,18 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
   }, [searching, shown, tab, overview, today, year]);
   const visible = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
 
-  const change = (next: Tab) => { setPicked(next); setQuery(''); setFilter(''); setCountry(''); setChosen(new Set()); };
+  const clear = () => { setQuery(''); filter({ situation: '', countries: [], years: [] }); };
   const choose = useCallback((id: string) => setChosen((current) => {
     const next = new Set(current);
     if (!next.delete(id)) next.add(id);
     return next;
   }), []);
+  const chooseAll = (list: MemberRow[]) => setChosen((current) => {
+    const next = new Set(current);
+    const all = list.every((row) => next.has(row.id));
+    for (const row of list) if (all) next.delete(row.id); else next.add(row.id);
+    return next;
+  });
   const pay = useCallback((id: string) => setPaying({ id }), []);
   const say = (text: string) => setToast({ text });
 
@@ -140,7 +123,6 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
     }
   };
 
-  const TABS: [Tab, string][] = [['due', 'Por pagar'], ['all', 'Todos os membros'], ['left', 'Saíram'], ['account', 'Só têm conta']];
   return (
     <div className={s.root}>
       <div className={s.page}>
@@ -165,46 +147,47 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
         ) : (
           <>
             {!searching && <Season overview={overview} members={count.all} due={count.due} paid={paid} today={today} />}
+            <div ref={listTop} />
             {!searching && (
-              <nav className={s.tabs} aria-label="Listas de membros">
-                {TABS.map(([key, label]) => (
-                  <button key={key} type="button" aria-pressed={tab === key} onClick={() => change(key)}>{label}<span>{numberLabel(count[key])}</span></button>
-                ))}
-              </nav>
-            )}
-            {!searching && (
-              <div className={s.filters}>
-                {FILTERS[tab] && (
-                  <select aria-label="Situação" value={filter} data-on={!!filter || undefined} onChange={(event) => setFilter(event.target.value)}>
-                    <option value="">Todas as situações</option>
-                    {FILTERS[tab]!.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                  </select>
-                )}
-                <select aria-label="País" value={country} data-on={!!country || undefined} onChange={(event) => setCountry(event.target.value)}>
-                  <option value="">Todos os países</option>
-                  {countries.map(([name, total]) => <option key={name} value={name}>{name} ({total})</option>)}
-                </select>
-                <select aria-label="Ordem" value={order} onChange={(event) => setOrder(event.target.value as Order)}>
-                  {(Object.keys(ORDERS) as Order[]).map((key) => <option key={key} value={key}>{ORDERS[key][0]}</option>)}
-                </select>
-                {visible.length > 0 && (
-                  <button type="button" className={s.link} onClick={() => setChosen(people.length === visible.length ? new Set() : new Set(visible.map((row) => row.id)))}>
-                    {people.length === visible.length ? 'Limpar escolha' : 'Escolher todos'}
-                  </button>
+              <div className={s.controls}>
+                <div>
+                  <nav className={s.tabs} aria-label="Listas de membros">
+                    {TABS.map(([key, label]) => (
+                      <button key={key} type="button" aria-pressed={tab === key} onClick={() => filter({ tab: key, situation: '' })}>{label}<span>{numberLabel(count[key])}</span></button>
+                    ))}
+                  </nav>
+                  <div className={s.menus}>
+                    <FilterMenu label="País" options={result.countries} value={filters.countries} onChange={(countries) => filter({ countries })} />
+                    <FilterMenu label={tab === 'account' ? 'Ano' : 'Entrada'} options={result.years} value={filters.years} onChange={(years) => filter({ years })} />
+                    <OrderMenu options={ORDERS} value={filters.order} onChange={(order) => filter({ order })} />
+                  </div>
+                </div>
+                {(result.situations.length > 1 || isFiltered(filters)) && (
+                  <div className={s.chips} role="group" aria-label="Situação">
+                    {result.situations.length > 1 && result.situations.map((option) => (
+                      <button key={option.value} type="button" aria-pressed={filters.situation === option.value}
+                        onClick={() => filter({ situation: filters.situation === option.value ? '' : option.value })}>
+                        {option.label}{option.value && <span>{numberLabel(option.count)}</span>}
+                      </button>
+                    ))}
+                    {isFiltered(filters) && <button type="button" className={s.clear} onClick={clear}><X size={16} />Limpar filtros</button>}
+                  </div>
                 )}
               </div>
             )}
             {!visible.length && (
               <div role="status" className={s.empty}>
-                <p>{searching ? `Ninguém com «${query.trim()}».` : filter || country ? 'Ninguém com estes filtros.' : tab === 'due' ? 'Está tudo pago.' : 'Não há ninguém nesta lista.'}</p>
-                {(searching || filter || country) && <button type="button" className={s.pill} onClick={() => { setQuery(''); setFilter(''); setCountry(''); }}>Limpar</button>}
+                <p>{searching ? `Ninguém com «${query.trim()}».` : isFiltered(filters) ? 'Ninguém com estes filtros.' : tab === 'due' ? 'Está tudo pago.' : 'Não há ninguém nesta lista.'}</p>
+                {(searching || isFiltered(filters)) && <button type="button" className={s.pill} onClick={clear}>{searching ? 'Limpar' : 'Limpar filtros'}</button>}
               </div>
             )}
             {visible.length > 0 && groups.map((group) => (
               <section key={group.title} className={s.group}>
-                <header><h2>{group.title}{tab === 'due' && !searching && <span>{numberLabel(group.rows.length)}</span>}</h2>{group.hint && <p>{group.hint}</p>}</header>
+                <header><h2>{group.title}{tab === 'due' && !searching && <span>{numberLabel(group.rows.length)}</span>}</h2>{group.hint && <p>{group.hint}</p>}
+                  <button type="button" className={s.link} onClick={() => chooseAll(group.rows)}>{group.rows.every((row) => chosen.has(row.id)) ? 'Limpar escolha' : 'Escolher todos'}</button>
+                </header>
                 <ul>
-                  {group.rows.map((row) => <MemberListRow key={row.id} row={row} year={year} dueList={tab === 'due' && !searching} chosen={chosen.has(row.id)} onChoose={choose} onOpen={onOpen} onPay={pay} />)}
+                  {group.rows.map((row) => <MemberListRow key={row.id} row={row} overview={overview} dueList={tab === 'due' && !searching} chosen={chosen.has(row.id)} onChoose={choose} onOpen={onOpen} onPay={pay} />)}
                 </ul>
               </section>
             ))}
@@ -215,6 +198,7 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
       {people.length > 0 && (
         <div className={s.bar} role="region" aria-label="Pessoas escolhidas">
           <b>{people.length === 1 ? '1 pessoa' : `${people.length} pessoas`}</b>
+          {people.some((row) => row.kind === 'due') && <button type="button" data-main onClick={() => setReminding(people)}>Enviar lembrete</button>}
           <button type="button" disabled={!emails.length} onClick={() => copy(emails, ['email copiado', 'emails copiados'])}>Copiar emails</button>
           <button type="button" disabled={!phones.length} onClick={() => copy(phones, ['telefone copiado', 'telefones copiados'])}>Copiar telefones</button>
           <button type="button" aria-label="Limpar escolha" onClick={() => setChosen(new Set())}><X size={18} /></button>
@@ -226,7 +210,9 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
           <MemberCard
             key={open.id} row={open} overview={overview} detail={detail} failed={detailFailed} onRetry={onRetryDetail}
             onClose={() => onOpen(null)} onStep={{ previous: step(at - 1), next: step(at + 1) }}
-            onPay={() => pay(open.id)} onAction={(action) => setAsked({ action, row: open })}
+            onPay={() => pay(open.id)} onRemind={() => setReminding([open])}
+            onNote={(text) => actions.addNote(open.id, text)} onRemoveNote={(note) => actions.removeNote(open.id, note)}
+            onAction={(action) => setAsked({ action, row: open })}
             onSave={async (changes) => { await actions.save(open.id, changes); say('Dados guardados'); }}
           />
         ) : (
@@ -254,6 +240,14 @@ export function MembersView({ overview, failed, onRetry, openId, onOpen, detail,
           <QuotaForm
             key={payer.id} row={payer} password={paying?.password} onBusy={setBusy}
             onSubmit={async (values) => { const text = await actions.register(payer.id, values); setPaying(null); say(text); }}
+          />
+        )}
+      </Dialog>
+      <Dialog open={!!reminding} onClose={() => setReminding(null)} title="Enviar lembrete" hint={reminding?.length === 1 ? reminding[0].name : undefined} busy={busy}>
+        {reminding && overview && (
+          <RemindForm
+            rows={reminding} overview={overview} onBusy={setBusy} onPreview={actions.previewReminder} onSend={actions.remind}
+            onDone={(text) => { setReminding(null); setChosen(new Set()); say(text); }}
           />
         )}
       </Dialog>

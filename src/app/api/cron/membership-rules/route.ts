@@ -3,10 +3,11 @@ import { supabaseServer } from '../../../../lib/supabase';
 import { sendQuotaReminderEmail, sendMembershipRevokedEmail } from '../../../../lib/email';
 import { inferLanguage } from '../../../../lib/marketing-core';
 import { ensureNotificationRecord, markNotificationSent } from '../../../../lib/email-notifications';
-import { getAppUrl } from '../../../../lib/config';
+import { membershipUrl } from '../../../../lib/quota-reminder';
 
 import { daysBetweenUtc } from '../../../../lib/membership-logic';
 import { membersOnAutopay } from '../../../../lib/reduniq/quota-autopay';
+import { realEmail } from '../../../../lib/admin-members/model';
 import { isFeeExempt, isRevokedStatus } from '../../../../lib/membership-status';
 
 export const runtime = 'nodejs';
@@ -14,13 +15,6 @@ export const dynamic = 'force-dynamic';
 
 const toUtcDate = (value: Date) =>
     new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
-
-const buildMembershipUrl = (locale: 'pt' | 'en') => {
-    const siteUrl = getAppUrl();
-    return locale === 'en'
-        ? `${siteUrl}/en/login?next=/en/member/quota`
-        : `${siteUrl}/login?next=/member/quota`;
-};
 
 export async function GET(request: Request) {
     if (!supabaseServer) return NextResponse.json({ message: 'Supabase nao configurado' }, { status: 500 });
@@ -68,6 +62,9 @@ export async function GET(request: Request) {
                 .eq('id', member.id);
             results.push({ userId: member.id, action: 'set_expired', success: true });
         }
+
+        // Quem não tem email fica com um interno, que não existe: nunca se escreve para lá.
+        if (!realEmail(member.email)) continue;
 
         // 2. Notifications (Reminders)
         // Os lembretes vão para quem ainda é membro e se aproxima do vencimento — pagos
@@ -123,7 +120,7 @@ export async function GET(request: Request) {
                 sent = await sendMembershipRevokedEmail({
                     email: member.email,
                     name: member.nome || '',
-                    payLink: buildMembershipUrl(memberLocale),
+                    payLink: membershipUrl(memberLocale),
                     locale: memberLocale,
                 });
             } else {
@@ -132,7 +129,7 @@ export async function GET(request: Request) {
                     memberName: member.nome ?? null,
                     memberNumber: member.numero_socio ?? null,
                     nextQuotaDate: member.proxima_quota,
-                    membershipUrl: buildMembershipUrl(memberLocale),
+                    membershipUrl: membershipUrl(memberLocale),
                     locale: memberLocale,
                     ...reminderPayload,
                 });

@@ -246,30 +246,147 @@
   font-weight: 500;
   opacity: 0.75;
 }
-.filters {
+.controls {
+  position: sticky;
+  z-index: 3;
+  /* A área que corre tem 20px de margem: sem isto via-se a lista por cima */
+  top: -20px;
+  margin: 0 -16px;
+  padding: 8px 16px 12px;
+  background: white;
+}
+.controls > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.menus,
+.chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
 }
-.filters select {
-  max-width: 230px;
-  height: 44px;
-  padding: 0 36px 0 16px;
+.chips {
+  margin-top: 10px;
+}
+.chips button,
+.filter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 15px;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  background: var(--near);
+  border-radius: 20px;
+}
+.chips button[aria-pressed="true"],
+.filter[data-on] {
+  color: white;
+  background: var(--color-ink);
+}
+.chips span {
+  font-weight: 500;
+  opacity: 0.65;
+}
+.filter {
+  padding-right: 11px;
+}
+.filter > span {
+  max-width: 200px;
+  overflow: hidden;
   text-overflow: ellipsis;
-  appearance: none;
-  background: var(--near) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b6475' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 13px center;
-  border-radius: 22px;
-  outline-offset: 2px;
 }
-.filters select[data-on] {
-  background-color: var(--chosen);
+.chips .clear {
+  padding: 0 8px;
+  color: var(--color-muted);
+  background: none;
 }
-.filters .link {
-  margin-left: auto;
+@media (hover: hover) {
+  .controls button:hover {
+    transform: scale(1.03);
+  }
+}
+.anchor {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 40px));
+  max-height: min(380px, 60dvh);
+  padding: 7px;
+  overflow-y: auto;
+  background: white;
+  border-radius: 20px;
+  outline: none;
+  box-shadow: 0 0 0 1px #0f1b330f, 0 18px 50px -12px #0f1b3340;
+  transform-origin: top left;
+  transition: opacity 0.16s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.anchor[data-end] .menu {
+  right: 0;
+  left: auto;
+  transform-origin: top right;
+}
+.menu[data-closed] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.menu [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  font-weight: 500;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.menu [role="option"][data-focus] {
+  background: #f6f6f8;
+}
+.menu i {
+  width: 18px;
+  opacity: 0;
+}
+.menu [role="option"][data-selected] i {
+  opacity: 1;
+}
+/* Com várias escolhas, a caixa vazia mostra que se pode marcar mais do que uma */
+.menu[aria-multiselectable="true"] i {
+  display: grid;
+  place-items: center;
+  height: 18px;
+  color: white;
+  border: 1.5px solid #c5ccd8;
+  border-radius: 6px;
+  opacity: 1;
+}
+.menu[aria-multiselectable="true"] svg {
+  width: 13px;
+  stroke-width: 3;
+}
+.menu[aria-multiselectable="true"] [data-selected] i {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.menu span {
+  flex: 1;
+}
+.menu small {
+  color: var(--color-muted);
+  font-size: 14px;
 }
 .group {
   margin-top: 26px;
@@ -292,6 +409,10 @@
 }
 .group header p {
   color: var(--color-muted);
+  font-size: 14px;
+}
+.group header .link {
+  margin-left: auto;
   font-size: 14px;
 }
 
@@ -386,6 +507,14 @@
   color: var(--red);
   font-weight: 600;
 }
+.when {
+  min-width: 0;
+}
+.when small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .acts {
   display: flex;
   gap: 6px;
@@ -460,6 +589,10 @@
   padding: 0 14px;
   font-weight: 600;
   border-radius: 22px;
+}
+.bar [data-main] {
+  color: var(--color-ink);
+  background: white;
 }
 .toast {
   position: fixed;
@@ -815,13 +948,100 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.write {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin-top: 12px;
+  padding-right: 6px;
+  background: var(--near);
+  border-radius: 24px;
+}
+.write:focus-within {
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+.write input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 18px;
+  font-size: 16px;
+  background: none;
+  outline: none;
+}
+.write button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: white;
+  background: var(--color-ink);
+  border-radius: 50%;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.quick button {
+  height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--near);
+  border-radius: 20px;
+}
+.log {
+  margin-top: 10px;
+}
 .log li {
   display: grid;
-  grid-template-columns: 96px 1fr;
-  padding: 8px 0;
+  grid-template-columns: 88px 1fr auto;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px 0;
+}
+.log li > * {
+  overflow-wrap: anywhere;
+}
+.log li > :nth-child(2) {
+  color: var(--color-muted);
+}
+.log li[data-note] > :nth-child(2) {
+  color: var(--color-ink);
+  font-weight: 500;
 }
 .log li > :first-child {
   color: var(--color-muted);
+}
+.log button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -8px -6px 4px;
+  color: var(--color-muted);
+  border-radius: 50%;
+}
+.mail {
+  overflow: hidden;
+  background: var(--near);
+  border-radius: 16px;
+}
+.mail p {
+  padding: 14px 18px;
+}
+.mail b {
+  font-weight: 600;
+}
+.mail iframe {
+  display: block;
+  width: 100%;
+  height: 340px;
+  background: white;
+  border: 1px solid var(--color-line);
 }
 
 @container members (max-width: 980px) {
@@ -926,13 +1146,24 @@
   .season li:last-child {
     padding-bottom: 0;
   }
-  .filters select {
-    flex: 1 1 130px;
-    max-width: none;
-    min-width: 0;
+  .controls {
+    position: static;
   }
-  .filters .link {
-    margin-left: 0;
+  /* Cada linha corre para o lado, para a lista ficar perto */
+  .tabs,
+  .chips {
+    flex-wrap: nowrap;
+    width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 4px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs {
+    padding-left: 2px;
+  }
+  .chips {
+    margin-top: 2px;
   }
 }
 @media (max-width: 767px) {

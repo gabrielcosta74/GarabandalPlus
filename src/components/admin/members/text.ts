@@ -1,4 +1,4 @@
-import type { MemberRow } from '../../../lib/admin-members/model';
+import type { MemberRow, MembersOverview } from '../../../lib/admin-members/model';
 import { resolveCountryCode, resolveCountryMeta } from '../../../lib/country-utils';
 import { dayLabel } from '../dashboard/format';
 
@@ -42,14 +42,47 @@ export const fullDay = (iso: string) => `${longDay(iso)} de ${iso.slice(0, 4)}`;
  * O número como o WhatsApp o quer, com indicativo. Muitos foram escritos sem «+»:
  * o país da ficha diz qual é. Sem certeza não há botão, para não abrir a conversa de outra pessoa.
  */
-export const whatsappLink = (phone: string | null, country: string | null) => {
+export const whatsappLink = (phone: string | null, country: string | null, message = '') => {
+  const number = whatsappNumber(phone, country);
+  return number && `https://wa.me/${number}${message && `?text=${encodeURIComponent(message)}`}`;
+};
+const whatsappNumber = (phone: string | null, country: string | null) => {
   const text = phone?.trim().replace(/^00/, '+') || '';
   const digits = text.replace(/\D/g, '');
-  if (text.startsWith('+')) return digits.length >= 9 ? `https://wa.me/${digits}` : null;
+  if (text.startsWith('+')) return digits.length >= 9 ? digits : null;
   const prefix = resolveCountryMeta(resolveCountryCode(country))?.phonePrefix?.replace(/\D/g, '');
   if (!prefix) return null;
   // No Brasil 55 também é um indicativo de zona: só com 12 algarismos é de certeza o do país.
-  if (digits.startsWith(prefix) && digits.length >= (prefix === '55' ? 12 : prefix.length + 9)) return `https://wa.me/${digits}`;
+  if (digits.startsWith(prefix) && digits.length >= (prefix === '55' ? 12 : prefix.length + 9)) return digits;
   const local = digits.replace(/^0+/, '');
-  return local.length >= 9 && local.length <= 11 ? `https://wa.me/${prefix}${local}` : null;
+  return local.length >= 9 && local.length <= 11 ? `${prefix}${local}` : null;
 };
+
+/** A mensagem de WhatsApp já escrita, na língua da pessoa. Lê-se e muda-se antes de enviar. */
+export function whatsappText(row: MemberRow, overview: Pick<MembersOverview, 'year' | 'deadline' | 'payUrl'>): string {
+  const first = row.name.split(/\s+/)[0];
+  const { year, deadline, payUrl } = overview;
+  if (row.kind !== 'due') return '';
+  const country = resolveCountryCode(row.country);
+  const portuguese = !country || ['PT', 'BR', 'AO', 'MZ', 'CV', 'GW', 'ST'].includes(country);
+  if (!portuguese) {
+    const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${deadline}T12:00:00Z`));
+    return [
+      `Hello, ${first}! This is the Apostolado de Garabandal.`,
+      row.failed ? `We saw that your ${year} membership fee payment did not go through.`
+        : row.lapsed ? `Your membership ended on ${day}, because the ${year} fee was not paid.` : `Your ${year} membership fee is still due.`,
+      row.email ? `You can ${row.lapsed ? 'renew and come back' : `renew until ${day}`} here: ${payUrl.en}` : 'To renew, just reply to this message and we will explain how.',
+      'If you need any help, we are here.',
+    ].join('\n\n');
+  }
+  // No Brasil diz-se «anuidade», como nos emails.
+  const fee = country === 'BR' ? 'anuidade' : 'quota';
+  const day = longDay(deadline);
+  return [
+    `Olá, ${first}! Aqui é do Apostolado de Garabandal.`,
+    row.failed ? `Vimos que o pagamento da sua ${fee} de ${year} não passou.`
+      : row.lapsed ? `A sua adesão terminou a ${day}, porque faltou a ${fee} de ${year}.` : `A sua ${fee} de ${year} ainda está por pagar.`,
+    row.email ? `Pode renovar ${row.lapsed ? 'e voltar a ser membro' : `até ${day}`} aqui: ${payUrl.pt}` : 'Para renovar, basta responder a esta mensagem e explicamos como pagar.',
+    'Se precisar de ajuda, estamos aqui.',
+  ].join('\n\n');
+}

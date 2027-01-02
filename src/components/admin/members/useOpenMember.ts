@@ -14,7 +14,8 @@ export function useOpenMember(base: string): [string | null, (id: string | null)
   }, [openId]);
   const open = useCallback((id: string | null) => {
     if (id === current.current) return;
-    const next = id ? `${base}/${id}` : base;
+    // Os filtros da lista ficam no endereço, também com a ficha aberta.
+    const next = `${id ? `${base}/${id}` : base}${window.location.search}`;
     if (!id && pushed.current) {
       // O botão de voltar do telemóvel fecha a ficha; fechar aqui faz o mesmo.
       current.current = null;

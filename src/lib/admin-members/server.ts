@@ -2,13 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { allRows } from '../admin-dashboard/query';
 import { civilDay } from '../admin-dashboard/model';
 import { resolveCountryCode } from '../country-utils';
+import { sendQuotaReminderEmail } from '../email';
+import { renderQuotaReminderEmail } from '../email-renderer';
+import { inferLanguage } from '../marketing-core';
+import { membershipUrl } from '../quota-reminder';
 import { getNextMemberNumber } from '../membership-db';
 import { isFeeExempt, normalizeQuotaStatus } from '../membership-status';
 import { paidQuotas } from '../quota-view';
 import { membersOnAutopay, quotaAutopayForAdmin, syncQuotaAutopay } from '../reduniq/quota-autopay';
+import { missingTable } from '../reduniq/saved-card';
 import {
   buildOverview, coverageEnd, isDonationNote, isManualMethod, memberKind, memberType, methodLabel, payableYears, realEmail,
-  feeYearOn, type ManualMethod, type MemberDetail, type MemberPayment, type MembersOverview, type MemberSource,
+  feeYearOn, type NoteSource, type ManualMethod, type MemberDetail, type MemberPayment, type MembersOverview, type MemberSource,
   type PaymentSource, type ReminderSource,
 } from './model';
 
@@ -24,6 +29,7 @@ const QUOTA_EMAILS: Record<string, string> = {
   quota_reminder_30d: 'Lembrete da quota enviado',
   quota_reminder_7d: 'Segundo lembrete da quota enviado',
   quota_reminder_1d: 'Último aviso da quota enviado',
+  quota_reminder_manual: 'Lembrete enviado por ti',
   membership_revoked: 'Aviso de que a adesão terminou',
   membership_paid: 'Email de boas-vindas enviado',
   membership_renewal: 'Recibo da renovação enviado',
@@ -37,19 +43,28 @@ const ACTIONS: Record<string, string> = {
   RESEND_MEMBER_DIPLOMA: 'Diploma enviado',
 };
 
+/** A tabela das notas pode ainda não existir: sem ela o resto da página funciona na mesma. */
+async function readNotes(db: SupabaseClient, since: string): Promise<NoteSource[]> {
+  const { data, error } = await db.from('member_notes').select('member_id, body, created_at')
+    .gte('created_at', since).order('created_at', { ascending: false }).limit(1000);
+  if (error && !missingTable(error)) throw error;
+  return data || [];
+}
+
 export async function loadOverview(db: SupabaseClient): Promise<MembersOverview> {
   const today = civilDay(new Date());
   const year = feeYearOn(today);
-  const [members, payments, reminders, autopay] = await Promise.all([
+  const [members, payments, reminders, autopay, notes] = await Promise.all([
     allRows<MemberSource>((from, to) => db.from('membros').select(LIST_COLUMNS).order('id').range(from, to)),
     allRows<PaymentSource>((from, to) => db.from('pagamentos_quotas')
       .select('id, user_id, valor, metodo_pagamento, estado, data_pagamento, notes, quota_year, created_at').order('id').range(from, to)),
     allRows<ReminderSource>((from, to) => db.from('email_notifications').select('user_id, type, sent_at, reference')
-      .in('type', ['quota_reminder_30d', 'quota_reminder_7d', 'quota_reminder_1d', 'membership_revoked'])
+      .in('type', ['quota_reminder_30d', 'quota_reminder_7d', 'quota_reminder_1d', 'quota_reminder_manual', 'membership_revoked'])
       .gte('created_at', `${year - 1}-12-01`).order('id').range(from, to)),
     membersOnAutopay(db),
+    readNotes(db, `${year - 1}-12-01`),
   ]);
-  return buildOverview({ members, payments, reminders, autopay, today });
+  return buildOverview({ members, payments, reminders, notes, autopay, today, payUrl: { pt: membershipUrl('pt'), en: membershipUrl('en') } });
 }
 
 async function readMember(db: SupabaseClient, id: string) {
@@ -68,7 +83,7 @@ async function hasAccount(db: SupabaseClient, id: string) {
 export async function loadDetail(db: SupabaseClient, id: string): Promise<MemberDetail> {
   const member = await readMember(db, id);
   const today = civilDay(new Date());
-  const [fees, emails, logs, trips, gifts, seen, account, autopay] = await Promise.all([
+  const [fees, emails, logs, trips, gifts, seen, account, autopay, notes] = await Promise.all([
     db.from('pagamentos_quotas').select('id, valor, metodo_pagamento, estado, data_pagamento, notes, quota_year, created_at').eq('user_id', id),
     db.from('email_notifications').select('type, sent_at').eq('user_id', id).in('type', Object.keys(QUOTA_EMAILS))
       .not('sent_at', 'is', null).order('sent_at', { ascending: false }).limit(20),
@@ -79,9 +94,11 @@ export async function loadDetail(db: SupabaseClient, id: string): Promise<Member
     db.from('admin_member_engagement').select('last_sign_in_at, last_activity_at').eq('user_id', id).maybeSingle(),
     hasAccount(db, id),
     quotaAutopayForAdmin(db, id),
+    db.from('member_notes').select('id, body, author_email, created_at').eq('member_id', id).order('created_at', { ascending: false }).limit(50),
   ]);
   const problem = [fees, emails, logs, trips, gifts, seen].find((result) => result.error)?.error;
   if (problem) throw problem;
+  if (notes.error && !missingTable(notes.error)) throw notes.error;
 
   const rows = (fees.data || []) as PaymentSource[];
   const paidRows = rows.filter((row) => normalizeQuotaStatus(row.estado) === 'pago');
@@ -128,6 +145,7 @@ export async function loadDetail(db: SupabaseClient, id: string): Promise<Member
         return { on: row.created_at as string, text: `${ACTIONS[row.action]}${reason ? `: ${reason}` : ''}` };
       }),
     ].sort((a, b) => b.on.localeCompare(a.on)),
+    notes: notes.error ? null : (notes.data || []).map((row) => ({ id: row.id, on: row.created_at, text: row.body, author: row.author_email })),
     pilgrimages: (trips.data || []).filter((row) => !/cancel/i.test(row.status || ''))
       .map((row) => (row.pilgrimage as unknown as { title?: string } | null)?.title || 'Peregrinação'),
     donations: {
@@ -300,4 +318,74 @@ export async function deleteProfile(db: SupabaseClient, id: string) {
   }
   const { error: failed } = await db.from('membros').delete().eq('id', id);
   if (failed) throw failed;
+}
+
+export async function addNote(db: SupabaseClient, id: string, text: unknown, author: string) {
+  const body = String(text ?? '').trim().slice(0, 1000);
+  if (!body) throw new MemberError('Escreve a nota primeiro.');
+  await readMember(db, id);
+  const { error } = await db.from('member_notes').insert({ member_id: id, body, author_email: author });
+  if (error) throw error;
+}
+
+export async function removeNote(db: SupabaseClient, id: string, noteId: unknown) {
+  const { error } = await db.from('member_notes').delete().eq('id', String(noteId ?? '')).eq('member_id', id);
+  if (error) throw error;
+}
+
+/** O mesmo email dos lembretes automáticos, na língua da pessoa. */
+function reminderEmail(member: MemberSource, email: string, today: string) {
+  const until = member.proxima_quota?.slice(0, 10) || null;
+  const days = until ? Math.round((Date.parse(until) - Date.parse(today)) / 86_400_000) : null;
+  const locale = inferLanguage(member.country) === 'en' ? 'en' as const : 'pt' as const;
+  return {
+    toEmail: email, memberName: member.nome, memberNumber: Number(member.numero_socio) || null, nextQuotaDate: until,
+    membershipUrl: membershipUrl(locale), locale,
+    ...(days === null ? {} : days < 0 ? { daysOverdue: -days } : { daysUntilDue: days }),
+  };
+}
+
+export async function previewReminder(db: SupabaseClient, id: string) {
+  const member = await readMember(db, id);
+  return renderQuotaReminderEmail(reminderEmail(member, realEmail(member.email) || '', civilDay(new Date())));
+}
+
+export type ReminderResult = { id: string; result: 'sent' | 'already' | 'not_due' | 'failed' };
+
+/**
+ * Envia o lembrete a quem ainda falta pagar, um de cada vez.
+ * O registo é criado antes de enviar: no mesmo dia, ninguém recebe duas vezes.
+ */
+export async function sendReminders(db: SupabaseClient, ids: string[]): Promise<ReminderResult[]> {
+  const today = civilDay(new Date());
+  const year = feeYearOn(today);
+  const [{ data, error }, autopay] = await Promise.all([db.from('membros').select(LIST_COLUMNS).in('id', ids), membersOnAutopay(db)]);
+  if (error) throw error;
+  const found = new Map(((data || []) as MemberSource[]).map((member) => [member.id, member]));
+  const results: ReminderResult[] = [];
+  for (const id of new Set(ids)) {
+    const member = found.get(id);
+    const email = realEmail(member?.email);
+    if (!member || !email || autopay.has(id) || memberKind(member, year) !== 'due') {
+      results.push({ id, result: 'not_due' });
+      continue;
+    }
+    const record = { type: 'quota_reminder_manual', reference: `${id}:quota_reminder_manual:${year}-01-31:${today}`, email, sent_at: null };
+    const claim = (user_id: string | null) => db.from('email_notifications').insert({ ...record, user_id }).select('id').single();
+    let claimed = await claim(id);
+    // Membros antigos não têm conta no site, e o registo só aceita contas.
+    if (claimed.error?.code === '23503') claimed = await claim(null);
+    if (claimed.error) {
+      if (claimed.error.code !== '23505') console.error('[admin/members] reminder claim', id, claimed.error.message);
+      results.push({ id, result: claimed.error.code === '23505' ? 'already' : 'failed' });
+      continue;
+    }
+    const sent = await sendQuotaReminderEmail(reminderEmail(member, email, today)).catch(() => false);
+    const saved = sent
+      ? await db.from('email_notifications').update({ sent_at: new Date().toISOString() }).eq('id', claimed.data!.id)
+      : await db.from('email_notifications').delete().eq('id', claimed.data!.id);
+    if (saved.error) console.error('[admin/members] reminder record', id, saved.error.message);
+    results.push({ id, result: sent ? 'sent' : 'failed' });
+  }
+  return results;
 }

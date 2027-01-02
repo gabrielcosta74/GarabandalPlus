@@ -1,9 +1,10 @@
 'use client';
 import useSWR from 'swr';
 import { adminFetch } from '../../../lib/admin-fetch';
-import type { MemberDetail, MembersOverview } from '../../../lib/admin-members/model';
+import { REMINDER_BATCH, type MemberDetail, type MembersOverview } from '../../../lib/admin-members/model';
 import AdminLayout from '../AdminLayout';
 import { MembersView } from './MembersView';
+import type { RemindResult } from './RemindDialog';
 import { useOpenMember } from './useOpenMember';
 
 const LIST = '/admin/membros';
@@ -54,6 +55,24 @@ export function MembersPage() {
             await post(id, { action: call, reason });
             await refresh();
             return { receipt: 'Recibo enviado', diploma: 'Diploma enviado', end: 'Adesão terminada', restore: 'Adesão reposta' }[action];
+          },
+          addNote: async (id, text) => { await post(id, { action: 'add_note', text }); await refresh(); },
+          removeNote: async (id, noteId) => { await post(id, { action: 'remove_note', noteId }); await refresh(); },
+          previewReminder: (id) => adminFetch(`/api/admin/members/reminders?id=${id}`),
+          remind: async (ids, onProgress) => {
+            const results: RemindResult[] = [];
+            try {
+              for (let at = 0; at < ids.length; at += REMINDER_BATCH) {
+                const batch = await adminFetch<{ results: RemindResult[] }>('/api/admin/members/reminders', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(at, at + REMINDER_BATCH) }),
+                });
+                results.push(...batch.results);
+                onProgress(results.length);
+              }
+            } finally {
+              await refresh();
+            }
+            return results;
           },
           save: async (id, changes) => {
             await adminFetch(`/api/admin/members/${id}`, {

@@ -3,7 +3,7 @@ import { verifyAdmin } from '../../../../../lib/admin-auth';
 import { logAdminAction } from '../../../../../lib/admin-logger';
 import { isDonationNote, realEmail } from '../../../../../lib/admin-members/model';
 import {
-  deleteProfile, endMembership, loadDetail, MemberError, registerQuota, restoreMembership, updateMember, type QuotaResult,
+  addNote, deleteProfile, endMembership, loadDetail, MemberError, registerQuota, removeNote, restoreMembership, updateMember, type QuotaResult,
 } from '../../../../../lib/admin-members/server';
 import { sendMemberDiplomaEmail, sendMemberReceiptEmail } from '../../../../../lib/email';
 import { generateMemberDiplomaPdf } from '../../../../../lib/member-diploma';
@@ -78,6 +78,12 @@ export const POST = (req: Request, context: Context) => asAdmin(req, context, as
       const receipt = body.sendReceipt === false ? null : await sendReceipt(db, id, quota);
       return { ok: true, year: quota.year, number: quota.number, receipt };
     }
+    case 'add_note':
+      await addNote(db, id, body.text, admin);
+      return { ok: true };
+    case 'remove_note':
+      await removeNote(db, id, body.noteId);
+      return { ok: true };
     case 'end': {
       const reason = String(body.reason ?? '').trim().slice(0, 200);
       await endMembership(db, id);
