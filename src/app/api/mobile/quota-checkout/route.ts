@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { mobileQuotaAutopay, QUOTA_CONSENT_VERSION, QuotaAutopayError, startQuotaAutopay, stopQuotaAutopay } from '../../../../lib/reduniq/quota-autopay';
 import { resolveCountryMeta } from '../../../../lib/country-utils';
 import { calculateMembershipReduniqCharge, getMembershipAmountServer } from '../../../../lib/membership-pricing';
-import { isPaidStatus, isRevokedStatus } from '../../../../lib/membership-status';
+import { isFeeExempt, isPaidStatus, isRevokedStatus } from '../../../../lib/membership-status';
 import { createCheckoutSession, isWithinRenewWindow } from '../../../../lib/payments';
 import { isQuotaCheckoutEnabled, parseMobilePlatform } from '../../../../lib/quota-checkout-platforms';
 import { checkRateLimit } from '../../../../lib/rate-limit';
@@ -89,9 +89,9 @@ export async function POST(request: Request) {
   if (isRevokedStatus(member.estado_quota)) {
     return mobileError(403, 'forbidden', 'Fale com o Apostolado sobre a sua quota.');
   }
-  const isFounder = String(member.tipo_subscricao ?? '').toLowerCase().includes('fundador');
+  const isExempt = isFeeExempt(member.tipo_subscricao);
   const isUpToDate = member.is_membro && isPaidStatus(member.estado_quota) && !isWithinRenewWindow(member.proxima_quota);
-  if (isFounder || isUpToDate) return mobileError(409, 'conflict', 'A sua quota está em dia.');
+  if (isExempt || isUpToDate) return mobileError(409, 'conflict', 'A sua quota está em dia.');
 
   if (selection.annual) {
     const annual = await mobileQuotaAutopay(supabaseServer, userId).catch(() => null);

@@ -1,4 +1,4 @@
-import { normalizeQuotaStatus } from './membership-status';
+import { isFeeExempt, normalizeQuotaStatus } from './membership-status';
 
 export const MEMBER_DISCOUNT_RATE = 0.05;
 
@@ -14,9 +14,8 @@ const roundCurrency = (value: number) => Math.round(value * 100) / 100;
 export const isActiveMember = (member?: MemberRecord | null) => {
   if (!member) return false;
   const status = normalizeQuotaStatus(member.estado_quota);
-  const tipo = (member.tipo_subscricao || '').toLowerCase();
-  const isFounder = tipo.includes('fundador');
-  if (isFounder) return true;
+  // Não pagam quota, mas uma adesão terminada pelo admin termina mesmo.
+  if (isFeeExempt(member.tipo_subscricao)) return status !== 'revogado';
   if (!member?.is_membro) return false;
   const isPaid = status === 'pago';
   if (!isPaid) return false;

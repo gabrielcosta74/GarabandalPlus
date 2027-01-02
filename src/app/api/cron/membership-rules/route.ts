@@ -7,7 +7,7 @@ import { getAppUrl } from '../../../../lib/config';
 
 import { daysBetweenUtc } from '../../../../lib/membership-logic';
 import { membersOnAutopay } from '../../../../lib/reduniq/quota-autopay';
-import { isRevokedStatus } from '../../../../lib/membership-status';
+import { isFeeExempt, isRevokedStatus } from '../../../../lib/membership-status';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,8 +21,6 @@ const buildMembershipUrl = (locale: 'pt' | 'en') => {
         ? `${siteUrl}/en/login?next=/en/member/quota`
         : `${siteUrl}/login?next=/member/quota`;
 };
-
-const isFounderType = (value?: string | null) => (value || '').toLowerCase().includes('fundador');
 
 export async function GET(request: Request) {
     if (!supabaseServer) return NextResponse.json({ message: 'Supabase nao configurado' }, { status: 500 });
@@ -50,8 +48,8 @@ export async function GET(request: Request) {
     const results: Array<{ userId: string; action: string; success: boolean }> = [];
 
     for (const member of membros || []) {
-        // 0. Founder Immunity
-        if (isFounderType(member.tipo_subscricao)) continue;
+        // 0. Founders and honorary members never expire
+        if (isFeeExempt(member.tipo_subscricao)) continue;
 
         if (!member?.email || !member?.proxima_quota) continue;
 

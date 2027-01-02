@@ -1,5 +1,5 @@
 import { calculateNextQuotaDate, hasPaidCurrentFee, isRenewalNote } from './membership-logic';
-import { normalizeQuotaStatus } from './membership-status';
+import { isFeeExempt, normalizeQuotaStatus } from './membership-status';
 
 export type QuotaMember = {
   is_membro?: boolean | null;
@@ -9,7 +9,7 @@ export type QuotaMember = {
   numero_socio?: string | number | null;
 };
 
-/** founder: não paga · current: em dia, ainda não pode renovar · renew: em dia, pode renovar
+/** founder: não paga (fundador ou honorífico) · current: em dia, ainda não pode renovar · renew: em dia, pode renovar
  *  late: já foi membro e não está em dia · first: nunca foi membro */
 export type QuotaKind = 'founder' | 'current' | 'renew' | 'late' | 'first';
 
@@ -24,7 +24,7 @@ export function readQuota(member: QuotaMember | null | undefined, now = new Date
   const due = toDay(member?.proxima_quota);
   const paid = normalizeQuotaStatus(member?.estado_quota) === 'pago' && !(due && utcDay(now) > utcDay(due));
   const opensOn = due ? new Date(Date.UTC(due.getUTCFullYear() - 1, 11, 1)) : null;
-  const founder = (member?.tipo_subscricao || '').toLowerCase().includes('fundador');
+  const founder = isFeeExempt(member?.tipo_subscricao);
   const kind: QuotaKind = founder
     ? 'founder'
     : member?.is_membro && paid

@@ -1,5 +1,6 @@
 "use client";
 
+import { isHonoraryType } from '../../../lib/membership-status';
 import { useSiteLocale } from '../../../contexts/LocaleContext';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
@@ -81,7 +82,10 @@ export function QuotaView({ isEn, member, payments, charge, processing, error, o
             t('A tua quota está em dia', 'Your annual fee is up to date', 'Tu cuota está al día'),
             quota.opensOn && <>{t('Não tens nada a pagar. Podes renovar a partir de ', 'You have nothing to pay. You can renew from ', 'No tienes pagos pendientes. Puedes renovar a partir del ')}<b>{day(quota.opensOn)}</b>{autopay?.status === 'available' && t('. Com cartão, a quota passa a renovar-se sozinha', '. If you pay by card, your fee will then renew itself', '. Con tarjeta, la cuota pasará a renovarse sola')}.</>,
         ],
-        founder: [
+        founder: isHonoraryType(member.tipo_subscricao) ? [
+            t('És membro honorífico', 'You are an honorary member', 'Eres miembro honorífico'),
+            t('Não pagas quota anual. Obrigado por estares connosco.', 'You pay no annual fee. Thank you for being with us.', 'No tienes que pagar la cuota anual. Gracias por estar con nosotros.'),
+        ] : [
             t('És membro fundador', 'You are a founding member', 'Eres miembro fundador'),
             t('Não pagas quota anual. Obrigado por estares connosco desde o início.', 'You pay no annual fee. Thank you for being with us from the start.', 'No tienes que pagar la cuota anual. Gracias por estar con nosotros desde el principio.'),
         ],

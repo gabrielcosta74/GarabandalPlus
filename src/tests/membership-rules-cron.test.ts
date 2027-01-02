@@ -64,6 +64,16 @@ describe('membership-rules cron', () => {
     expect(mocks.reminder.mock.calls[0][0]).toMatchObject({ toEmail: 'a@gmail.com', daysUntilDue: 20 });
   });
 
+  it('never reminds nor expires founders and honorary members', async () => {
+    mocks.members = ['fundador', 'honorifico', 'Honorífico'].flatMap((tipo_subscricao, i) => [
+      member(`r${i}`, 5, 'pago', { tipo_subscricao }), member(`x${i}`, -3, 'pago', { tipo_subscricao }),
+    ]);
+    await run();
+    expect(mocks.reminder).not.toHaveBeenCalled();
+    expect(mocks.revoked).not.toHaveBeenCalled();
+    expect(mocks.updates).toEqual([]);
+  });
+
   it('stays quiet while the due date is far away', async () => {
     mocks.members = [member('a', 60, 'pago')];
     await run();

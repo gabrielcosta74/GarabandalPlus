@@ -17,5 +17,10 @@ export const normalizeQuotaStatus = (value?: string | null): QuotaStatus | null 
   return null;
 };
 
+/** Membros fundadores e honoríficos não pagam quota: nunca vencem nem recebem lembretes. */
+export const isHonoraryType = (type?: string | null) => normalizeRaw(type).includes('honor');
+export const isFeeExempt = (type?: string | null) =>
+  normalizeRaw(type).includes('fundador') || isHonoraryType(type);
+
 export const isPaidStatus = (value?: string | null) => normalizeQuotaStatus(value) === 'pago';
 export const isRevokedStatus = (value?: string | null) => normalizeQuotaStatus(value) === 'revogado';

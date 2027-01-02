@@ -6,7 +6,7 @@ import type { QuotaAutopayEmailKind } from '../email/types';
 import { ensureNotificationRecord, markNotificationSent, type NotificationType } from '../email-notifications';
 import { calculateNextQuotaDate } from '../membership-logic';
 import { calculateMembershipReduniqCharge, getMembershipAmountServer } from '../membership-pricing';
-import { isPaidStatus, isRevokedStatus } from '../membership-status';
+import { isFeeExempt, isPaidStatus, isRevokedStatus } from '../membership-status';
 import { handleMembershipSuccess } from '../payment-handlers';
 import { REDUNIQ_SOLUTIONS } from '../payment-options';
 import { createCheckoutSession, isWithinRenewWindow } from '../payments';
@@ -84,7 +84,7 @@ const daysUntil = (date: string) => daysBetween(today(), date);
 const age = (timestamp: string) => Date.now() - Date.parse(timestamp);
 const message = (problem: unknown) => problem instanceof Error ? problem.message : String((problem as { message?: string })?.message ?? '');
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
-const isFounder = (member: Member) => (member.tipo_subscricao || '').toLowerCase().includes('fundador');
+const isExempt = (member: Member) => isFeeExempt(member.tipo_subscricao);
 const endOf = (member: Member | null) => member?.proxima_quota?.slice(0, 10) ?? null;
 /** O preço de hoje, com a taxa: é sempre calculado aqui, nunca vem do ecrã. */
 const price = () => Math.round(calculateMembershipReduniqCharge(getMembershipAmountServer()).chargedAmount * 100);
@@ -500,7 +500,7 @@ export async function reconcileQuotaAutopay(db: SupabaseClient, id: string): Pro
   let plan = (await readPlan(db, id))!;
   if (LIVE.includes(plan.status)) {
     const member = await readMember(db, plan.user_id);
-    if (!member || isRevokedStatus(member.estado_quota) || isFounder(member)) plan = await requestStop(db, plan, 'membership_ended');
+    if (!member || isRevokedStatus(member.estado_quota) || isExempt(member)) plan = await requestStop(db, plan, 'membership_ended');
     else if (plan.status === 'pending') { if (!plan.stop_requested_at) await closeUnpaidCheckout(db, plan); }
     else if (!plan.stop_requested_at) plan = await keepOneCharge(db, plan, endOf(member));
     if (plan.stop_requested_at && LIVE.includes(plan.status)) await finishStop(db, plan);
@@ -591,7 +591,7 @@ export async function reconcileQuotaAutopayBatch(db: SupabaseClient, limit = 60)
 
 async function payingMember(db: SupabaseClient, userId: string) {
   const member = await readMember(db, userId);
-  if (!member || isRevokedStatus(member.estado_quota) || isFounder(member)) throw new QuotaAutopayError('not_allowed');
+  if (!member || isRevokedStatus(member.estado_quota) || isExempt(member)) throw new QuotaAutopayError('not_allowed');
   if (member.is_membro && isPaidStatus(member.estado_quota) && !isWithinRenewWindow(member.proxima_quota)) throw new QuotaAutopayError('up_to_date');
   return member;
 }

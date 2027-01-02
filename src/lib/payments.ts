@@ -3,7 +3,7 @@ import Stripe from 'stripe';
 import { supabaseServer } from './supabase';
 import { getAppUrl } from './config';
 import { hasPaidCurrentFee, RENEWAL_NOTE } from './membership-logic';
-import { isPaidStatus, normalizeQuotaStatus } from './membership-status';
+import { isFeeExempt, isPaidStatus, normalizeQuotaStatus } from './membership-status';
 import { reduniqClient } from './reduniq/client';
 import { resolveCountryMeta } from './country-utils';
 import {
@@ -66,9 +66,8 @@ type MemberSnapshot = {
   tipo_subscricao?: string | null;
 };
 
-const isFounder = (member?: MemberSnapshot | null) => {
-  const tipo = (member?.tipo_subscricao || '').toLowerCase();
-  return tipo.includes('fundador');
+const isExempt = (member?: MemberSnapshot | null) => {
+  return isFeeExempt(member?.tipo_subscricao);
 };
 
 export const isWithinRenewWindow = (proximaQuota?: string | null) => {
@@ -98,8 +97,8 @@ async function ensureCanPayMembership(userId: string) {
     return null; // sem registo, permitimos (novo membro)
   }
 
-  if (isFounder(member)) {
-    throw new Error('Membros fundadores não precisam de pagar quota.');
+  if (isExempt(member)) {
+    throw new Error('Este membro não precisa de pagar quota.');
   }
 
   const isPaid = isPaidStatus(member.estado_quota);

@@ -1,258 +1,90 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '../../../../lib/supabase';
-import { sendWelcomeEmail } from '../../../../lib/email';
-import { calculateNextQuotaDate } from '../../../../lib/membership-logic';
-import { isPaidStatus, normalizeQuotaStatus } from '../../../../lib/membership-status';
+import { randomInt, randomUUID } from 'node:crypto';
 import { verifyAdmin } from '../../../../lib/admin-auth';
-import { getNextMemberNumber } from '../../../../lib/membership-db';
+import { logAdminAction } from '../../../../lib/admin-logger';
+import { INTERNAL_EMAIL_SUFFIX } from '../../../../lib/admin-members/model';
+import { loadOverview } from '../../../../lib/admin-members/server';
+import { resolveCountryCode } from '../../../../lib/country-utils';
+import { sendWelcomeEmail } from '../../../../lib/email';
+import { supabaseServer } from '../../../../lib/supabase';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const reply = (body: object, status = 200) =>
+  NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+const password = () => {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return `Membro.${Array.from({ length: 10 }, () => letters[randomInt(letters.length)]).join('')}!`;
+};
+
+/** Todas as fichas, já com a situação da quota deste ano. */
 export async function GET(req: Request) {
-    const { authorized, error: authError } = await verifyAdmin(req);
-    if (!authorized) {
-        return NextResponse.json({ error: authError || 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!supabaseServer) {
-        return NextResponse.json({ error: 'Database Config Error' }, { status: 500 });
-    }
-
-    try {
-        const { searchParams } = new URL(req.url);
-        // Filters can be processed client-side for small datasets, 
-        // but we fetch everything to calculate the summary accurately.
-
-        const { data: members, error } = await supabaseServer
-            .from('membros')
-            .select('*')
-            .not('numero_socio', 'is', null)
-            .order('numero_socio', { ascending: true });
-
-        if (error) throw error;
-
-        // Calculate Summary
-        const allMembers = (members || []).filter((member) => {
-            const quotaStatus = normalizeQuotaStatus(member.estado_quota);
-            return member.is_membro || quotaStatus !== 'pendente';
-        });
-        const total = allMembers.length;
-
-        const active = allMembers.filter(m => isPaidStatus(m.estado_quota)).length;
-        const overdue = allMembers.filter(m => normalizeQuotaStatus(m.estado_quota) === 'expirado').length;
-        const pending = allMembers.filter(m => normalizeQuotaStatus(m.estado_quota) === 'pendente').length;
-
-        // Founders assumption: check type_subscription or low numbers? 
-        // Using 'tipo_subscricao' if available, otherwise 0
-        const founders = allMembers.filter(m => (m.tipo_subscricao || '').toLowerCase().includes('fundador')).length;
-
-        // Due Soon (Arbitrary logic or based on dates if available)
-        // For now, let's keep it 0 or simple logic
-        const dueSoon = 0;
-
-        return NextResponse.json({
-            members: allMembers,
-            summary: {
-                total,
-                active,
-                pending,
-                overdue,
-                founders,
-                dueSoon
-            }
-        });
-
-    } catch (error) {
-        console.error("Admin Members API Error:", error);
-        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-    }
+  const { authorized, error } = await verifyAdmin(req);
+  if (!authorized) return reply({ error: error || 'Unauthorized' }, 401);
+  if (!supabaseServer) return reply({ error: 'Serviço indisponível.' }, 503);
+  try {
+    return reply(await loadOverview(supabaseServer));
+  } catch (problem) {
+    console.error('[admin/members] list', problem);
+    return reply({ error: 'Não foi possível carregar os membros.' }, 503);
+  }
 }
 
-// POST: Create New Member
+/** Cria a ficha. Só passa a membro, com número, quando se regista a primeira quota. */
 export async function POST(req: Request) {
-    const { authorized, error: authError } = await verifyAdmin(req);
-    if (!authorized) {
-        return NextResponse.json({ error: authError || 'Unauthorized' }, { status: 401 });
-    }
+  const { authorized, user, error } = await verifyAdmin(req);
+  if (!authorized || !user) return reply({ error: error || 'Unauthorized' }, 401);
+  if (!supabaseServer) return reply({ error: 'Serviço indisponível.' }, 503);
+  const db = supabaseServer;
+  try {
+    const body = await req.json();
+    const text = (key: string) => (typeof body[key] === 'string' ? body[key].trim().slice(0, 300) : '');
+    const nome = text('nome');
+    const telefone = text('telefone');
+    const country = resolveCountryCode(text('country'));
+    const given = text('email').toLowerCase();
+    if (!nome) return reply({ error: 'Escreve o nome.' }, 400);
+    if (!country) return reply({ error: 'Escolhe o país.' }, 400);
+    if (!given && !telefone) return reply({ error: 'Escreve um telefone ou um email, para se poder falar com a pessoa.' }, 400);
+    if (given && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(given)) return reply({ error: 'Escreve um email válido.' }, 400);
 
-    if (!supabaseServer) {
-        return NextResponse.json({ error: 'Database Config Error' }, { status: 500 });
-    }
+    const existing = given
+      ? await db.from('membros').select('id').ilike('email', given.replace(/[%_\\]/g, '\\$&')).limit(1)
+      : { data: [], error: null };
+    if (existing.error) throw existing.error;
+    if (existing.data?.length) return reply({ error: 'Já existe uma ficha com este email.' }, 409);
 
-    try {
-        const body = await req.json();
-        const makeInternalEmail = () =>
-            `membro.${Date.now()}.${Math.random().toString(36).slice(2, 8)}@sem-email.local`;
-
-        // Action: Create Member
-        if (body.action === 'create_member') {
-            const createAccount = body.create_account !== false;
-            const nome = String(body.nome || '').trim();
-            const telefone = String(body.telefone || '').trim();
-            const nif = body.nif ? String(body.nif).trim() : null;
-            const address = body.address ? String(body.address).trim() : null;
-            const postal_code = body.postal_code ? String(body.postal_code).trim() : null;
-            const city = body.city ? String(body.city).trim() : null;
-            const country = String(body.country || '').trim();
-            const providedEmail = body.email ? String(body.email).trim().toLowerCase() : '';
-
-            if (!nome) return NextResponse.json({ error: 'Nome é obrigatório.' }, { status: 400 });
-            if (!telefone) return NextResponse.json({ error: 'Telefone é obrigatório.' }, { status: 400 });
-            if (!country) return NextResponse.json({ error: 'País é obrigatório.' }, { status: 400 });
-            if (createAccount && !providedEmail) {
-                return NextResponse.json({ error: 'Email é obrigatório para criar conta.' }, { status: 400 });
-            }
-
-            // For members without account/email, store a technical internal email to keep DB compatibility.
-            const email = providedEmail || makeInternalEmail();
-            const isInternalEmail = email.endsWith('@sem-email.local');
-
-            let userId = typeof crypto !== 'undefined' && crypto.randomUUID
-                ? crypto.randomUUID()
-                : `member-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-            let tempPassword: string | undefined;
-            let hasAccount = false;
-
-            if (createAccount) {
-                tempPassword = `Membro.${Math.random().toString(36).slice(-6)}!`;
-                const { data: authData, error: authError } = await supabaseServer.auth.admin.createUser({
-                    email,
-                    password: tempPassword,
-                    email_confirm: true, // Auto-confirm
-                    user_metadata: { nome }
-                });
-
-                if (authError) {
-                    if (authError.message.includes('already registered') || authError.status === 422) {
-                        return NextResponse.json({ error: 'Este email já está registado.' }, { status: 409 });
-                    }
-                    throw authError;
-                }
-                if (!authData.user) throw new Error('Falha ao criar utilizador');
-                userId = authData.user.id;
-                hasAccount = true;
-            }
-
-            // 2. Update Profile in 'membros'
-            const { initial_payment, payment_method } = body;
-
-            // Calculate Dates if paid
-            let quotaStatus = 'pendente';
-            let nextQuotaDate = null;
-            let joinDate = new Date().toISOString().slice(0, 10);
-            let nextMemberNumber: number | null = null;
-
-            if (initial_payment) {
-                quotaStatus = 'pago';
-                const nextQuotaObj = calculateNextQuotaDate(new Date());
-                nextQuotaDate = nextQuotaObj.toISOString().slice(0, 10);
-                nextMemberNumber = await getNextMemberNumber(supabaseServer);
-            }
-
-            // Upsert Profile
-            const { error: profileError } = await supabaseServer
-                .from('membros')
-                .upsert({
-                    id: userId,
-                    email,
-                    nome,
-                    telefone,
-                    nif,
-                    address,
-                    postal_code,
-                    city,
-                    country,
-                    data_adesao: joinDate,
-                    is_membro: initial_payment,
-                    estado_quota: quotaStatus,
-                    proxima_quota: nextQuotaDate,
-                    numero_socio: nextMemberNumber
-                });
-
-            if (profileError) throw profileError;
-
-            // 3. Log Initial Payment if selected
-            let paymentWarning: string | null = null;
-            if (initial_payment) {
-                const { error: paymentError } = await supabaseServer.from('pagamentos_quotas').insert({
-                    user_id: userId,
-                    valor: 25.00,
-                    metodo_pagamento: payment_method || 'manual',
-                    estado: 'pago',
-                    data_pagamento: new Date().toISOString().slice(0, 10),
-                });
-                if (paymentError) {
-                    console.error('Initial payment insert failed:', paymentError);
-                    paymentWarning = 'Membro criado, mas o registo da quota inicial falhou.';
-                    await supabaseServer
-                        .from('membros')
-                        .update({ is_membro: false, estado_quota: 'pendente', proxima_quota: null, numero_socio: null })
-                        .eq('id', userId);
-                }
-            }
-
-            // 4. Send Email (Awaited to ensure delivery, as users reported issues)
-            if (hasAccount && !isInternalEmail) {
-                try {
-                // Always send the welcome email so they know about their account
-                    await sendWelcomeEmail({ name: nome, email });
-
-                    if (initial_payment) {
-                        // Fetch assigned member number
-                        const { data: memberData } = await supabaseServer
-                            .from('membros')
-                            .select('numero_socio')
-                            .eq('id', userId)
-                            .single();
-
-                        if (memberData?.numero_socio) {
-                            // Generate Diploma
-                            const { generateMemberDiplomaPdf } = await import('../../../../lib/member-diploma');
-                            const { sendMemberReceiptEmail } = await import('../../../../lib/email');
-
-                            const pdfBytes = await generateMemberDiplomaPdf({
-                                memberName: nome,
-                                memberNumber: memberData.numero_socio,
-                                issuedAt: new Date().toISOString()
-                            });
-
-                            await sendMemberReceiptEmail({
-                                toEmail: email,
-                                memberName: nome,
-                                memberNumber: memberData.numero_socio,
-                                amount: 25.00,
-                                currency: 'EUR',
-                                paymentMethod: payment_method || 'manual',
-                                paymentReference: 'Manual/Admin',
-                                paidAt: new Date().toISOString(),
-                                kind: 'new',
-                                hasDiploma: true,
-                                attachments: [{
-                                    filename: `diploma-membro-${memberData.numero_socio}.pdf`,
-                                    content: Buffer.from(pdfBytes),
-                                    contentType: 'application/pdf'
-                                }]
-                            });
-                        }
-                    }
-                } catch (err) {
-                    console.error('Failed to send email:', err);
-                    // Do not fail the request, just log
-                }
-            }
-
-            return NextResponse.json({
-                success: true,
-                userId,
-                temporaryPassword: tempPassword,
-                hasAccount,
-                memberEmail: isInternalEmail ? null : email,
-                warning: paymentWarning
-            });
+    let id: string = randomUUID();
+    let temporaryPassword: string | null = null;
+    if (given) {
+      temporaryPassword = password();
+      const created = await db.auth.admin.createUser({
+        email: given, password: temporaryPassword, email_confirm: true, user_metadata: { nome },
+      });
+      if (created.error) {
+        if (created.error.status === 422 || /already/i.test(created.error.message)) {
+          return reply({ error: 'Este email já tem conta no site.' }, 409);
         }
-
-        return NextResponse.json({ error: 'Invalid Action' }, { status: 400 });
-
-    } catch (error: any) {
-        console.error("Admin Create Member Error:", error);
-        return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+        throw created.error;
+      }
+      id = created.data.user!.id;
     }
+    // Quem não tem email fica com um interno, que nunca recebe nada.
+    const email = given || `membro.${id}${INTERNAL_EMAIL_SUFFIX}`;
+    const { error: failed } = await db.from('membros').upsert({
+      id, email, nome, telefone, country, data_adesao: new Date().toISOString().slice(0, 10),
+      is_membro: false, estado_quota: 'pendente', proxima_quota: null, numero_socio: null,
+    });
+    if (failed) {
+      if (given) await db.auth.admin.deleteUser(id).catch(() => undefined);
+      throw failed;
+    }
+    await logAdminAction(user.email, 'CREATE_MEMBER', { member_id: id }, id);
+    if (given) await sendWelcomeEmail({ name: nome, email: given }).catch((problem) => console.error('[admin/members] welcome', problem));
+    return reply({ id, temporaryPassword });
+  } catch (problem) {
+    console.error('[admin/members] create', problem);
+    return reply({ error: 'Não foi possível criar a ficha. Tenta outra vez.' }, 500);
+  }
 }

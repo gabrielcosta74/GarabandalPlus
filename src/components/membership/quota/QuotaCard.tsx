@@ -1,6 +1,7 @@
 import { useSiteLocale } from '../../../contexts/LocaleContext';
 import Image from 'next/image';
 import { readQuota, type QuotaMember } from '../../../lib/quota-view';
+import { isHonoraryType } from '../../../lib/membership-status';
 import s from './quota.module.css';
 
 /** O cartão de membro: diz quem é, o número e até quando está em dia. */
@@ -18,7 +19,7 @@ export function QuotaCard({ isEn, member, now }: {
     const until = due && kind !== 'founder'
         ? due.toLocaleDateString(isEn ? 'en-GB' : 'pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
         : null;
-    const status = kind === 'founder' ? t('Fundador', 'Founder', 'Fundador') : kind === 'late' ? t('Em atraso', 'Overdue', 'Pendiente') : kind === 'first' ? t('Por ativar', 'Not active yet', 'Pendiente de activación') : t('Em dia', 'Up to date', 'Al día');
+    const status = kind === 'founder' ? isHonoraryType(member.tipo_subscricao) ? t('Honorífico', 'Honorary', 'Honorífico') : t('Fundador', 'Founder', 'Fundador') : kind === 'late' ? t('Em atraso', 'Overdue', 'Pendiente') : kind === 'first' ? t('Por ativar', 'Not active yet', 'Pendiente de activación') : t('Em dia', 'Up to date', 'Al día');
     const facts = [
         number && [t('Membro n.º', 'Member no.', 'Miembro n.º'), number],
         since && [t('Desde', 'Since', 'Desde'), since],
